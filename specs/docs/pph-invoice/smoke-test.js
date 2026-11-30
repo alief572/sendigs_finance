@@ -1,5 +1,5 @@
 'use strict';
-// Smoke test mockup to-be PPh Invoice (PPH-R-03..11) + Request Payment (request-payment.html), tersambung lewat localStorage.
+// Smoke test mockup to-be Bukti Potong PPh (PPH-R-03..13) + Request Payment (request-payment.html), tersambung lewat localStorage.
 // Jalankan: node specs/docs/pph-invoice/smoke-test.js   (jsdom dari node_modules biasa, atau dari folder di env JSDOM_PATH)
 const fs = require('fs'), path = require('path'), assert = require('assert');
 let JSDOM;
@@ -24,55 +24,44 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const nav = p => click(q(`.sidebar [data-go="${p}"]`));
 const dlgOn = () => $('dlg').classList.contains('on');
 const closeDlg = async () => { click($('dlgOk')); await flush(); };
-const custId = nm => [...$('rCust').options].find(o => o.textContent === nm).value;
 const pphRow = inv => qa('#pphT tbody tr').find(tr => tr.dataset.inv === inv);
 const tab = t => click(q(`[data-ptab="${t}"]`));
 const page = () => qa('.page').find(s => !s.classList.contains('hidden')).id.slice(3);
 
-async function receive(mutKet, cust, mode, invs) {
-  nav('pp'); click(qa('#ppT tbody tr').find(tr => tr.textContent.includes(mutKet)).querySelector('[data-proc]'));
-  setVal($('rCust'), custId(cust), 'change'); setVal($('rPph'), mode, 'change');
-  invs.forEach(i => { const c = q(`[data-pick="${i}"]`); c.checked = true; c.dispatchEvent(new W.Event('change', {bubbles: true})); });
-  click($('rNext'));
-}
-async function saveReceipt() { click($('rSave')); await closeDlg(); await flush(); }
-
 (async () => {
   const kb = $('konsepBody').textContent;
-  ok(/Ringkasan Perubahan/.test(q('#pg-konsep h1').textContent) && /dikembalikan ke client/.test(kb) && /Process to Request Payment/.test(kb) && /Finance & Accounting/.test(kb) && !/Titip/.test(kb), 'Ringkasan: pengembalian via Request Payment, tanpa Titip Setor');
+  ok(/Ringkasan Perubahan/.test(q('#pg-konsep h1').textContent) && /Penerimaan Piutang tidak diubah/.test(kb) && /dikembalikan ke client/.test(kb) && /Process to Request Payment/.test(kb) && !/Titip|Dipotong Client|Tidak Ada PPh|Bandingkan/.test(kb), 'Ringkasan: hanya menu Bukti Potong PPh, Penerimaan Piutang tidak diubah');
+  ok(!$('pg-pp') && !q('.sidebar [data-go="pp"]') && /Penerimaan Piutang/.test(q('.sidebar').textContent), 'Tidak ada halaman Penerimaan Piutang di mockup (hanya nama menu di sidebar)');
+  ok(!/Penerimaan Belum Teridentifikasi|Beban PPh Final|Piutang Dagang/.test(doc.body.textContent), 'Tidak ada jurnal penerimaan di mockup');
 
-  // Penerimaan Piutang
-  nav('pp'); ok(qa('#ppT tbody tr').length === 6 && /Unlocated/.test($('ppT').textContent), 'Penerimaan Piutang: 6 penerimaan Open, termasuk 1 dari Unlocated');
-  click(qa('#ppT tbody tr')[0].querySelector('[data-proc]'));
-  ok([...$('rPph').options].map(o => o.textContent).join('|') === '- Pilih -|Dipotong Client|Tidak Dipotong Client|Tidak Ada PPh', 'Pilihan PPh 23: Dipotong Client / Tidak Dipotong Client / Tidak Ada PPh');
-  setVal($('rPph'), 'TIDAK', 'change'); ok(/dikembalikan ke client/.test($('rPphHelp').textContent), 'Penjelasan Tidak Dipotong Client: PPh dikembalikan ke client');
-  setVal($('rCust'), custId('PT INDO KORDSA TBK'), 'change');
-  ok(/INV 245\/SSC\/2026/.test($('rHidden').textContent) && !q('[data-pick="INV 245/SSC/2026"]'), 'Invoice yang sisanya tinggal PPh tidak muncul, ada catatan');
-  setVal($('rPph'), '', 'change'); setVal($('rCust'), custId('PT MADA WIKRI TUNGGAL'), 'change'); click($('rNext'));
-  ok(/Pilih PPh:/.test($('rMsg').textContent), 'Process tanpa pilihan PPh ditolak');
-  click($('rBack'));
-
-  // Dipotong Client
-  await receive('MADA WIKRI', 'PT MADA WIKRI TUNGGAL', 'POTONG', ['INV 281/STM/2026']);
-  ok(/Balance/.test($('rBan').textContent), 'Dipotong: uang masuk 16.350.000 = tagihan 16.650.000 − PPh 300.000');
-  let jv = $('rJvT').textContent;
-  ok(/1101-02-09/.test(jv) && /16,350,000\.00/.test(jv) && !/1106-01-02/.test(jv) && /tetap di piutang/.test(jv), 'Jurnal Dipotong: Dr Bank / Cr Piutang, tanpa Dr PPh 23');
-  click($('rCmp')); ok(/1106-01-02/.test($('rCmpBox').textContent), 'Pembanding jurnal sekarang: ada Dr PPh 23 Disetor');
-  await saveReceipt();
-  ok(dlgOn() && /Menunggu Bukti Potong/.test($('dlgB').textContent) && page() === 'pph', 'Tersimpan, PPh masuk PPh Invoice'); await closeDlg();
-  ok(/Menunggu Bukti Potong/.test(pphRow('INV 281/STM/2026').textContent), 'Tab PPh Dipotong: INV 281');
-
-  // Tidak Dipotong Client -> pengembalian via Request Payment
-  await receive('40000000.00 ARWANA', 'PT ARWANA CITRAMULIA TBK', 'TIDAK', ['INV 284/STM/2026']);
-  jv = $('rJvT').textContent;
-  ok(/Balance/.test($('rBan').textContent) && /39,200,000\.00/.test(jv) && /1106-01-02/.test(jv) && /PPh 23 Disetor/.test(jv) && /800,000\.00/.test(jv) && !/Hutang/.test(jv), 'Tidak Dipotong: Dr Bank 40.000.000 / Cr Piutang 39.200.000 / Cr PPh 23 Disetor 1106-01-02 800.000');
-  await saveReceipt(); ok(/Belum Diproses/.test($('dlgB').textContent), 'Tersimpan: status Belum Diproses'); await closeDlg();
-  ok(q('[data-ptab="TIDAK"]').parentNode.classList.contains('active') && /Belum Diproses/.test(pphRow('INV 284/STM/2026').textContent) && /Request Payment/.test($('pphH').textContent), 'Tab PPh Tidak Dipotong: kolom Request Payment');
+  // Data contoh: penerimaan yang sudah ada di sistem
+  nav('pph'); ok(q('[data-ptab="POTONG"]').parentNode.classList.contains('active') && ['INV 281/STM/2026','INV 297/VSB/2026','INV 245/SSC/2026','INV 198/STM/2026'].every(pphRow) && qa('#pphT tbody tr[data-inv]').length === 4, 'Tab PPh Dipotong: 4 data contoh Menunggu Bukti Potong (Potong PPh 23)');
+  ok(/PPh Final 0,5%/.test(pphRow('INV 297/VSB/2026').textContent), 'INV 297 UMKM berlabel PPh Final 0,5%');
+  ok(/00058\/RKN-KRG\/XI\/26/.test(pphRow('INV 281/STM/2026').textContent) && !/\/PU\//.test(doc.body.innerHTML), 'Nomor penerimaan format sistem: nnnnn/RKN-KRG/<bulan romawi>/<yy>');
+  // Filter Bulan + Tahun di setiap tab (PPH-R-14)
+  const per = (m, y) => { setVal($('pThn'), y, 'change'); setVal($('pBln'), m, 'change'); };
+  const nRows = sel => qa('#pphT tbody tr' + sel).length;
+  ok([...$('pThn').options].map(o => o.value).join() === ',2026,2025' && $('pBln').options.length === 13, 'Filter Tahun (dari data) dan Bulan (12 bulan + Semua)');
+  ok($('kBelum').textContent === '1,500,000.00' && $('kBp').textContent === '960,000.00' && /^1 invoice/.test($('kOld').textContent), 'Card tanpa filter: total semua');
+  per('11', '2026'); ok(nRows('[data-inv]') === 3 && !pphRow('INV 198/STM/2026') && /Tanggal Penerimaan/.test($('pPerLbl').textContent), 'PPh Dipotong: November 2026 = 3 (berdasarkan tanggal penerimaan)');
+  ok($('kBp').textContent === '740,000.00' && $('kBelum').textContent === '1,500,000.00' && /^0 invoice/.test($('kOld').textContent) && $('cnt_pot').textContent === '4', 'Card ikut filter November 2026 (badge tab tetap total)');
+  per('10', '2026'); ok(nRows('[data-inv]') === 1 && pphRow('INV 198/STM/2026'), 'PPh Dipotong: Oktober 2026 = INV 198');
+  ok($('kBp').textContent === '220,000.00' && $('kBelum').textContent === '0.00' && /^1 invoice/.test($('kOld').textContent), 'Card ikut filter Oktober 2026');
+  per('', ''); setVal($('pCo'), 'VUCA', 'change'); ok($('kBp').textContent === '40,000.00' && $('kBelum').textContent === '100,000.00', 'Card ikut filter Company'); setVal($('pCo'), '', 'change'); per('10', '2026');
+  tab('TIDAK'); ok(!$('pBln').closest('.hidden') && nRows('[data-inv]') === 0, 'PPh Tidak Dipotong: filter ada, Oktober 2026 kosong');
+  per('11', '2026'); ok(nRows('[data-inv]') === 3, 'PPh Tidak Dipotong: November 2026 = 3');
+  tab('REC'); per('10', '2026'); ok(nRows('[data-rec]') === 1 && /Tanggal Bukti Potong/.test($('pPerLbl').textContent), 'Bukti Potong Diterima: Oktober 2026 = 1 (tanggal bukti potong)');
+  per('11', '2026'); ok(nRows('[data-rec]') === 0, 'Bukti Potong Diterima: November 2026 kosong');
+  tab('HIST'); per('', '2025'); ok(nRows('[data-inv]') === 1 && !$('pBln').closest('.hidden') && /Tanggal Setor/.test($('pPerLbl').textContent), 'History: tahun 2025 = 1 (tanggal setor)');
+  per('', ''); ok(nRows('[data-inv]') === 3, 'History: semua = 3');
+  tab('POTONG'); ok(nRows('[data-inv]') === 4, 'Kosongkan filter: semua data kembali');
+  tab('TIDAK'); ok(['INV 284/STM/2026','INV 290/VSB/2026','INV 233/STM/2026'].every(i => /Belum Diproses/.test(pphRow(i).textContent)), 'Tab PPh Tidak Dipotong: 3 data contoh Belum Diproses (Tidak potong PPh 23)');
+  ok(/Request Payment/.test($('pphH').textContent), 'Tab PPh Tidak Dipotong: kolom Request Payment');
   ok(!pphRow('INV 284/STM/2026').querySelector('[data-bp]') && pphRow('INV 284/STM/2026').querySelector('[data-rp]'), 'Belum dikembalikan: aksi Process to Request Payment, belum ada Input Bukti Potong');
   click(pphRow('INV 284/STM/2026').querySelector('[data-rp]'));
-  ok(/Process to Request Payment/.test($('dlgT').textContent) && $('kAmt').value === '800,000.00', 'Modal Process to Request Payment, nominal = PPh');
-  jv = $('kJvT').textContent;
-  ok(/\(tanggal Payment\)/.test(jv) && /1106-01-02/.test(jv) && /dipilih saat Payment/.test(jv) && !/1101-02|Bank BCA|Bank OCBC/.test(jv), 'Preview jurnal (terbentuk saat Payment): Dr PPh 23 Disetor / Cr Bank pembayar (dipilih saat Payment, belum tampil bank apa)');
+  ok(/Process to Request Payment/.test($('dlgT').textContent) && $('kAmt').value === '800,000.00' && /Tidak potong PPh 23/.test($('dlgB').textContent), 'Modal Process to Request Payment, nominal = PPh, penerimaan Tidak potong PPh 23');
+  let jv = $('kJvT').textContent;
+  ok(/\(tanggal Payment\)/.test(jv) && /1106-01-02/.test(jv) && /dipilih saat Payment/.test(jv) && !/1101-02|Bank BCA|Bank OCBC/.test(jv), 'Preview jurnal (terbentuk saat Payment): Dr PPh 23 Disetor / Cr Bank pembayar (dipilih saat Payment)');
   setVal($('kBank'), 'BCA'); setVal($('kRek'), '12ab');
   ok(/harus angka/.test($('kBan').textContent), 'No. rekening harus angka');
   setVal($('kRek'), '5260123456'); ok(/surat permintaan/.test($('kBan').textContent), 'Surat permintaan client wajib');
@@ -94,7 +83,7 @@ async function saveReceipt() { click($('rSave')); await closeDlg(); await flush(
   click($('rpAtur')); click($('aturOk')); click($('dlgOk')); await flush(); click($('dlgOk'));
   const pgj = W.eval("S.pgjs.find(p=>p.transfers.some(t=>t.items.includes('KPPH/2026/11/0001'))).no");
   keep(); open(HTML_PPH, 'index.html#pph-tidak');
-  ok(new RegExp('Approval ' + pgj).test(pphRow('INV 284/STM/2026').textContent), 'PPh Invoice membaca tahap Approval ' + pgj);
+  ok(new RegExp('Approval ' + pgj).test(pphRow('INV 284/STM/2026').textContent), 'Bukti Potong PPh membaca tahap Approval ' + pgj);
   keep(); open(HTML_RP, 'request-payment.html#apv');
   click(q(`[data-open="${pgj}"]`)); click($('adSave')); click($('dlgOk')); await flush(); click($('dlgOk'));
   click(q('.sidebar [data-go="pay"]')); click($('payChoose')); setVal($('jenisPay'), '2'); click($('dlgOk')); await flush();
@@ -107,28 +96,27 @@ async function saveReceipt() { click($('rSave')); await closeDlg(); await flush(
   const bk = W.eval('U.pay.form.bk'); click($('pfSave')); click($('dlgOk')); await flush(); click($('dlgOk'));
   keep();
 
-  // ===== Kembali ke PPh Invoice =====
+  // ===== Kembali ke Bukti Potong PPh =====
   open(HTML_PPH, 'index.html#pph-tidak');
   ok(!pphRow('INV 284/STM/2026'), 'Setelah Payment: keluar dari tab Tidak Dipotong');
   tab('POTONG'); ok(/Menunggu Bukti Potong/.test(pphRow('INV 284/STM/2026').textContent) && /Dikembalikan KPPH/.test(pphRow('INV 284/STM/2026').textContent) && pphRow('INV 284/STM/2026').querySelector('[data-bp]'), 'Masuk tab PPh Dipotong: Menunggu Bukti Potong, label Dikembalikan');
   nav('jur'); ok(new RegExp(bk).test($('jurT').textContent) && /Payment \(pengembalian PPh\)/.test($('jurT').textContent), 'Jurnal Payment ' + bk + ' dari Request Payment masuk Jurnal PPh'); nav('pph'); tab('POTONG');
 
-  // Bukti potong
+  // Bukti potong (tanpa jurnal)
   click(pphRow('INV 284/STM/2026').querySelector('[data-bp]'));
   ok($('bNpwp').value === '0013.3456.7890.0510' && !$('bMasa') && !/Masa Pajak/.test($('dlgB').textContent), 'Input Bukti Potong tanpa Masa Pajak; NPWP terisi dari master customer');
   setVal($('bNo'), '2600211001'); setVal($('bTgl'), '2026-11-26'); setVal($('bVal'), '750000');
   ok(/berbeda/.test($('bBan').textContent) && $('bBan').classList.contains('alert-danger'), 'Nilai bukti potong beda dari sistem: ditolak');
   setVal($('bVal'), '800000'); setFile($('bFile'), 'bupot-arwana.pdf');
-  jv = $('bJvT').textContent;
-  ok(/1106-01-02/.test(jv) && /1102-01-01/.test(jv) && /26 November 2026/.test(jv), 'Jurnal bukti potong: Dr PPh 23 Disetor / Cr Piutang, tanggal bukti potong');
+  ok(!$('bJvT') && !q('#dlgB .ja-lines') && /Tanpa jurnal/.test($('bNoJv').textContent), 'Input bukti potong tanpa preview jurnal');
   click($('dlgOk')); await flush(); ok(/BPT\/2026\/11\/0002/.test($('dlgB').textContent), 'Bukti potong tersimpan'); await closeDlg();
   ok(!pphRow('INV 284/STM/2026'), 'Selesai: hilang dari filter Belum Selesai');
   click(pphRow('INV 281/STM/2026').querySelector('[data-bp]'));
   setVal($('bNo'), '2600211001'); ok(/customer lain/.test($('bBan').textContent), 'No bukti potong customer lain ditolak'); click($('dlgNo'));
-  ok(/Sebelum berlaku/.test(pphRow('INV 198/STM/2026').textContent) && /age-old/.test(pphRow('INV 198/STM/2026').innerHTML), 'Sebelum tanggal berlaku: label + umur > 30 hari merah');
+  ok(/age-old/.test(pphRow('INV 198/STM/2026').innerHTML), 'Umur > 30 hari merah');
   click(pphRow('INV 198/STM/2026').querySelector('[data-bp]'));
   setVal($('bNo'), '2600199001'); setVal($('bVal'), '220000'); setFile($('bFile'), 'bupot-asahi.pdf');
-  ok(/Tanpa jurnal/.test($('bJvT').textContent), 'Legacy: bukti potong tanpa jurnal'); click($('dlgOk')); await flush(); await closeDlg();
+  click($('dlgOk')); await flush(); await closeDlg();
 
   // Record Bukti Potong Diterima: view + print
   tab('REC');
@@ -136,7 +124,7 @@ async function saveReceipt() { click($('rSave')); await closeDlg(); await flush(
   ok(qa('#pphT tbody tr[data-rec]').length === 3 && /No\. Bukti Potong/.test($('pphH').textContent) && $('recTot').textContent === '1,220,000.00', 'Tab Bukti Potong Diterima: 3 record, total 1.220.000');
   const r284 = qa('#pphT tbody tr[data-rec]').find(tr => /INV 284/.test(tr.textContent));
   click(r284.querySelector('[data-rv]'));
-  ok(/Record Bukti Potong PPh 23/.test($('dlgB').textContent) && /2600211001/.test($('dlgB').textContent) && /Pengembalian ke client/.test($('dlgB').textContent) && /1106-01-02/.test($('dlgB').textContent), 'View: detail bukti potong + pengembalian + jurnal'); click($('dlgOk'));
+  ok(/Record Bukti Potong PPh 23/.test($('dlgB').textContent) && /2600211001/.test($('dlgB').textContent) && /Pengembalian ke client/.test($('dlgB').textContent) && !q('#dlgB .ja-lines'), 'View: detail bukti potong + pengembalian, tanpa tabel jurnal'); click($('dlgOk'));
   click(r284.querySelector('[data-rpr]'));
   ok(W.__printed === 1 && /2600211001/.test($('printArea').textContent) && /Dicetak/.test($('printArea').textContent), 'Print: isi record dicetak');
   ok(/Lampiran: File Bukti Potong/.test($('printAtt').textContent) && /bupot-arwana\.pdf/.test($('printAtt').textContent) && /page-break-before/.test($('printAtt').getAttribute('style')), 'Print: file bukti potong ikut dicetak (halaman lampiran setelah record)');
@@ -145,40 +133,41 @@ async function saveReceipt() { click($('rSave')); await closeDlg(); await flush(
   // Filter company + detail
   tab('POTONG'); setVal($('pCo'), 'SUSTAIN', 'change'); ok(qa('#pphT tbody tr[data-inv]').length === 1 && pphRow('INV 245/SSC/2026'), 'Filter company'); setVal($('pCo'), '', 'change');
   setVal($('pSt'), 'SELESAI', 'change'); click(pphRow('INV 284/STM/2026').querySelector('[data-det]'));
-  ok(/Pengembalian ke Client KPPH/.test($('detBody').textContent) && /Bukti Potong BPT/.test($('detBody').textContent), 'Detail: riwayat penerimaan, pengembalian, bukti potong');
+  ok(/Penerimaan 00059/.test($('detBody').textContent) && /tidak diubah/.test($('detBody').textContent) && /Pengembalian ke Client KPPH/.test($('detBody').textContent) && /Bukti Potong BPT/.test($('detBody').textContent) && qa('#detBody .ja-lines').length === 1, 'Detail: penerimaan (tanpa jurnal), pengembalian (jurnal Payment), bukti potong (tanpa jurnal)');
   click($('detBack')); setVal($('pSt'), 'OPEN', 'change');
 
-  // PPh Final UMKM ikut pola
-  await receive('INV 297', 'PT KERETA API INDONESIA', 'POTONG', ['INV 297/VSB/2026']);
-  ok(/Balance/.test($('rBan').textContent) && /PPh Final 0,5% 40,000\.00 tetap di piutang/.test($('rJvT').textContent), 'UMKM Dipotong: PPh Final 40.000 tetap di piutang');
-  click($('rCmp')); ok(/Beban PPh Final/.test($('rCmpBox').textContent), 'Pembanding UMKM sekarang: Dr Beban PPh Final');
-  await saveReceipt(); await closeDlg();
+  // PPh Final UMKM
   click(pphRow('INV 297/VSB/2026').querySelector('[data-bp]'));
+  ok(/PPh Final 0,5%/.test($('dlgT').textContent), 'Input Bukti Potong PPh Final 0,5%');
   setVal($('bNo'), '2600300777'); setVal($('bVal'), '40000'); setFile($('bFile'), 'bupot-kai.pdf');
-  ok(/1106-01-05/.test($('bJvT').textContent) && /PPh Final Disetor/.test($('bJvT').textContent) && !/Beban/.test($('bJvT').textContent), 'Bukti potong UMKM: Dr PPh Final Disetor 1106-01-05 / Cr Piutang');
+  ok(!$('bJvT') && /Siap diproses/.test($('bBan').textContent), 'Bukti potong UMKM tanpa jurnal');
   click($('dlgOk')); await flush(); await closeDlg();
 
-  // Unlocated
-  await receive('INDO KORDSA', 'PT INDO KORDSA TBK', 'POTONG', ['INV 299/SSC/2026']);
-  jv = $('rJvT').textContent;
-  ok(/Balance/.test($('rBan').textContent) && /Penerimaan Belum Teridentifikasi/.test(jv) && !/1101-02-05/.test(jv), 'Unlocated: Dr Penerimaan Belum Teridentifikasi / Cr Piutang');
-  await saveReceipt(); await closeDlg(); ok(pphRow('INV 299/SSC/2026'), 'Unlocated: PPh masuk PPh Invoice');
+  // Penerimaan Tidak potong yang client-nya tidak minta pengembalian tetap Belum Diproses
+  // Close (alasan wajib) untuk Tidak potong PPh 23 yang tidak diproses pengembalian
+  tab('TIDAK'); ok(pphRow('INV 290/VSB/2026').querySelector('[data-close]') && pphRow('INV 290/VSB/2026').querySelector('[data-rp]'), 'Belum Diproses: aksi Close dan Process to Request Payment');
+  click(pphRow('INV 290/VSB/2026').querySelector('[data-close]'));
+  ok(/Close/.test($('dlgT').textContent) && $('cAlasan'), 'Modal Close dengan isian Alasan');
+  click($('dlgOk')); ok(dlgOn() && /alasan/i.test($('dlgErr').textContent), 'Close tanpa alasan ditolak');
+  setVal($('cAlasan'), 'Client bukan pemotong PPh 23, tidak ada permintaan pengembalian');
+  click($('dlgOk')); await flush(); ok(/Closed/.test($('dlgB').textContent), 'Close tersimpan'); await closeDlg();
+  ok(!pphRow('INV 290/VSB/2026') && $('cnt_tid').textContent === '1' && $('kBelum').textContent === '600,000.00', 'Closed hilang dari Belum Selesai; badge dan card berkurang');
+  setVal($('pSt'), 'CLOSED', 'change');
+  ok(qa('#pphT tbody tr[data-inv]').length === 1 && /Closed/.test(pphRow('INV 290/VSB/2026').textContent) && /bukan pemotong/.test(q('#pphT [data-reason]').textContent) && !pphRow('INV 290/VSB/2026').querySelector('[data-rp],[data-close]'), 'Filter Closed: alasan tampil, tanpa aksi Process / Close');
+  click(pphRow('INV 290/VSB/2026').querySelector('[data-det]'));
+  ok(/Closed/.test($('detBody').textContent) && /Alasan: Client bukan pemotong/.test($('detBody').textContent) && !q('#detBody .ja-lines'), 'Detail Closed: tanggal, user, alasan, tanpa jurnal');
+  click($('detBack')); setVal($('pSt'), 'OPEN', 'change');
+  ok(/Belum Diproses/.test(pphRow('INV 233/STM/2026').textContent), 'INV 233 (HEINZ) tetap Belum Diproses');
 
-  // Tidak Ada PPh
-  await receive('PEMBAYARAN INV 290', 'PT KERETA API INDONESIA', 'NONE', ['INV 290/VSB/2026']);
-  ok(/Balance/.test($('rBan').textContent) && !/tetap di piutang/.test($('rJvT').textContent), 'Tidak Ada PPh: tagihan penuh, jurnal seperti sekarang');
-  await saveReceipt(); ok(!/PPh Invoice/.test($('dlgB').textContent), 'Tidak masuk PPh Invoice'); await closeDlg();
-
-  // History + data contoh tab Tidak Dipotong
-  nav('pph'); tab('HIST');
+  // History
+  tab('HIST');
   ok(qa('#pphT tbody tr').length === 3 && /Nilai Setor/.test($('pphH').textContent) && $('pStWrap').classList.contains('hidden'), 'Tab History: 3 data menu lama, read-only');
   ok(!q('.sidebar [data-go="old"]'), 'Menu lama Penerimaan PPH 23 tidak ada lagi di sidebar');
-  tab('TIDAK'); ok(/Belum Diproses/.test(pphRow('INV 233/STM/2026').textContent), 'Data contoh HEINZ tidak dipotong: Belum Diproses');
 
-  ok(!/PPh 23 Invoice|PPh 23 Dipotong|PPh 23 Tidak Dipotong/.test(doc.body.textContent) && /PPh Invoice/.test(q('.sidebar').textContent), 'Menu dan tab memakai label PPh (bukan PPh 23)');
-  ok(!/Hutang Pengembalian|Titipan|Simulasi Payment/.test(doc.body.innerHTML), 'Tidak ada akun Hutang Pengembalian / Titipan: akun PPh hanya PPh 23 Disetor dan PPh Final Disetor');
-  nav('jur'); ok(qa('#jurT tbody tr').length === 8 && /Payment \(pengembalian PPh\)/.test($('jurT').textContent), 'Jurnal: 5 penerimaan + 1 payment pengembalian + 2 bukti potong');
-  click($('btnReset')); click($('dlgOk')); await flush(); nav('pp'); ok(qa('#ppT tbody tr').length === 6, 'Reset data');
+  ok(!/PPh 23 Invoice|PPh 23 Dipotong|PPh 23 Tidak Dipotong/.test(doc.body.textContent) && /Bukti Potong PPh/.test(q('.sidebar').textContent) && !/PPh Invoice/.test(doc.body.textContent) && doc.title === 'Bukti Potong PPh', 'Menu bernama Bukti Potong PPh (bukan PPh Invoice / PPh 23)');
+  ok(!/Hutang Pengembalian|Titipan|Simulasi Payment/.test(doc.body.innerHTML), 'Tidak ada akun Hutang Pengembalian / Titipan');
+  nav('jur'); ok(qa('#jurT tbody tr').length === 1 && /Payment \(pengembalian PPh\)/.test($('jurT').textContent), 'Jurnal: hanya 1 jurnal Payment pengembalian (bukti potong tanpa jurnal)');
+  click($('btnReset')); click($('dlgOk')); await flush(); nav('pph'); ok($('cnt_pot').textContent === '4' && $('cnt_tid').textContent === '3', 'Reset data');
   ok(!errors.length, 'Tidak ada error JS: ' + errors.join('; '));
   console.log(`OK — ${n} pemeriksaan lulus.`);
 })().catch(e => { console.error('GAGAL:', e.message); process.exit(1); });

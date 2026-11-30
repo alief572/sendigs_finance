@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PPh Invoice</title>
+<title>Bukti Potong PPh</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 <style>
 /* ===== Shell AdminLTE (skin-blue) seperti aplikasi SENDIGS SS ===== */
@@ -324,6 +324,7 @@ tr.rej-row>td{background:#fdecea !important;}
 .alert{padding:10px 14px;margin-bottom:12px}.ja-lines td:nth-child(5){min-width:220px}
 .ja-lines tr.chg-row td{background:#fff7e6}
 .kpi{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}.kpi>div{flex:1;min-width:200px;border:1px solid #d8e0eb;border-radius:4px;padding:10px 12px;background:#f8fafc}.kpi label{display:block;font-size:12px;color:#526176;margin:0 0 3px}.kpi b{font-size:17px}
+.lbl-final{background:#39cccc;color:#fff}
 .age-old{color:#dd4b39;font-weight:600}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:900px){.cmp{grid-template-columns:1fr}}
 .konsep h4{margin:16px 0 6px;font-size:15px}.konsep table{font-size:13px}
@@ -354,8 +355,8 @@ tr.rej-row>td{background:#fdecea !important;}
     <li class="item open">
       <a><i class="fa fa-money"></i>Penerimaan<i class="fa fa-angle-down chev"></i></a>
       <ul class="sub">
-        <li><a data-go="pp"><span>Penerimaan Piutang</span><span class="cnt" id="c_pp"></span></a></li>
-        <li class="chg"><a data-go="pph"><span>PPh Invoice <span class="newtag">BARU</span></span><span class="cnt" id="c_pph"></span></a></li>
+        <li><a><span>Penerimaan Piutang</span><span class="cnt"></span></a></li>
+        <li class="chg"><a data-go="pph"><span>Bukti Potong PPh <span class="newtag">BARU</span></span><span class="cnt" id="c_pph"></span></a></li>
       </ul>
     </li>
     <li class="item open">
@@ -376,40 +377,30 @@ tr.rej-row>td{background:#fdecea !important;}
   </ul>
 </aside>
 <main class="content-wrapper">
-<p class="legend"><b>Mockup to-be PPh Invoice</b> (adopsi konsep SISCAL ke sendigs, PPH-R-03). PPh dari piutang (PPh 23 / PPh Final 0,5%) dilunasi saat <b>bukti potong</b> diterima. Garis putus oranye / <span class="newtag" style="display:inline-block">BARU</span> = yang berubah. Hari ini di mockup: 27-Nov-2026. Tanggal berlaku contoh <b>01-Nov-2026</b> <span class="du">menunggu konfirmasi Finance &amp; Accounting</span>. PPh 23 dan PPh Final 0,5% (UMKM) mengikuti pola yang sama.</p>
+<p class="legend"><b>Mockup to-be Bukti Potong PPh</b> (adopsi konsep SISCAL ke sendigs). Menu ini menagih dan mencatat <b>bukti potong</b> (PPh 23 / PPh Final 0,5%) tanpa jurnal. <b>Penerimaan Piutang tidak diubah</b> dan tidak ada di mockup ini; data contoh di menu ini dianggap berasal dari penerimaan yang sudah tersimpan di sistem. Garis putus oranye / <span class="newtag" style="display:inline-block">BARU</span> = yang berubah. Hari ini di mockup: 27-Nov-2026. Tanggal berlaku diatur oleh IT. PPh 23 dan PPh Final 0,5% (UMKM) mengikuti pola yang sama.</p>
 
-<section class="page" id="pg-konsep"><div class="content-header"><h1>Ringkasan Perubahan · PPh Invoice</h1></div><div class="box"><div class="box-body konsep" id="konsepBody"></div></div></section>
-
-<section class="page hidden" id="pg-pp">
-  <div class="content-header"><h1>Penerimaan Piutang</h1></div>
-  <div id="ppMain">
-  <div class="box"><div class="box-body">
-    <ul class="nav-tabs" id="ppTabs"><li class="active"><a data-pptab="inv">Penerimaan Piutang Invoice <span class="badge bg-blue" id="cnt_inv">0</span></a></li><li><a data-pptab="rep">Report Penerimaan <span class="badge bg-blue" id="cnt_rep">0</span></a></li></ul>
-    <div style="padding-top:12px">
-      <div data-pppane="inv"><table class="table table-bordered" id="ppT"><thead><tr><th>No.</th><th>Tanggal Transaksi</th><th>Bank</th><th>Keterangan</th><th class="text-right">Nominal</th><th>Status</th><th class="text-center">Action</th></tr></thead><tbody></tbody></table></div>
-      <div data-pppane="rep" class="hidden"><table class="table table-bordered" id="ppRT"><thead><tr><th>No.</th><th>Tanggal Transaksi</th><th>Bank</th><th>Keterangan</th><th class="text-right">Nominal</th><th>No. Penerimaan</th><th class="chg">PPh <span class="newtag">BARU</span></th></tr></thead><tbody></tbody></table></div>
-    </div>
-  </div></div></div>
-  <div id="ppProc"></div>
-</section>
+<section class="page" id="pg-konsep"><div class="content-header"><h1>Ringkasan Perubahan · Bukti Potong PPh</h1></div><div class="box"><div class="box-body konsep" id="konsepBody"></div></div></section>
 
 <section class="page hidden" id="pg-pph">
-  <div class="content-header"><h1>PPh Invoice <span class="newtag">BARU</span></h1></div>
+  <div class="content-header"><h1>Bukti Potong PPh <span class="newtag">BARU</span></h1></div>
   <div class="box chg"><div class="box-body">
     <div class="kpi" id="pphKpi"></div>
     <ul class="nav-tabs" id="pphTabs"><li class="active"><a data-ptab="POTONG">PPh Dipotong <span class="badge bg-blue" id="cnt_pot">0</span></a></li><li><a data-ptab="TIDAK">PPh Tidak Dipotong <span class="badge bg-blue" id="cnt_tid">0</span></a></li><li><a data-ptab="REC">Bukti Potong Diterima <span class="badge bg-blue" id="cnt_rec">0</span></a></li><li><a data-ptab="HIST">History (Penerimaan PPH 23 lama) <span class="badge bg-blue" id="cnt_hist">0</span></a></li></ul>
     <div class="flt" style="margin-top:12px" id="pphFltWrap">
       <div><label>Company</label><select class="form-control input-sm" id="pCo"><option value="">- Semua Company -</option><option>STM</option><option>SUSTAIN</option><option>VUCA</option></select></div>
-      <div id="pStWrap"><label>Status</label><select class="form-control input-sm" id="pSt"><option value="OPEN">Belum Selesai</option><option value="SELESAI">Selesai</option><option value="">Semua</option></select></div><div id="pQWrap">
+      <div><label>Bulan</label><select class="form-control input-sm" id="pBln"><option value="">- Semua Bulan -</option><option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option><option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option><option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select></div>
+      <div><label>Tahun</label><select class="form-control input-sm" id="pThn"><option value="">- Semua Tahun -</option></select></div>
+      <div id="pStWrap"><label>Status</label><select class="form-control input-sm" id="pSt"><option value="OPEN">Belum Selesai</option><option value="SELESAI">Selesai</option><option value="CLOSED">Closed</option><option value="">Semua</option></select></div><div id="pQWrap">
       <label>Search</label><input class="form-control input-sm" id="pQ" placeholder="invoice, customer, Request Payment, bukti potong"></div>
     </div>
+    <p class="text-muted" id="pPerLbl" style="font-size:12px;margin:-6px 0 6px"></p>
     <p class="text-muted" id="pSub" style="font-size:12.5px"></p>
     <div style="overflow-x:auto"><table class="table table-bordered table-striped" id="pphT"><thead id="pphH"></thead><tbody></tbody></table></div>
-    <p class="text-muted" style="font-size:12px">Tidak ada pilih customer: invoice yang diproses di Penerimaan Piutang dengan pilihan <b>Dipotong Client</b> atau <b>Tidak Dipotong Client</b> langsung masuk tab masing-masing (PPh 23 dan PPh Final 0,5% UMKM). Umur dihitung dari tanggal penerimaan. Label <b>Sebelum berlaku</b> = penerimaan sebelum tanggal berlaku yang PPh-nya sudah dijurnal saat penerimaan, jadi bukti potongnya dicatat tanpa jurnal.</p>
+    <p class="text-muted" style="font-size:12px">Tidak ada pilih customer: penerimaan di Penerimaan Piutang (sistem sekarang) dengan pilihan <b>Potong PPh 23</b> masuk tab PPh Dipotong, <b>Tidak potong PPh 23</b> masuk tab PPh Tidak Dipotong (PPh 23 dan PPh Final 0,5% UMKM). Umur dihitung dari tanggal penerimaan.</p>
   </div></div>
 </section>
 
-<section class="page hidden" id="pg-det"><div class="content-header"><h1>Detail PPh Invoice</h1></div><div class="box chg"><div class="box-body" id="detBody"></div></div></section>
+<section class="page hidden" id="pg-det"><div class="content-header"><h1>Detail Bukti Potong PPh</h1></div><div class="box chg"><div class="box-body" id="detBody"></div></div></section>
 
 
 <section class="page hidden" id="pg-jur"><div class="content-header"><h1>Jurnal <small>(halaman bantu mockup)</small></h1></div><div class="box"><div class="box-body"><div style="overflow-x:auto"><table class="table table-bordered" id="jurT"><thead><tr><th>No Jurnal</th><th>Tanggal</th><th>Jenis</th><th>No. Transaksi</th><th>Company</th><th class="text-right">Debit</th><th></th></tr></thead><tbody></tbody></table></div></div></div></section>
@@ -419,7 +410,7 @@ tr.rej-row>td{background:#fdecea !important;}
 <div class="modal-bg" id="dlg"><div class="modal" id="dlgBox"><div class="modal-header"><h4 id="dlgT"></h4><button class="close" type="button" id="dlgX">&times;</button></div><div class="modal-body"><div id="dlgB"></div><div class="dlg-err" id="dlgErr"></div></div><div class="modal-footer"><button type="button" class="btn btn-success" id="dlgOk">OK</button><button type="button" class="btn btn-danger" id="dlgNo">Batal</button></div></div></div>
 <script>
 'use strict';
-/* Mockup to-be PPh Invoice (PPH-R-03): konsep SISCAL diadopsi ke sendigs. */
+/* Mockup to-be Bukti Potong PPh (PPH-R-03..13). Penerimaan Piutang di luar cakupan: tetap seperti sistem sekarang, datanya dipakai apa adanya. */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf2=n=>(n<0?'-':'')+Math.abs(Math.round((n||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -431,7 +422,7 @@ const tgl=s=>{if(!s)return '-';const [y,m,d]=s.slice(0,10).split('-');return d+'
 const tglF=s=>{if(!s)return '-';const [y,m,d]=s.slice(0,10).split('-');return (+d)+' '+MONF[+m-1]+' '+y;};
 const masaTxt=m=>{if(!m)return '-';const [y,mm]=m.split('-');return MONF[+mm-1]+' '+y;};
 const pad=(n,l)=>String(n).padStart(l,'0');
-const TODAY='2026-11-27', GO_LIVE='2026-11-01', KEY='sendigs_mock_pph23_v3';
+const TODAY='2026-11-27', KEY='sendigs_mock_pph23_v4';
 const days=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 
 /* ---------- master ---------- */
@@ -440,23 +431,20 @@ const BANKS=[
  {id:'b2',txt:'BCA - 436.400.0300 - Bank Sustain',coa:'1101-02-05',nm:'Bank BCA Sustain',co:'SUSTAIN'},
  {id:'b3',txt:'OCBC NISP - 7788.0000.0417 - Bank Vuca',coa:'1101-02-07',nm:'Bank OCBC Vuca',co:'VUCA'}];
 const bank=id=>BANKS.find(b=>b.id===id)||{coa:'',nm:'',txt:'-',co:''};
-const COA_PIUT='1102-01-01', COA_PPH='1106-01-02', COA_PPHF='1106-01-05', COA_ADM='7201-01-04', TBD='(COA menyusul)';
-const NMCOA={'1102-01-01':'Piutang Dagang Usaha','1106-01-02':'PPh 23 Disetor','1106-01-05':'PPh Final Disetor','7201-01-04':'Biaya Administrasi Bank'};
-// Akun yang COA-nya menyusul: kode ditulis TBD, nama dibawa sendiri.
-const AC={BEBANF:'Beban PPh Final',HUTF:'Hutang PPh Final',UNL:'Penerimaan Belum Teridentifikasi'};
+const COA_PPH='1106-01-02', COA_PPHF='1106-01-05', TBD='(COA menyusul)';
+const NMCOA={'1106-01-02':'PPh 23 Disetor','1106-01-05':'PPh Final Disetor'};
 const isF=no=>{const a=arOf(no);return !!a&&a.tax==='UMKM';};
 const pphNm=no=>isF(no)?'PPh Final 0,5%':'PPh 23';
 // Akun PPh hanya dua: PPh 23 Disetor dan PPh Final Disetor (0,5%) (PPH-R-06).
 const pphCoa=no=>isF(no)?COA_PPHF:COA_PPH;
-const TAXL={PKP:'PKP',WAPU:'WAPU',KB:'Kawasan Berikat',UMKM:'UMKM Non-PKP'};
-const MODE={POTONG:'Dipotong Client',TIDAK:'Tidak Dipotong Client',NONE:'Tidak Ada PPh'};
-const modeB=m=>`<span class="mode-b mode-${m}">${MODE[m]}</span>`;
+// Pilihan PPh di Penerimaan Piutang sistem sekarang (tr_penerimaan_piutang.pph23_dipotong Y/N), label seperti di sistem.
+const MODE={POTONG:'Potong PPh 23',TIDAK:'Tidak potong PPh 23'};
+const modeB=m=>MODE[m];
 const coOf=no=>/\/SSC\//.test(no)?'SUSTAIN':/\/VSB\//.test(no)?'VUCA':'STM';
-const taxOf=a=>{const dpp=Math.round(a.penjualan*11/12),ppn=a.tax==='PKP'?Math.round(dpp*12/100):0;return {dpp,ppn,tagihan:a.penjualan+ppn,pph:Math.round(a.penjualan*(a.tax==='UMKM'?0.5:2)/100)};};
 
 /* ---------- data ---------- */
 function seed(){return {
- seq:{pu:61,kpph:1,bpt:2},
+ seq:{kpph:1,bpt:2},
  cust:[
   {id:'C1',nm:'PT MADA WIKRI TUNGGAL',npwp:'0021.4567.8901.4150'},
   {id:'C2',nm:'PT ARWANA CITRAMULIA TBK',npwp:'0013.3456.7890.0510'},
@@ -465,35 +453,35 @@ function seed(){return {
   {id:'C5',nm:'PT HEINZ ABC INDONESIA',npwp:'0010.7755.3311.0920'},
   {id:'C6',nm:'PT ASAHI DENSO INDONESIA',npwp:'0010.8844.2200.0440'}],
  ar:[
-  {no:'INV 281/STM/2026',c:'C1',tgl:'2026-11-05',tax:'PKP',penjualan:15000000,saldo:16650000,ket:'Termin 2 Pemantauan Lingkungan'},
-  {no:'INV 284/STM/2026',c:'C2',tgl:'2026-11-10',tax:'WAPU',penjualan:40000000,saldo:40000000,ket:'Pelunasan Dokumen UKL-UPL'},
-  {no:'INV 292/STM/2026',c:'C2',tgl:'2026-11-12',tax:'PKP',penjualan:10000000,saldo:11100000,ket:'DP Kajian Andalalin'},
-  {no:'INV 290/VSB/2026',c:'C3',tgl:'2026-11-11',tax:'PKP',penjualan:5000000,saldo:5550000,ket:'Termin 3 Kajian Strategi Bisnis'},
-  {no:'INV 297/VSB/2026',c:'C3',tgl:'2026-11-13',tax:'UMKM',penjualan:8000000,saldo:8000000,ket:'Termin 4 Kajian Strategi Bisnis'},
-  {no:'INV 299/SSC/2026',c:'C4',tgl:'2026-11-09',tax:'PKP',penjualan:12000000,saldo:13320000,ket:'Termin 2 Sustainability Report'},
-  {no:'INV 245/SSC/2026',c:'C4',tgl:'2026-10-28',tax:'PKP',penjualan:20000000,saldo:400000,ket:'Termin 1 Sustainability Report'},
-  {no:'INV 233/STM/2026',c:'C5',tgl:'2026-10-30',tax:'WAPU',penjualan:30000000,saldo:600000,ket:'DP Audit Lingkungan'},
-  {no:'INV 198/STM/2026',c:'C6',tgl:'2026-09-22',tax:'PKP',penjualan:11000000,saldo:0,ket:'Pelunasan Limbah B3'},
-  {no:'INV 150/STM/2026',c:'C1',tgl:'2026-08-14',tax:'PKP',penjualan:10000000,saldo:0,ket:'Termin 1 Pemantauan Lingkungan'}],
- mut:[
-  {id:'M1',tgl:'2026-11-20',b:'b1',ket:'TRSF E-BANKING CR 2011/FTSCY/WS95051 16350000.00 MADA WIKRI TUNGGAL',nom:16350000,st:'open'},
-  {id:'M2',tgl:'2026-11-21',b:'b1',ket:'TRSF E-BANKING CR 2111/FTSCY/WS95271 40000000.00 ARWANA CITRAMULIA',nom:40000000,st:'open'},
-  {id:'M3',tgl:'2026-11-24',b:'b3',ket:'TRF IN KAI 5550000 PEMBAYARAN INV 290',nom:5550000,st:'open'},
-  {id:'M4',tgl:'2026-11-25',b:'b1',ket:'TRSF E-BANKING CR 2511/FTSCY/WS95510 11100000.00 ARWANA CITRAMULIA',nom:11100000,st:'open'},
-  {id:'M5',tgl:'2026-11-26',b:'b3',ket:'TRF IN KAI 7960000 PEMBAYARAN INV 297',nom:7960000,st:'open'},
-  {id:'M6',tgl:'2026-11-18',b:'b2',src:'UNL',unl:'UNL-2611-0004',ket:'TRSF E-BANKING CR 1811/FTSCY/WS94410 13080000.00 INDO KORDSA',nom:13080000,st:'open'}],
+  {no:'INV 281/STM/2026',c:'C1',tgl:'2026-11-05',tax:'PKP',penjualan:15000000,ket:'Termin 2 Pemantauan Lingkungan'},
+  {no:'INV 284/STM/2026',c:'C2',tgl:'2026-11-10',tax:'WAPU',penjualan:40000000,ket:'Pelunasan Dokumen UKL-UPL'},
+  {no:'INV 290/VSB/2026',c:'C3',tgl:'2026-11-11',tax:'PKP',penjualan:5000000,ket:'Termin 3 Kajian Strategi Bisnis'},
+  {no:'INV 297/VSB/2026',c:'C3',tgl:'2026-11-13',tax:'UMKM',penjualan:8000000,ket:'Termin 4 Kajian Strategi Bisnis'},
+  {no:'INV 245/SSC/2026',c:'C4',tgl:'2026-10-28',tax:'PKP',penjualan:20000000,ket:'Termin 1 Sustainability Report'},
+  {no:'INV 233/STM/2026',c:'C5',tgl:'2026-10-30',tax:'WAPU',penjualan:30000000,ket:'DP Audit Lingkungan'},
+  {no:'INV 198/STM/2026',c:'C6',tgl:'2026-09-22',tax:'PKP',penjualan:11000000,ket:'Pelunasan Limbah B3'},
+  {no:'INV 150/STM/2026',c:'C1',tgl:'2026-08-14',tax:'PKP',penjualan:10000000,ket:'Termin 1 Pemantauan Lingkungan'}],
+ // Penerimaan yang sudah tersimpan di Penerimaan Piutang (sistem sekarang, tidak diubah)
  rcp:[
-  {no:'00055/PU/XI/26',tgl:'2026-11-12',b:'b2',c:'C4',mode:'POTONG',nom:22000000,lines:[{inv:'INV 245/SSC/2026',saldo:22400000,pph:400000,admin:0,sisa:0}]},
-  {no:'00057/PU/XI/26',tgl:'2026-11-14',b:'b1',c:'C5',mode:'TIDAK',nom:30000000,lines:[{inv:'INV 233/STM/2026',saldo:30000000,pph:600000,admin:0,sisa:0}]},
-  {no:'00049/PU/X/26',tgl:'2026-10-15',b:'b1',c:'C6',mode:'POTONG',nom:12000000,legacy:true,lines:[{inv:'INV 198/STM/2026',saldo:12210000,pph:220000,admin:0,sisa:0}]},
-  {no:'00031/PU/IX/26',tgl:'2026-09-02',b:'b1',c:'C1',mode:'POTONG',nom:10900000,legacy:true,lines:[{inv:'INV 150/STM/2026',saldo:11100000,pph:200000,admin:0,sisa:0}]}],
+  {no:'00058/RKN-KRG/XI/26',tgl:'2026-11-20',b:'b1',c:'C1',mode:'POTONG',inv:'INV 281/STM/2026'},
+  {no:'00059/RKN-KRG/XI/26',tgl:'2026-11-21',b:'b1',c:'C2',mode:'TIDAK',inv:'INV 284/STM/2026'},
+  {no:'00060/RKN-KRG/XI/26',tgl:'2026-11-24',b:'b3',c:'C3',mode:'TIDAK',inv:'INV 290/VSB/2026'},
+  {no:'00061/RKN-KRG/XI/26',tgl:'2026-11-26',b:'b3',c:'C3',mode:'POTONG',inv:'INV 297/VSB/2026'},
+  {no:'00055/RKN-KRG/XI/26',tgl:'2026-11-12',b:'b2',c:'C4',mode:'POTONG',inv:'INV 245/SSC/2026'},
+  {no:'00057/RKN-KRG/XI/26',tgl:'2026-11-14',b:'b1',c:'C5',mode:'TIDAK',inv:'INV 233/STM/2026'},
+  {no:'00049/RKN-KRG/X/26',tgl:'2026-10-15',b:'b1',c:'C6',mode:'POTONG',inv:'INV 198/STM/2026'},
+  {no:'00031/RKN-KRG/IX/26',tgl:'2026-09-02',b:'b1',c:'C1',mode:'POTONG',inv:'INV 150/STM/2026'}],
  pph:[
-  {inv:'INV 245/SSC/2026',c:'C4',mode:'POTONG',rcp:'00055/PU/XI/26',rtgl:'2026-11-12',amt:400000,st:'MENUNGGU_BP'},
-  {inv:'INV 233/STM/2026',c:'C5',mode:'TIDAK',rcp:'00057/PU/XI/26',rtgl:'2026-11-14',amt:600000,st:'BELUM_RP'},
-  {inv:'INV 198/STM/2026',c:'C6',mode:'POTONG',rcp:'00049/PU/X/26',rtgl:'2026-10-15',amt:220000,st:'MENUNGGU_BP',legacy:true},
-  {inv:'INV 150/STM/2026',c:'C1',mode:'POTONG',rcp:'00031/PU/IX/26',rtgl:'2026-09-02',amt:200000,st:'SELESAI',legacy:true,bp:'BPT/2026/10/0001'}],
+  {inv:'INV 281/STM/2026',c:'C1',mode:'POTONG',rcp:'00058/RKN-KRG/XI/26',rtgl:'2026-11-20',amt:300000,st:'MENUNGGU_BP'},
+  {inv:'INV 297/VSB/2026',c:'C3',mode:'POTONG',rcp:'00061/RKN-KRG/XI/26',rtgl:'2026-11-26',amt:40000,st:'MENUNGGU_BP'},
+  {inv:'INV 245/SSC/2026',c:'C4',mode:'POTONG',rcp:'00055/RKN-KRG/XI/26',rtgl:'2026-11-12',amt:400000,st:'MENUNGGU_BP'},
+  {inv:'INV 198/STM/2026',c:'C6',mode:'POTONG',rcp:'00049/RKN-KRG/X/26',rtgl:'2026-10-15',amt:220000,st:'MENUNGGU_BP'},
+  {inv:'INV 150/STM/2026',c:'C1',mode:'POTONG',rcp:'00031/RKN-KRG/IX/26',rtgl:'2026-09-02',amt:200000,st:'SELESAI',bp:'BPT/2026/10/0001'},
+  {inv:'INV 284/STM/2026',c:'C2',mode:'TIDAK',rcp:'00059/RKN-KRG/XI/26',rtgl:'2026-11-21',amt:800000,st:'BELUM_RP'},
+  {inv:'INV 290/VSB/2026',c:'C3',mode:'TIDAK',rcp:'00060/RKN-KRG/XI/26',rtgl:'2026-11-24',amt:100000,st:'BELUM_RP'},
+  {inv:'INV 233/STM/2026',c:'C5',mode:'TIDAK',rcp:'00057/RKN-KRG/XI/26',rtgl:'2026-11-14',amt:600000,st:'BELUM_RP'}],
  kmb:[],
- bukti:[{no:'BPT/2026/10/0001',bp_no:'2600187654',tgl:'2026-10-05',npwp:'0021.4567.8901.4150',c:'C1',inv:'INV 150/STM/2026',amt:200000,file:'bupot-mada-0926.pdf',legacy:true}],
+ bukti:[{no:'BPT/2026/10/0001',bp_no:'2600187654',tgl:'2026-10-05',npwp:'0021.4567.8901.4150',c:'C1',inv:'INV 150/STM/2026',amt:200000,file:'bupot-mada-0926.pdf'}],
  hist:[
   {inv:'INV 020/SSC/2026',c:'C4',proj:'Laporan Keberlanjutan 2025',ket:'Termin 1 Sustainability Report',pph:400000,setor:400000,tgl:'2026-08-21',file:'bukti-setor-kordsa.pdf'},
   {inv:'INV 176/STM/2026',c:'C1',proj:'Pemantauan Lingkungan Semester 1',ket:'Pelunasan Pemantauan Lingkungan',pph:300000,setor:300000,tgl:'2026-07-09',file:'bukti-setor-mada.pdf'},
@@ -514,39 +502,14 @@ const arOf=no=>S.ar.find(a=>a.no===no);
 const pphOf=no=>S.pph.find(p=>p.inv===no);
 const rcpOf=no=>S.rcp.find(r=>r.no===no);
 const bpOf=no=>S.bukti.find(b=>b.no===no);
-const pending=no=>{const p=pphOf(no);return p&&!p.legacy&&p.st!=='SELESAI'?p.amt:0;};
-const payable=a=>a.saldo-pending(a.no);
 
-/* ---------- jurnal (format tabel jurnal penerimaan sendigs) ---------- */
+/* ---------- jurnal (format tabel jurnal sendigs; hanya jurnal Payment pengembalian) ---------- */
 const L=(coa,co,d,k,ket,chg,nm)=>({coa,co,nm:nm||NMCOA[coa]||coa,d,k,ket,chg:!!chg});
-const T=(key,co,d,k,ket,chg)=>L(TBD,co,d,k,ket,chg,AC[key]);
 function jtable(lines,date,o){o=o||{};let D=0,K=0;
  const body=lines.length?lines.map(x=>{D+=x.d;K+=x.k;return `<tr class="${x.chg?'chg-row':''}"><td>${date?tglF(date):(o.dateTxt||'-')}</td><td>${x.coa===TBD?'<span class="du">COA menyusul</span>':x.coa===BANK_TBD?'<span class="text-muted"><i>'+esc(x.coa)+'</i></span>':esc(x.coa)}</td><td>${esc(x.co)}</td><td>${esc(x.nm)}</td><td>${esc(x.ket)}</td><td class="ja-money">${nf2(x.d)}</td><td class="ja-money">${nf2(x.k)}</td></tr>`;}).join('')
   :`<tr><td colspan="7" class="text-center text-muted">${o.empty||'Tidak ada jurnal'}</td></tr>`;
  return `<div style="overflow-x:auto"><table class="ja-lines" ${o.id?`id="${o.id}"`:''}><thead><tr><th>Tanggal Jurnal</th><th>COA</th><th>Nama Company</th><th>Nama Account</th><th>Deskripsi</th><th class="ja-money">Debit</th><th class="ja-money">Credit</th></tr></thead><tbody>${body}</tbody>${lines.length?`<tfoot><tr><th colspan="5" class="text-right">Total${D===K?'':' (selisih '+nf2(D-K)+')'}</th><th class="ja-money">${nf2(D)}</th><th class="ja-money">${nf2(K)}</th></tr></tfoot>`:''}</table></div>`;}
-const NOTE_CHG='<p class="text-muted" style="font-size:12px;margin:4px 0 0">Baris berlatar kuning = baris baru / berubah dibanding sekarang. Akun bertanda <span class="du">COA menyusul</span> belum punya kode di sendigs.</p>';
-// Baris kas: Bank, atau Penerimaan Belum Teridentifikasi bila penerimaan berasal dari Unlocated (pola Alokasi AP-R-42).
-function cashLine(r,amt,cn,docs){const b=bank(r.b);
- return r.src==='UNL'?T('UNL',b.co,amt,0,`Penerimaan piutang ${cn} - ${docs} (dari ${r.unl})`):L(b.coa,b.co,amt,0,`Penerimaan piutang ${cn} - ${docs}`,false,b.nm);}
-// UMKM + Tidak Ada PPh: PPh Final 0,5% disetor sendiri seperti sekarang (Beban PPh Final / Hutang PPh Final).
-function selfFinal(r,j,cn){if(r.mode!=='NONE')return;r.lines.forEach(l=>{const a=arOf(l.inv);if(a&&a.tax==='UMKM'){const p=taxOf(a).pph,co=coOf(l.inv);j.push(T('BEBANF',co,p,0,`PPh Final setor sendiri ${l.inv} - ${cn}`));j.push(T('HUTF',co,0,p,`PPh Final setor sendiri ${l.inv} - ${cn}`));}});}
-function receiptJournal(r){const b=bank(r.b),cn=cust(r.c).nm,docs=r.lines.map(l=>l.inv).join(', '),j=[];
- const bankAmt=r.lines.reduce((t,l)=>t+l.saldo-l.sisa-l.admin-(r.mode==='POTONG'?l.pph:0),0);
- j.push(cashLine(r,bankAmt,cn,docs));
- r.lines.forEach(l=>{if(l.admin)j.push(L(COA_ADM,b.co,l.admin,0,`Biaya admin bank ${l.inv} - ${cn}`));});
- r.lines.forEach(l=>{const co=coOf(l.inv),p=r.mode==='NONE'?0:l.pph;
-  j.push(L(COA_PIUT,co,0,l.saldo-l.sisa-p,`Pelunasan ${l.inv} - ${cn}`+(p?` (${pphNm(l.inv)} ${nf2(p)} tetap di piutang, menunggu bukti potong)`:''),!!p));
-  if(r.mode==='TIDAK'&&p)j.push(L(pphCoa(l.inv),co,0,p,`${pphNm(l.inv)} ${l.inv} tidak dipotong ${cn}, dikembalikan ke client via Request Payment`,true));});
- selfFinal(r,j,cn);return j;}
-function asIsJournal(r){const b=bank(r.b),cn=cust(r.c).nm,docs=r.lines.map(l=>l.inv).join(', '),j=[],pot=r.mode==='POTONG';
- const bankAmt=r.lines.reduce((t,l)=>t+l.saldo-l.sisa-l.admin-(pot?l.pph:0),0);
- j.push(cashLine(r,bankAmt,cn,docs));
- r.lines.forEach(l=>{if(l.admin)j.push(L(COA_ADM,b.co,l.admin,0,`Biaya admin bank ${l.inv} - ${cn}`));});
- r.lines.forEach(l=>{if(pot&&l.pph)j.push(isF(l.inv)?T('BEBANF',coOf(l.inv),l.pph,0,`PPh Final dipotong ${l.inv} - ${cn}`):L(COA_PPH,coOf(l.inv),l.pph,0,`PPh 23 dipotong ${l.inv} - ${cn}`));});
- r.lines.forEach(l=>j.push(L(COA_PIUT,coOf(l.inv),0,l.saldo-l.sisa,`Pelunasan ${l.inv} - ${cn}`)));
- selfFinal(r,j,cn);return j;}
-function bpJournal(b){if(b.legacy)return [];const cn=cust(b.c).nm,co=coOf(b.inv),nm=pphNm(b.inv);
- return [L(pphCoa(b.inv),co,b.amt,0,`${nm} ${b.inv} - bukti potong ${b.bp_no||'-'} dari ${cn}`,true),L(COA_PIUT,co,0,b.amt,`Pelunasan sisa piutang (${nm}) ${b.inv} dengan bukti potong ${b.bp_no||'-'}`,true)];}
+const NOTE_CHG='<p class="text-muted" style="font-size:12px;margin:4px 0 0">Baris berlatar kuning = baris baru / berubah dibanding sekarang.</p>';
 
 /* ---------- dialog ---------- */
 let dlgCb=null;
@@ -560,185 +523,105 @@ $('dlgOk').onclick=()=>{if(dlgCb){if(dlgCb()===false)return;}dlgClose();};
 $('dlgNo').onclick=dlgClose;$('dlgX').onclick=dlgClose;
 
 /* ---------- navigasi ---------- */
-const U={page:'konsep',pptab:'inv',ptab:'POTONG',det:null,proc:null};
+const U={page:'konsep',ptab:'POTONG',det:null};
 const NAV={det:'pph'};
 function go(p){U.page=p;document.querySelectorAll('.page').forEach(s=>s.classList.toggle('hidden',s.id!=='pg-'+p));
  document.querySelectorAll('.sidebar [data-go]').forEach(a=>a.classList.toggle('active',a.dataset.go===(NAV[p]||p)));render();window.scrollTo&&window.scrollTo(0,0);}
 document.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>go(a.dataset.go));
 $('chgToggle').onchange=e=>document.body.classList.toggle('show-chg',e.target.checked);
-$('btnReset').onclick=()=>dlg('Reset data mockup?','<p>Semua hasil uji coba dihapus.</p>',{ok:'Ya, reset',onOk:()=>{S=seed();save();try{localStorage.removeItem(KEY_RP);}catch(e){}U.proc=null;setTimeout(()=>go('konsep'),0);}});
+$('btnReset').onclick=()=>dlg('Reset data mockup?','<p>Semua hasil uji coba dihapus.</p>',{ok:'Ya, reset',onOk:()=>{S=seed();save();try{localStorage.removeItem(KEY_RP);}catch(e){}setTimeout(()=>go('konsep'),0);}});
 function render(){save();
- $('c_pp').textContent=S.mut.filter(m=>m.st==='open').length||'';
- $('c_pph').textContent=S.pph.filter(p=>p.st!=='SELESAI').length||'';
+ $('c_pph').textContent=S.pph.filter(isOpen).length||'';
  $('c_jur').textContent=S.jur.length||'';
- ({konsep:rKonsep,pp:rPP,pph:rPph,det:rDet,jur:rJur}[U.page]||(()=>{}))();}
+ ({konsep:rKonsep,pph:rPph,det:rDet,jur:rJur}[U.page]||(()=>{}))();}
 
 /* ---------- Ringkasan ---------- */
 function rKonsep(){
- const ln=[{inv:'INV 000/STM/2026',saldo:11100000,pph:200000,admin:0,sisa:0}],
-  j1=receiptJournal({b:'b1',c:'C1',mode:'POTONG',lines:ln}),j2=receiptJournal({b:'b1',c:'C1',mode:'TIDAK',lines:ln}),
-  j3=receiptJournal({b:'b1',c:'C1',mode:'POTONG',src:'UNL',unl:'UNL-2611-0001',lines:ln});
  $('konsepBody').innerHTML=`
-<p><b>Intinya.</b> Piutang tetap Penjualan + PPN; jurnal invoice tidak berubah. Bagian <b>PPh dari piutang baru dianggap lunas saat bukti potong diterima</b>. Baris jurnal PPh yang sekarang dibuat di Penerimaan Piutang dipindah ke saat input bukti potong. <b>Kewajiban setor PPh ada di client</b>: kalau client tidak memotong (bayar penuh), PPh <b>dikembalikan ke client</b> lewat Request Payment, lalu client mengirim bukti potong. Berlaku untuk <b>PPh 23</b> dan <b>PPh Final 0,5% (UMKM)</b>. Sumber konsep awal: <code>specs/input/PPh Invoice/PPh Invoice.html</code> (SISCAL).</p>
-<h4>Yang berubah di sendigs</h4>
-<table class="table table-bordered"><thead><tr><th>Bagian</th><th>Sekarang</th><th>Usulan</th></tr></thead><tbody>
-<tr><td>Penerimaan Piutang: pilihan PPh</td><td>PPh 23/PPh Final Disetor: <b>Dipotong PPh / Tidak Dipotong PPh</b></td><td class="chg"><b>Dipotong Client / Tidak Dipotong Client / Tidak Ada PPh</b></td></tr>
-<tr><td>Jurnal penerimaan (Dipotong)</td><td>Dr Bank + <b>Dr PPh 23 Disetor ${COA_PPH}</b> (UMKM: Dr Beban PPh Final) / Cr Piutang penuh</td><td class="chg">Dr Bank / Cr Piutang (tagihan − PPh). <b>PPh tetap di piutang</b></td></tr>
-<tr><td>Jurnal penerimaan (Tidak Dipotong Client)</td><td>Dr Bank / Cr Piutang penuh; PPh tidak dilacak</td><td class="chg">Dr Bank / Cr Piutang (tagihan − PPh) / <b>Cr PPh 23 Disetor</b> (UMKM: PPh Final Disetor) sampai uangnya dikembalikan</td></tr>
-<tr><td>Pengembalian PPh ke client</td><td>tidak ada</td><td class="chg"><b>Process to Request Payment</b> + lampiran surat permintaan client. Jurnal Dr PPh 23 Disetor / Cr Bank terbentuk <b>saat Payment</b>; di proses ini hanya preview</td></tr>
-<tr><td>Penerimaan dari Unlocated</td><td>Dr Penerimaan Belum Teridentifikasi / Cr Piutang (Alokasi AP-R-42)</td><td class="chg">pola PPh sama; hanya baris kas yang Dr Penerimaan Belum Teridentifikasi</td></tr>
-<tr><td>UMKM + Tidak Ada PPh</td><td>PPh Final setor sendiri: Dr Beban PPh Final / Cr Hutang PPh Final</td><td>tetap seperti sekarang</td></tr>
-<tr><td>Biaya Admin</td><td>kolom Biaya Admin, maks Rp 10.000, Dr ${COA_ADM}</td><td>tetap seperti sekarang (tidak terkait PPh)</td></tr>
-<tr><td>Daftar invoice di Penerimaan Piutang</td><td>semua invoice dengan saldo</td><td class="chg">invoice yang sisanya tinggal PPh menunggu bukti potong <b>tidak muncul</b></td></tr>
-<tr><td>Menu</td><td><b>Penerimaan PPH 23</b>: upload bukti setor, jurnal Dr PPh 23 / Cr Piutang tanggal simpan</td><td class="chg">diganti <b>PPh Invoice</b>: tab <b>PPh Dipotong</b> (input bukti potong), <b>PPh Tidak Dipotong</b> (pengembalian via Request Payment), <b>Bukti Potong Diterima</b> (record perusahaan, view + print), <b>History</b> (data menu lama)</td></tr>
-</tbody></table>
-<h4>Alur</h4>
-<table class="table table-bordered"><thead><tr><th>Pilihan di Penerimaan Piutang</th><th>Uang masuk</th><th>Langkah berikutnya</th></tr></thead><tbody>
-<tr><td>${modeB('POTONG')}</td><td>Tagihan − PPh</td><td>tab PPh Dipotong → Input Bukti Potong → Selesai (masuk Bukti Potong Diterima)</td></tr>
-<tr><td>${modeB('TIDAK')}</td><td>Tagihan penuh</td><td>tab PPh Tidak Dipotong → <b>Process to Request Payment</b> (surat client) → <a href="request-payment.html#req">Request Payment</a> (kategori Pengembalian PPh): Atur Pembayaran → Approval → Payment (bank pembayar dipilih di sini, jurnal terbentuk) → pindah ke tab PPh Dipotong → Input Bukti Potong → Selesai</td></tr>
-<tr><td>${modeB('NONE')}</td><td>Tagihan penuh</td><td>client bukan pemotong; tidak dilacak (seperti "Tidak Dipotong" sekarang)</td></tr></tbody></table>
-<h4>Contoh jurnal (Penjualan 10.000.000 · PPN 1.100.000 · tagihan 11.100.000 · PPh 23 2% = 200.000)</h4>
-<div class="cmp"><div><b>Penerimaan · Dipotong Client</b>${jtable(j1,TODAY)}</div><div><b>Penerimaan · Tidak Dipotong Client</b>${jtable(j2,TODAY)}</div>
-<div><b>Payment pengembalian ke client (modul Request Payment)</b>${jtable(refundJournal({c:'C1',inv:'INV 000/STM/2026',amt:200000,no:'KPPH/…',bank:'BCA',rek:'1234567890',nmrek:'PT MADA WIKRI TUNGGAL'}),null,{dateTxt:'(tanggal Payment)'})}</div><div><b>Bukti Potong diterima (dua pilihan)</b>${jtable(bpJournal({c:'C1',inv:'INV 000/STM/2026',amt:200000,bp_no:'No BP'}),TODAY)}</div>
-<div><b>Penerimaan dari Unlocated · Dipotong Client</b>${jtable(j3,TODAY)}</div><div><b>PPh Final 0,5% (UMKM)</b><p style="font-size:13px">Pola sama dengan akun <b>PPh Final Disetor ${COA_PPHF}</b> menggantikan PPh 23 Disetor (penerimaan tidak dipotong, pengembalian, dan bukti potong).</p></div></div>
+<p><b>Intinya.</b> Menu baru <b>Bukti Potong PPh</b> menggantikan menu <b>Penerimaan PPH 23</b>: menagih dan mencatat bukti potong PPh 23 / PPh Final 0,5% dari client. <b>Penerimaan Piutang tidak diubah</b> dan tidak dibahas di mockup ini: datanya (pilihan <b>Potong PPh 23</b> / <b>Tidak potong PPh 23</b>) dipakai apa adanya. Kewajiban setor PPh ada di client: kalau client tidak memotong, PPh <b>dikembalikan ke client</b> lewat Request Payment setelah ada surat permintaan client, lalu client mengirim bukti potong.</p>
+<h4>Sumber data</h4>
+<table class="table table-bordered"><thead><tr><th>Penerimaan di Penerimaan Piutang (sistem sekarang)</th><th>Masuk ke</th></tr></thead><tbody>
+<tr><td><b>Potong PPh 23</b></td><td>tab <b>PPh Dipotong</b>, status Menunggu Bukti Potong</td></tr>
+<tr><td><b>Tidak potong PPh 23</b></td><td>tab <b>PPh Tidak Dipotong</b>, status Belum Diproses</td></tr></tbody></table>
+<h4>Menu Bukti Potong PPh</h4>
+<table class="table table-bordered"><thead><tr><th>Bagian</th><th>Isi</th></tr></thead><tbody>
+<tr><td>Tab PPh Dipotong</td><td class="chg">Daftar PPh yang menunggu bukti potong (termasuk yang sudah dikembalikan ke client). Aksi <b>Input Bukti Potong</b>: No, Tanggal, NPWP/NITKU, Nilai, File. <b>Tanpa jurnal</b>, hanya dicatat sebagai dokumen</td></tr>
+<tr><td>Tab PPh Tidak Dipotong</td><td class="chg">Aksi <b>Close</b> (alasan wajib) untuk yang tidak diproses pengembalian, atau <b>Process to Request Payment</b> (rekening client + surat permintaan client, preview jurnal) → <a href="request-payment.html#req">Request Payment</a> kategori Pengembalian PPh → Approval → Payment (bank pembayar dipilih, jurnal terbentuk) → pindah ke tab PPh Dipotong</td></tr>
+<tr><td>Tab Bukti Potong Diterima</td><td class="chg">Record perusahaan: View dan Print (Print ikut mencetak file bukti potong)</td></tr>
+<tr><td>Tab History</td><td class="chg">Data menu lama Penerimaan PPH 23, read-only</td></tr>
+<tr><td>Menu Penerimaan PPH 23</td><td class="chg">Dihapus dari sidebar, digantikan Bukti Potong PPh</td></tr></tbody></table>
+<h4>Jurnal</h4>
+<p style="font-size:13px">Satu-satunya jurnal dari menu ini adalah <b>Payment pengembalian ke client</b> (dibuat di modul Request Payment saat Payment). Input bukti potong tanpa jurnal.</p>
+<div class="cmp"><div><b>Payment pengembalian ke client · PPh 23</b>${jtable(refundJournal({c:'C1',inv:'INV 281/STM/2026',amt:300000,no:'KPPH/…',bank:'BCA',rek:'1234567890',nmrek:'PT MADA WIKRI TUNGGAL'}),null,{dateTxt:'(tanggal Payment)'})}</div><div><b>PPh Final 0,5% (UMKM)</b><p style="font-size:13px">Sama, dengan akun <b>PPh Final Disetor ${COA_PPHF}</b> menggantikan PPh 23 Disetor.</p></div></div>
 ${NOTE_CHG}
 <h4>Aturan di mockup</h4><ul class="chg-list">
-<li>Tidak ada pilih customer di PPh Invoice: invoice yang diproses dengan Dipotong Client / Tidak Dipotong Client langsung masuk tab masing-masing.</li>
+<li>Tidak ada pilih customer: penerimaan Potong / Tidak potong PPh 23 langsung masuk tab masing-masing.</li>
+<li>Card ringkasan mengikuti filter Company, Bulan, dan Tahun (tanggal penerimaan); badge di tab tetap total.</li>
+<li><b>Close</b> (tab PPh Tidak Dipotong, status Belum Diproses): alasan wajib, status jadi Closed, tanpa jurnal.</li>
 <li>Process to Request Payment: wajib Bank Tujuan, No. Rekening, Nama Rekening client, dan <b>surat permintaan dari client</b>. Nominal = PPh invoice. Nomor dokumen usulan <code>KPPH/yyyy/mm/nnnn</code>.</li>
 <li>Bukti potong untuk PPh yang tidak dipotong baru bisa diinput <b>setelah uangnya dikembalikan</b> (Payment).</li>
-<li>Input bukti potong per invoice; satu nomor bukti potong boleh untuk beberapa invoice <b>asal customernya sama</b>. Nilai harus sama dengan PPh di sistem.</li>
-<li>Tanggal jurnal bukti potong = tanggal bukti potong. Nomor record usulan <code>BPT/yyyy/mm/nnnn</code>.</li>
-<li>Penerimaan sebelum tanggal berlaku (contoh ${tgl(GO_LIVE)}, <span class="du">menunggu konfirmasi Finance &amp; Accounting</span>) sudah menjurnal PPh saat penerimaan: input bukti potongnya <b>tanpa jurnal</b>.</li></ul>
-<h4>Masih menunggu</h4><ul class="chg-list">
-<li>Akun PPh hanya <b>PPh 23 Disetor ${COA_PPH}</b> dan <b>PPh Final Disetor ${COA_PPHF}</b> (0,5%). Kode PPh Final Disetor diambil dari menu lama Penerimaan PPH 23 (invoice tarif 0,5%) <span class="du">perlu dikonfirmasi</span>. COA Penerimaan Belum Teridentifikasi menyusul.</li>
-<li>Tanggal berlaku (dikonfirmasi ke Finance &amp; Accounting).</li>
-<li>Kategori dokumen pengembalian di Request Payment dan format nomornya <span class="du">(diisi user)</span>.</li>
-<li>Dibahas nanti: bukti potong tidak pernah terbit, selisih kecil nilai bukti potong, bukti potong datang sebelum uang diterima, pembatalan.</li></ul>
-<p><a class="btn btn-primary btn-sm" data-go2="pp">Coba Penerimaan Piutang</a> <a class="btn btn-default btn-sm" data-go2="pph">Lihat PPh Invoice</a></p>`;
+<li>Input bukti potong per invoice; satu nomor bukti potong boleh untuk beberapa invoice <b>asal customernya sama</b>. Nilai harus sama dengan PPh di sistem. Tanpa jurnal. Nomor record usulan <code>BPT/yyyy/mm/nnnn</code>.</li></ul>
+<h4>Dibahas nanti</h4><ul class="chg-list">
+<li>Akun PPh hanya <b>PPh 23 Disetor ${COA_PPH}</b> dan <b>PPh Final Disetor ${COA_PPHF}</b> (0,5%), dikonfirmasi user. Nomor dokumen pengembalian <code>KPPH/yyyy/mm/nnnn</code> disetujui. Tanggal berlaku diatur oleh IT.</li>
+<li>Bukti potong tidak pernah terbit, selisih kecil nilai bukti potong, bukti potong datang sebelum uang diterima, pembatalan.</li></ul>
+<p><a class="btn btn-primary btn-sm" data-go2="pph">Lihat Bukti Potong PPh</a></p>`;
  document.querySelectorAll('[data-go2]').forEach(a=>a.onclick=()=>go(a.dataset.go2));}
 
-/* ---------- Penerimaan Piutang ---------- */
-document.querySelectorAll('[data-pptab]').forEach(a=>a.onclick=()=>{U.pptab=a.dataset.pptab;rPP();});
-function rPP(){
- document.querySelectorAll('#ppTabs li').forEach(li=>li.classList.toggle('active',li.firstChild.dataset.pptab===U.pptab));
- document.querySelectorAll('[data-pppane]').forEach(d=>d.classList.toggle('hidden',d.dataset.pppane!==U.pptab));
- const open=S.mut.filter(m=>m.st==='open');$('cnt_inv').textContent=open.length;$('cnt_rep').textContent=S.rcp.length;
- $('ppMain').classList.toggle('hidden',!!U.proc);
- if(U.proc)return rProc();$('ppProc').innerHTML='';
- document.querySelector('#ppT tbody').innerHTML=open.map((m,i)=>`<tr><td>${i+1}</td><td>${tgl(m.tgl)}</td><td>${m.src==='UNL'?`<span class="label label-info">Unlocated</span> ${esc(m.unl)}<br><small class="text-muted">${esc(bank(m.b).txt)}</small>`:esc(bank(m.b).txt)}</td><td>${esc(m.ket)}</td><td class="text-right">${nf2(m.nom)}</td><td><span class="label label-warning">Open</span></td><td class="text-center"><button class="btn btn-xs btn-success" data-proc="${m.id}"><i class="fa fa-cog"></i> Process</button></td></tr>`).join('')||'<tr><td colspan="7" class="text-center text-muted">Tidak ada data.</td></tr>';
- document.querySelector('#ppRT tbody').innerHTML=S.rcp.map((r,i)=>`<tr><td>${i+1}</td><td>${tgl(r.tgl)}</td><td>${r.src==='UNL'?'Unlocated '+esc(r.unl):esc(bank(r.b).txt)}</td><td>${esc(cust(r.c).nm)} - ${esc(r.lines.map(l=>l.inv).join(', '))}</td><td class="text-right">${nf2(r.nom)}</td><td>${esc(r.no)}</td><td class="chg">${modeB(r.mode)}${r.legacy?' <small class="text-muted">sebelum berlaku</small>':''}</td></tr>`).join('');
- document.querySelectorAll('[data-proc]').forEach(b=>b.onclick=()=>{U.proc={mut:b.dataset.proc,c:'',mode:'',sel:{},step:1,admin:{},sisa:{}};rPP();});}
-const HELP={POTONG:'Client memotong PPh (PPh 23 / PPh Final 0,5%) dan menyetorkannya sendiri. Uang masuk = tagihan − PPh. Bagian PPh tetap di piutang dengan status <b>Menunggu Bukti Potong</b> sampai bukti potongnya diinput di menu PPh Invoice.',
- TIDAK:'Client pemotong PPh tapi tidak memotong (bayar penuh). Kewajiban setor ada di client: PPh <b>dikembalikan ke client</b> lewat Request Payment setelah ada surat permintaan client, lalu client mengirim bukti potong. Uang masuk = tagihan penuh; bagian PPh dicatat di <b>Cr PPh 23 Disetor</b> (UMKM: PPh Final Disetor) sampai dikembalikan, dan piutangnya tetap terbuka sampai bukti potong diterima. Status awal <b>Belum Diproses</b>.',
- NONE:'Client bukan pemotong PPh 23. Uang masuk = tagihan penuh. Sama seperti pilihan "Tidak Dipotong PPh" sekarang, tidak dilacak di PPh Invoice.'};
-const linePph=(a,mode)=>mode==='NONE'||!mode?0:taxOf(a).pph;
-function rProc(){const P=U.proc,m=S.mut.find(x=>x.id===P.mut);
- if(P.step===2)return rProc2();
- const custOpts=S.cust.map(c=>`<option value="${c.id}" ${P.c===c.id?'selected':''}>${esc(c.nm)}</option>`).join('');
- const list=P.c?S.ar.filter(a=>a.c===P.c&&payable(a)>0):[],hidden=P.c?S.ar.filter(a=>a.c===P.c&&a.saldo>0&&payable(a)<=0):[];
- $('ppProc').innerHTML=`<div class="box"><div class="box-body">
- <div class="frm">
-  <div><label>Nama Customer <span class="text-red">*</span></label><select class="form-control" id="rCust"><option value="">- Pilih Customer -</option>${custOpts}</select></div>
-  <div><label>Deposit <span class="text-red">*</span></label><select class="form-control" disabled><option>Tidak Pakai Deposit</option></select></div>
-  <div class="chg"><label>PPh <span class="text-red">*</span> <span class="newtag">BERUBAH</span></label><select class="form-control" id="rPph"><option value="">- Pilih -</option>${Object.keys(MODE).map(k=>`<option value="${k}" ${P.mode===k?'selected':''}>${MODE[k]}</option>`).join('')}</select>
-   <small class="text-muted" id="rPphHelp">${P.mode?HELP[P.mode]:'Sekarang label "PPh 23/PPh Final Disetor" dengan pilihan Dipotong PPh / Tidak Dipotong PPh. Pilih salah satu untuk melihat penjelasannya.'}</small></div>
-  <div><label>Nominal Penerimaan Bank <span class="text-red">*</span></label><input class="form-control text-right" readonly value="${nf2(m.nom)}"><small class="text-muted">${m.src==='UNL'?'Dari Unlocated '+esc(m.unl)+' · ':''}${esc(bank(m.b).txt)} · ${tgl(m.tgl)}</small></div>
- </div>
- <div style="overflow-x:auto;margin-top:12px"><table class="table table-bordered" id="rDocs"><thead><tr><th>Tgl Invoice</th><th>Nomor Invoice</th><th>TAX Code</th><th class="text-right">Penjualan</th><th class="text-right">DPP</th><th class="text-right">PPN</th><th class="text-right">PPH 23 / PPh Final</th><th class="text-right">Total Tagihan</th><th class="text-right">Saldo Piutang</th><th class="text-center">Pilih</th></tr></thead><tbody>
- ${list.map(a=>{const t=taxOf(a);return `<tr><td>${tgl(a.tgl)}</td><td>${esc(a.no)}</td><td>${TAXL[a.tax]||a.tax}</td><td class="text-right">${nf2(a.penjualan)}</td><td class="text-right">${nf2(t.dpp)}</td><td class="text-right">${nf2(t.ppn)}</td><td class="text-right">${nf2(linePph(a,P.mode||'POTONG'))}</td><td class="text-right">${nf2(t.tagihan)}</td><td class="text-right">${nf2(payable(a))}</td><td class="text-center"><input type="checkbox" data-pick="${esc(a.no)}" ${P.sel[a.no]?'checked':''}></td></tr>`;}).join('')||`<tr><td colspan="10" class="text-center text-muted">${P.c?'Tidak ada invoice outstanding.':'Pilih customer untuk melihat invoice outstanding.'}</td></tr>`}
- </tbody></table></div>
- ${hidden.length?`<p class="chg text-muted" id="rHidden" style="font-size:12.5px"><span class="newtag">BARU</span> ${hidden.length} invoice sisa piutangnya tinggal PPh menunggu bukti potong (${hidden.map(a=>esc(a.no)).join(', ')}), jadi tidak ditampilkan. Pelunasannya lewat <b>PPh Invoice</b>.</p>`:''}
- <div class="alert alert-danger hidden" id="rMsg"></div>
- <button class="btn btn-danger btn-sm" id="rBack"><i class="fa fa-reply"></i> Back</button> <button class="btn btn-primary btn-sm" id="rNext">Process</button>
- </div></div>`;
- $('rCust').onchange=e=>{P.c=e.target.value;P.sel={};rProc();};
- $('rPph').onchange=e=>{P.mode=e.target.value;rProc();};
- document.querySelectorAll('[data-pick]').forEach(c=>c.onchange=()=>{if(c.checked)P.sel[c.dataset.pick]=1;else delete P.sel[c.dataset.pick];});
- $('rBack').onclick=()=>{U.proc=null;rPP();};
- $('rNext').onclick=()=>{const msg=!P.c?'Pilih customer.':!P.mode?'Pilih PPh: Dipotong Client, Tidak Dipotong Client, atau Tidak Ada PPh.':!Object.keys(P.sel).length?'Pilih minimal 1 invoice.':'';
-  if(msg){$('rMsg').textContent=msg;$('rMsg').classList.remove('hidden');return;}P.step=2;rProc();};}
-function draftRcp(){const P=U.proc,m=S.mut.find(x=>x.id===P.mut);
- return {b:m.b,src:m.src,unl:m.unl,c:P.c,mode:P.mode,nom:m.nom,tgl:m.tgl,lines:Object.keys(P.sel).map(no=>{const a=arOf(no);return {inv:no,saldo:payable(a),pph:linePph(a,P.mode),admin:P.admin[no]||0,sisa:P.sisa[no]||0};})};}
-const bankPart=(mode,l)=>l.saldo-l.sisa-l.admin-(mode==='POTONG'?l.pph:0);
-function rProc2(){const P=U.proc,r=draftRcp();
- $('ppProc').innerHTML=`<div class="box"><div class="box-body">
- <h4 style="margin-top:0">Penerimaan Piutang · ${esc(cust(r.c).nm)} · ${modeB(r.mode)}</h4>
- <div style="overflow-x:auto"><table class="table table-bordered" id="rLines"><thead><tr><th>Nomor Invoice</th><th class="text-right">Total Tagihan</th><th class="text-right">Piutang Dagang</th><th class="text-right chg">PPh 23 / PPh Final <small>(${r.mode==='POTONG'?'menunggu bukti potong':r.mode==='TIDAK'?'dikembalikan ke client':'-'})</small></th><th class="text-right">Biaya Admin</th><th class="text-right">Sisa Piutang</th><th class="text-right">Alokasi Penerimaan</th></tr></thead><tbody>
- ${r.lines.map(l=>`<tr data-no="${esc(l.inv)}"><td>${esc(l.inv)}</td><td class="text-right">${nf2(taxOf(arOf(l.inv)).tagihan)}</td><td class="text-right">${nf2(l.saldo)}</td><td class="text-right chg">${nf2(r.mode==='NONE'?0:l.pph)}</td><td><input class="form-control input-sm text-right" data-f="admin" value="${l.admin?nf2(l.admin):''}" placeholder="0.00"></td><td><input class="form-control input-sm text-right" data-f="sisa" value="${l.sisa?nf2(l.sisa):''}" placeholder="0.00"></td><td class="text-right" data-alloc>${nf2(bankPart(r.mode,l))}</td></tr>`).join('')}
- </tbody></table></div>
- <div class="kpi"><div><label>Total harus masuk bank</label><b id="rTot">0.00</b></div><div><label>Nominal Penerimaan Bank</label><b>${nf2(r.nom)}</b></div><div><label>Kontrol</label><b id="rCtl">0.00</b></div></div>
- <div class="alert hidden" id="rBan"></div>
- <h4>Preview Jurnal</h4><div id="rJv"></div>${NOTE_CHG}
- <p style="margin-top:8px"><a href="javascript:void(0)" id="rCmp">Bandingkan dengan jurnal sekarang</a></p><div id="rCmpBox" class="hidden"></div>
- <button class="btn btn-danger btn-sm" id="rBack2"><i class="fa fa-reply"></i> Back</button> <button class="btn btn-primary btn-sm" id="rSave"><i class="fa fa-save"></i> Save</button>
- </div></div>`;
- document.querySelectorAll('#rLines input').forEach(inp=>inp.oninput=()=>{const no=inp.closest('tr').dataset.no,v=num(inp.value);P[inp.dataset.f][no]=isFinite(v)?v:0;calc();});
- $('rBack2').onclick=()=>{P.step=1;rProc();};
- $('rCmp').onclick=()=>{$('rCmpBox').classList.toggle('hidden');calc();};
- $('rSave').onclick=saveRcp;calc();}
-function rcpErr(r){const tot=r.lines.reduce((t,l)=>t+bankPart(r.mode,l),0),ctl=r.nom-tot,adm=r.lines.reduce((t,l)=>t+l.admin,0);
- if(r.lines.some(l=>l.sisa<0||l.admin<0))return {tot,ctl,err:'Nilai tidak boleh negatif.'};
- if(adm>10000)return {tot,ctl,err:'Total biaya admin melebihi Rp 10.000.'};
- if(ctl>0)return {tot,ctl,err:`Uang masuk lebih Rp ${nf2(ctl)} dari yang harus masuk bank.`};
- if(ctl<0)return {tot,ctl,err:`Uang masuk kurang Rp ${nf2(-ctl)}. Alokasikan ke Biaya Admin atau Sisa Piutang.`};
- return {tot,ctl,err:''};}
-function calc(){const r=draftRcp(),e=rcpErr(r);
- document.querySelectorAll('#rLines tbody tr').forEach(tr=>{const l=r.lines.find(x=>x.inv===tr.dataset.no);tr.querySelector('[data-alloc]').textContent=nf2(bankPart(r.mode,l));});
- $('rTot').textContent=nf2(e.tot);$('rCtl').textContent=nf2(e.ctl);
- $('rBan').className='alert '+(e.err?'alert-warning':'alert-success');$('rBan').textContent=e.err||'Balance. Siap disimpan.';
- $('rJv').innerHTML=jtable(receiptJournal(r),r.tgl,{id:'rJvT'});
- $('rCmpBox').innerHTML=`<div class="cmp"><div><b>Sekarang</b>${jtable(r.mode==='TIDAK'?asIsJournal({...r,mode:'NONE'}):asIsJournal(r),r.tgl)}</div><div><b>Usulan</b>${jtable(receiptJournal(r),r.tgl)}</div></div>`;}
-function saveRcp(){const r=draftRcp(),e=rcpErr(r);if(e.err)return info('Belum bisa disimpan',esc(e.err));
- dlg('Simpan penerimaan?','<p>Penerimaan piutang dan jurnalnya akan disimpan.</p>',{ok:'Ya, simpan',onOk:()=>{
-  const d=new Date(r.tgl);r.no=pad(S.seq.pu++,5)+'/PU/'+ROM[d.getMonth()]+'/'+String(d.getFullYear()).slice(2);
-  S.rcp.push(r);S.mut.find(x=>x.id===U.proc.mut).st='done';
-  r.lines.forEach(l=>{arOf(l.inv).saldo-=l.saldo-l.sisa-(r.mode==='NONE'?0:l.pph);});
-  S.jur.push({jenis:'Penerimaan Piutang',trx:r.no,tgl:r.tgl,lines:receiptJournal(r)});
-  const tracked=r.mode==='NONE'?[]:r.lines.filter(l=>l.pph>0);
-  tracked.forEach(l=>S.pph.push({inv:l.inv,c:r.c,mode:r.mode,rcp:r.no,rtgl:r.tgl,amt:l.pph,st:r.mode==='TIDAK'?'BELUM_RP':'MENUNGGU_BP'}));
-  U.proc=null;
-  setTimeout(()=>{if(tracked.length){U.ptab=r.mode==='TIDAK'?'TIDAK':'POTONG';go('pph');}else go('pp');
-   info('Data has been saved',`Penerimaan <b>${esc(r.no)}</b> tersimpan.`+(tracked.length?` PPh ${tracked.map(l=>esc(l.inv)).join(', ')} masuk <b>PPh Invoice</b> dengan status <b>${r.mode==='TIDAK'?'Belum Diproses (pengembalian ke client)':'Menunggu Bukti Potong'}</b>.`:''));},0);}});}
-
-/* ---------- PPh Invoice ---------- */
+/* ---------- Bukti Potong PPh ---------- */
 // Status: BELUM_RP (tidak dipotong, belum diproses) -> RP (dokumen pengembalian di Request Payment) -> MENUNGGU_BP (sudah dibayar balik / dipotong client) -> SELESAI (bukti potong diterima)
-const tabOf=p=>p.st==='BELUM_RP'||p.st==='RP'?'TIDAK':'POTONG';
-const ST={BELUM_RP:['danger','Belum Diproses'],RP:['warning','Proses Request Payment'],MENUNGGU_BP:['warning','Menunggu Bukti Potong'],SELESAI:['success','Selesai']};
+// CLOSED: penerimaan Tidak potong PPh 23 yang tidak diproses pengembalian, ditutup dengan alasan wajib (PPH-R-17).
+const tabOf=p=>p.st==='BELUM_RP'||p.st==='RP'||p.st==='CLOSED'?'TIDAK':'POTONG';
+const isOpen=p=>p.st!=='SELESAI'&&p.st!=='CLOSED';
+const ST={BELUM_RP:['danger','Belum Diproses'],RP:['warning','Proses Request Payment'],MENUNGGU_BP:['warning','Menunggu Bukti Potong'],SELESAI:['success','Selesai'],CLOSED:['default','Closed']};
 const stB=p=>`<span class="label label-${ST[p.st][0]}">${ST[p.st][1]}</span>`;
 const sum=a=>a.reduce((t,p)=>t+p.amt,0);
 const kmbOf=no=>S.kmb.find(k=>k.no===no);
 document.querySelectorAll('[data-ptab]').forEach(a=>a.onclick=()=>{U.ptab=a.dataset.ptab;rPph();});
-['pCo','pSt'].forEach(id=>$(id).onchange=()=>rPph());$('pQ').oninput=()=>rPph();
+['pCo','pSt','pBln','pThn'].forEach(id=>$(id).onchange=()=>rPph());$('pQ').oninput=()=>rPph();
+// Filter Bulan + Tahun (PPH-R-14). Tanggal yang dipakai per tab: PPh Dipotong / Tidak Dipotong = tanggal penerimaan,
+// Bukti Potong Diterima = tanggal bukti potong, History = tanggal setor.
+const PER_TGL={POTONG:'Tanggal Penerimaan',TIDAK:'Tanggal Penerimaan',REC:'Tanggal Bukti Potong',HIST:'Tanggal Setor'};
+function perOpts(){const ys=[...new Set([...S.pph.map(p=>p.rtgl),...S.bukti.map(b=>b.tgl),...S.hist.map(h=>h.tgl)].map(d=>d.slice(0,4)))].sort().reverse(),cur=$('pThn').value;
+ $('pThn').innerHTML='<option value="">- Semua Tahun -</option>'+ys.map(y=>`<option ${y===cur?'selected':''}>${y}</option>`).join('');}
+const inPer=d=>{const m=$('pBln').value,y=$('pThn').value;return (!y||d.slice(0,4)===y)&&(!m||d.slice(5,7)===m);};
 function gearHtml(act){return `<div class="gear"><button class="btn btn-default btn-xs" type="button"><i class="fa fa-cog"></i></button><div class="gear-m">${act.join('')}</div></div>`;}
 function bindGear(){document.querySelectorAll('#pphT .gear>button').forEach(b=>b.onclick=e=>{e.stopPropagation();const g=b.parentNode,on=g.classList.contains('on');document.querySelectorAll('.gear.on').forEach(x=>x.classList.remove('on'));if(!on)g.classList.add('on');});}
 function rPph(){const T2=U.ptab,tid=T2==='TIDAK';
  $('pStWrap').classList.toggle('hidden',T2==='REC'||T2==='HIST');$('pQWrap').classList.toggle('hidden',T2==='HIST');$('pSub').classList.toggle('hidden',T2==='HIST');
  document.querySelectorAll('#pphTabs li').forEach(li=>li.classList.toggle('active',li.firstChild.dataset.ptab===T2));
- const op=S.pph.filter(p=>p.st!=='SELESAI');
+ const op=S.pph.filter(isOpen);
+ // Card ringkasan mengikuti filter Company, Bulan, Tahun (tanggal penerimaan) (PPH-R-17); badge tab tetap total.
+ const coF=$('pCo').value,opF=op.filter(p=>(!coF||coOf(p.inv)===coF)&&inPer(p.rtgl));
  $('cnt_pot').textContent=op.filter(p=>tabOf(p)==='POTONG').length;$('cnt_tid').textContent=op.filter(p=>tabOf(p)==='TIDAK').length;
  $('cnt_rec').textContent=S.bukti.length;$('cnt_hist').textContent=S.hist.length;
- $('pphKpi').innerHTML=`<div><label>Tidak dipotong, belum diproses</label><b>${nf2(sum(op.filter(p=>p.st==='BELUM_RP')))}</b></div><div><label>Proses Request Payment (pengembalian)</label><b>${nf2(sum(op.filter(p=>p.st==='RP')))}</b></div><div><label>Menunggu bukti potong</label><b>${nf2(sum(op.filter(p=>p.st==='MENUNGGU_BP')))}</b></div><div><label>Lebih dari 30 hari sejak penerimaan</label><b class="age-old">${op.filter(p=>days(p.rtgl,TODAY)>30).length} invoice</b></div>`;
+ perOpts();
+ $('pphKpi').innerHTML=`<div><label>Tidak dipotong, belum diproses</label><b id="kBelum">${nf2(sum(opF.filter(p=>p.st==='BELUM_RP')))}</b></div><div><label>Proses Request Payment (pengembalian)</label><b id="kRp">${nf2(sum(opF.filter(p=>p.st==='RP')))}</b></div><div><label>Menunggu bukti potong</label><b id="kBp">${nf2(sum(opF.filter(p=>p.st==='MENUNGGU_BP')))}</b></div><div><label>Lebih dari 30 hari sejak penerimaan</label><b class="age-old" id="kOld">${opF.filter(p=>days(p.rtgl,TODAY)>30).length} invoice</b></div>`;$('pPerLbl').textContent='Filter Bulan / Tahun berdasarkan '+PER_TGL[T2]+'.';
  if(T2==='HIST')return rHist();
  if(T2==='REC')return rRec();
  const co=$('pCo').value,st=$('pSt').value,q=$('pQ').value.toLowerCase();
- const all=S.pph.filter(p=>tabOf(p)===T2),o=all.filter(p=>p.st!=='SELESAI');
- $('pSub').innerHTML=tid?`Client tidak memotong PPh (bayar penuh). Kewajiban setor ada di client, jadi PPh <b>dikembalikan ke client</b> lewat Request Payment berdasarkan surat permintaan client. Setelah dibayar balik, baris pindah ke tab PPh Dipotong untuk menunggu bukti potong. Belum diproses: <b>${nf2(sum(o.filter(p=>p.st==='BELUM_RP')))}</b> · proses Request Payment: <b>${nf2(sum(o.filter(p=>p.st==='RP')))}</b>`
-  :`Client memotong dan menyetor sendiri (termasuk yang sudah dikembalikan). Tagih bukti potong ke client. Menunggu bukti potong: <b>${nf2(sum(o))}</b> (${o.length} invoice)`;
+ const all=S.pph.filter(p=>tabOf(p)===T2),o=all.filter(isOpen);
+ $('pSub').innerHTML=tid?`Penerimaan <b>Tidak potong PPh 23</b>: client tidak memotong PPh (bayar penuh). Kewajiban setor ada di client, jadi PPh <b>dikembalikan ke client</b> lewat Request Payment berdasarkan surat permintaan client. Setelah dibayar balik, baris pindah ke tab PPh Dipotong untuk menunggu bukti potong. Yang tidak diproses pengembalian bisa di-<b>Close</b> dengan alasan. Belum diproses: <b>${nf2(sum(o.filter(p=>p.st==='BELUM_RP')))}</b> · proses Request Payment: <b>${nf2(sum(o.filter(p=>p.st==='RP')))}</b>`
+  :`Penerimaan <b>Potong PPh 23</b>: client memotong dan menyetor sendiri (termasuk yang sudah dikembalikan). Tagih bukti potong ke client. Menunggu bukti potong: <b>${nf2(sum(o))}</b> (${o.length} invoice)`;
  $('pphH').innerHTML=`<tr><th>No</th><th>No. Invoice</th><th>Customer</th><th>Company</th><th>Penerimaan</th><th class="text-right">Nominal PPh</th><th>Status</th>${tid?'<th>Request Payment</th>':'<th>Bukti Potong</th>'}<th class="text-center">Action</th></tr>`;
- const rows=all.filter(p=>{if(co&&coOf(p.inv)!==co)return false;
-  if(st==='OPEN'&&p.st==='SELESAI')return false;if(st==='SELESAI'&&p.st!=='SELESAI')return false;
+ const rows=all.filter(p=>{if(co&&coOf(p.inv)!==co)return false;if(!inPer(p.rtgl))return false;
+  if(st==='OPEN'&&!isOpen(p))return false;if(st==='SELESAI'&&p.st!=='SELESAI')return false;if(st==='CLOSED'&&p.st!=='CLOSED')return false;
   if(q){const k=kmbOf(p.kmb),b=bpOf(p.bp);if([p.inv,p.rcp,cust(p.c).nm,k&&k.no,b&&b.bp_no].join(' ').toLowerCase().indexOf(q)<0)return false;}return true;});
  document.querySelector('#pphT tbody').innerHTML=rows.map((p,i)=>{const k=kmbOf(p.kmb),b=bpOf(p.bp),age=days(p.rtgl,TODAY);
   const act=[`<a data-det="${esc(p.inv)}"><i class="fa fa-eye"></i> Detail</a>`];
-  if(p.st==='BELUM_RP')act.push(`<a data-rp="${esc(p.inv)}"><i class="fa fa-share"></i> Process to Request Payment</a>`);
+  if(p.st==='BELUM_RP')act.push(`<a data-rp="${esc(p.inv)}"><i class="fa fa-share"></i> Process to Request Payment</a>`,`<a data-close="${esc(p.inv)}"><i class="fa fa-times-circle"></i> Close</a>`);
   if(p.st==='RP')act.push(`<a href="request-payment.html#req" data-rplink="${esc(p.inv)}"><i class="fa fa-external-link"></i> Buka Request Payment</a>`);
   if(p.st==='MENUNGGU_BP')act.push(`<a data-bp="${esc(p.inv)}"><i class="fa fa-file-text-o"></i> Input Bukti Potong</a>`);
   const rpCell=k?`${esc(k.no)}<br><small class="text-muted" data-stage>${esc(rpStage(k))}</small>`:'<span class="text-muted">Belum</span>';
-  return `<tr data-inv="${esc(p.inv)}"><td>${i+1}</td><td>${esc(p.inv)}<br><small class="text-muted">${tgl(arOf(p.inv).tgl)}</small>${isF(p.inv)?' <span class="label label-default" style="background:#777">PPh Final 0,5%</span>':''}${p.legacy?' <span class="label label-info">Sebelum berlaku</span>':''}</td><td>${esc(cust(p.c).nm)}</td><td>${coOf(p.inv)}</td><td>${esc(p.rcp)}<br><small class="text-muted">${tgl(p.rtgl)}</small>${k&&k.paid&&!tid?`<br><span class="label label-info">Dikembalikan ${esc(k.no)}</span>`:''}</td><td class="text-right">${nf2(p.amt)}</td><td>${stB(p)}${p.st==='SELESAI'?'':`<br><small class="${age>30?'age-old':'text-muted'}">${age} hari sejak penerimaan</small>`}</td><td>${tid?rpCell:(b?esc(b.bp_no)+'<br><small class="text-muted">'+tgl(b.tgl)+'</small>':'<span class="text-muted">Belum</span>')}</td><td class="text-center">${gearHtml(act)}</td></tr>`;}).join('')||'<tr><td colspan="9" class="text-center text-muted">Tidak ada data.</td></tr>';
+  return `<tr data-inv="${esc(p.inv)}"><td>${i+1}</td><td>${esc(p.inv)}<br><small class="text-muted">${tgl(arOf(p.inv).tgl)}</small>${isF(p.inv)?' <span class="label lbl-final">PPh Final 0,5%</span>':''}</td><td>${esc(cust(p.c).nm)}</td><td>${coOf(p.inv)}</td><td>${esc(p.rcp)}<br><small class="text-muted">${tgl(p.rtgl)}</small>${k&&k.paid&&!tid?`<br><span class="label label-info">Dikembalikan ${esc(k.no)}</span>`:''}</td><td class="text-right">${nf2(p.amt)}</td><td>${stB(p)}${p.st==='CLOSED'?`<br><small class="text-muted" data-reason>${esc(p.close.alasan)}</small>`:''}${!isOpen(p)?'':`<br><small class="${age>30?'age-old':'text-muted'}">${age} hari sejak penerimaan</small>`}</td><td>${tid?rpCell:(b?esc(b.bp_no)+'<br><small class="text-muted">'+tgl(b.tgl)+'</small>':'<span class="text-muted">Belum</span>')}</td><td class="text-center">${gearHtml(act)}</td></tr>`;}).join('')||'<tr><td colspan="9" class="text-center text-muted">Tidak ada data.</td></tr>';
  bindGear();
  document.querySelectorAll('#pphT [data-det]').forEach(a=>a.onclick=()=>{U.det=a.dataset.det;go('det');});
  document.querySelectorAll('#pphT [data-rp]').forEach(a=>a.onclick=()=>openRp(a.dataset.rp));
- document.querySelectorAll('#pphT [data-bp]').forEach(a=>a.onclick=()=>openBp(a.dataset.bp));}
+ document.querySelectorAll('#pphT [data-bp]').forEach(a=>a.onclick=()=>openBp(a.dataset.bp));
+ document.querySelectorAll('#pphT [data-close]').forEach(a=>a.onclick=()=>openClose(a.dataset.close));}
+/* Close: PPh tidak dipotong yang tidak diproses pengembalian (mis. client bukan pemotong / tidak minta dikembalikan). Alasan wajib, tanpa jurnal. */
+function openClose(no){const p=pphOf(no);
+ dlg('Close · '+esc(no),invInfo(no)+`<div><label>Alasan Close <span class="text-red">*</span></label><textarea class="form-control" id="cAlasan" rows="3" placeholder="mis. client bukan pemotong PPh 23, tidak ada permintaan pengembalian"></textarea></div><p class="text-muted" style="font-size:12.5px;margin-top:6px">Status jadi <b>Closed</b>, tidak bisa diproses ke Request Payment lagi. Tanpa jurnal.</p>`,{ok:'Close',onOk:()=>{const al=$('cAlasan').value.trim();if(!al){dlgErr('Isi alasan Close.');return false;}
+  p.st='CLOSED';p.close={tgl:TODAY,by:'Admin',alasan:al};setTimeout(()=>{render();info('Data has been saved',`${esc(no)} <b>Closed</b>. Alasan: ${esc(al)}`);},0);}});}
 document.addEventListener('click',()=>document.querySelectorAll('.gear.on').forEach(x=>x.classList.remove('on')));
 function invInfo(no){const p=pphOf(no),a=arOf(no),k=kmbOf(p.kmb);
  return `<table class="table table-bordered" style="font-size:12.5px"><tbody><tr><th style="width:170px">No. Invoice</th><td>${esc(no)} · ${tgl(a.tgl)} · ${esc(a.ket)}</td></tr><tr><th>Customer</th><td>${esc(cust(p.c).nm)} (${coOf(no)})</td></tr><tr><th>Penerimaan</th><td>${esc(p.rcp)} · ${tgl(p.rtgl)} · ${modeB(p.mode)}</td></tr>${k?`<tr><th>Pengembalian</th><td>${esc(k.no)} · ${k.paid?'dibayar '+tgl(k.paid):'menunggu payment'}</td></tr>`:''}<tr><th>${pphNm(no)}</th><td><b>${nf2(p.amt)}</b></td></tr></tbody></table>`;}
@@ -746,7 +629,7 @@ function invInfo(no){const p=pphOf(no),a=arOf(no),k=kmbOf(p.kmb);
 /* History: data menu lama Penerimaan PPH 23 (tr_penerimaan_pph_23), read-only */
 function rHist(){const co=$('pCo').value;
  $('pphH').innerHTML='<tr><th>No.</th><th>No. Invoice</th><th>Customer</th><th>Company</th><th>Project</th><th>Keterangan Invoice</th><th class="text-right">Nilai PPh</th><th class="text-right">Nilai Setor</th><th>Tanggal Setor</th><th>Bukti Setor</th></tr>';
- const rows=S.hist.filter(h=>!co||coOf(h.inv)===co);
+ const rows=S.hist.filter(h=>(!co||coOf(h.inv)===co)&&inPer(h.tgl));
  document.querySelector('#pphT tbody').innerHTML=rows.map((h,i)=>`<tr data-inv="${esc(h.inv)}"><td>${i+1}</td><td>${esc(h.inv)}</td><td>${esc(cust(h.c).nm)}</td><td>${coOf(h.inv)}</td><td>${esc(h.proj)}</td><td>${esc(h.ket)}</td><td class="text-right">${nf2(h.pph)}</td><td class="text-right">${nf2(h.setor)}</td><td>${tgl(h.tgl)}</td><td><a data-hf="${esc(h.inv)}"><i class="fa fa-file-o"></i> ${esc(h.file)}</a></td></tr>`).join('')||'<tr><td colspan="10" class="text-center text-muted">Tidak ada data.</td></tr>';
  document.querySelectorAll('[data-hf]').forEach(a=>a.onclick=()=>info('Bukti Setor',`File <b>${esc(S.hist.find(h=>h.inv===a.dataset.hf).file)}</b> (tidak dimockup).`));}
 
@@ -754,14 +637,14 @@ function rHist(){const co=$('pCo').value;
 function rRec(){const co=$('pCo').value,q=$('pQ').value.toLowerCase();
  $('pSub').innerHTML='Record perusahaan: semua bukti potong PPh 23 / PPh Final yang sudah diterima dari client. Bisa dilihat dan dicetak per bukti potong.';
  $('pphH').innerHTML='<tr><th>No</th><th>No. Bukti Potong</th><th>Tanggal</th><th>Pemotong</th><th>NPWP / NITKU</th><th>No. Invoice</th><th>Company</th><th>Jenis</th><th class="text-right">Nilai PPh</th><th class="text-center">Action</th></tr>';
- const rows=S.bukti.filter(b=>{if(co&&coOf(b.inv)!==co)return false;if(q&&[b.bp_no,b.no,b.inv,cust(b.c).nm,b.npwp].join(' ').toLowerCase().indexOf(q)<0)return false;return true;});
+ const rows=S.bukti.filter(b=>{if(co&&coOf(b.inv)!==co)return false;if(!inPer(b.tgl))return false;if(q&&[b.bp_no,b.no,b.inv,cust(b.c).nm,b.npwp].join(' ').toLowerCase().indexOf(q)<0)return false;return true;});
  const tot=rows.reduce((t,b)=>t+b.amt,0);
  document.querySelector('#pphT tbody').innerHTML=rows.map((b,i)=>`<tr data-rec="${esc(b.no)}"><td>${i+1}</td><td>${esc(b.bp_no)}<br><small class="text-muted">${esc(b.no)}</small></td><td>${tgl(b.tgl)}</td><td>${esc(cust(b.c).nm)}</td><td>${esc(b.npwp)}</td><td>${esc(b.inv)}</td><td>${coOf(b.inv)}</td><td>${pphNm(b.inv)}</td><td class="text-right">${nf2(b.amt)}</td><td class="text-center">${gearHtml([`<a data-rv="${esc(b.no)}"><i class="fa fa-eye"></i> View</a>`,`<a data-rpr="${esc(b.no)}"><i class="fa fa-print"></i> Print</a>`])}</td></tr>`).join('')
   +(rows.length?`<tr><th colspan="8" class="text-right">Total</th><th class="text-right" id="recTot">${nf2(tot)}</th><th></th></tr>`:'<tr><td colspan="10" class="text-center text-muted">Tidak ada data.</td></tr>');
  bindGear();
  document.querySelectorAll('[data-rv]').forEach(a=>a.onclick=()=>{const b=bpOf(a.dataset.rv);dlg('Bukti Potong '+esc(b.bp_no),recHtml(b),{lg:true,cancel:false});});
  document.querySelectorAll('[data-rpr]').forEach(a=>a.onclick=()=>printRec(bpOf(a.dataset.rpr)));}
-function recHtml(b){const a=arOf(b.inv),p=pphOf(b.inv),r=p&&rcpOf(p.rcp),k=p&&kmbOf(p.kmb),j=bpJournal(b);
+function recHtml(b){const a=arOf(b.inv),p=pphOf(b.inv),r=p&&rcpOf(p.rcp),k=p&&kmbOf(p.kmb);
  const row=(l,v)=>`<tr><th style="width:200px">${l}</th><td>${v}</td></tr>`;
  return `<div class="rec"><h3 style="margin:0 0 4px">Record Bukti Potong ${pphNm(b.inv)}</h3><p class="text-muted" style="margin:0 0 10px">${coOf(b.inv)} · ${esc(b.no)}</p>
  <table class="table table-bordered" style="font-size:12.5px"><tbody>
@@ -769,8 +652,7 @@ function recHtml(b){const a=arOf(b.inv),p=pphOf(b.inv),r=p&&rcpOf(p.rcp),k=p&&km
  ${row('Pemotong',esc(cust(b.c).nm))}${row('NPWP / NITKU Pemotong',esc(b.npwp))}${row('Dipotong atas',coOf(b.inv))}
  ${row('No. Invoice',`${esc(b.inv)} · ${tgl(a.tgl)} · ${esc(a.ket)}`)}${row('Penjualan (dasar PPh)',nf2(a.penjualan))}${row('Tarif',isF(b.inv)?'0,5%':'2%')}${row('Nilai PPh',`<b>${nf2(b.amt)}</b>`)}
  ${r?row('Penerimaan',`${esc(r.no)} · ${tgl(r.tgl)} · ${MODE[r.mode]}`):''}${k?row('Pengembalian ke client',`${esc(k.no)} · ${nf2(k.amt)} · ${esc(rpStage(k))}`):''}
- ${row('File',esc(b.file)+' <small class="text-muted">(ikut tercetak saat Print)</small>')}${row('Jurnal',j.length?'Bukti Potong '+tgl(b.tgl):'Tanpa jurnal (penerimaan sebelum tanggal berlaku)')}
- </tbody></table>${j.length?jtable(j,b.tgl):''}</div>`;}
+ ${row('File',esc(b.file)+' <small class="text-muted">(ikut tercetak saat Print)</small>')} </tbody></table></div>`;}
 // Print = halaman record + file bukti potong yang diupload ikut tercetak di halaman berikutnya (PPH-R-10). Mockup tidak bisa menempelkan PDF: diganti penanda.
 function printRec(b){$('printArea').innerHTML=recHtml(b)+`<p style="font-size:11px;color:#777;margin-top:16px">Dicetak ${tglF(TODAY)} · Admin</p>`
  +`<div class="print-att" id="printAtt" style="page-break-before:always;border:2px dashed #e0a800;padding:24px;margin-top:16px;text-align:center"><b>Lampiran: File Bukti Potong</b><br>${esc(b.file)}<br><small>Di sistem, isi file ini (PDF/gambar) ikut tercetak di sini, setelah halaman record. Mockup tidak bisa menampilkan file.</small></div>`;
@@ -807,16 +689,16 @@ function saveRp(){const k=draftRp(),e=rpErr(k);if(e){dlgErr(e);return false;}
  setTimeout(()=>{render();info('Data has been saved',`Dokumen pengembalian <b>${esc(k.no)}</b> (${nf2(k.amt)}) masuk <b><a href="request-payment.html#req">Request Payment</a></b> (kategori Pengembalian PPh). Lanjut Atur Pembayaran → Approval → Payment di sana; jurnal terbentuk saat Payment.`);},0);}
 /* Bukti Potong */
 let BM=null;
-function openBp(no){const p=pphOf(no);BM={inv:no,c:p.c,amt:p.amt,legacy:!!p.legacy};
- dlg('Input Bukti Potong '+pphNm(no),invInfo(no)+(p.legacy?`<div class="alert alert-info">Penerimaan sebelum tanggal berlaku: PPh 23 sudah dijurnal saat penerimaan. Bukti potong dicatat <b>tanpa jurnal</b>.</div>`:'')+`<div class="frm">
+function openBp(no){const p=pphOf(no);BM={inv:no,c:p.c,amt:p.amt};
+ dlg('Input Bukti Potong '+pphNm(no),invInfo(no)+`<div class="frm">
  <div><label>No Bukti Potong <span class="text-red">*</span></label><input class="form-control" id="bNo"></div>
- <div><label>Tanggal Bukti Potong <span class="text-red">*</span></label><input type="date" class="form-control" id="bTgl" value="${TODAY}"><small class="text-muted">Dipakai sebagai tanggal jurnal.</small></div>
+ <div><label>Tanggal Bukti Potong <span class="text-red">*</span></label><input type="date" class="form-control" id="bTgl" value="${TODAY}"></div>
  <div><label>NPWP / NITKU Pemotong <span class="text-red">*</span></label><input class="form-control" id="bNpwp" value="${esc(cust(p.c).npwp)}"><small class="text-muted">Terisi dari master customer, bisa diubah.</small></div>
  <div><label>${pphNm(no)} di Bukti Potong untuk invoice ini <span class="text-red">*</span></label><input class="form-control text-right" id="bVal" placeholder="0.00"></div>
  <div><label>File Bukti Potong (PDF) <span class="text-red">*</span></label><input type="file" class="form-control" id="bFile" accept=".pdf"></div></div>
- <div class="alert" id="bBan" style="margin-top:10px"></div><h4>Preview Jurnal</h4><div id="bJv"></div>${NOTE_CHG}`,{lg:true,ok:'Proses',onOk:saveBp});
+ <div class="alert" id="bBan" style="margin-top:10px"></div><p class="text-muted chg" id="bNoJv" style="font-size:12.5px">Tanpa jurnal: bukti potong hanya dicatat sebagai dokumen.</p>`,{lg:true,ok:'Proses',onOk:saveBp});
  ['bNo','bTgl','bNpwp','bVal','bFile'].forEach(id=>{$(id).oninput=calcBp;$(id).onchange=calcBp;});calcBp();}
-function draftBp(){const f=$('bFile').files;return {bp_no:$('bNo').value.trim(),tgl:$('bTgl').value,npwp:$('bNpwp').value.trim(),val:num($('bVal').value),file:f&&f.length?f[0].name:'',c:BM.c,inv:BM.inv,amt:BM.amt,legacy:BM.legacy};}
+function draftBp(){const f=$('bFile').files;return {bp_no:$('bNo').value.trim(),tgl:$('bTgl').value,npwp:$('bNpwp').value.trim(),val:num($('bVal').value),file:f&&f.length?f[0].name:'',c:BM.c,inv:BM.inv,amt:BM.amt};}
 function bpErr(b){const same=S.bukti.filter(x=>x.bp_no===b.bp_no);
  if(!b.bp_no)return {err:'Isi nomor bukti potong.'};if(same.some(x=>x.c!==b.c))return {err:'Nomor bukti potong ini sudah dipakai untuk customer lain.'};
  if(!b.tgl)return {err:'Isi tanggal bukti potong.'};if(!b.npwp)return {err:'Isi NPWP / NITKU pemotong.'};
@@ -825,22 +707,21 @@ function bpErr(b){const same=S.bukti.filter(x=>x.bp_no===b.bp_no);
  if(!b.file)return {err:'Upload file bukti potong.'};
  return {err:'',info:same.length?` Nomor ini juga dipakai untuk ${same.map(x=>x.inv).join(', ')} (satu bukti potong untuk beberapa invoice).`:''};}
 function calcBp(){const b=draftBp(),e=bpErr(b);
- $('bBan').className='alert '+(e.err?(e.diff?'alert-danger':'alert-warning'):'alert-success');$('bBan').textContent=e.err||('Siap diproses. Setelah disimpan, status menjadi Selesai dan piutang invoice lunas.'+e.info);
- $('bJv').innerHTML=jtable(bpJournal(b),b.tgl||TODAY,{id:'bJvT',empty:'Tanpa jurnal (penerimaan sebelum tanggal berlaku)'});}
+ $('bBan').className='alert '+(e.err?(e.diff?'alert-danger':'alert-warning'):'alert-success');$('bBan').textContent=e.err||('Siap diproses. Setelah disimpan, status menjadi Selesai dan tercatat di tab Bukti Potong Diterima.'+e.info);}
 function saveBp(){const b=draftBp(),e=bpErr(b);if(e.err){dlgErr(e.err);return false;}
  const seq=S.seq.bpt++;b.no=`BPT/${b.tgl.slice(0,4)}/${b.tgl.slice(5,7)}/${pad(seq,4)}`;b.amt=b.val;delete b.val;S.bukti.push(b);
- const j=bpJournal(b);if(j.length){S.jur.push({jenis:'Bukti Potong PPh 23',trx:b.no,tgl:b.tgl,lines:j});arOf(b.inv).saldo-=b.amt;}
  const p=pphOf(b.inv);p.st='SELESAI';p.bp=b.no;
- setTimeout(()=>{render();info('Data has been saved',`Bukti potong ${esc(b.inv)} tersimpan (<b>${esc(b.no)}</b>). Status <b>Selesai</b>${j.length?', piutang invoice lunas':' (tanpa jurnal)'}.`);},0);}
+ setTimeout(()=>{render();info('Data has been saved',`Bukti potong ${esc(b.inv)} tersimpan (<b>${esc(b.no)}</b>). Status <b>Selesai</b>, masuk tab Bukti Potong Diterima.`);},0);}
 
 /* ---------- Detail ---------- */
 function rDet(){const p=pphOf(U.det);if(!p){$('detBody').innerHTML='-';return;}
- const r=rcpOf(p.rcp),k=kmbOf(p.kmb),b=bpOf(p.bp),a=arOf(p.inv);
+ const r=rcpOf(p.rcp),k=kmbOf(p.kmb),b=bpOf(p.bp);
  const step=(t,d,body)=>`<div style="border-left:3px solid #3c8dbc;padding:4px 0 4px 12px;margin-bottom:14px"><b>${t}</b> <small class="text-muted">${d}</small>${body}</div>`;
- let h=invInfo(p.inv)+`<p>Status: ${stB(p)} · Sisa piutang invoice: <b>${nf2(a.saldo)}</b></p><h4>Riwayat</h4>`;
- h+=step('Penerimaan '+esc(r.no),tgl(r.tgl)+' · '+modeB(r.mode)+(r.legacy?' · sebelum berlaku (jurnal lama)':''),jtable(r.legacy?asIsJournal(r):receiptJournal(r),r.tgl));
+ let h=invInfo(p.inv)+`<p>Status: ${stB(p)}</p><h4>Riwayat</h4>`;
+ h+=step('Penerimaan '+esc(r.no),tgl(r.tgl)+' · '+modeB(r.mode)+' · '+esc(bank(r.b).txt),'<p class="text-muted" style="margin:4px 0 0;font-size:12.5px">Dari Penerimaan Piutang (sistem sekarang, tidak diubah).</p>');
  if(p.mode==='TIDAK')h+=k?step('Pengembalian ke Client '+esc(k.no),`request ${tgl(k.tgl)} · ${esc(k.bank)} ${esc(k.rek)} a.n. ${esc(k.nmrek)} · surat ${esc(k.file)} · ${esc(rpStage(k))}`,jtable(refundJournal(k),k.paid||null,{dateTxt:'(tanggal Payment)'})):step('Pengembalian ke Client','belum diproses ke Request Payment','');
- h+=b?step('Bukti Potong '+esc(b.no),`No ${esc(b.bp_no)} · ${tgl(b.tgl)} · NPWP ${esc(b.npwp)} · ${esc(b.file)}`,jtable(bpJournal(b),b.tgl,{empty:'Tanpa jurnal (penerimaan sebelum tanggal berlaku)'})):step('Bukti Potong','belum diterima','');
+ if(p.st==='CLOSED')h+=step('Closed',`${tgl(p.close.tgl)} · ${esc(p.close.by)}`,`<p style="margin:4px 0 0;font-size:12.5px">Alasan: ${esc(p.close.alasan)}</p>`);
+ else h+=b?step('Bukti Potong '+esc(b.no),`No ${esc(b.bp_no)} · ${tgl(b.tgl)} · NPWP ${esc(b.npwp)} · ${esc(b.file)}`,'<p class="text-muted" style="margin:4px 0 0;font-size:12.5px">Tanpa jurnal (dokumen saja).</p>'):step('Bukti Potong','belum diterima','');
  h+='<a class="btn btn-danger btn-sm" id="detBack"><i class="fa fa-reply"></i> Back</a>';
  $('detBody').innerHTML=h;$('detBack').onclick=()=>{U.ptab=tabOf(p);go('pph');};}
 
@@ -849,7 +730,7 @@ function rJur(){document.querySelector('#jurT tbody').innerHTML=S.jur.map((j,i)=
  return `<tr><td>${i+1}</td><td>${tgl(j.tgl)}</td><td>${esc(j.jenis)}</td><td>${esc(j.trx)}</td><td>${esc(co)}</td><td class="text-right">${nf2(d)}</td><td><a data-jv="${i}">Lihat</a></td></tr>`;}).join('')||'<tr><td colspan="7" class="text-center text-muted">Belum ada jurnal dari uji coba.</td></tr>';
  document.querySelectorAll('[data-jv]').forEach(a=>a.onclick=()=>{const j=S.jur[+a.dataset.jv];dlg(esc(j.jenis)+' · '+esc(j.trx),jtable(j.lines,j.tgl),{lg:true,cancel:false});});}
 
-load();{const h=(location.hash||'').slice(1);if(h==='pph-tidak')U.ptab='TIDAK';if(h==='pph-potong')U.ptab='POTONG';go(['pp','jur'].includes(h)?h:/^pph/.test(h)?'pph':'konsep');}
+load();{const h=(location.hash||'').slice(1);if(h==='pph-tidak')U.ptab='TIDAK';if(h==='pph-potong')U.ptab='POTONG';go(h==='jur'?h:/^pph/.test(h)?'pph':'konsep');}
 
 </script>
 </body>

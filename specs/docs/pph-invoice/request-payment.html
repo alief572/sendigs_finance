@@ -281,7 +281,7 @@ ul.chg-list{margin:6px 0 0 18px;padding:0;}ul.chg-list li{margin-bottom:6px;}
     <li class="item"><a><i class="fa fa-cubes"></i>Purchase<i class="fa fa-angle-left chev"></i></a></li>
     <li class="item open">
       <a><i class="fa fa-money"></i>Penerimaan<i class="fa fa-angle-down chev"></i></a>
-      <ul class="sub"><li><a href="index.html#pp"><span>Penerimaan Piutang</span><span class="cnt"></span></a></li><li class="chg"><a href="index.html#pph-tidak" id="lnkPph"><span>PPh Invoice <span class="newtag">BARU</span></span><span class="cnt"></span></a></li></ul>
+      <ul class="sub"><li><a href="index.html#pp"><span>Penerimaan Piutang</span><span class="cnt"></span></a></li><li class="chg"><a href="index.html#pph-tidak" id="lnkPph"><span>Bukti Potong PPh <span class="newtag">BARU</span></span><span class="cnt"></span></a></li></ul>
     </li>
     <li class="item open">
       <a><i class="fa fa-bank"></i>Pengeluaran Non Pembelian<i class="fa fa-angle-down chev"></i></a>
@@ -301,7 +301,7 @@ ul.chg-list{margin:6px 0 0 18px;padding:0;}ul.chg-list li{margin-bottom:6px;}
 
 <main class="content-wrapper">
 <div class="tour-bar" id="tourBar"><button type="button" class="tour-btn" id="tourBtn" aria-haspopup="true" aria-expanded="false"><span class="tb-ic">&#10067;</span> Tutorial</button><div class="tour-menu" id="tourMenu" hidden></div></div>
-<p class="legend chg" id="pphLegend" style="border-left:4px solid #605ca8"><b>Pengembalian PPh:</b> halaman ini salinan mockup Request Payment terbaru (<code>specs/docs/request-payment</code>). Yang ditambah hanya kategori <b>Pengembalian PPh</b>: dokumen <b>KPPH/…</b> masuk otomatis setelah <b>Process to Request Payment</b> di menu <a href="index.html#pph-tidak">PPh Invoice</a> (client tidak memotong PPh, minta ditransfer balik). Rekening tujuan dari isian rekening client, lampiran = surat permintaan client. Jurnal Payment: Dr PPh 23 Disetor 1106-01-02 (PPh Final: PPh Final Disetor 1106-01-05) / Cr Bank. Setelah Payment, PPh pindah ke tab PPh Dipotong (menunggu bukti potong).<span class="newtag">BARU</span></p>
+<p class="legend chg" id="pphLegend" style="border-left:4px solid #605ca8"><b>Pengembalian PPh:</b> halaman ini salinan mockup Request Payment terbaru (<code>specs/docs/request-payment</code>). Yang ditambah hanya kategori <b>Pengembalian PPh</b>: dokumen <b>KPPH/…</b> masuk otomatis setelah <b>Process to Request Payment</b> di menu <a href="index.html#pph-tidak">Bukti Potong PPh</a> (client tidak memotong PPh, minta ditransfer balik). Rekening tujuan dari isian rekening client, lampiran = surat permintaan client. Jurnal Payment: Dr PPh 23 Disetor 1106-01-02 (PPh Final: PPh Final Disetor 1106-01-05) / Cr Bank. Setelah Payment, PPh pindah ke tab PPh Dipotong (menunggu bukti potong).<span class="newtag">BARU</span></p>
 <p class="legend"><b>Mockup to-be.</b> Tampilan dan alur mengikuti menu yang berjalan sekarang. Garis putus oranye / <span class="newtag" style="display:inline-block">BARU</span> = yang berubah: kolom Admin per dokumen pindah ke langkah <b>Atur Pembayaran</b> (admin + rekening tujuan per transfer, beberapa dokumen bisa digabung jadi 1 transfer, rekening tujuan diisi manual setelah digabung). 1 PGJ tetap 1 batch approval. Payment memilih per transfer.</p>
 
 <!-- ================= REQUEST PAYMENT ================= -->
@@ -896,8 +896,8 @@ function seedFinance(){
 }
 const DATASETS={finance:seedFinance,contoh:seed};
 let S=seedFinance();
-/* ===== Sambungan dengan PPh Invoice (index.html di folder ini) lewat localStorage (PPH-R-11) ===== */
-const KEY_PPH='sendigs_mock_pph23_v3',KEY_RP='sendigs-pph-rp-v1';
+/* ===== Sambungan dengan Bukti Potong PPh (index.html di folder ini) lewat localStorage (PPH-R-11) ===== */
+const KEY_PPH='sendigs_mock_pph23_v4',KEY_RP='sendigs-pph-rp-v1';
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 const MON_EN=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -909,7 +909,7 @@ function syncPph(){const P=lsGet(KEY_PPH);if(!P||!P.kmb)return;
     const f=pphFinal(P,k.inv);
     S.docs.push(D(k.no,'Pengembalian PPh','Finance',pphCo(k.inv),isoTo(k.tgl),isoTo(k.tgl),k.ket,k.amt,k.nmrek,{dept:'Finance & Accounting',coa:f?'1106-01-05':'1106-01-02',acc:f?'PPh Final Disetor':'PPh 23 Disetor',lamp:['surat-permintaan: '+k.file]}));});}
 function saveRp(){lsSet(KEY_RP,S);}
-// Setelah Payment: tulis balik ke PPh Invoice (tanggal bayar, no payment, jurnal aktual), PPh pindah ke tab PPh Dipotong.
+// Setelah Payment: tulis balik ke Bukti Potong PPh (tanggal bayar, no payment, jurnal aktual), PPh pindah ke tab PPh Dipotong.
 function pphPaid(it,F,tglIso){const P=lsGet(KEY_PPH);if(!P)return;
   it.filter(n=>doc(n).kat==='Pengembalian PPh').forEach(n=>{const k=P.kmb.find(x=>x.no===n);if(!k||k.paid)return;
     const lines=(F.J||[]).filter(j=>j.dr||j.kr).map(j=>({coa:j.coa,co:j.co==='Sustain'?'SUSTAIN':j.co==='Vuca'?'VUCA':j.co,nm:j.acc,d:j.dr,k:j.kr,ket:j.ket,chg:true}));
@@ -1443,7 +1443,7 @@ $('rpyXls').onclick=()=>{const u=U.rpy,V=rpyList().filter(x=>u.tab==='all'||(u.t
 /* ================= global ================= */
 $('chgToggle').onchange=e=>document.body.classList.toggle('show-chg',e.target.checked);
 $('dataSet').onchange=e=>{S=DATASETS[e.target.value]();syncPph();U.req.sel.clear();U.atur=null;U.pay.form=null;U.pay.pick=null;U.req.pg=1;go('req',true);};
-$('btnReset').onclick=()=>swal('warning','Reset data mockup?','Semua pengajuan, approval dan payment hasil uji coba akan dihapus. Dokumen pengembalian PPh yang belum dibayar diambil ulang dari PPh Invoice.',()=>{S=DATASETS[$('dataSet').value]();syncPph();U.req.sel.clear();U.atur=null;U.pay.form=null;U.pay.pick=null;setTimeout(()=>go('req',true),0);},'Ya, reset');
+$('btnReset').onclick=()=>swal('warning','Reset data mockup?','Semua pengajuan, approval dan payment hasil uji coba akan dihapus. Dokumen pengembalian PPh yang belum dibayar diambil ulang dari Bukti Potong PPh.',()=>{S=DATASETS[$('dataSet').value]();syncPph();U.req.sel.clear();U.atur=null;U.pay.form=null;U.pay.pick=null;setTimeout(()=>go('req',true),0);},'Ya, reset');
 document.getElementById('sumJ').innerHTML=Object.keys(JRULE).map(k=>'<tr><td><b>'+esc(katTxt(k))+'</b></td><td>'+esc(JRULE[k])+'</td><td>'+(k==='refill_pettycash'?'-':'Dr PPN DN; Cr PPh (No COA belum ada di file)')+'</td></tr>').join('');
 chipText();{const h=(location.hash||'').slice(1);go(PAGES[h]&&!['atur','apvdet','recdet','paylist','payform'].includes(h)?h:'req',true);}
 

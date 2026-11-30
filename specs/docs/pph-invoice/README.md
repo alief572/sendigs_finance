@@ -1,39 +1,63 @@
-# PPh Invoice (update alur PPh 23 sendigs)
+# Bukti Potong PPh (pengganti menu Penerimaan PPH 23)
 
-Folder spesifikasi modul **PPh Invoice**: konsep dari SISCAL (`specs/input/PPh Invoice/PPh Invoice.html`) **diadopsi ke sendigs** untuk memperbarui alur PPh 23 yang sudah ada (Penerimaan Piutang + menu Penerimaan PPH 23). Tampilan, invoice, dan COA mengikuti sendigs (PPH-R-03). Konsep Titip Setor dari SISCAL **diganti** pengembalian PPh ke client lewat Request Payment (PPH-R-05).
+Folder spesifikasi menu **Bukti Potong PPh**. Nama menu ini dipakai sejak PPH-R-12; sebelumnya "PPh Invoice". Nama folder `pph-invoice` tidak diganti.
+
+Asal konsepnya dari SISCAL (`specs/input/PPh Invoice/PPh Invoice.html`), lalu diadopsi ke sendigs. Tampilan, invoice, dan COA mengikuti sendigs (PPH-R-03). Konsep Titip Setor dari SISCAL **diganti** pengembalian PPh ke client lewat Request Payment (PPH-R-05).
+
+**Cakupan (PPH-R-13): hanya menu Bukti Potong PPh.** **Penerimaan Piutang tidak diubah sama sekali.** Pilihan PPh, jurnal, dan tampilannya tetap seperti sistem sekarang, dan Penerimaan Piutang tidak dimockup di folder ini. Menu ini hanya memakai data penerimaan yang sudah tersimpan.
 
 | File | Isi |
 |---|---|
-| `index.html` | Mockup to-be: Ringkasan Perubahan, Penerimaan Piutang (pilihan PPh 23 jadi 3), menu baru **PPh Invoice** (tab PPh Dipotong / PPh Tidak Dipotong / Bukti Potong Diterima / History, Process to Request Payment, Input Bukti Potong, View + Print record, Detail riwayat), halaman bantu Jurnal |
-| `request-payment.html` | Salinan mockup Request Payment terbaru (`specs/docs/request-payment`) + kategori **Pengembalian PPh**: dokumen **KPPH/…** dari Process to Request Payment masuk otomatis, lalu Atur Pembayaran → Approval → Record → Payment. Tersambung dengan `index.html` lewat localStorage (PPH-R-11). Dibuat ulang dari mockup Request Payment terbaru bila mockup itu berubah |
+| `index.html` | Mockup to-be: Ringkasan Perubahan, menu baru **Bukti Potong PPh**, dan halaman bantu Jurnal (hanya jurnal Payment pengembalian). Isi menu: tab PPh Dipotong, PPh Tidak Dipotong, Bukti Potong Diterima, dan History; Process to Request Payment; Input Bukti Potong; View + Print record; Detail riwayat. Data contoh langsung tersedia sebagai penerimaan yang sudah ada di sistem |
+| `request-payment.html` | Salinan mockup Request Payment terbaru (`specs/docs/request-payment`) + kategori **Pengembalian PPh**. Dokumen **KPPH/…** dari Process to Request Payment masuk otomatis, lalu Atur Pembayaran → Approval → Record → Payment. Tersambung dengan `index.html` lewat localStorage (PPH-R-11). Dibuat ulang bila mockup Request Payment berubah |
 | `test-case-pph-invoice.md` | Test case to-be (PPH-01..) |
-| `smoke-test.js` | Smoke test jsdom (65 pemeriksaan, termasuk alur lintas halaman PPh Invoice → Request Payment → PPh Invoice): `node specs/docs/pph-invoice/smoke-test.js` |
+| `smoke-test.js` | Smoke test jsdom (74 pemeriksaan, termasuk alur lintas halaman Bukti Potong PPh → Request Payment → Bukti Potong PPh): `node specs/docs/pph-invoice/smoke-test.js` |
 | `specs/input/PPh Invoice/` | Bahan dari user (`PPh Invoice.html`, mockup SISCAL) |
 
-## Konsep yang diadopsi ke sendigs (to-be)
+## Konsep (to-be)
 
-Kewajiban setor PPh ada di **client**. Akun PPh hanya dua (PPH-R-06): **PPh 23 Disetor 1106-01-02** dan **PPh Final Disetor 1106-01-05** (0,5%, UMKM). Bagian PPh dari piutang baru lunas saat **bukti potong** diterima. Kalau client tidak memotong (bayar penuh), PPh **dikembalikan ke client** lewat Request Payment berdasarkan surat permintaan client, lalu client mengirim bukti potong.
+Kewajiban setor PPh ada di **client**. Menu **Bukti Potong PPh** menggantikan menu **Penerimaan PPH 23**, dan tugasnya dua: menagih dan mencatat **bukti potong** PPh 23 / PPh Final 0,5% dari client. **Input bukti potong tanpa jurnal** (PPH-R-12).
 
-| Bagian | Sekarang (sendigs) | Usulan |
-|---|---|---|
-| Penerimaan Piutang: pilihan PPh | "PPh 23/PPh Final Disetor": Dipotong PPh / Tidak Dipotong PPh | **PPh 23: Dipotong Client / Tidak Dipotong Client / Tidak Ada PPh** |
-| Jurnal penerimaan, Dipotong Client | Dr Bank + Dr PPh 23 Disetor 1106-01-02 / Cr Piutang 1102-01-01 penuh | Dr Bank / Cr Piutang (tagihan − PPh). PPh **tetap di piutang**, status Menunggu Bukti Potong |
-| Jurnal penerimaan, Tidak Dipotong Client | Dr Bank / Cr Piutang penuh, PPh tidak dilacak | Dr Bank (tagihan penuh) / Cr Piutang (tagihan − PPh) / **Cr PPh 23 Disetor 1106-01-02** (UMKM: PPh Final Disetor 1106-01-05) sampai uangnya dikembalikan, status Belum Diproses |
-| Tidak Ada PPh | sama dengan Tidak Dipotong sekarang | tidak dilacak (UMKM: PPh Final setor sendiri seperti sekarang) |
-| Daftar invoice di Penerimaan Piutang | semua invoice bersaldo | invoice yang sisanya tinggal PPh menunggu bukti potong tidak muncul |
-| Menu | Penerimaan PPH 23 (bukti setor, jurnal tanggal simpan) | **PPh Invoice** menggantikannya; data lama di tab History |
-| **Process to Request Payment** (baru, tab PPh Tidak Dipotong) | – | Tanggal Request, Nominal Pengembalian (= PPh, readonly), Bank Tujuan, No. Rekening (angka), Nama Rekening, **Surat Permintaan dari Client** (wajib), Keterangan. Membuat dokumen pengembalian di Request Payment (nomor usulan `KPPH/yyyy/mm/nnnn`). **Preview jurnal** saja: Dr PPh 23 Disetor (UMKM: PPh Final Disetor) / Cr Bank pembayar (**bank perusahaan belum ditampilkan, dipilih saat Payment**, PPH-R-08); jurnal **terbentuk saat Payment** (tanggal Payment; biaya transfer mengikuti RP-R-36..39). Status Proses Request Payment |
-| Setelah Payment | – | PPh **pindah ke tab PPh Dipotong** (label "Dikembalikan KPPH/…"), status Menunggu Bukti Potong |
-| Input Bukti Potong | – | No Bukti Potong, Tanggal (= tanggal jurnal), NPWP/NITKU Pemotong (dari master customer), Nilai (harus = sistem), File PDF; **tanpa Masa Pajak** (PPH-R-09). Jurnal Dr PPh 23 Disetor 1106-01-02 (UMKM: PPh Final Disetor 1106-01-05) / Cr Piutang 1102-01-01. Nomor record `BPT/yyyy/mm/nnnn` |
-| **Bukti Potong Diterima** (tab baru) | – | Record perusahaan atas bukti potong yang sudah diterima: No. Bukti Potong, Tanggal, Pemotong, NPWP/NITKU, No. Invoice, Company, Jenis (PPh 23 / PPh Final), Nilai PPh, total. Filter Company + Search. Action **View** dan **Print** (record: data bukti potong, invoice, dasar & tarif, penerimaan, pengembalian bila ada, file, jurnal). **Print juga mencetak file bukti potong yang diupload** (PDF/gambar) sebagai lampiran di halaman berikutnya setelah halaman record (PPH-R-10) |
+Kalau client tidak memotong (bayar penuh), PPh **dikembalikan ke client** lewat Request Payment berdasarkan surat permintaan client. Setelah itu client mengirim bukti potong. Akun PPh hanya dua (PPH-R-06): **PPh 23 Disetor 1106-01-02** dan **PPh Final Disetor 1106-01-05** (0,5%, UMKM).
+
+### Sumber data (Penerimaan Piutang, sistem sekarang, tidak diubah)
+
+| Pilihan di Penerimaan Piutang (`tr_penerimaan_piutang.pph23_dipotong`) | Masuk ke |
+|---|---|
+| **Potong PPh 23** (Y) | tab **PPh Dipotong**, status Menunggu Bukti Potong |
+| **Tidak potong PPh 23** (N) | tab **PPh Tidak Dipotong**, status Belum Diproses |
+
+Kedua jenis penerimaan "Tidak potong PPh 23" tetap tampil di tab PPh Tidak Dipotong:
+- client yang minta PPh-nya dikembalikan;
+- client yang bukan pemotong atau tidak minta pengembalian.
+
+Jenis kedua ditutup dengan aksi **Close** dan alasan wajib (PPH-R-17).
+
+### Menu Bukti Potong PPh
+
+| Bagian | Isi |
+|---|---|
+| Menu | **Bukti Potong PPh** menggantikan menu Penerimaan PPH 23; data menu lama ada di tab History |
+| Tab **PPh Dipotong** | Daftar PPh yang menunggu bukti potong, termasuk yang sudah dikembalikan ke client (label "Dikembalikan KPPH/…"). Kolom: No, No. Invoice, Customer, Company, Penerimaan, Nominal PPh, Status (+ umur sejak penerimaan, merah > 30 hari), Bukti Potong, Action (gear) |
+| Tab **PPh Tidak Dipotong** | Status Belum Diproses, lalu salah satu:<br>(a) **Process to Request Payment** → Proses Request Payment (tahap Request Payment ditampilkan) → setelah Payment pindah ke tab PPh Dipotong;<br>(b) **Close** → isi **Alasan Close (wajib)** → status **Closed** (tanpa jurnal, tidak bisa diproses lagi). Alasan tampil di kolom Status dan di Detail (tanggal, user, alasan).<br>Kolom Request Payment menggantikan kolom Bukti Potong. Filter Status: Belum Selesai / Selesai / **Closed** / Semua |
+| **Process to Request Payment** (tab PPh Tidak Dipotong) | Isian: Tanggal Request, Nominal Pengembalian (= PPh, readonly), Bank Tujuan, No. Rekening (angka), Nama Rekening, **Surat Permintaan dari Client** (wajib), Keterangan. Membuat dokumen pengembalian di Request Payment (nomor usulan `KPPH/yyyy/mm/nnnn`). Di sini hanya **preview jurnal**: Dr PPh 23 Disetor (UMKM: PPh Final Disetor) / Cr Bank pembayar. Bank perusahaan **belum ditampilkan karena baru dipilih saat Payment** (PPH-R-08). Jurnal **terbentuk saat Payment** (tanggal Payment; biaya transfer mengikuti RP-R-36..39). Status berubah jadi Proses Request Payment |
+| **Input Bukti Potong** (tab PPh Dipotong) | Isian: No Bukti Potong, Tanggal, NPWP/NITKU Pemotong (dari master customer), Nilai (harus = sistem), File PDF. **Tanpa Masa Pajak** (PPH-R-09). **Tanpa jurnal dan tanpa preview jurnal** (PPH-R-12), hanya dicatat sebagai dokumen. Nomor record `BPT/yyyy/mm/nnnn`. Status jadi Selesai |
+| Tab **Bukti Potong Diterima** | Record perusahaan atas bukti potong yang sudah diterima. Kolom: No. Bukti Potong, Tanggal, Pemotong, NPWP/NITKU, No. Invoice, Company, Jenis (PPh 23 / PPh Final), Nilai PPh, total. Filter Company + Search. Action **View** dan **Print** (data bukti potong, invoice, dasar & tarif, penerimaan, pengembalian bila ada, file; tanpa tabel jurnal). **Print juga mencetak file bukti potong** (PPH-R-10) |
+| Tab **History** | Data menu lama Penerimaan PPH 23 (`tr_penerimaan_pph_23`), read-only |
+| **Detail** | Riwayat per invoice: Penerimaan (nomor, tanggal, pilihan PPh, bank; tanpa jurnal karena dari Penerimaan Piutang), Pengembalian ke Client (rekening, surat, tahap, jurnal Payment), Bukti Potong (tanpa jurnal) |
 
 Aturan di mockup:
-- Tidak ada pilih customer di PPh Invoice; invoice yang diproses dengan Dipotong Client / Tidak Dipotong Client langsung masuk tab masing-masing. Status (+ umur sejak penerimaan, merah > 30 hari), Action lewat gear. Filter Company, Status (Belum Selesai / Selesai / Semua), Search.
+- Tidak ada pilih customer. Penerimaan Potong / Tidak potong PPh 23 langsung masuk tab masing-masing. Filter: Company, **Bulan**, **Tahun**, Status (Belum Selesai / Selesai / Semua), Search.
+- Nomor penerimaan ditampilkan sesuai format sistem (`Penerimaan_uang_model::generate_id()`): `nnnnn/RKN-KRG/<bulan romawi>/<yy>`, contoh `00058/RKN-KRG/XI/26` (PPH-R-15).
+- **Filter Bulan dan Tahun ada di setiap tab** (PPH-R-14), default Semua. Pilihan Tahun diambil dari tahun yang ada di data. Tanggal acuannya beda per tab, dan tertulis di bawah filter:
+  - PPh Dipotong / PPh Tidak Dipotong: **tanggal penerimaan**;
+  - Bukti Potong Diterima: **tanggal bukti potong**;
+  - History: **tanggal setor**.
+- **Card ringkasan** di atas tab (Tidak dipotong belum diproses, Proses Request Payment, Menunggu bukti potong, Lebih dari 30 hari) **mengikuti filter Company, Bulan, dan Tahun**, dengan tanggal acuan tanggal penerimaan (PPH-R-17). Badge jumlah di tab tetap total.
 - Bukti potong untuk PPh yang tidak dipotong baru bisa diinput **setelah uangnya dikembalikan** (Payment).
-- Input bukti potong per invoice; satu nomor bukti potong boleh untuk beberapa invoice **customer yang sama**; customer lain ditolak. Nilai harus sama dengan PPh di sistem.
-- Penerimaan sebelum **tanggal berlaku** sudah menjurnal PPh saat penerimaan: bukti potongnya dicatat tanpa jurnal (label "Sebelum berlaku").
-- Langkah Atur Pembayaran / Approval / Payment pengembalian dijalankan di **Request Payment** (`request-payment.html`, menu Pengeluaran Non Pembelian di sidebar), lihat bagian "Sambungan ke Request Payment".
-- Penyesuaian ke sendigs: COA sendigs (Bank per rekening, Piutang 1102-01-01, PPh 23 Disetor 1106-01-02, Biaya Administrasi Bank 7201-01-04), format invoice `INV nnn/STM/2026`, nomor penerimaan `nnnnn/PU/XI/26`, tabel jurnal format sendigs. Biaya Admin di Penerimaan Piutang tetap seperti sekarang (maks Rp 10.000).
+- Input bukti potong per invoice. Satu nomor bukti potong boleh dipakai beberapa invoice **dari customer yang sama**; kalau customernya lain, ditolak. Nilai harus sama dengan PPh di sistem.
+- Langkah Atur Pembayaran / Approval / Payment pengembalian dijalankan di **Request Payment** (`request-payment.html`, menu Pengeluaran Non Pembelian di sidebar). Lihat bagian "Sambungan ke Request Payment".
+- Satu-satunya jurnal dari menu ini adalah **jurnal Payment pengembalian** (dibuat di modul Request Payment).
 
 ## Sambungan ke Request Payment (PPH-R-11)
 
@@ -41,39 +65,64 @@ Konsep Request Payment → Payment (`../request-payment/README.md`) dipakai apa 
 
 | Langkah | Di mana | Yang terjadi |
 |---|---|---|
-| 1. Process to Request Payment | PPh Invoice, tab PPh Tidak Dipotong | Dokumen **KPPH/yyyy/mm/nnnn** dibuat: penerima = Nama Rekening client, rekening tujuan = Bank / No. Rekening / Nama Rekening yang diisi, lampiran = surat permintaan client, keperluan = Keterangan, nominal = PPh (tanpa PPN / PPh). Status PPh: Proses Request Payment, tahap "Di Request Payment" |
-| 2. Request Payment | Request Payment | Dokumen muncul otomatis, kategori **Pengembalian PPh** (kartu dan filter Kategori). Centang → **Atur Pembayaran** (transfer, admin, rekening) → ajukan jadi PGJ. Tahap di PPh Invoice: "Approval PGJ-…" |
-| 3. Approval | Approval Request Payment | Direktur menyetujui PGJ. Tahap di PPh Invoice: "Menunggu Payment (PGJ-…)" |
-| 4. Payment | Payment List → Form Payment | **Bank pembayar dipilih di sini** (PPH-R-08), upload bukti transfer. Jurnal Payment mengikuti aturan Request Payment (RP-R-36..39): **Dr PPh 23 Disetor 1106-01-02** (PPh Final: PPh Final Disetor 1106-01-05) / Cr Bank TRF (+ biaya transfer bila ada). No Payment BK-… |
-| 5. Kembali ke PPh Invoice | PPh Invoice | Tanggal bayar, No Payment, dan jurnal Payment tercatat; PPh pindah ke tab **PPh Dipotong** (Menunggu Bukti Potong, label "Dikembalikan KPPH/…") lalu Input Bukti Potong |
+| 1. Process to Request Payment | Bukti Potong PPh, tab PPh Tidak Dipotong | Dokumen **KPPH/yyyy/mm/nnnn** dibuat dengan isi: penerima = Nama Rekening client; rekening tujuan = Bank / No. Rekening / Nama Rekening yang diisi; lampiran = surat permintaan client; keperluan = Keterangan; nominal = PPh (tanpa PPN / PPh). Status PPh jadi Proses Request Payment, tahap "Di Request Payment" |
+| 2. Request Payment | Request Payment | Dokumen muncul otomatis dengan kategori **Pengembalian PPh** (kartu dan filter Kategori). Centang → **Atur Pembayaran** (transfer, admin, rekening) → ajukan jadi PGJ. Tahap di Bukti Potong PPh: "Approval PGJ-…" |
+| 3. Approval | Approval Request Payment | Direktur menyetujui PGJ. Tahap di Bukti Potong PPh: "Menunggu Payment (PGJ-…)" |
+| 4. Payment | Payment List → Form Payment | **Bank pembayar dipilih di sini** (PPH-R-08), lalu upload bukti transfer. Jurnal Payment mengikuti aturan Request Payment (RP-R-36..39): **Dr PPh 23 Disetor 1106-01-02** (PPh Final: PPh Final Disetor 1106-01-05) / Cr Bank TRF (+ biaya transfer bila ada). No Payment BK-… |
+| 5. Kembali ke Bukti Potong PPh | Bukti Potong PPh | Tanggal bayar, No Payment, dan jurnal Payment tercatat. PPh pindah ke tab **PPh Dipotong** (Menunggu Bukti Potong, label "Dikembalikan KPPH/…"), lalu Input Bukti Potong |
 
-Di mockup kedua halaman tersambung lewat localStorage (kunci `sendigs_mock_pph23_v3` dan `sendigs-pph-rp-v1`); Reset data di PPh Invoice juga menghapus data Request Payment.
+Di mockup kedua halaman tersambung lewat localStorage (kunci `sendigs_mock_pph23_v4` dan `sendigs-pph-rp-v1`). Reset data di Bukti Potong PPh juga menghapus data Request Payment.
 
 ## Print record bukti potong (PPH-R-10)
 
 Print di tab **Bukti Potong Diterima** menghasilkan satu dokumen cetak:
-1. **Halaman record**: data bukti potong (No. Bukti Potong, Tanggal, Pemotong, NPWP/NITKU), invoice, penjualan dan tarif, nilai PPh, penerimaan, pengembalian ke client (bila ada), nama file, jurnal, "Dicetak <tanggal> · <user>".
-2. **Lampiran: file bukti potong** yang diupload saat Input Bukti Potong, **ikut tercetak** mulai halaman baru setelah halaman record. PDF beberapa halaman dicetak semua halamannya; file gambar dicetak satu halaman.
+1. **Halaman record**, berisi:
+   - data bukti potong (No. Bukti Potong, Tanggal, Pemotong, NPWP/NITKU);
+   - invoice, penjualan dan tarif, nilai PPh;
+   - penerimaan, dan pengembalian ke client bila ada;
+   - nama file;
+   - "Dicetak <tanggal> · <user>".
+2. **Lampiran: file bukti potong** yang diupload saat Input Bukti Potong. File ini **ikut tercetak** mulai halaman baru setelah halaman record. PDF beberapa halaman dicetak semua halamannya; file gambar dicetak satu halaman.
 
-Catatan untuk developer: pola sama dengan lampiran yang ikut tercetak di Print Dokumen Request Payment (lampiran di bawah form, lihat `../request-payment/README.md` bagian Konsep). Di mockup, file tidak bisa ditampilkan; diganti kotak penanda "Lampiran: File Bukti Potong" di halaman berikutnya.
+Catatan untuk developer: polanya sama dengan lampiran yang ikut tercetak di Print Dokumen Request Payment (lampiran di bawah form, lihat `../request-payment/README.md` bagian Konsep). Mockup tidak bisa menampilkan file, jadi diganti kotak penanda "Lampiran: File Bukti Potong" di halaman berikutnya.
 
-## Belum diputuskan (diisi user)
+## Keputusan terbuka
 
-1. **Kategori** dokumen pengembalian PPh di Request Payment dan **format nomornya** (mockup: usulan `KPPH/yyyy/mm/nnnn`).
-2. Konfirmasi kode **PPh Final Disetor = 1106-01-05** (diambil dari menu lama Penerimaan PPH 23: invoice tipe 1 tarif 0,5% memakai 1106-01-05).
-3. Tanggal berlaku (dikonfirmasi ke Finance & Accounting).
+Tidak ada (semua dijawab di PPH-R-17). Yang **dibahas nanti** (PPH-R-04): bukti potong tidak pernah terbit, selisih kecil nilai bukti potong, bukti potong datang sebelum uang diterima, pembatalan.
+
+## Keputusan user (PPH-R-17, 30-Nov-2026)
+
+| No | Pertanyaan | Jawaban user | Diterapkan |
+|---|---|---|---|
+| 1 | Penerimaan Tidak potong PPh 23 yang tidak minta pengembalian (contoh INV 290) | "ada action closed aja, wajib isi alasan" | Aksi **Close** di tab PPh Tidak Dipotong (status Belum Diproses). Alasan wajib, status **Closed**, tanpa jurnal; filter Status bertambah opsi Closed |
+| 2 | Angka ringkasan ikut filter? | "di card maksudnya? kalo iya di card.. bener ikutin filter ya" | Card ringkasan mengikuti filter Company, Bulan, Tahun (tanggal penerimaan); badge tab tetap total |
+| 3 | Format nomor dokumen pengembalian di Request Payment | "gapapa formatnya begitu" | `KPPH/yyyy/mm/nnnn`, kategori **Pengembalian PPh** |
+| 4 | Kode PPh Final Disetor | "iyaa" | **1106-01-05** |
+| 5 | Tanggal berlaku | "iya nanti itu dari IT aku yang setting" | Diatur oleh IT; tidak dibahas di spesifikasi. Teks "menunggu konfirmasi Finance & Accounting" dihapus dari mockup |
+
+## Keputusan user (PPH-R-14, 30-Nov-2026)
+
+"terkait bukti potong sudah oke, tapi tolong tambahkan di setiap tab nya ada filter bulan dan tahun". Filter **Bulan** dan **Tahun** ditambahkan di tab PPh Dipotong, PPh Tidak Dipotong, Bukti Potong Diterima, dan History. Tanggal acuan: tanggal penerimaan / tanggal bukti potong / tanggal setor.
+
+## Keputusan user (PPH-R-13, 30-Nov-2026)
+
+| No | Permintaan | Diterapkan |
+|---|---|---|
+| 1 | "penerimaan piutang jangan diapa-apain ya, apa adanya seperti yang di sistem sekarang, bahkan kalo bisa di mock up gausah ada di data docs ini ga ada. kita fokus ke bukti potong pph aja ya" | Halaman Penerimaan Piutang dihapus dari mockup; di sidebar hanya tersisa nama menunya, tanpa isi. Semua usulan perubahan Penerimaan Piutang dicabut: 3 pilihan PPh, jurnal penerimaan, PPh Final Disetor di penerimaan UMKM, Unlocated, dan penyaringan invoice. Docs dan test case hanya membahas menu Bukti Potong PPh. Label pilihan PPh memakai label sistem: **Potong PPh 23 / Tidak potong PPh 23** |
+| 2 | Sumber tab PPh Tidak Dipotong: "tetap ada keduanya, kamu buatkan saja test case nya supaya sudah ada di index" | Data contoh langsung ada di `index.html`, tanpa langkah penerimaan. PPh Dipotong: INV 281, 297 (UMKM), 245, 198, serta INV 150 (Selesai). PPh Tidak Dipotong: INV 284 (minta pengembalian), INV 233, dan INV 290 (contoh client yang tidak minta pengembalian) |
+
+## Keputusan user (PPH-R-12, 30-Nov-2026)
+
+| No | Permintaan | Diterapkan |
+|---|---|---|
+| 1 | Nama menu "PPh Invoice" aneh; dipilih **Bukti Potong PPh** | Diganti di label sidebar, judul halaman, Detail, tautan dari `request-payment.html`, dan dokumen. Nama folder `pph-invoice` tetap |
+| 2 | "yang PPh dipotong, itu gausah nampilin jurnal lagi ya, soalnya kan sudah terjurnal di penerimaan piutang" | Input Bukti Potong **tanpa jurnal dan tanpa preview jurnal**. View/Print/Detail tanpa tabel jurnal bukti potong. Pengembalian via Request Payment tetap Dr PPh 23 Disetor / Cr Bank saat Payment. Bagian Penerimaan Piutang dari permintaan ini digantikan PPH-R-13 |
 
 ## Keputusan user (PPH-R-06, 27-Nov-2026)
 
-"COA di PPh itu hanya PPh 23 Disetor dan yang 0,5% maka PPh Final Disetor". Diterapkan ke semua baris PPh di alur baru:
+"COA di PPh itu hanya PPh 23 Disetor dan yang 0,5% maka PPh Final Disetor". Sejak PPH-R-13 aturan ini hanya berlaku untuk jurnal yang dibuat alur menu ini, yaitu **Payment pengembalian ke client**: Dr PPh 23 Disetor / Cr Bank (UMKM: Dr PPh Final Disetor / Cr Bank). Akun usulan "Hutang Pengembalian PPh ke Client" dihapus.
 
-| Tahap | PPh 23 | PPh Final 0,5% (UMKM) |
-|---|---|---|
-| Penerimaan, Tidak Dipotong Client | Cr PPh 23 Disetor | Cr PPh Final Disetor |
-| Payment pengembalian ke client | Dr PPh 23 Disetor / Cr Bank | Dr PPh Final Disetor / Cr Bank |
-| Bukti potong diterima | Dr PPh 23 Disetor / Cr Piutang | Dr PPh Final Disetor / Cr Piutang |
-
-Hasil akhir tidak dipotong: Cr lalu Dr saat pengembalian (saldo kembali 0), lalu Dr saat bukti potong, sama dengan Dipotong Client. Akun usulan "Hutang Pengembalian PPh ke Client" dihapus. Yang tidak diubah (perilaku sistem sekarang): jurnal pembanding "sekarang", dan UMKM + Tidak Ada PPh (setor sendiri: Beban PPh Final / Hutang PPh Final, COA di `Consulting_receipt` masih kosong).
+> Catatan: keputusan PPH-R-04 dan PPH-R-05 di bawah dicatat apa adanya. Bagian yang menyangkut Penerimaan Piutang (pilihan PPh, jurnal penerimaan, Unlocated, UMKM setor sendiri, biaya admin) **tidak berlaku lagi** sejak PPH-R-13.
 
 ## Keputusan user (PPH-R-05, 27-Nov-2026)
 
@@ -89,10 +138,10 @@ Hasil akhir tidak dipotong: Cr lalu Dr saat pengembalian (saldo kembali 0), lalu
 |---|---|---|
 | 1 | COA Hutang PPh 23 Titipan | **COA menyusul** (sejak PPH-R-06 tidak ada akun titipan/pengembalian; akun PPh hanya PPh 23 Disetor dan PPh Final Disetor). Yang masih COA menyusul: Beban PPh Final, Hutang PPh Final, Penerimaan Belum Teridentifikasi; di kode `Consulting_receipt` COA PPh Final memang masih kosong) |
 | 2 | Tanggal berlaku | Dikonfirmasi user ke **Finance & Accounting** dulu. Mockup memakai contoh 01-Nov-2026 |
-| 3 | PPh Final UMKM 0,5% | **Ikut pola yang sama** bila dipotong / dititipkan customer: tetap di piutang sampai bukti potong; bukti potong Dr **PPh Final Disetor 1106-01-05** / Cr Piutang (PPH-R-06). UMKM + Tidak Ada PPh tetap seperti sekarang (setor sendiri: Dr Beban PPh Final / Cr Hutang PPh Final) |
+| 3 | PPh Final UMKM 0,5% | **Ikut pola yang sama**: dipotong customer → Dr **PPh Final Disetor 1106-01-05** saat penerimaan (PPH-R-06, PPH-R-12); bukti potong tanpa jurnal. UMKM + Tidak Ada PPh tetap seperti sekarang (setor sendiri: Dr Beban PPh Final / Cr Hutang PPh Final) |
 | 4 | Penerimaan dari Unlocated | **Ikut pola yang sama**; baris kas Dr Penerimaan Belum Teridentifikasi menggantikan Dr Bank |
 | 5 | Biaya admin ("kok ada admin?") | Bukan tambahan baru: kolom **Biaya Admin** (maks Rp 10.000, Dr 7201-01-04) sudah ada di Penerimaan Piutang sendigs (`Penerimaan_calculation::MAX_ADMIN_CENTS`, `consulting_process.php`). Tidak berubah, tidak terkait PPh |
-| 6 | Data lama menu Penerimaan PPH 23 | Dibuat **tab History** di PPh Invoice (read-only: No. Invoice, Customer, Company, Project, Keterangan, Nilai PPh, Nilai Setor, Tanggal Setor, Bukti Setor). Menu lama dihapus dari sidebar |
+| 6 | Data lama menu Penerimaan PPH 23 | Dibuat **tab History** di Bukti Potong PPh (read-only: No. Invoice, Customer, Company, Project, Keterangan, Nilai PPh, Nilai Setor, Tanggal Setor, Bukti Setor). Menu lama dihapus dari sidebar |
 | 7 | Hal yang masih dibahas dari SISCAL (bukti potong tidak terbit, selisih kecil, bukti potong sebelum uang masuk, pembatalan) | **Nanti dulu** |
 
 ## Sumber: konsep SISCAL dari input (`specs/input/PPh Invoice/PPh Invoice.html`, PPH-R-02)
@@ -169,3 +218,9 @@ Nama akun dibaca dari `coa_master` (tidak ada di repo). Di mockup: 1106-01-02 = 
 | 27-Nov-2026 | PPH-R-09 | Masa Pajak dihapus dari Input Bukti Potong, tab Bukti Potong Diterima, View/Print, dan Detail; smoke 58 |
 | 27-Nov-2026 | PPH-R-10 | Print di Bukti Potong Diterima ikut mencetak file bukti potong (lampiran di halaman berikutnya); mockup memakai penanda; dicatat di bagian "Print record bukti potong"; smoke 59 |
 | 27-Nov-2026 | PPH-R-11 | Konsep Request Payment → Payment disambungkan: `request-payment.html` (salinan mockup Request Payment terbaru + kategori Pengembalian PPh), KPPH masuk otomatis, tahap tampil di PPh Invoice, setelah Payment kembali ke tab PPh Dipotong; Simulasi Payment dihapus; smoke 65 |
+| 30-Nov-2026 | PPH-R-12 | Menu diganti nama **Bukti Potong PPh**. Jurnal Penerimaan Piutang dikembalikan seperti sistem (PPh dipotong langsung Dr PPh 23 Disetor; Tidak Dipotong Dr Bank / Cr Piutang penuh; UMKM dipotong Dr PPh Final Disetor); Input Bukti Potong tanpa jurnal / preview jurnal; label Sebelum berlaku dan pembanding jurnal dihapus; smoke 64 |
+| 30-Nov-2026 | PPH-R-13 | Penerimaan Piutang dikeluarkan dari mockup dan docs (tidak diubah, apa adanya seperti sistem); semua usulan perubahan Penerimaan Piutang dicabut. Data contoh langsung ada di menu Bukti Potong PPh (label pilihan sistem: Potong PPh 23 / Tidak potong PPh 23), termasuk penerimaan Tidak potong yang client-nya tidak minta pengembalian. Test case ditulis ulang PPH-01..25; smoke 52 |
+| 30-Nov-2026 | PPH-R-14 | Filter Bulan + Tahun di setiap tab (tanggal penerimaan / bukti potong / setor); test case PPH-26..29; smoke 62 |
+| 30-Nov-2026 | PPH-R-15 | Nomor penerimaan di data contoh disamakan dengan format sistem `nnnnn/RKN-KRG/<romawi>/<yy>` (sebelumnya `/PU/`); smoke 63 |
+| 30-Nov-2026 | PPH-R-16 | Label "PPh Final 0,5%" di daftar PPh diganti dari abu-abu ke warna terang (teal `#39cccc`, teks putih) |
+| 30-Nov-2026 | PPH-R-17 | Aksi Close (alasan wajib, status Closed) di tab PPh Tidak Dipotong; card ringkasan ikut filter Company/Bulan/Tahun; KPPH dan 1106-01-05 dikonfirmasi; tanggal berlaku diatur IT; test case PPH-23 diganti + PPH-30; smoke 74 |
