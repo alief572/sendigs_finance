@@ -9,7 +9,7 @@ require_once dirname(__DIR__, 2).'/invoicing/libraries/Invoice_consulting_servic
 class Jurnal_all_model extends BF_Model
 {
     const SOURCES = [
-        'INV'=>['Invoicing'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang'],
+        'INV'=>['Invoicing'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang','Unlocated Penerimaan'],
         'PAY'=>['Payment','Transport','Transportasi','Kasbon','Expense'],
         'EXP'=>['Expense Report','Expense Report Consultant','Pengembalian Kasbon','Pengembalian Expense Project'],
         'PCS'=>['Petty Cash','Refill Pettycash','Payment Hutang Petty Cash']
@@ -1754,6 +1754,8 @@ class Jurnal_all_model extends BF_Model
     private function eligible($row)
     {
         if ($row['source']==='INV') return $row['invoice_available']&&$row['nm_company']!==''&&(int)$row['active_lines']>0;
+        // Unlocated Penerimaan (AP-R-37) belum punya invoice: cukup company dan baris bernilai.
+        if ($row['source']==='RCV'&&$row['jenis_transaksi']==='Unlocated Penerimaan') return trim((string)$row['nm_company'])!==''&&(int)$row['active_lines']>0;
         if ($row['source']==='RCV') return $row['invoice_available']&&(int)$row['receipt_lines']>0;
         if ($row['source']==='PAY') return trim((string)$row['nm_company'])!=='';
         if ($row['source']==='PCS'&&$row['jenis_transaksi']!=='Petty Cash') return $row['petty_payment_eligible'];

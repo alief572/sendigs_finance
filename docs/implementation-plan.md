@@ -1,3 +1,18 @@
+## Alokasi Penerimaan: Unlocated → Penerimaan Piutang, AP-R-35..43 (30 November 2026)
+
+Sumber: `specs/docs/alokasi-penerimaan` (origin/development 702e664b), hanya bagian "Siap dikerjakan" (AP-R-42). Bagian draft (Pengembalian Kasbon, Mutasi, Transaksi Bank, Pembayaran, Dashboard, Kalibrasi) tidak dikerjakan.
+
+Fase (berurutan):
+1. Skema + config: tabel `tr_unlocated_penerimaan` (migrasi `unlocated_penerimaan/migrations/001`), `$config['coa_penerimaan_belum_teridentifikasi']` di `config/piutang.php` (diisi user; kosong = Proses ditolak).
+2. Tab Belum Diproses: Proses (pop-up Detail Transaksi Bank → Data Unlocated → Jurnal) membuat nomor `UNL-YYMMNNNNN` + jurnal `tr_jurnal` jenis `Unlocated Penerimaan` (Dr Bank / Cr Penerimaan Belum Teridentifikasi, tanggal = tanggal rekening koran, company dari pemilik rekening `Expense_company::bankCompanyId`). Rollback pilihan B: hanya split Unlocated; transaksi jadi "Sebagian", modal Alokasi mengisi sisa.
+3. Tab Sudah Diproses: Pindahkan ke Invoice (jenis 2→1) / Kwitansi Deposit (2→8, 1 data, KD Menunggu Pembayaran). Draft Penerimaan Piutang menampilkan referensi UNL.
+4. Jurnal Penerimaan Piutang: baris kas Dr Penerimaan Belum Teridentifikasi bila split berasal dari UNL (jalur baru `Consulting_receipt::preview` dan jalur invoice lama). Company invoice wajib sama dengan company UNL.
+5. Jurnal All: kategori `Unlocated Penerimaan` di tab Penerimaan (RCV), posting BUM ke accounting company UNL lewat `jurnal_penerimaan/save_posting_jurnal`.
+6. Tab Daftar UNL (status, dipakai di, link jurnal, card Belum diterima per company, cari dua arah) + nomor UNL di Status Alokasi dan pencarian Alokasi.
+
+Kriteria: `test-case-unlocated.md` UNL-01..12, N1..N4, R1..R7 dan `test-case-penerimaan-piutang.md` PP-01/05/09/11 terpetakan ke tes otomatis; jurnal seimbang; sukses ditentukan setelah commit; tampilan Penerimaan Piutang tidak berubah selain referensi UNL.
+Dependensi: kode `unlocated_penerimaan` lokal (audit recorder, belum commit) jadi dasar. DB lokal Docker (`database.php` development → `mysql`).
+
 ## Perbaikan keamanan request_payment: upload dan SQL injection (25 November 2026)
 
 Fase: (1) whitelist upload + `.htaccess`; (2) escape/binding SQL; (3) blokir `request_payment_backup`; (4) test dan dokumentasi. Kriteria: input normal berperilaku sama, input berkutip tidak mengubah SQL, script tidak bisa diunggah atau diakses dari `assets/expense/`. Di luar cakupan: temuan audit lain dan modul lain yang memakai `allowed_types = '*'`.

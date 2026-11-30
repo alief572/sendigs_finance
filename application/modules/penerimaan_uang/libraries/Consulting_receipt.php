@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 require_once dirname(__DIR__, 2) . '/invoicing/libraries/Invoice_consulting_service.php';
 require_once __DIR__ . '/Penerimaan_calculation.php';
+require_once dirname(__DIR__, 2) . '/unlocated_penerimaan/libraries/Unlocated_journal.php';
 
 class Consulting_receipt
 {
@@ -168,6 +169,8 @@ class Consulting_receipt
         $rows = array(); $customer = null; $company = null; $isDepositReceipt = null;
         $bank = $s->one('SELECT * FROM ms_bank WHERE id=?', array($allocation['detail']['tipe_bank']));
         if (!$bank) throw new RuntimeException('Bank alokasi tidak ditemukan.');
+        // Draft dari Unlocated (AP-R-40, AP-R-42): kas sudah dijurnal saat Proses Unlocated, jadi baris kas mendebit Penerimaan Belum Teridentifikasi.
+        $unlocated = Unlocated_journal::source($s->db, $allocation['split']['id'] ?? null);
         foreach ($ids as $id) {
             if (!is_scalar($id)) throw new InvalidArgumentException('ID invoice tidak valid.');
             $invoice = $s->one('SELECT * FROM tr_invoicing WHERE id=?', array($id));
@@ -184,7 +187,12 @@ class Consulting_receipt
             $invoiceCompany = (string)$context['owner']['id'];
             if ($company !== null && $company !== $invoiceCompany) throw new RuntimeException('Invoice harus berasal dari company yang sama.');
             $company = $invoiceCompany;
-            $context['accounts']['bank'] = $this->account($context['owner']['id'], $bank['coa_bank']);
+            if ($unlocated) {
+                if ((string)$unlocated['id_company'] !== (string)$context['owner']['id']) throw new RuntimeException('Invoice milik company lain dari Unlocated ' . $unlocated['no_unlocated'] . ' (' . $unlocated['nm_company'] . '). Pilih invoice company yang sama.');
+                $context['accounts']['bank'] = $this->account($context['owner']['id'], $unlocated['coa_unlocated']);
+            } else {
+                $context['accounts']['bank'] = $this->account($context['owner']['id'], $bank['coa_bank']);
+            }
             $context['accounts']['admin'] = $this->account($context['owner']['id'], '7201-01-04');
             $context['accounts']['deposit'] = $this->account($context['owner']['id'], '2102-01-02', 'Deposit Customer');
             if ($context['tax_treatment'] === 'UMKM') $context['accounts'] += self::pph_final_accounts();

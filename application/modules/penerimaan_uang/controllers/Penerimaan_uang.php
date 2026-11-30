@@ -1356,11 +1356,16 @@ class Penerimaan_uang extends Admin_Controller
 
         $coa_bank = (!empty($get_ms_bank)) ? $get_ms_bank['coa_bank'] : '';
 
+        // Draft dari Unlocated (AP-R-40): kas sudah dijurnal saat Proses Unlocated, baris kas mendebit Penerimaan Belum Teridentifikasi.
+        require_once dirname(__DIR__, 2) . '/unlocated_penerimaan/libraries/Unlocated_journal.php';
+        $unlocated = Unlocated_journal::source($this->db, $split['id'] ?? null);
+        if ($unlocated) $coa_bank = $unlocated['coa_unlocated'];
+
 
 
         $get_coa_bank = $this->accounting->get_where('coa_master', ['no_perkiraan' => $coa_bank])->row_array();
 
-        $nm_coa_bank = (!empty($get_coa_bank)) ? $get_coa_bank['nama'] : '';
+        $nm_coa_bank = (!empty($get_coa_bank)) ? $get_coa_bank['nama'] : ($unlocated ? 'Penerimaan Belum Teridentifikasi' : '');
 
 
 
@@ -1451,6 +1456,11 @@ class Penerimaan_uang extends Admin_Controller
 
                 $nm_company = (!empty($get_company)) ? $get_company['nm_company'] : '';
 
+            }
+
+            if ($unlocated && Invoice_consulting_service::accounting_group($id_company) !== Invoice_consulting_service::accounting_group($unlocated['id_company'])) {
+                $this->legacy_fail('Invoice ' . ($get_inv['no_invoice'] ?? '') . ' milik company lain dari Unlocated ' . $unlocated['no_unlocated'] . ' (' . $unlocated['nm_company'] . '). Pilih invoice company yang sama.');
+                return;
             }
 
 
