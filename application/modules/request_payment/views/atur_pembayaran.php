@@ -27,7 +27,7 @@
 				<div><small>TOTAL KELUAR BANK</small><strong id="rp-atur-bank"></strong></div>
 			</div>
 		</div>
-		<p class="text-muted">Default <b>1 dokumen = 1 transfer</b>. Untuk membayar beberapa dokumen sekaligus, centang dokumennya lalu klik <b>Gabungkan jadi 1 transfer</b>. Gabung dulu, baru isi rekening tujuan. Kategori, request by, dan penerima dokumen boleh beda (company sudah pasti sama dalam 1 pengajuan). 1 transfer = 1 rekening tujuan (Bank, No. Rekening, Nama Penerima): transfer 1 dokumen terisi otomatis dari rekening di dokumen dan bisa diedit; transfer gabungan dikosongkan dan diisi ulang.</p>
+		<p class="text-muted">Default <b>1 dokumen = 1 transfer</b>. Untuk membayar beberapa dokumen sekaligus, centang dokumennya lalu klik <b>Gabungkan jadi 1 transfer</b>. Gabung dulu, baru isi rekening tujuan. Kategori, request by, dan penerima dokumen boleh beda (company sudah pasti sama dalam 1 pengajuan), kecuali Refill Petty Cash yang hanya bisa digabung dengan sesama Refill. 1 transfer = 1 rekening tujuan (Bank, No. Rekening, Nama Penerima): transfer 1 dokumen terisi otomatis dari rekening di dokumen dan bisa diedit; transfer gabungan dikosongkan dan diisi ulang.</p>
 		<button type="button" class="btn btn-default btn-sm" id="rp-atur-merge"><i class="fa fa-link"></i> Gabungkan jadi 1 transfer</button>
 		<span class="text-muted" id="rp-atur-picked"></span>
 		<form id="rp-atur-form" novalidate>

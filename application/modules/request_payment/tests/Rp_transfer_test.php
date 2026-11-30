@@ -33,6 +33,11 @@ check(Rp_transfer::plan([$group], ['RQ-1' => $transport, 'EXP-1' => $expense, 'P
 check(rejected(fn() => Rp_transfer::plan([$group, $group], ['RQ-1' => $transport, 'EXP-1' => $expense])), 'Duplicate grouping rejected');
 check(rejected(fn() => Rp_transfer::plan([], ['RQ-1' => $transport])), 'Missing membership rejected');
 check(rejected(fn() => Rp_transfer::plan([$group], ['RQ-1' => $refill, 'EXP-1' => $expense])), 'Refill cannot join other docs');
+$refillGroup = ['docs' => ['RPC-1','RPC-2'], 'bank' => 'BCA', 'no_rek' => '001', 'nama' => 'Finance', 'admin' => '0', 'bearer' => 'company'];
+check(Rp_transfer::plan([$refillGroup], ['RPC-1' => $refill, 'RPC-2' => (object) ['kategori' => 'refill_pettycash']])[0]['docs'] === ['RPC-1','RPC-2'], 'Refill can join another Refill');
+check(rejected(fn() => Rp_transfer::plan([array_replace($refillGroup, ['docs' => ['RPC-1','PHP-1']])], ['RPC-1' => $refill, 'PHP-1' => $debt])), 'Refill cannot join Hutang Petty Cash');
+check(Rp_transfer::isRefillTransfer(['Refill Pettycash', 'refill_pettycash']) === true && Rp_transfer::isRefillTransfer(['Transport', 'Expense']) === false, 'isRefillTransfer classifies pure groups');
+check(rejected(fn() => Rp_transfer::isRefillTransfer(['Refill Pettycash', 'Transport'])), 'isRefillTransfer rejects mixed groups');
 check(rejected(fn() => Rp_transfer::account(['bank' => 'BCA', 'no_rek' => 'abc', 'nama' => 'Vendor'])), 'Non-number account rejected');
 check(rejected(fn() => Rp_transfer::uploadFiles(['name' => 'file.pdf'])), 'Malformed upload rejected');
 check(Rp_transfer::taxes('27010000.01', true, false, true) === [
@@ -137,6 +142,20 @@ $free = Rp_transfer_payment::journal($finance, $transfer, ['tgl_bayar' => '2026-
 check(count($free['rows']) === 3 && !in_array('7201-01-04', array_column($free['rows'], 'coa'), true), 'Free admin journal has no admin or fee row');
 check($journal['rows'][0]['keterangan'] === 'Biaya - RQ-1' && $journal['rows'][1]['keterangan'] === 'Biaya - EXP-1', 'Journal description uses real document numbers');
 Payment_journal_validator::validate(array_map(static function ($row) { return $row + ['no_transaksi' => 'BK--1126-0001']; }, $journal['rows']));
+// Dua Refill digabung: satu jurnal 'Refill Pettycash' company STM, tetap seimbang; campuran dengan kategori lain ditolak.
+$refillTransfer = $transfer;
+foreach ($refillTransfer['docs'] as &$refillDoc) {
+    $refillDoc['kategori'] = 'refill_pettycash';
+}
+unset($refillDoc);
+$refillJournal = Rp_transfer_payment::journal($finance, $refillTransfer, ['tgl_bayar' => '2026-11-24', 'bank' => '5', 'bank_charge' => '2500.00']);
+check($refillJournal['refill'] === true && count(array_unique(array_column($refillJournal['rows'], 'jenis_transaksi'))) === 1
+    && $refillJournal['rows'][0]['jenis_transaksi'] === 'Refill Pettycash' && $refillJournal['rows'][0]['nm_company'] === 'STM', 'Merged Refill journal is one Refill Pettycash journal for STM');
+check($refillJournal['rows'][0]['keterangan'] === 'Biaya - RQ-1' && $refillJournal['rows'][1]['keterangan'] === 'Biaya - EXP-1', 'Merged Refill journal keeps one line per document number');
+check(array_sum(array_column($refillJournal['rows'], 'debit')) === array_sum(array_column($refillJournal['rows'], 'kredit')), 'Merged Refill journal balances');
+$mixedTransfer = $transfer;
+$mixedTransfer['docs'][0]['kategori'] = 'refill_pettycash';
+check(rejected(fn() => Rp_transfer_payment::journal($finance, $mixedTransfer, ['tgl_bayar' => '2026-11-24', 'bank' => '5'])), 'Mixed Refill and other category cannot be journaled');
 $transfer['docs'][0]['payment_status'] = '2';
 check(rejected(fn() => Rp_transfer_payment::journal($finance, $transfer, ['tgl_bayar' => '2026-11-24', 'bank' => '5'])), 'Paid document blocks retry');
 
