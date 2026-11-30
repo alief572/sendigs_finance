@@ -134,8 +134,8 @@ $keterangan = ($edit_mode && isset($pencatatan->header->keterangan)) ? $pencatat
                                     <select name="details[<?= $idx ?>][coa_code]" class="form-control select2 coa-select" style="width: 100%;">
                                         <option value="">-- Pilih COA --</option>
                                         <?php foreach ($coa_list as $coa) : ?>
-                                            <option value="<?= htmlspecialchars($coa->coa_code) ?>" data-pengeluaran="<?= htmlspecialchars($coa->pengeluaran) ?>" <?= $coa->coa_code == $detail->coa_code ? 'selected' : '' ?>>
-                                                <?= htmlspecialchars($coa->coa_code . ' - ' . $coa->nama_account) ?>
+                                            <option value="<?= htmlspecialchars($coa->coa_code) ?>" data-pengeluaran="<?= htmlspecialchars($coa->jenis_pengeluaran) ?>" <?= $coa->coa_code == $detail->coa_code ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars($coa->coa_code . ' - ' . $coa->coa_nama) ?>
                                             </option>
                                         <?php endforeach; ?>
                                     </select>
