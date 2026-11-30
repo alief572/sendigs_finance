@@ -13,6 +13,7 @@ if (!function_exists('company_override')) {
     {
         $overrides = [
             'RQ-2026-00225' => ['id' => '4', 'nama' => 'Vuca'],
+            'PI-2026-00002' => ['id' => '4', 'nama' => 'Vuca'],
         ];
 
         return $overrides[(string) $no_doc] ?? null;
