@@ -1165,6 +1165,12 @@
                     if (total === 0) {
                         total = parseFloat(result.nominal_debit) || 0;
                     }
+                    // Transaksi "Sebagian" (rollback dari tampungan): modal hanya mengisi sisanya.
+                    var sisa = parseFloat(result.sisa);
+                    if (!isNaN(sisa) && sisa > 0 && sisa < total - 0.005) {
+                        total = sisa;
+                        $('#split_deskripsi').text(result.keterangan + ' (Sebagian: sisa yang belum dialokasikan Rp. ' + number_format(sisa, 2) + ')');
+                    }
 
                     // Store total globally for validation
                     window.splitTotalTransaksi = total;

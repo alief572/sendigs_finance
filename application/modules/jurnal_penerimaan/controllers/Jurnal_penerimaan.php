@@ -159,6 +159,11 @@ class Jurnal_penerimaan extends Admin_Controller
         if (!$this->allowJournalAction()) { return; }
         require_once dirname(__DIR__, 2).'/invoicing/libraries/Consulting_posting.php';
         $consultingAnchor=$this->db->get_where('tr_jurnal',array('id'=>$this->input->post('id')))->row_array();
+        if ($consultingAnchor && $consultingAnchor['jenis_transaksi']==='Unlocated Penerimaan') {
+            require_once dirname(__DIR__, 2).'/unlocated_penerimaan/libraries/Unlocated_journal.php';
+            echo json_encode((new Unlocated_journal($this))->post($consultingAnchor['id']));
+            return;
+        }
         if ($consultingAnchor) {
             $consultingHeader=$this->db->get_where('tr_penerimaan_piutang',array('no_surat'=>$consultingAnchor['no_transaksi']))->row_array();
             if ((int)($consultingHeader['consulting_batch']??0)===3) {

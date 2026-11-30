@@ -66,6 +66,10 @@ class Alokasi_model extends BF_Model
             $this->db->or_like('a.nominal_kredit', $search['value'], 'both');
             $this->db->or_like('a.saldo', $search['value'], 'both');
             $this->db->or_like('a.keterangan', $search['value'], 'both');
+            // Nomor UNL (AP-R-41): cari dari UNL ke baris rekening koran asalnya.
+            if ($this->db->table_exists('tr_unlocated_penerimaan')) {
+                $this->db->or_where("EXISTS (SELECT 1 FROM tr_unlocated_penerimaan u WHERE u.id_alokasi_detail = a.id AND u.no_unlocated LIKE '%" . $this->db->escape_like_str($search['value']) . "%' ESCAPE '!')", null, false);
+            }
             $this->db->group_end();
         }
         $this->db->group_by('a.id');
@@ -77,6 +81,7 @@ class Alokasi_model extends BF_Model
         $get_data = $this->db->get()->result_array();
 
         $hasil = [];
+        $unlReady = $this->db->table_exists('tr_unlocated_penerimaan');
 
         $no = ($start + 0);
         foreach ($get_data as $item) {
@@ -85,8 +90,14 @@ class Alokasi_model extends BF_Model
             $status = '<span class="badge bg-blue">Open</span>';
             $btn_alokasi = '<button type="button" class="btn btn-sm btn-primary btn_alokasi" title="Alokasi" data-id="' . $item['id'] . '"><i class="fa fa-money"></i></button>';
 
-            // Check if this transaction has split records
-            $split_data = $this->db->get_where('tr_alokasi_split', ['id_alokasi_detail' => $item['id']])->result_array();
+            // Check if this transaction has split records (beserta nomor UNL bila split berasal dari Unlocated)
+            if ($unlReady) {
+                $split_data = $this->db->select('s.*, u.no_unlocated')->from('tr_alokasi_split s')
+                    ->join('tr_unlocated_penerimaan u', 'u.id_alokasi_split = s.id', 'left')
+                    ->where('s.id_alokasi_detail', $item['id'])->order_by('s.id')->get()->result_array();
+            } else {
+                $split_data = $this->db->get_where('tr_alokasi_split', ['id_alokasi_detail' => $item['id']])->result_array();
+            }
 
             if (!empty($split_data)) {
                 // Show all split jenis as badges
@@ -101,12 +112,24 @@ class Alokasi_model extends BF_Model
             '8' => 'Deposit'
                 ];
                 $badges = '';
+                $allocated = 0;
                 foreach ($split_data as $split) {
+                    $allocated += round((float)$split['nominal'] * 100);
                     $label = isset($jenis_labels[$split['jenis_alokasi']]) ? $jenis_labels[$split['jenis_alokasi']] : 'Split';
+                    if (!empty($split['no_unlocated'])) {
+                        $unl = htmlspecialchars($split['no_unlocated'], ENT_QUOTES, 'UTF-8');
+                        $label .= ' · <a href="' . base_url('unlocated_penerimaan?unl=' . rawurlencode($split['no_unlocated'])) . '" style="color:#fff;text-decoration:underline" title="Buka Daftar UNL">' . $unl . '</a>';
+                    }
                     $badges .= '<span class="badge bg-purple" style="margin-right:2px;">' . $label . '</span>';
                 }
                 $status = $badges;
                 $btn_alokasi = '<button type="button" class="btn btn-sm btn-info btn_view_split" title="View Alokasi" data-id="' . $item['id'] . '"><i class="fa fa-eye"></i></button>';
+                // Rollback pilihan B menyisakan transaksi "Sebagian": sisa bisa dialokasikan lagi.
+                $total = round((float)($item['nominal_kredit'] > 0 ? $item['nominal_kredit'] : $item['nominal_debit']) * 100);
+                if ($total - $allocated > 1) {
+                    $status .= '<span class="badge bg-orange">Sebagian · sisa Rp ' . number_format(($total - $allocated) / 100, 2) . '</span>';
+                    $btn_alokasi .= ' <button type="button" class="btn btn-sm btn-primary btn_alokasi" title="Alokasi sisa" data-id="' . $item['id'] . '"><i class="fa fa-money"></i></button>';
+                }
             } else if ($item['sts'] !== '0') {
                 $txt = '';
                 if ($item['sts'] == '1') {
@@ -168,9 +191,17 @@ class Alokasi_model extends BF_Model
         }
 
         $row = $query->row_array();
+        $total = round((float)($row['nominal_kredit'] > 0 ? $row['nominal_kredit'] : $row['nominal_debit']) * 100);
+        $row['sisa'] = $total / 100;
 
         if ($row['sts'] != '0') {
-            return false;
+            // Transaksi "Sebagian" (rollback pilihan B dari tampungan): hanya sisanya yang bisa dialokasikan.
+            $used = $this->db->select('COALESCE(SUM(nominal),0) AS total, COUNT(*) AS n', false)->where('id_alokasi_detail', $id)->get('tr_alokasi_split')->row_array();
+            $sisa = $total - round((float)$used['total'] * 100);
+            if ((int)$used['n'] === 0 || $sisa <= 1) {
+                return false;
+            }
+            $row['sisa'] = $sisa / 100;
         }
 
         return $row;
@@ -184,10 +215,8 @@ class Alokasi_model extends BF_Model
             return false;
         }
 
-        // Determine the transaction nominal (kredit or debit)
-        $nominal_transaksi = ($transaction['nominal_kredit'] > 0)
-            ? $transaction['nominal_kredit']
-            : $transaction['nominal_debit'];
+        // Nominal yang harus dialokasikan: seluruh transaksi, atau sisanya bila transaksi berstatus Sebagian
+        $nominal_transaksi = $transaction['sisa'];
 
         // Validate sum of splits equals transaction nominal
         $total_split = 0;

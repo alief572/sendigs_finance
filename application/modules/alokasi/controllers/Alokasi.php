@@ -466,6 +466,7 @@ class Alokasi extends Admin_Controller
             'nominal_kredit' => floatval($data['nominal_kredit']),
             'nominal_debit' => floatval($data['nominal_debit']),
             'saldo' => floatval($data['saldo']),
+            'sisa' => floatval($data['sisa']),
             'reference_no' => $data['reference_no'],
             'bank' => $this->bank_name($data)
         ]);
@@ -571,10 +572,8 @@ class Alokasi extends Admin_Controller
             return;
         }
 
-        // Determine transaction nominal (kredit or debit)
-        $nominal_transaksi = ($transaction['nominal_kredit'] > 0)
-            ? floatval($transaction['nominal_kredit'])
-            : floatval($transaction['nominal_debit']);
+        // Nominal yang harus dialokasikan: seluruh transaksi, atau sisanya bila transaksi berstatus Sebagian
+        $nominal_transaksi = floatval($transaction['sisa']);
 
         // Validate sum of splits equals transaction total
         $total_split = 0;
