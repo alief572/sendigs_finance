@@ -8,9 +8,13 @@ set_error_handler(function($level,$message,$file,$line){throw new ErrorException
 function base_url($path=''){return '/'.$path;}
 class ReceiptAddResult {private $rows;function __construct($rows){$this->rows=$rows;}function row_array(){return $this->rows[0]??array();}function result_array(){return $this->rows;}}
 class ReceiptAddDb {
- public $kind=1;private $table;
- function select($s){return $this;}function from($s){$this->table=$s;return $this;}function join($t,$on){return $this;}function where($key,$value=null,$escape=null){return $this;}function group_by($s){return $this;}function order_by($s,$dir){return $this;}
- function get(){return new ReceiptAddResult($this->table==='tr_alokasi_split s'?array(array('id'=>2269,'jenis_alokasi'=>$this->kind,'nominal'=>'200.00','nilai_terpakai'=>'50.00')):array(array('id_customer'=>'C1','nm_customer'=>'Customer test')));}
+ public $kind=1,$splitUsed='50.00',$parentUsed='50.00';private $table,$splitSelect='';
+ function select($s){if(strpos($s,'s.*')===0)$this->splitSelect=$s;return $this;}function from($s){$this->table=$s;return $this;}function join($t,$on){return $this;}function where($key,$value=null,$escape=null){return $this;}function group_by($s){return $this;}function order_by($s,$dir){return $this;}
+ function get(){if($this->table!=='tr_alokasi_split s')return new ReceiptAddResult(array(array('id_customer'=>'C1','nm_customer'=>'Customer test')));
+  $row=array('id'=>2269,'jenis_alokasi'=>$this->kind,'nominal'=>'200.00','nilai_terpakai'=>$this->splitUsed);
+  // Seperti MySQL: kolom bernama sama dari tabel induk menimpa kolom split di array hasil.
+  if(strpos($this->splitSelect,'a.nilai_terpakai')!==false)$row['nilai_terpakai']=$this->parentUsed;
+  return new ReceiptAddResult(array($row));}
 }
 class ReceiptAddAuth {function restrict($permission){if($permission!=='Penerimaan_Uang.View')throw new RuntimeException('Unexpected permission');}}
 class ReceiptAddTemplate extends Template {
@@ -28,4 +32,8 @@ foreach(array(1=>'invoice',8=>'deposit')as $allocationKind=>$receiptKind){
  if($hasBank!==($receiptKind==='deposit'))throw new RuntimeException('Tanggal & Bank must appear only on the Kwitansi Deposit form');
  if(strpos($c->template->html,'<a href="/penerimaan_uang"')===false&&strpos($c->template->html,'Penerimaan Piutang '.($receiptKind==='deposit'?'Kwitansi Deposit':'Invoice').'</a> / Proses')===false)throw new RuntimeException('Missing crumb');
 }
+// Split belum dipakai, tetapi split saudaranya sudah memakai sebagian transaksi bank: nominal harus tetap utuh.
+$c->db->kind=1;$c->db->splitUsed=null;$c->db->parentUsed='50.00';$c->template=new ReceiptAddTemplate;$c->add_penerimaan_uang(2269);
+$shown=$c->template->viewData['results']['nominal_penerimaan_bank'];
+if($shown!=200)throw new RuntimeException('Sibling split usage reduced the bank amount: '.$shown);
 echo "PASS: native Template::set contract and rendered receipt add for Invoice and Kwitansi Deposit\n";
