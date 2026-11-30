@@ -231,16 +231,8 @@ class Actual_plan_tagih_model extends BF_Model
             $list_btn .= '<button type="button" class="btn btn-sm btn-warning aktual_tagihan_macet" data-id="' . $item->id . '"><i class="fa fa-pencil"></i></button>';
         }
 
-        if ($item->status_terakhir != '1') {
-            $tgl_data = (!empty($item->tgl_aktual_plan_tagih)) ? $item->tgl_aktual_plan_tagih : $item->tgl_plan_tagih;
-            if ($tgl_data) {
-                $bulan_data = date('Ym', strtotime($tgl_data));
-                if ($bulan_data <= $bulan_sekarang) {
-                    return '<button type="button" class="btn btn-sm btn-warning aktual_tagihan" data-id="' . $item->id . '"><i class="fa fa-pencil"></i></button>';
-                }
-            }
-        }
-
+        // Dibuat sebelum cabang pensil supaya surat mundur tetap bisa diunduh pada baris yang masih bisa diproses.
+        $btn_surat_mundur = '';
         $get_last_actual_mundur = $this->db->select('a.file_surat_mundur')
             ->from('kons_tr_actual_plan_tagih a')
             ->where('a.id_detail_plan_tagih', $item->id)
@@ -252,8 +244,20 @@ class Actual_plan_tagih_model extends BF_Model
             ->row();
 
         if (!empty($get_last_actual_mundur->file_surat_mundur)) {
-            $list_btn .= '<a class="btn btn-sm btn-danger" href="' . base_url($get_last_actual_mundur->file_surat_mundur) . '" target="_blank" title="Download Surat Mundur"><i class="fa fa-download"></i></a>';
+            $btn_surat_mundur = '<a class="btn btn-sm btn-danger" href="' . base_url($get_last_actual_mundur->file_surat_mundur) . '" target="_blank" title="Download Surat Mundur"><i class="fa fa-download"></i></a>';
         }
+
+        if ($item->status_terakhir != '1') {
+            $tgl_data = (!empty($item->tgl_aktual_plan_tagih)) ? $item->tgl_aktual_plan_tagih : $item->tgl_plan_tagih;
+            if ($tgl_data) {
+                $bulan_data = date('Ym', strtotime($tgl_data));
+                if ($bulan_data <= $bulan_sekarang) {
+                    return '<button type="button" class="btn btn-sm btn-warning aktual_tagihan" data-id="' . $item->id . '"><i class="fa fa-pencil"></i></button> ' . $btn_surat_mundur;
+                }
+            }
+        }
+
+        $list_btn .= $btn_surat_mundur;
 
         $get_last_actual_progress = $this->db->select('a.file_laporan_progress')
             ->from('kons_tr_actual_plan_tagih a')
