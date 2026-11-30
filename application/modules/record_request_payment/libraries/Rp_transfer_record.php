@@ -70,9 +70,7 @@ final class Rp_transfer_record
         if ($category !== '') {
             $groups = array_filter($groups, static function ($group) use ($category) {
                 foreach ($group['docs'] as $doc) {
-                    $name = strtolower(str_replace('_', ' ', $doc['kategori']));
-                    if ($name === strtolower($category) || ($category === 'Transport' && $name === 'transportasi')
-                        || ($category === 'Petty Cash' && Rp_transfer::groupType($name) === 'refill')) {
+                    if (self::matches($doc['kategori'], $category)) {
                         return true;
                     }
                 }
@@ -82,11 +80,87 @@ final class Rp_transfer_record
         return $groups;
     }
 
-    /** Daftar PGJ untuk modal Export Excel Beberapa PGJ: transfer ikut x dari y, status PGJ per transfer, dibayarkan. */
+    /** Isi export gabungan: transfer + dokumen tanpa transfer, urut STM, Sustain, Vuca, lalu tanpa company. */
+    public static function exportGroups($db, array $filter)
+    {
+        $groups = array_merge(array_values(self::groups($db, null, $filter)), self::documentGroups($db, $filter));
+        $order = array_flip(array_keys(self::COMPANIES));
+        $key = static function ($group) use ($order) {
+            // Dalam satu PGJ: transfer menurut urutan, lalu dokumen tanpa transfer.
+            return [$order[$group['company_id']] ?? count($order), (string) $group['no_pengajuan'], $group['urutan'] ?? PHP_INT_MAX, (int) $group['id']];
+        };
+        usort($groups, static function ($a, $b) use ($key) {
+            return $key($a) <=> $key($b);
+        });
+        return $groups;
+    }
+
+    /**
+     * Dokumen disetujui yang tidak masuk transfer (alur lama, Hutang Petty Cash): 1 dokumen = 1 baris.
+     * Status bayar mengikuti payment_approve (status 2 = sudah dibayar).
+     */
+    public static function documentGroups($db, array $filter)
+    {
+        $rows = Rp_transfer::write($db->query(
+            "SELECT d.id, d.id_pengajuan, h.company_id, h.company_nama, h.no_pengajuan, h.decided_at,
+                d.no_dokumen, d.kategori, d.request_by, d.keperluan, d.keterangan_finance, d.dpp,
+                d.flag_pph23, d.flag_pph21, d.nilai_ppn, d.nilai_pph, d.dibayarkan, d.admin, d.payment_approval_id
+             FROM tr_rp_pengajuan_h h JOIN tr_rp_pengajuan_d d ON d.id_pengajuan=h.id
+             WHERE h.status='done' AND h.deleted=0 AND d.decision='approved' AND d.id_transfer IS NULL
+               AND h.decided_at>=? AND h.decided_at<DATE_ADD(?, INTERVAL 1 DAY)
+             ORDER BY h.no_pengajuan, d.id", [$filter['from'], $filter['to']]
+        ))->result_array();
+        $category = $filter['category'] ?? '';
+        if ($category !== '') {
+            $rows = array_filter($rows, static function ($row) use ($category) {
+                return self::matches($row['kategori'], $category);
+            });
+        }
+        if (!$rows) {
+            return [];
+        }
+        // Dokumen alur lama tidak menyimpan payment_approval_id, jadi dicocokkan lewat no dokumen.
+        $payments = [];
+        foreach (Rp_transfer::write($db->query(
+            'SELECT id, no_doc, id_payment, tgl_bayar FROM payment_approve
+             WHERE status=2 AND (deleted IS NULL OR deleted=0) AND no_doc IN (' . implode(',', array_fill(0, count($rows), '?')) . ')',
+            array_values(array_column($rows, 'no_dokumen'))
+        ))->result_array() as $payment) {
+            $payments[$payment['no_doc']][] = $payment;
+        }
+        $groups = [];
+        foreach ($rows as $row) {
+            $paid = null;
+            foreach ($payments[$row['no_dokumen']] ?? [] as $payment) {
+                if (empty($row['payment_approval_id']) || (string) $payment['id'] === (string) $row['payment_approval_id']) {
+                    $paid = $payment;
+                }
+            }
+            $status = $paid ? 'paid' : 'approved';
+            if (($filter['status'] ?? '') !== '' && $status !== ($filter['status'] === 'paid' ? 'paid' : 'approved')) {
+                continue;
+            }
+            // Di alur lama dibayarkan sudah dipotong admin; format export memakai nilai sebelum admin (penanggung: penerima).
+            $row['dibayarkan'] = number_format((float) $row['dibayarkan'] + (float) $row['admin'], 2, '.', '');
+            $groups[] = $row + ['legacy' => true, 'status' => $status, 'bearer' => 'recipient', 'urutan' => null,
+                'nama' => '', 'bank' => '', 'no_rek' => '', 'id_payment' => $paid['id_payment'] ?? null,
+                'tgl_bayar' => $paid['tgl_bayar'] ?? null, 'docs' => [$row]];
+        }
+        return $groups;
+    }
+
+    private static function matches($kategori, $category)
+    {
+        $name = strtolower(str_replace('_', ' ', (string) $kategori));
+        return $name === strtolower($category) || ($category === 'Transport' && $name === 'transportasi')
+            || ($category === 'Petty Cash' && Rp_transfer::groupType($name) === 'refill');
+    }
+
+    /** Daftar PGJ untuk modal Export Excel Beberapa PGJ: baris ikut x dari y, status PGJ, dibayarkan. */
     public static function exportBatches($db, array $filter, array $groups)
     {
         $live = [];
-        foreach (self::groups($db, null, ['from' => $filter['from'], 'to' => $filter['to']]) as $group) {
+        foreach (self::exportGroups($db, ['from' => $filter['from'], 'to' => $filter['to']]) as $group) {
             $id = $group['id_pengajuan'];
             $live[$id] = $live[$id] ?? ['all' => 0, 'paid' => 0];
             $live[$id]['all']++;
@@ -211,6 +285,11 @@ final class Rp_transfer_record
                 $admin = (float) $group['admin'];
                 $bearer = !$admin ? 'Tanpa admin' : self::bearer($group['bearer']) . ' (Rp ' . number_format($admin, fmod($admin, 1) ? 2 : 0, ',', '.') .
                     ($group['bearer'] === 'recipient' ? ' dipotong dari transfer)' : ' dibayar terpisah)');
+                if (!empty($group['legacy'])) {
+                    $note = 'Tanpa transfer. ' . ($group['status'] === 'paid'
+                        ? 'Sudah dibayar' . ($group['id_payment'] ? ': ' . $group['id_payment'] : '') . ($group['tgl_bayar'] ? ' tgl ' . $group['tgl_bayar'] : '')
+                        : 'Belum dibayar') . '.';
+                }
                 foreach ($group['docs'] as $index => $doc) {
                     $values = [(float) $doc['dpp'], (float) $doc['nilai_ppn'], $doc['flag_pph23'] ? (float) $doc['nilai_pph'] : 0,
                         $doc['flag_pph21'] ? (float) $doc['nilai_pph'] : 0, $index ? 0 : (float) $group['admin'],
@@ -219,13 +298,13 @@ final class Rp_transfer_record
                     if ($index) {
                         $values[4] = $values[6] = '';
                     }
-                    $company = self::COMPANIES[$id] ?? $group['company_nama'];
+                    $company = self::COMPANIES[$id] ?? (string) $group['company_nama'];
                     self::row($sheet, $row++, array_merge([
-                        ++$number, $doc['no_dokumen'], self::category($doc['kategori']), $doc['request_by'] . ' - ' . $company, $company,
+                        ++$number, $doc['no_dokumen'], self::category($doc['kategori']), $doc['request_by'] . ($company !== '' ? ' - ' . $company : ''), $company,
                         $doc['keterangan_finance'] ?: $doc['keperluan'],
                     ], $values, [
-                        $index ? '' : $group['nama'], $index ? '' : $group['bank'] . ' - ' . $group['no_rek'],
-                        $group['no_pengajuan'], $index ? '' : 'Transfer ' . $group['urutan'],
+                        $index ? '' : $group['nama'], $index ? '' : trim($group['bank'] . ' - ' . $group['no_rek'], ' -'),
+                        $group['no_pengajuan'], $index || !empty($group['legacy']) ? '' : 'Transfer ' . $group['urutan'],
                         $index ? '' : $bearer, $index ? '' : $note,
                     ]));
                 }
@@ -237,7 +316,7 @@ final class Rp_transfer_record
             }
             $companyTotals[$id] = $totals[6];
             $grand = array_map(static function ($a, $b) { return $a + $b; }, $grand, $totals);
-            self::row($sheet, $row++, array_merge(['','','','','',$single ? 'TOTAL' : 'TOTAL ' . strtoupper(self::COMPANIES[$id] ?? $id)], $totals));
+            self::row($sheet, $row++, array_merge(['','','','','',$single ? 'TOTAL' : 'TOTAL ' . strtoupper(self::COMPANIES[$id] ?? ($transfers[0]['company_nama'] ?: 'Tanpa Company'))], $totals));
             if (!$single) {
                 $row++;
             }
@@ -256,6 +335,13 @@ final class Rp_transfer_record
         $start = ++$row;
         foreach (self::COMPANIES as $id => $name) {
             self::row($sheet, $row, ['', '', '', '', '', $name, $companyTotals[$id] ?? 0]);
+            $sheet->setCellValue('I' . $row, '=IF(H' . $row . '="","",H' . $row . '-G' . $row . ')');
+            $row++;
+        }
+        // Company di luar STM/Sustain/Vuca (mis. Petty Cash tanpa company) tetap masuk grand total ringkasan.
+        $others = array_diff_key($companyTotals, self::COMPANIES);
+        if ($others) {
+            self::row($sheet, $row, ['', '', '', '', '', 'Lainnya / Tanpa Company', array_sum($others)]);
             $sheet->setCellValue('I' . $row, '=IF(H' . $row . '="","",H' . $row . '-G' . $row . ')');
             $row++;
         }
