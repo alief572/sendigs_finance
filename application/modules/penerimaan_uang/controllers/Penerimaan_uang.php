@@ -253,7 +253,8 @@ class Penerimaan_uang extends Admin_Controller
 
         // Fetch split record joined to detail
 
-        $this->db->select('s.*, a.tanggal_transaksi, a.keterangan, a.nominal_debit, a.nominal_kredit, a.saldo, a.reference_no, a.nilai_terpakai, a.tipe_bank, a.jenis_bank');
+        // nilai_terpakai diambil dari split (s.*); kolom bernama sama di transaksi induk memuat pemakaian split lain.
+        $this->db->select('s.*, a.tanggal_transaksi, a.keterangan, a.nominal_debit, a.nominal_kredit, a.saldo, a.reference_no, a.tipe_bank, a.jenis_bank');
 
         $this->db->from('tr_alokasi_split s');
 
