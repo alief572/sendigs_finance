@@ -17,7 +17,7 @@ Dokumen perombakan alur Request Payment. Bahan dari klien: `specs/input/Request 
 | `index.html` | Mockup yang bisa diklik. Tampilan dan alur per menu mengikuti view yang berjalan sekarang (`request_payment/views/rp_index.php`, `approval_request_payment/views/index.php` + `detail.php`, `record_request_payment/views/index.php` + `detail.php` + `items.php`, `pembayaran_material/views/index_payment_new.php` + `list_request_payment.php` + `form_payment_new.php`). Yang baru hanya halaman Atur Pembayaran dan bagian bertanda oranye |
 | `flow-request-payment.drawio` / `.png` | Flow process BPMN (to-be) Request Payment → Approval → Record → Payment, termasuk hubungan ke Bank dan Alokasi Penerimaan (jenis Pembayaran) |
 | `prosedur-pembayaran.xlsx` | Prosedur Pembayaran (format mengikuti `specs/input/Prosedur Pembelian Non Operation.xlsx`): konsep, jalur pengajuan yang masuk (prosedur tiap jalur di `../prosedur-pengajuan-pembayaran/`), langkah C1–C9 Request Payment → Payment, akun debit per jalur, jurnal Payment P1–P8 + variasi V1–V3 (COA sistem), pertanyaan terbuka. Dibuat dari `build_prosedur.py` (+ `prosedur_xlsx.py`): `py specs/docs/request-payment/build_prosedur.py specs/docs/request-payment/prosedur-pembayaran.xlsx` |
-| `smoke-test.js` | Smoke test jsdom untuk seluruh alur (168 pemeriksaan) |
+| `smoke-test.js` | Smoke test jsdom untuk seluruh alur (191 pemeriksaan) |
 | `uji-coba-request-payment/` + `.zip` | Paket uji coba untuk Finance, bisa dibuka tanpa internet: `index.html` (salinan mockup yang memuat Font Awesome, driver.js, SheetJS dari folder `lib`), `lib/` (library + lisensi), `BACA DULU.txt`. Dibuat ulang setiap mockup berubah: salin `index.html` dengan 4 alamat CDN diganti ke `lib/...` dan 2 pesan "butuh koneksi internet" diganti, lalu zip ulang. |
 
 Mockup dibuka langsung di browser. Ikon (Font Awesome) dan Excel (SheetJS) dimuat dari CDN, jadi butuh internet. **Reset data** di bar atas mengembalikan data contoh. **Ringkasan perubahan** di bar atas merangkum perubahan dan hal yang perlu dikonfirmasi.
@@ -47,6 +47,13 @@ Butuh `jsdom` (`npm i jsdom`) atau env `JSDOM_PATH` yang menunjuk ke folder jsdo
 Permintaan dicatat di `specs/docs/requests.md`, bagian "Request Payment" (ID `RP-R-xx`).
 
 ## Print Record dan jurnal Payment
+
+- **PDF dokumen pengajuan per batch** (RP-R-40). Di menu **Record Request Payment** (bukan Record Payment), selain Export Excel, tab **Pengajuan Baru (Batch)** bisa mencetak **semua dokumen pengajuan per item** dalam satu PDF:
+  - **PDF Dokumen** di baris PGJ, atau **Print Dokumen Pengajuan (PDF)** di detail record: semua dokumen yang disetujui di PGJ itu.
+  - **Export Beberapa PGJ (Excel / PDF)** (RP-R-41, sebelumnya "Export Excel Beberapa PGJ"): setelah filter dan centang PGJ, ada dua tombol: **Export Excel** (format Plan Cash Flow, seperti sebelumnya) dan **Print PDF Dokumen**. PDF berisi dokumen pengajuan per item dari **semua PGJ yang dicentang** (lebih dari 1 PGJ), hanya dari transfer yang ikut filter status pembayaran dan kategori. Urutannya sama dengan Excel: STM, Sustain, Vuca.
+  - Isi PDF: halaman sampul (daftar PGJ + nomor dokumen sesuai urutan cetak), lalu **tiap dokumen mulai halaman baru**. Isi halaman per dokumen = cetakan yang sama dengan print per item di tab Per Transaksi (print_cash / print_kasbon / print_direct_payment, dst), lalu **lampiran ikut tercetak penuh** setelah form (RP-R-42): (1) lampiran dokumen, lalu (2) **lampiran tambahan dari Request Payment (Atur Pembayaran)** bila dokumen itu punya. Bagian (2) tidak muncul bila tidak ada lampiran tambahan. PDF / gambar lampiran dicetak semua halamannya. Berlaku sama untuk PDF per PGJ, detail record, dan Print PDF Dokumen beberapa PGJ.
+  - Di mockup: dialog print (Save as PDF) dengan form ringkas dan kotak penanda lampiran.
+- **Select all** di daftar PGJ pada Export Beberapa PGJ, menu Record Request Payment (RP-R-40): satu centang untuk pilih semua / lepas semua. Tampil sebagian (indeterminate) bila hanya sebagian PGJ dicentang, dengan keterangan "n dari m PGJ dipilih". Export tanpa PGJ dipilih ditolak.
 
 - **Print Voucher (Bukti Bank Keluar)** di Record Payment, per payment (RP-R-37): format `specs/input/Voucher STM - Copy.xlsx` sheet "BBK (2)", A4 portrait, dialog print → Save as PDF. Isi = jurnal Payment lengkap dengan kolom Debit / Kredit, termasuk Cr Bank TRF dan BIAYA TRANSFER (RP-R-39); Total Debit = Total Kredit. View Record Payment juga menampilkan Preview Jurnal. No `YYYY-COMPANY/BBK/romawi/urut` per company per bulan. Tanda tangan dan logo company selain STM (diisi user).
 

@@ -28,7 +28,8 @@ PENTING
   Alur proses pindah halaman dan membuka form sendiri; klik Lanjut / Kembali.
   Tutorial tidak menyimpan data.
 - Tombol Export Excel / Print / Cetak ke Excel mengunduh file .xlsx
-  sungguhan ke folder Downloads.
+  sungguhan ke folder Downloads. Tombol PDF membuka halaman cetak;
+  pilih "Save as PDF" untuk menyimpan.
 
 ALUR YANG BISA DICOBA (menu "Pengeluaran Non Pembelian" di sidebar kiri)
 1. Request Payment
@@ -41,8 +42,17 @@ ALUR YANG BISA DICOBA (menu "Pengeluaran Non Pembelian" di sidebar kiri)
    keputusan. Rekening tujuan masih bisa dikoreksi di sini.
 3. Record Request Payment
    Riwayat pengajuan yang sudah diputuskan. Print per PGJ atau
-   "Export Excel Beberapa PGJ" (format Plan Cash Flow, ada ringkasan
+   "Export Beberapa PGJ" (Excel format Plan Cash Flow, ada ringkasan
    Saldo per company di bagian bawah).
+   Baru: tombol "PDF Dokumen" per PGJ (dan "Print Dokumen Pengajuan
+   (PDF)" di detail) mencetak semua dokumen pengajuan per item dalam
+   satu PDF, satu dokumen per halaman. Tombol "Export Beberapa PGJ
+   (Excel / PDF)": centang PGJ ("Select all" untuk pilih / lepas
+   semua), lalu klik "Export Excel" atau "Print PDF Dokumen" (semua
+   dokumen dari PGJ yang dicentang dalam satu PDF, lengkap dengan
+   lampiran dokumen dan lampiran tambahan dari Atur Pembayaran bila
+   ada). Izinkan pop-up
+   supaya PDF bisa terbuka.
 4. Payment List
    Klik "Payment" > Pembayaran Non PR > pilih 1 transfer > Proses.
    Isi bank, admin aktual (mis. bank tidak memotong admin), bukti bayar,

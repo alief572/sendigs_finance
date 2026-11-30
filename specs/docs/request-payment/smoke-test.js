@@ -251,6 +251,16 @@ const mx = () => qa('[data-mx]').map(c => c.dataset.mx).join(',');
 ok(mx() === 'PGJ-0072,PGJ-0075,PGJ-0077,PGJ-0079,PGJ-0073,PGJ-0076,PGJ-0074,PGJ-0078' && /1 dari 2/.test(qa('#mxList tr').find(tr => tr.textContent.includes('PGJ-0072')).textContent), 'Semua company, urut STM, Sustain, Vuca; PGJ-0071 (lunas) tidak ikut, PGJ-0072 hanya 1 transfer');
 check(q('[data-mx="PGJ-0077"]'), false);
 ok(/^7 PGJ/.test($('mxSum').textContent), 'Lepas centang mengubah ringkasan');
+// RP-R-40: Select all / unselect all di daftar PGJ
+ok($('mxAll') && !$('mxAll').checked && $('mxAll').indeterminate && /7 dari 8 PGJ dipilih/.test($('mxList').textContent), 'Select all: sebagian dipilih (indeterminate)');
+check($('mxAll'), true); ok(qa('[data-mx]').every(c => c.checked) && /^8 PGJ/.test($('mxSum').textContent) && $('mxAll').checked && !$('mxAll').indeterminate, 'Select all: semua PGJ dipilih');
+check($('mxAll'), false); ok(qa('[data-mx]').every(c => !c.checked) && /^0 PGJ/.test($('mxSum').textContent) && !$('mxAll').checked, 'Unselect all: semua PGJ dilepas');
+ok_(); ok(dlgOpen() && /Tidak ada PGJ yang dipilih/.test($('dlgErr').textContent), 'Export tanpa PGJ dipilih ditolak');
+check($('mxAll'), true); check(q('[data-mx="PGJ-0077"]'), false);
+// RP-R-41: dua tombol di modal: Export Excel dan Print PDF Dokumen
+ok(/Export Excel/.test($('dlgOk').textContent) && $('mxPdf') && /Print PDF Dokumen/.test($('mxPdf').textContent) && !$('mxOutP') && /Export Beberapa PGJ \(Excel \/ PDF\)/.test($('recMultiXls').textContent), 'Dua tombol: Export Excel dan Print PDF Dokumen');
+check($('mxAll'), false); click($('mxPdf')); ok(dlgOpen() && /Tidak ada PGJ yang dipilih/.test($('dlgErr').textContent), 'Print PDF tanpa PGJ dipilih ditolak');
+check($('mxAll'), true);
 setVal($('mxFrom'), '2026-10-01'); setVal($('mxSt'), '');
 ok(mx().startsWith('PGJ-0071,PGJ-0072,PGJ-0075') && q('[data-mx="PGJ-0077"]').checked, 'Status Semua + periode Oktober: PGJ-0071 ikut, centang direset');
 setVal($('mxTo'), '2026-09-01'); ok_();
@@ -258,8 +268,17 @@ ok(dlgOpen() && /melewati/.test($('dlgErr').textContent), 'Periode terbalik dito
 setVal($('mxTo'), '2026-11-17'); setVal($('mxSt'), 'belum'); setVal($('mxKat'), 'Kasbon');
 ok(mx() === 'PGJ-0076,PGJ-0074,PGJ-0078', 'Filter kategori Kasbon: Sustain lalu Vuca');
 setVal($('mxKat'), '');
+const nBeforeX = OPENED.length;
 ok_();
 const xm = XLSX_CALLS.pop(); const wm = xm.wb.sheets[0].ws, am = wm.__aoa;
+// RP-R-41: Export Excel hanya Excel; Print PDF Dokumen (filter sama) membuat PDF dokumen pengajuan per item
+ok(OPENED.length === nBeforeX, 'Export Excel tidak membuka PDF');
+click($('recMultiXls')); setVal($('mxFrom'), '2026-10-01');
+click($('mxPdf')); ok(!dlgOpen() && !$('mxPdf') && OPENED.length === nBeforeX + 1, 'Print PDF Dokumen: PDF terbuka, modal tertutup, tombol tambahan dibersihkan');
+const pdfM = OPENED[OPENED.length - 1].html, pdfPages = (pdfM.match(/<div class="pg">/g) || []).length;
+const expDocs = window.eval(`(() => { const f = {from: '2026-10-01', to: '2026-11-17', st: 'belum', kat: ''}; return mxMatch(f).filter(m => !U.rec.mxOff.has(m.p.no)).reduce((a, m) => a + liveTrf(m.p).filter(m.keep).flatMap(t => actItems(m.p, t)).filter(n => !isRej(m.p, n)).length, 0); })()`);
+ok(/Dokumen Pengajuan \(01 Oktober - 17 November 2026\)/.test(pdfM) && pdfPages === expDocs && pdfPages > 0 && /page-break-after:always/.test(pdfM) && /window\.print/.test(pdfM) && /PGJ-0072/.test(pdfM), 'Export: PDF dokumen pengajuan per item, satu dokumen per halaman (' + pdfPages + ' dokumen)');
+ok(!/RPC-2026-0033|PERIODIK-2026-00159/.test(pdfM.split('<div class="pg">').slice(1).join('')), 'PDF: dokumen dari transfer yang tidak ikut filter tidak dicetak');
 ok(!dlgOpen() && xm.file === 'Record_Request_Payment_01Oct2026-17Nov2026.xlsx' && xm.wb.sheets.length === 1 && am[0][0] === 'Pengajuan Pembayaran (01 Oktober - 17 November 2026) - Pengajuan' && /Status pembayaran: Belum dibayar \| Kategori: Semua/.test(am[1][0]), 'Excel beberapa PGJ: judul dari periode filter, info filter');
 const hd = am[2];
 ok(hd[4] === 'COMPANY' && hd[15] === 'NO. PENGAJUAN' && hd[17] === 'ADMIN DITANGGUNG', 'Excel: kolom COMPANY, NO. PENGAJUAN di kanan');
@@ -277,12 +296,25 @@ const outCo = co => window.eval(`(() => { const f = {from: '2026-10-01', to: '20
 ok(ms > 0 && ['STM', 'Sustain', 'Vuca'].every((co, k) => am[ms + 2 + k][5] === co && am[ms + 2 + k][6] === outCo(co)) && am[ms + 5][5] === 'GRAND TOTAL', 'Export beberapa PGJ: ringkasan per company = uang keluar bank (termasuk admin perusahaan)');
 const admNet = dr.reduce((a, r) => a + (typeof r[10] === 'number' && r[10] ? (/^Perusahaan/.test(r[17]) ? r[10] : 0) : 0), 0);
 ok(am[ms + 2][6] + am[ms + 3][6] + am[ms + 4][6] === totRow[12] && totRow[12] === totRow[11] + admNet, 'TOTAL JUMLAH DIBAYARKAN BANK = jumlah Pengajuan 3 company = DIBAYARKAN + admin perusahaan (admin penerima: transfer dikurangi, biaya bank tetap keluar) (RP-R-36)');
+// RP-R-40: PDF Dokumen per PGJ (tab Batch) dan dari detail record
+const nOpen = OPENED.length; click(q('[data-pdfpgj="PGJ-0079"]'));
+const p79 = OPENED[OPENED.length - 1].html, n79 = window.eval("pgjDocs(pgj('PGJ-0079')).length");
+ok(OPENED.length === nOpen + 1 && /Dokumen Pengajuan PGJ-0079/.test(p79) && (p79.match(/<div class="pg">/g) || []).length === n79 && n79 > 0, 'PDF Dokumen per PGJ: semua dokumen PGJ-0079 (' + n79 + '), satu per halaman');
+ok(/Lampiran/.test(p79) && /ikut tercetak/.test(p79), 'PDF: lampiran ikut per dokumen');
 click(q('[data-view="PGJ-0076"]'));
+click($('rdPdf')); ok(/Dokumen Pengajuan PGJ-0076/.test(OPENED[OPENED.length - 1].html), 'Detail record: Print Dokumen Pengajuan (PDF)');
 ok(visible('pg-recdet') && qa('#rdTrfT tbody tr').length === 2 && /Belum dibayar/.test($('rdTrfT').textContent), 'Detail record: Rincian Transfer + status bayar');
 click($('rdBack')); click(q('[data-view="PGJ-0077"]'));
 const r176 = qa('#rdT tbody tr').find(tr => tr.textContent.includes('PERIODIK-2026-00176'));
 ok(r176.textContent.includes(KEP) && /Keterangan asli: Sewa baterai mobil Polytron Oktober 2026 \(Batch/.test(r176.textContent), 'Record detail: keterangan to be + keterangan asli');
 ok(/1 lampiran tambahan/.test(r176.textContent), 'Record detail: tanda lampiran tambahan');
+// RP-R-42: PDF dokumen = dokumen lengkap + lampiran dokumen + lampiran tambahan (Atur Pembayaran) bila ada
+click($('rdPdf')); { const h = OPENED[OPENED.length - 1].html, pages = h.split('<div class="pg">').slice(1);
+  const p176 = pages.find(x => x.includes('PERIODIK-2026-00176')), fRp = window.eval("doc('PERIODIK-2026-00176').lampRp[0]");
+  const noOf = x => x.match(/<td>No\. Dokumen<\/td><td><b>([^<]+)<\/b>/)[1], hasRp = x => window.eval(`(doc('${noOf(x)}').lampRp||[]).length`) > 0;
+  const all = [...pages, ...p79.split('<div class="pg">').slice(1)];
+  ok(p176 && /1\. Lampiran dokumen/.test(p176) && /2\. Lampiran tambahan dari Request Payment \(Atur Pembayaran\)/.test(p176) && p176.includes(fRp), 'PDF: dokumen dengan lampiran tambahan mencetak lampiran dokumen + lampiran tambahan');
+  ok(all.some(x => !hasRp(x)) && all.every(x => /1\. Lampiran dokumen/.test(x) && /Lampiran tambahan dari Request Payment/.test(x) === hasRp(x)), 'PDF: bagian lampiran tambahan hanya muncul bila dokumen punya lampiran tambahan'); }
 click(r176.querySelector('[data-pdoc]'));
 ok(!$('dlgB').textContent.includes(KEP) && /Sewa baterai mobil Polytron Oktober 2026 \(Batch/.test($('dlgB').textContent), 'Cetak dokumen di Record tetap keterangan asli');
 ok(dlgOpen() && /Lampiran awal/.test($('dlgB').textContent) && /dokumen-pendukung-PERIODIK-2026-00176\.pdf/.test($('dlgB').textContent) && /Lampiran tambahan dari Request Payment/.test($('dlgB').textContent) && /faktur-revisi\.pdf/.test($('dlgB').textContent), 'Print Dokumen: lampiran awal + lampiran tambahan'); ok_();

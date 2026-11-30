@@ -444,6 +444,7 @@ ul.chg-list{margin:6px 0 0 18px;padding:0;}ul.chg-list li{margin-bottom:6px;}
     <li>Tab <b>Pengajuan Baru (Batch)</b>: klik <b>Print</b> untuk mengunduh Excel pengajuan (acuan transfer). <span class="chg">Formatnya mengikuti <b>Plan Cash Flow</b> (input/Request Payment/04 - 2026 - Plan Cash Flow.xlsx): judul "Pengajuan Pembayaran PGJ-… (tanggal) - Pengajuan", kolom NO, NO. DOKUMEN, KATEGORI, REQUEST BY, COMPANY, KEPERLUAN, DPP, PPN, PPH23, PPH21, ADMIN, DIBAYARKAN, JUMLAH DIBAYARKAN BANK, NAMA, NO. REK, lalu NO. PENGAJUAN, TRANSFER, ADMIN DITANGGUNG, KETERANGAN PEMBAYARAN; ringkasan per company (Pengajuan, Saldo, Sisa Saldo) di bawah.</span> Coba Print <b>PGJ-0075</b>.</li>
     <li>Klik <b>View</b> untuk melihat detail: Rincian Transfer + daftar dokumen dengan kolom Transfer.</li>
     <li class="chg">Klik <b>Export Excel Beberapa PGJ</b>. Tidak perlu pilih company: semua company ikut, urut STM di atas, Sustain di tengah, Vuca di bawah. Periode default bulan berjalan, status default <b>Belum dibayar</b>: PGJ-0072 (hanya Transfer 2), PGJ-0073, PGJ-0074, PGJ-0075 ikut, PGJ-0071 tidak (sudah dibayar semua, dan diputuskan Oktober). Ubah tanggal dari ke 01-10-2026 dan status <b>Semua</b>: PGJ-0071 ikut. Lepas centang salah satu PGJ, ringkasan berubah. Di bawah Excel (juga Print per PGJ) ada <b>Ringkasan per Company</b>: STM, Sustain, Vuca dengan Pengajuan (uang keluar bank, termasuk admin ditanggung perusahaan), Saldo (isi manual), Sisa Saldo (otomatis = Saldo − Pengajuan setelah Saldo diisi) dan Grand Total. Excel mengikuti format <b>Plan Cash Flow</b>: judul "Pengajuan Pembayaran (periode) - Pengajuan", kolom NO s.d. NO. REK seperti Plan Cash Flow (ada COMPANY, NO. REK = "Bank - nomor"), lalu NO. PENGAJUAN, TRANSFER, ADMIN DITANGGUNG, KETERANGAN PEMBAYARAN di kanan. STM, Sustain, Vuca dipisah baris kosong, TOTAL di akhir. Semua angka positif seperti sistem; JUMLAH DIBAYARKAN BANK = uang keluar bank per transfer (= Payment Bank). Lihat PGJ-0073, PGJ-0074, PGJ-0075: dalam 1 pengajuan ada transfer gabungan (sel transfer di-merge) dan transfer per item.</li>
+    <li class="chg">Klik <b>PDF Dokumen</b> di baris PGJ (atau <b>Print Dokumen Pengajuan (PDF)</b> di detail) untuk mencetak semua dokumen pengajuan per item dalam PGJ itu dalam satu PDF. Di <b>Export Beberapa PGJ (Excel / PDF)</b> centang PGJ (ada <b>Select all</b> untuk pilih / lepas semua), lalu klik <b>Export Excel</b> atau <b>Print PDF Dokumen</b> (semua dokumen pengajuan per item dari PGJ yang dicentang dalam satu PDF).</li>
   </ol></details>
   <div class="box">
     <div class="box-header with-border">
@@ -458,7 +459,7 @@ ul.chg-list{margin:6px 0 0 18px;padding:0;}ul.chg-list li{margin-bottom:6px;}
       </ul>
       <div style="padding:15px 0 0">
         <div id="recBatch">
-          <div class="rec-toolbar"><div class="text-muted">Riwayat seluruh batch pengajuan yang sudah diputuskan (final).</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="recSearch" placeholder="Cari company atau no. pengajuan..."><button type="button" class="btn btn-success btn-sm chg" id="recMultiXls"><i class="fa fa-file-excel-o"></i> Export Excel Beberapa PGJ<span class="newtag">BARU</span></button></div></div>
+          <div class="rec-toolbar"><div class="text-muted">Riwayat seluruh batch pengajuan yang sudah diputuskan (final).</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="recSearch" placeholder="Cari company atau no. pengajuan..."><button type="button" class="btn btn-success btn-sm chg" id="recMultiXls"><i class="fa fa-files-o"></i> Export Beberapa PGJ (Excel / PDF)<span class="newtag">BARU</span></button></div></div>
           <div style="overflow-x:auto;border:1px solid #ddd;"><table class="table table-bordered table-striped list-table" id="recT" style="margin:0"><thead><tr><th>NO. PENGAJUAN</th><th>COMPANY</th><th>TANGGAL PENGAJUAN</th><th>TANGGAL DIPUTUSKAN</th><th class="chg">JUMLAH TRANSFER<span class="newtag">BARU</span></th><th style="width:150px;">TOTAL DIBAYARKAN</th><th style="width:140px;">STATUS</th><th class="chg" style="width:150px;">STATUS PEMBAYARAN<span class="newtag">BARU</span></th><th style="width:130px;">ACTION</th></tr></thead><tbody></tbody></table></div>
         </div>
         <div id="recItems">
@@ -497,7 +498,7 @@ ul.chg-list{margin:6px 0 0 18px;padding:0;}ul.chg-list li{margin-bottom:6px;}
       <div style="overflow-x:auto;"><table class="table table-bordered rp-appr-table" id="rdT"><thead><tr><th>NO. DOKUMEN / KATEGORI</th><th class="chg">TRANSFER</th><th>REQUEST BY</th><th>KEPERLUAN</th><th class="text-right">DPP</th><th class="text-center">PPN</th><th class="text-center">PPH23</th><th class="text-center">PPH21</th><th class="text-right">DIBAYARKAN</th><th class="text-center" style="width:60px;">AKSI</th></tr></thead><tbody></tbody></table></div>
       <div class="detail-foot">
         <div class="text-muted">Data ini adalah catatan final (snapshot), tidak bisa diubah lagi.</div>
-        <button type="button" class="btn btn-primary" id="rdXls"><i class="fa fa-file-excel-o"></i> Cetak ke Excel</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-danger chg" id="rdPdf"><i class="fa fa-file-pdf-o"></i> Print Dokumen Pengajuan (PDF)</button><button type="button" class="btn btn-primary" id="rdXls"><i class="fa fa-file-excel-o"></i> Cetak ke Excel</button></div>
       </div>
     </div>
   </div>
@@ -910,14 +911,14 @@ const trfNo=(p,n)=>{const i=p.transfers.findIndex(t=>t.items.includes(n));return
 
 /* ---------- dialog (modal bootstrap & swal) ---------- */
 let dlgCb=null;
-function modal(title,body,okText,onOk,opt){opt=opt||{};
+function modal(title,body,okText,onOk,opt){opt=opt||{};document.querySelectorAll('.dlg-extra').forEach(b=>b.remove());
   $('dlgBox').className='modal'+(opt.swal?' swal':'')+(opt.lg?' lg':'');$('dlgT').textContent=title;$('dlgB').innerHTML=body;$('dlgErr').textContent='';
   $('dlgOk').innerHTML=okText||'OK';$('dlgOk').className='btn '+(opt.okClass||'btn-success');
   $('dlgNo').style.display=opt.noCancel?'none':'';$('dlgNo').textContent=opt.cancelText||'Batal';
   dlgCb=onOk||null;$('dlg').classList.add('on');}
 function swal(type,title,text,onOk,confirm){
   modal(title,`<div class="swal-ic ${type}"><i class="fa ${type==='success'?'fa-check':type==='error'?'fa-times':'fa-exclamation'}"></i></div><div class="swal-t">${esc(title)}</div><div class="swal-x">${text}</div>`,confirm?confirm:'OK',onOk,{swal:true,noCancel:!confirm,okClass:type==='warning'&&confirm?'btn-primary':'btn-primary'});}
-function closeDlg(){$('dlg').classList.remove('on');dlgCb=null;}
+function closeDlg(){$('dlg').classList.remove('on');dlgCb=null;document.querySelectorAll('.dlg-extra').forEach(b=>b.remove());}
 $('dlgNo').onclick=closeDlg;$('dlgX').onclick=closeDlg;
 $('dlgOk').onclick=()=>{const cb=dlgCb;if(!cb){closeDlg();return;}const err=cb();if(typeof err==='string'&&err){$('dlgErr').textContent=err;return;}if(err!==false&&dlgCb===cb)closeDlg();};
 
@@ -1097,14 +1098,14 @@ $('adSave').onclick=()=>{const p=pgj(U.apv.cur),dec=U.apv.dec;
 function rRec(){document.querySelectorAll('#recTabs li').forEach(li=>li.classList.toggle('active',li.dataset.t===U.rec.tab));
   $('recBatch').classList.toggle('hidden',U.rec.tab!=='batch');$('recItems').classList.toggle('hidden',U.rec.tab!=='items');$('recLegacy').classList.toggle('hidden',U.rec.tab!=='legacy');
   const q=U.rec.q.toLowerCase();const L=S.pgjs.filter(p=>p.status==='done'&&(!q||(p.no+' '+p.co).toLowerCase().includes(q))).slice().reverse();
-  document.querySelector('#recT tbody').innerHTML=L.map(p=>{const s=pgjSum(p);return `<tr><td>${p.no}</td><td>${p.co}</td><td>${p.tgl}</td><td>${p.dec}</td><td class="text-center">${s.nt}</td><td class="text-right">Rp ${rp(s.net)}</td><td class="text-center"><span class="rec-status-done">Selesai</span><br><small class="text-muted">${s.nd} dokumen disetujui</small></td><td class="text-center">${payStatHtml(p)}</td><td class="text-center"><a class="mini-btn view" data-view="${p.no}">View</a> <a class="mini-btn print" data-print="${p.no}"><i class="fa fa-print"></i> Print</a></td></tr>`;}).join('')||'<tr><td colspan="9" class="dt-empty">Belum ada pengajuan yang tercatat.</td></tr>';
+  document.querySelector('#recT tbody').innerHTML=L.map(p=>{const s=pgjSum(p);return `<tr><td>${p.no}</td><td>${p.co}</td><td>${p.tgl}</td><td>${p.dec}</td><td class="text-center">${s.nt}</td><td class="text-right">Rp ${rp(s.net)}</td><td class="text-center"><span class="rec-status-done">Selesai</span><br><small class="text-muted">${s.nd} dokumen disetujui</small></td><td class="text-center">${payStatHtml(p)}</td><td class="text-center"><a class="mini-btn view" data-view="${p.no}">View</a> <a class="mini-btn print" data-print="${p.no}"><i class="fa fa-print"></i> Print</a> <a class="mini-btn print chg" data-pdfpgj="${p.no}" title="Print dokumen pengajuan per item (PDF)"><i class="fa fa-file-pdf-o"></i> PDF Dokumen</a></td></tr>`;}).join('')||'<tr><td colspan="9" class="dt-empty">Belum ada pengajuan yang tercatat.</td></tr>';
   const iq=U.rec.iq.toLowerCase();const I=recItems().filter(r=>!iq||[r.n,r.p.no,r.d.by,kepTo(r.d),r.d.kep].some(v=>v.toLowerCase().includes(iq)));
   document.querySelector('#recIT tbody').innerHTML=I.map(({p,n,d})=>{const c=tax(d);return `<tr><td><span class="rp-kategori-badge">${esc(katTxt(d.kat))}</span><br><b>${n}</b>${attBadge(d)}</td><td>${p.no}</td><td><span class="trf-tag">${trfNo(p,n)}</span></td><td>${p.co}</td><td>${esc(d.by)}</td><td>${p.tgl}</td><td>${p.dec}</td><td>${APPROVER}</td><td>${kepCell(d)}</td><td class="text-right">${rp(d.dpp)}</td><td class="text-right">${rp(c.ppn)}</td><td class="text-right">${rp(c.pph23)}</td><td class="text-right">${rp(c.pph21)}</td><td class="text-right">${rp(c.net)}</td><td class="text-center" style="white-space:nowrap"><a class="mini-btn view" data-view="${p.no}">View</a> <a class="mini-btn print" data-pdoc="${n}"><i class="fa fa-print"></i> Cetak Dokumen</a></td></tr>`;}).join('')||'<tr><td colspan="15" class="dt-empty">Belum ada dokumen yang disetujui.</td></tr>';}
 function recItems(){const R=[];S.pgjs.filter(p=>p.status==='done').slice().reverse().forEach(p=>allDocs(p).forEach(n=>{if(!isRej(p,n))R.push({p,n,d:doc(n)});}));return R;}
 $('recTabs').onclick=e=>{const li=e.target.closest('[data-t]');if(li){U.rec.tab=li.dataset.t;rRec();}};
 $('recSearch').oninput=e=>{U.rec.q=e.target.value;rRec();};
 $('recItemsSearch').oninput=e=>{U.rec.iq=e.target.value;rRec();};
-['recT','recIT'].forEach(id=>$(id).addEventListener('click',e=>{const v=e.target.closest('[data-view]'),pr=e.target.closest('[data-print]');if(v){U.rec.cur=v.dataset.view;go('recdet');}if(pr)excelPgj(pr.dataset.print);}));
+['recT','recIT'].forEach(id=>$(id).addEventListener('click',e=>{const v=e.target.closest('[data-view]'),pr=e.target.closest('[data-print]'),pf=e.target.closest('[data-pdfpgj]');if(v){U.rec.cur=v.dataset.view;go('recdet');}if(pr)excelPgj(pr.dataset.print);if(pf)pdfPgj(pf.dataset.pdfpgj);}));
 $('recItemsXls').onclick=()=>xlsWrite('Record_Request_Payment_Items.xlsx',[['Per Transaksi',[['NO. DOKUMEN','KATEGORI','NO. PENGAJUAN','TRANSFER','COMPANY','REQUEST BY','TANGGAL PENGAJUAN','TANGGAL APPROVAL','APPROVER','KEPERLUAN','DPP','PPN','PPH 23','PPH 21','DIBAYARKAN'],...recItems().map(({p,n,d})=>{const c=tax(d);return [n,d.kat,p.no,trfNo(p,n),p.co,d.by,p.tgl,p.dec,APPROVER,kepTo(d),d.dpp,c.ppn,c.pph23,c.pph21,c.net];})]]]);
 function rRecDet(){const p=pgj(U.rec.cur);const s=pgjSum(p);const A=allDocs(p).filter(n=>!isRej(p,n));
   document.querySelectorAll('.pgjNo').forEach(e=>e.textContent=p.no);$('rdCo').textContent=p.co;$('rdTgl').textContent=p.tgl;$('rdDec').textContent=p.dec;
@@ -1122,7 +1123,7 @@ function printDoc(n){const d=doc(n),c=tax(d);
     <p class="text-muted" style="font-size:11.5px;margin-top:10px">Di sistem, cetakan dokumen (print_cash / print_kasbon / print_direct_payment) menampilkan lampiran di bawah form. Lampiran tambahan dari Request Payment ditambahkan setelah lampiran awal.</p></div>`,
   '<i class="fa fa-print"></i> Print',null);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pdoc]');if(b)printDoc(b.dataset.pdoc);});
-$('rdBack').onclick=()=>go('rec');$('rdXls').onclick=()=>excelPgj(U.rec.cur);
+$('rdBack').onclick=()=>go('rec');$('rdXls').onclick=()=>excelPgj(U.rec.cur);$('rdPdf').onclick=()=>pdfPgj(U.rec.cur);
 // Print Record: format Plan Cash Flow (RP-R-28), lihat XL_HEAD
 // RP-R-28: format Excel Record mengikuti input/Request Payment/04 - 2026 - Plan Cash Flow.xlsx (kolom, urut company, ringkasan Saldo),
 // tanpa Nilai Pengajuan / Catatan / DP. Semua angka POSITIF seperti di sistem (PPh, admin), arah dibaca dari kolom ADMIN DITANGGUNG.
@@ -1174,6 +1175,32 @@ function excelPgj(no){const p=pgj(no);const x=excelRows(p);
 const liveTrf=p=>p.transfers.filter(t=>actItems(p,t).length);
 function payStat(p){const L=liveTrf(p),n=L.filter(t=>t.paid).length;return {n,all:L.length,s:!n?'belum':n===L.length?'sudah':'sebagian'};}
 function payStatHtml(p){const s=payStat(p);return s.s==='sudah'?'<span class="rec-status-done">Sudah dibayar</span>':s.s==='belum'?'<span class="appr-status-pending">Belum dibayar</span>':`<span class="appr-status-pending">Sebagian</span><br><small class="text-muted">${s.n} dari ${s.all} transfer dibayar</small>`;}
+// ---- PDF dokumen pengajuan per item untuk satu / beberapa PGJ (RP-R-40) ----
+// Satu file: halaman sampul (daftar PGJ + dokumen), lalu tiap dokumen mulai halaman baru, lampirannya ikut setelah form.
+// Di sistem: isi halaman per dokumen = cetakan yang sama dengan print per item di tab Per Transaksi (print_cash / print_kasbon / print_direct_payment, dst).
+const pgjDocs=p=>allDocs(p).filter(n=>!isRej(p,n));
+function docPageHtml(n,p){const d=doc(n),c=tax(d),La=d.lamp||[],Lr=d.lampRp||[];
+  const att=L=>L.map(f=>`<div class="att"><b>${esc(f)}</b><br><i>(di sistem isi file ini ikut tercetak penuh di sini, semua halamannya)</i></div>`).join('');
+  return `<div class="pg"><div class="hd"><b>DOKUMEN PENGAJUAN ${esc(katTxt(d.kat)).toUpperCase()}</b><span>${p.no} · ${p.co} · ${trfNo(p,n)}</span></div>
+<table class="t"><tr><td>No. Dokumen</td><td><b>${n}</b></td></tr><tr><td>Kategori</td><td>${esc(katTxt(d.kat))}</td></tr><tr><td>Request By</td><td>${esc(d.by)} - ${d.co}</td></tr><tr><td>Keperluan</td><td>${esc(d.kep)}</td></tr><tr><td>DPP</td><td>Rp ${rp(d.dpp)}</td></tr><tr><td>PPN / PPh 23 / PPh 21</td><td>${rp(c.ppn)} / ${rp(c.pph23)} / ${rp(c.pph21)}</td></tr><tr><td>Dibayarkan</td><td><b>Rp ${rp(c.net)}</b></td></tr><tr><td>No. Pengajuan</td><td>${p.no} · diputuskan ${p.dec}</td></tr></table>
+<div class="lp"><b>1. Lampiran dokumen</b>${La.length?att(La):'<div style="margin-top:2mm">Tidak ada.</div>'}</div>
+${Lr.length?`<div class="lp lp-rp"><b>2. Lampiran tambahan dari Request Payment (Atur Pembayaran)</b>${att(Lr)}</div>`:''}</div>`;}
+function pdfDocsHtml(title,G){const n=G.reduce((a,g)=>a+g.items.length,0);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:10.5pt;margin:0;color:#000}
+.cv,.pg{page-break-after:always;padding:2mm}.pg:last-of-type{page-break-after:auto}.hd{display:flex;justify-content:space-between;gap:8mm;border-bottom:2px solid #000;padding-bottom:2mm;margin-bottom:3mm}
+table.t{width:100%;border-collapse:collapse}table.t td{border:1px solid #999;padding:1.5mm 2mm;vertical-align:top}table.t td:first-child{width:45mm;background:#f3f3f3}
+.lp{margin-top:4mm}.att{border:1px dashed #999;padding:3mm;margin-top:2mm;background:#fafafa}.lp-rp .att{border-color:#605ca8;background:#f4f3fb}
+@media screen{body{background:#eee}.cv,.pg{background:#fff;width:190mm;margin:8mm auto;box-shadow:0 0 6px #aaa;padding:8mm}}
+</style></head><body>
+<div class="cv"><h2 style="margin:0 0 2mm">${esc(title)}</h2><p style="margin:0 0 3mm">${n} dokumen · ${G.length} PGJ · Dicetak pada: 17-11-2026 10:55:00</p>
+<table class="t"><tr><td><b>No. Pengajuan</b></td><td><b>Dokumen (urutan cetak)</b></td></tr>${G.map(g=>`<tr><td>${g.p.no} (${g.p.co})</td><td>${g.items.join(', ')}</td></tr>`).join('')}</table></div>
+${G.map(g=>g.items.map(i=>docPageHtml(i,g.p)).join('')).join('')}
+<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;}
+function pdfOpen(title,G){G=G.filter(g=>g.items.length);if(!G.length){swal('warning','Tidak ada dokumen','Tidak ada dokumen pengajuan untuk dicetak.');return false;}
+  const w=window.open('','_blank');if(!w){swal('warning','Pop-up diblokir','Izinkan pop-up untuk halaman ini supaya dokumen bisa dicetak / disimpan sebagai PDF.');return false;}
+  w.document.open();w.document.write(pdfDocsHtml(title,G));w.document.close();return true;}
+function pdfPgj(no){const p=pgj(no);pdfOpen('Dokumen Pengajuan '+p.no+' ('+p.co+')',[{p,items:pgjDocs(p)}]);}
 // ---- Export Excel beberapa PGJ: tanpa pilih company (urut STM, Sustain, Vuca, tidak campur), periode tanggal diputuskan (wajib), status pembayaran per transfer, kategori ----
 const decYmd=p=>ymd(p.dec.split(' ')[0]);
 const katIn=(d,k)=>!k||(k==='Petty Cash'?isPC(d.kat):d.kat===k);
@@ -1191,23 +1218,32 @@ function excelMulti(f,M){const dmy=s=>{const [y,m,d]=s.split('-');return d+'-'+O
   x.numRows.push(x.rows.length);x.rows.push(xlTot('TOTAL',G));xlEnd(x,A);
   xlsWrite('Record_Request_Payment_'+dmy(f.from).replace(/-/g,'')+'-'+dmy(f.to).replace(/-/g,'')+'.xlsx',[['Record Payment',x.rows,XL_COLS,x]]);}
 $('recMultiXls').onclick=()=>{const today=ymd(TODAY);const first=today.slice(0,8)+'01';
-  modal('<i class="fa fa-file-excel-o"></i> Export Excel Beberapa PGJ',`<p class="text-muted" style="font-size:12px;margin-top:0">Hanya PGJ yang sudah diputuskan. Semua company ikut, berurutan STM, Sustain, lalu Vuca (tidak tercampur). Format mengikuti Plan Cash Flow (sama dengan Print per PGJ): STM, Sustain, Vuca dipisah baris kosong, kolom NO. PENGAJUAN di kanan, ringkasan per company (Pengajuan, Saldo, Sisa Saldo) di bawah. Status pembayaran dihitung per transfer: transfer yang tidak sesuai filter tidak ikut.</p>
+  modal('Export Beberapa PGJ (Excel / PDF Dokumen)',`<p class="text-muted" style="font-size:12px;margin-top:0">Hanya PGJ yang sudah diputuskan. Semua company ikut, berurutan STM, Sustain, lalu Vuca (tidak tercampur). Format mengikuti Plan Cash Flow (sama dengan Print per PGJ): STM, Sustain, Vuca dipisah baris kosong, kolom NO. PENGAJUAN di kanan, ringkasan per company (Pengajuan, Saldo, Sisa Saldo) di bawah. Status pembayaran dihitung per transfer: transfer yang tidak sesuai filter tidak ikut.</p>
     <div class="row"><div class="col-md-6 form-group"><label>Status Pembayaran</label><select id="mxSt" class="form-control input-sm"><option value="belum">Belum dibayar</option><option value="sudah">Sudah dibayar</option><option value="">Semua</option></select></div></div>
     <div class="row"><div class="col-md-4 form-group"><label>Diputuskan dari *</label><input type="date" id="mxFrom" class="form-control input-sm" value="${first}"></div>
     <div class="col-md-4 form-group"><label>Sampai *</label><input type="date" id="mxTo" class="form-control input-sm" value="${today}"></div>
     <div class="col-md-4 form-group"><label>Kategori</label><select id="mxKat" class="form-control input-sm"><option value="">Semua</option>${['Cash','Kasbon','Expense','Periodik','Transport','Petty Cash','Direct Payment'].map(k=>'<option>'+k+'</option>').join('')}</select></div></div>
-    <div id="mxList"></div>`,'<i class="fa fa-file-excel-o"></i> Export Excel',()=>{
-    const f=mxF();if(!f.from||!f.to)return 'Isi periode tanggal diputuskan.';if(f.from>f.to)return 'Tanggal "dari" melewati tanggal "sampai".';
-    const M=mxMatch(f).filter(m=>!U.rec.mxOff.has(m.p.no));if(!M.length)return 'Tidak ada PGJ yang dipilih.';excelMulti(f,M);});
+    <p class="chg" style="font-size:12px;margin:0 0 8px;padding:4px 6px"><b>Export Excel</b> = satu file Excel format Plan Cash Flow. <b>Print PDF Dokumen</b> = satu PDF berisi dokumen pengajuan per item dari PGJ yang dicentang (transfer yang ikut filter status dan kategori), satu dokumen per halaman, lampiran ikut tercetak.<span class="newtag">BARU</span></p>
+    <div id="mxList"></div>`,'<i class="fa fa-file-excel-o"></i> Export Excel',()=>mxRun('xls'));
+  {const pb=document.createElement('button');pb.type='button';pb.id='mxPdf';pb.className='btn btn-primary dlg-extra';pb.innerHTML='<i class="fa fa-file-pdf-o"></i> Print PDF Dokumen';
+   $('dlgOk').after(pb);pb.onclick=()=>{const r=mxRun('pdf');if(typeof r==='string'&&r){$('dlgErr').textContent=r;return;}closeDlg();};}
   U.rec.mxOff=new Set();['mxSt','mxFrom','mxTo','mxKat'].forEach(id=>$(id).onchange=()=>{U.rec.mxOff=new Set();rMx();});
-  $('mxList').onchange=e=>{const c=e.target.closest('[data-mx]');if(!c)return;c.checked?U.rec.mxOff.delete(c.dataset.mx):U.rec.mxOff.add(c.dataset.mx);rMx();};rMx();};
+  $('mxList').onchange=MX_CHG;rMx();};
+// Export beberapa PGJ: Excel (Plan Cash Flow) atau PDF dokumen pengajuan per item (RP-R-41)
+function mxRun(kind){const f=mxF();if(!f.from||!f.to)return 'Isi periode tanggal diputuskan.';if(f.from>f.to)return 'Tanggal "dari" melewati tanggal "sampai".';
+    const M=mxMatch(f).filter(m=>!U.rec.mxOff.has(m.p.no));if(!M.length)return 'Tidak ada PGJ yang dipilih.';
+    if(kind==='xls'){excelMulti(f,M);return;}
+    pdfOpen('Dokumen Pengajuan ('+periodeId(f.from,f.to)+')',M.map(m=>({p:m.p,items:liveTrf(m.p).filter(m.keep).flatMap(t=>actItems(m.p,t)).filter(n=>!isRej(m.p,n)&&katIn(doc(n),f.kat))})));}
+const MX_CHG=e=>{if(e.target.id==='mxAll'){U.rec.mxOff=e.target.checked?new Set():new Set(mxMatch(mxF()).map(m=>m.p.no));rMx();return;}
+    const c=e.target.closest('[data-mx]');if(!c)return;c.checked?U.rec.mxOff.delete(c.dataset.mx):U.rec.mxOff.add(c.dataset.mx);rMx();};
 const mxF=()=>({st:$('mxSt').value,from:$('mxFrom').value,to:$('mxTo').value,kat:$('mxKat').value});
 function rMx(){const f=mxF(),box=$('mxList');$('dlgErr').textContent='';
   if(!f.from||!f.to||f.from>f.to){box.innerHTML='<p class="text-muted" style="font-size:12px;margin:0">Isi periode tanggal diputuskan untuk melihat PGJ yang akan diekspor.</p>';return;}
   const M=mxMatch(f),on=M.filter(m=>!U.rec.mxOff.has(m.p.no));
-  box.innerHTML=M.length?`<div style="max-height:220px;overflow:auto;border:1px solid #ddd"><table class="table table-bordered" style="margin:0;font-size:12.5px"><thead><tr><th style="width:30px"></th><th>Company</th><th>No. Pengajuan</th><th>Diputuskan</th><th>Transfer ikut</th><th>Status PGJ</th><th class="text-right">Dibayarkan</th></tr></thead><tbody>${M.map(m=>`<tr><td class="text-center"><input type="checkbox" data-mx="${m.p.no}" ${U.rec.mxOff.has(m.p.no)?'':'checked'}></td><td>${m.p.co}</td><td><b>${m.p.no}</b></td><td>${m.p.dec}</td><td class="text-center">${m.nt} dari ${liveTrf(m.p).length}</td><td class="text-center">${payStatHtml(m.p)}</td><td class="text-right">${rp(m.net)}</td></tr>`).join('')}</tbody></table></div>
+  box.innerHTML=M.length?`<label class="chg" style="font-weight:600;margin:0 0 6px;display:inline-block;padding:2px 6px"><input type="checkbox" id="mxAll" ${on.length===M.length?'checked':''}> Select all <span class="text-muted" style="font-weight:400">(${on.length} dari ${M.length} PGJ dipilih)</span></label><div style="max-height:220px;overflow:auto;border:1px solid #ddd"><table class="table table-bordered" style="margin:0;font-size:12.5px"><thead><tr><th style="width:30px"></th><th>Company</th><th>No. Pengajuan</th><th>Diputuskan</th><th>Transfer ikut</th><th>Status PGJ</th><th class="text-right">Dibayarkan</th></tr></thead><tbody>${M.map(m=>`<tr><td class="text-center"><input type="checkbox" data-mx="${m.p.no}" ${U.rec.mxOff.has(m.p.no)?'':'checked'}></td><td>${m.p.co}</td><td><b>${m.p.no}</b></td><td>${m.p.dec}</td><td class="text-center">${m.nt} dari ${liveTrf(m.p).length}</td><td class="text-center">${payStatHtml(m.p)}</td><td class="text-right">${rp(m.net)}</td></tr>`).join('')}</tbody></table></div>
     <div id="mxSum" style="margin-top:8px;font-size:12.5px"><b>${on.length} PGJ</b> · ${on.reduce((a,m)=>a+m.nt,0)} transfer · Total dibayarkan <b>Rp ${rp(on.reduce((a,m)=>a+m.net,0))}</b></div>`
-    :'<p class="text-muted" style="font-size:12px;margin:0">Tidak ada PGJ yang sesuai filter.</p>';}
+    :'<p class="text-muted" style="font-size:12px;margin:0">Tidak ada PGJ yang sesuai filter.</p>';
+  const all=$('mxAll');if(all)all.indeterminate=on.length>0&&on.length<M.length;}
 function xlsWrite(file,sheets){if(!window.XLSX){swal('error','Gagal','Library Excel belum termuat (butuh koneksi internet).');return;}
   const wb=XLSX.utils.book_new();sheets.forEach(([name,rows,cols,x])=>{const ws=XLSX.utils.aoa_to_sheet(rows);if(cols)ws['!cols']=cols.map(w=>({wch:w}));
     if(x){ws['!merges']=x.merges;if(XLSX.utils.encode_cell)x.numRows.forEach(r=>x.numCols.forEach(c=>{const a=ws[XLSX.utils.encode_cell({r,c})];if(a&&a.t==='n')a.z='#,##0';}));}
