@@ -1859,6 +1859,10 @@ class Pembayaran_material_model extends BF_Model
 				} else if ($idd_company == 'COM012') {
 					$target_comp_id = '4'; // Vuca
 				}
+				$override = company_override($item_payment->no_doc);
+				if ($override) {
+					$target_comp_id = $override['id'];
+				}
 
 				if ($target_comp_id !== '') {
 					if (!isset($company_cache[$target_comp_id])) {
