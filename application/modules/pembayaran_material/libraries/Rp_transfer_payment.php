@@ -175,13 +175,8 @@ final class Rp_transfer_payment
         if (count($found['headers']) !== 1) {
             throw new DomainException('1 payment = 1 transfer. Pilih dokumen dari No. Pengajuan yang sama.');
         }
-        if (count($found['eligible']) > 1) {
-            foreach ($found['eligible'] as $doc) {
-                if (Rp_transfer::groupType($doc['kategori']) === 'refill') {
-                    throw new DomainException('Refill Petty Cash harus dibayar sendiri.');
-                }
-            }
-        }
+        // Refill boleh digabung sesama Refill; campuran dengan kategori lain ditolak.
+        Rp_transfer::isRefillTransfer(array_column($found['eligible'], 'kategori'));
         return reset($found['headers']);
     }
 
@@ -308,7 +303,7 @@ final class Rp_transfer_payment
             throw new DomainException('Tanggal bayar tidak valid.');
         }
         $actual = self::actual($transfer, $input);
-        $refill = Rp_transfer::groupType($transfer['docs'][0]['kategori']) === 'refill';
+        $refill = Rp_transfer::isRefillTransfer(array_column($transfer['docs'], 'kategori'));
         $company = $refill ? '7' : (string) $transfer['company_id'];
         $target = Payment_reference::target($company);
         if ($target === null) {

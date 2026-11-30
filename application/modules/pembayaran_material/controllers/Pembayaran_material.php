@@ -1622,7 +1622,7 @@ class Pembayaran_material extends Admin_Controller
 			if ($transfer['status'] !== 'approved') {
 				throw new DomainException('Transfer sudah dibayar.');
 			}
-			$refill = Rp_transfer::groupType($transfer['docs'][0]['kategori']) === 'refill';
+			$refill = Rp_transfer::isRefillTransfer(array_column($transfer['docs'], 'kategori'));
 			$this->template->set([
 				'transfer' => $transfer, 'banks' => Rp_transfer_payment::banks($this->db, $refill ? '7' : $transfer['company_id']),
 				'planned' => Rp_transfer_payment::planned($transfer),
