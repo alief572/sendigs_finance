@@ -164,11 +164,29 @@ foreach ($records as $r) {
 
 		<div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid #E1E5EA;">
 			<div class="text-muted">Data ini adalah catatan final (snapshot), tidak bisa diubah lagi.</div>
-			<a href="<?= site_url('record_request_payment/export_excel/' . $header->id); ?>" class="btn btn-primary">
-				<i class="fa fa-file-excel-o"></i> Cetak ke Excel
-			</a>
+			<div>
+				<?php if (!empty($rp_transfers) || !empty($rp_transfer_available)): ?>
+				<button type="button" class="btn btn-default" id="rec-detail-pdf" data-id="<?= (int) $header->id ?>" data-no="<?= html_escape($header->no_pengajuan) ?>">
+					<i class="fa fa-file-pdf-o"></i> Download Dokumen Pengajuan (PDF)
+				</button>
+				<?php endif; ?>
+				<a href="<?= site_url('record_request_payment/export_excel/' . $header->id); ?>" class="btn btn-primary">
+					<i class="fa fa-file-excel-o"></i> Cetak ke Excel
+				</a>
+			</div>
 		</div>
 
 	</div>
 </div>
-<?php $this->load->view('document_modal'); ?>
+<?php $this->load->view('document_modal'); $this->load->view('pdf_progress'); ?>
+<script>
+$(function () {
+	$('#rec-detail-pdf').on('click', function () {
+		var no = String($(this).data('no'));
+		window.recDownloadPdf({batches: [String($(this).data('id'))]}, {
+			title: 'Dokumen Pengajuan ' + no,
+			filename: 'Dokumen_Pengajuan_' + no + '.pdf'
+		});
+	});
+});
+</script>

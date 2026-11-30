@@ -26,6 +26,10 @@ foreach ([
     'tr_expense_detail_file (no_doc TEXT, doc_file TEXT)',
     'tr_pr_non_po (no_non_po TEXT, no_pr TEXT)',
     'tran_pr_header (no_pr TEXT, dokumen_pendukung TEXT)',
+    'tr_pelaporan_petty_cash (id INTEGER, no_pelaporan TEXT)',
+    'tr_pelaporan_petty_cash_detail (pelaporan_id INTEGER, pencatatan_id INTEGER)',
+    'tr_expense_petty_cash_detail (id INTEGER, pencatatan_id INTEGER)',
+    'tr_expense_petty_cash_evidence (detail_id INTEGER, original_name TEXT, encrypted_name TEXT)',
 ] as $table) { $db->query('CREATE TABLE ' . $table); }
 $db->insert('tr_pengajuan_rutin_detail', ['no_doc' => 'PERIODIK-1', 'no_item' => 'PI-1', 'doc_file' => 'p1.pdf']);
 $db->insert('tr_pengajuan_rutin_detail', ['no_doc' => 'PERIODIK-1', 'no_item' => 'PI-2', 'doc_file' => 'p2.pdf']);
@@ -57,6 +61,17 @@ check($get('Cash', 'NP-1') === [['name' => 'pr.pdf', 'url' => 'http://fixture/as
 foreach (['Direct Payment' => 'DPM-1', 'Refill Pettycash' => 'RPC-1', 'Petty Cash Hutang' => 'PHP-1', 'Transportasi' => 'RQ-9'] as $category => $number) {
     check($get($category, $number) === [], 'No attachment for ' . $category);
 }
+
+mkdir($root . 'assets/expense_petty_cash', 0700, true);
+file_put_contents($root . 'assets/expense_petty_cash/x1.pdf', 'x');
+$db->insert('tr_pelaporan_petty_cash', ['id' => 5, 'no_pelaporan' => 'RPC-2']);
+$db->insert('tr_pelaporan_petty_cash_detail', ['pelaporan_id' => 5, 'pencatatan_id' => 8]);
+$db->insert('tr_expense_petty_cash_detail', ['id' => 9, 'pencatatan_id' => 8]);
+$db->insert('tr_expense_petty_cash_evidence', ['detail_id' => 9, 'original_name' => 'nota.pdf', 'encrypted_name' => 'x1.pdf']);
+$db->insert('tr_expense_petty_cash_evidence', ['detail_id' => 9, 'original_name' => 'hilang.png', 'encrypted_name' => 'x2.png']);
+check($get('Refill Pettycash', 'RPC-2') === [['name' => 'nota.pdf', 'url' => 'http://fixture/assets/expense_petty_cash/x1.pdf'], ['name' => 'hilang.png', 'url' => null]], 'Petty cash refill evidence, missing one has no link');
+unlink($root . 'assets/expense_petty_cash/x1.pdf');
+rmdir($root . 'assets/expense_petty_cash');
 
 foreach (['assets/expense/a.pdf', 'assets/expense/b foto.jpg', 'assets/expense/h.png', 'assets/pr/pr.pdf', 'secret.txt'] as $file) { unlink($root . $file); }
 foreach (['assets/expense', 'assets/pr', 'assets', ''] as $dir) { rmdir($root . $dir); }

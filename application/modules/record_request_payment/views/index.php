@@ -171,7 +171,7 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 						<div style="display:flex;gap:8px;flex-wrap:wrap">
 							<input type="text" id="rec_search" placeholder="Cari company atau no. pengajuan...">
 							<?php if (!empty($rp_transfer_available)): ?>
-								<button type="button" class="btn btn-success btn-sm" id="rp-export-open" data-toggle="modal" data-target="#rp-export-modal"><i class="fa fa-file-excel-o"></i> Export Excel Beberapa PGJ</button>
+								<button type="button" class="btn btn-success btn-sm" id="rp-export-open" data-toggle="modal" data-target="#rp-export-modal"><i class="fa fa-file-excel-o"></i> Export Beberapa PGJ (Excel / PDF)</button>
 							<?php endif; ?>
 						</div>
 					</div>
@@ -200,7 +200,7 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 				<div class="modal fade" id="rp-export-modal" tabindex="-1" role="dialog" aria-labelledby="rp-export-title">
 					<div class="modal-dialog modal-lg" role="document"><form class="modal-content" id="rp-export-form" method="post">
 						<div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
-							<h4 class="modal-title" id="rp-export-title"><i class="fa fa-file-excel-o"></i> Export Excel Beberapa PGJ</h4></div>
+							<h4 class="modal-title" id="rp-export-title"><i class="fa fa-file-excel-o"></i> Export Beberapa PGJ (Excel / PDF)</h4></div>
 						<div class="modal-body">
 							<p class="text-muted" style="font-size:12px;margin-top:0">Hanya PGJ yang sudah diputuskan. Semua company ikut, berurutan STM, Sustain, lalu Vuca (tidak tercampur). Format mengikuti Plan Cash Flow (sama dengan Print per PGJ): STM, Sustain, Vuca dipisah baris kosong, kolom NO. PENGAJUAN di kanan, ringkasan per company (Pengajuan, Saldo, Sisa Saldo) di bawah. Status pembayaran dihitung per transfer, atau per dokumen untuk pengajuan tanpa transfer; yang tidak sesuai filter tidak ikut. Pada dokumen tanpa transfer, Dibayarkan dihitung sebelum potongan admin.</p>
 							<div class="row"><div class="col-md-6 form-group"><label for="rp-export-status">Status Pembayaran</label>
@@ -213,11 +213,13 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 									<?php foreach (Rp_transfer_record::CATEGORIES as $category): ?><option value="<?= html_escape($category) ?>"><?= html_escape($category) ?></option><?php endforeach; ?>
 								</select></div>
 							</div>
+							<p style="font-size:12px;margin:0 0 8px"><b>Export Excel</b> = satu file Excel format Plan Cash Flow. <b>Download PDF Dokumen</b> = satu PDF berisi dokumen pengajuan per item dari PGJ yang dicentang (transfer yang ikut filter status, dokumen yang cocok dengan kategori), lampiran ikut.</p>
 							<div id="rp-export-list" role="status" aria-live="polite"></div>
 							<div class="text-danger" id="rp-export-error" role="alert"></div>
 						</div>
 						<div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-							<button type="submit" class="btn btn-success"><i class="fa fa-file-excel-o"></i> Export Excel</button></div>
+							<button type="submit" class="btn btn-success rp-export-action"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+							<button type="button" class="btn btn-primary rp-export-action" id="rp-export-pdf"><i class="fa fa-file-pdf-o"></i> Download PDF Dokumen</button></div>
 					</form></div>
 				</div>
 				<script>
@@ -234,7 +236,9 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 					}
 					function draw() {
 						var on = rows.filter(function (row) { return !off[row.id]; });
-						list.html(rows.length ? '<div style="max-height:260px;overflow:auto;border:1px solid #ddd"><table class="table table-bordered" style="margin:0;font-size:12.5px"><thead><tr>' +
+						list.html(rows.length ? '<label style="font-weight:600;margin:0 0 6px"><input type="checkbox" id="rp-export-all"' + (on.length === rows.length ? ' checked' : '') +
+							'> Select all <span class="text-muted" style="font-weight:400">(' + on.length + ' dari ' + rows.length + ' PGJ dipilih)</span></label>' +
+							'<div style="max-height:260px;overflow:auto;border:1px solid #ddd"><table class="table table-bordered" style="margin:0;font-size:12.5px"><thead><tr>' +
 							'<th style="width:30px"></th><th>Company</th><th>No. Pengajuan</th><th>Diputuskan</th><th>Transfer/dokumen ikut</th><th>Status PGJ</th><th class="text-right">Dibayarkan</th></tr></thead><tbody>' +
 							rows.map(function (row) {
 								return '<tr><td class="text-center"><input type="checkbox" data-batch="' + row.id + '" aria-label="Pilih ' + esc(row.no) + '"' + (off[row.id] ? '' : ' checked') + '></td><td>' +
@@ -244,7 +248,8 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 							on.reduce(function (sum, row) { return sum + row.count; }, 0) + ' transfer/dokumen &middot; Total dibayarkan <b>Rp ' +
 							rupiah(on.reduce(function (sum, row) { return sum + row.net; }, 0)) + '</b></div>'
 							: '<p class="text-muted" style="font-size:12px;margin:0">Tidak ada PGJ yang sesuai filter.</p>');
-						form.find('[type=submit]').prop('disabled', !on.length);
+						list.find('#rp-export-all').prop('indeterminate', on.length > 0 && on.length < rows.length);
+						form.find('.rp-export-action').prop('disabled', !on.length);
 					}
 					function load() {
 						var f = filter(), token = ++sequence;
@@ -252,7 +257,7 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 						$('#rp-export-error').text('');
 						if (!f.from || !f.to || f.from > f.to) {
 							list.html('<p class="text-muted" style="font-size:12px;margin:0">Isi periode tanggal diputuskan untuk melihat PGJ yang akan diekspor.</p>');
-							form.find('[type=submit]').prop('disabled', true);
+							form.find('.rp-export-action').prop('disabled', true);
 							return;
 						}
 						$.getJSON(endpoint, f).done(function (res) {
@@ -263,12 +268,28 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 							if (token !== sequence) return;
 							list.empty();
 							$('#rp-export-error').text((xhr.responseJSON && xhr.responseJSON.msg) || 'Gagal memuat daftar PGJ.');
-							form.find('[type=submit]').prop('disabled', true);
+							form.find('.rp-export-action').prop('disabled', true);
 						});
 					}
 					$('#rp-export-modal').on('show.bs.modal', load);
 					form.on('change', 'select, input[type=date]', load);
 					list.on('change', '[data-batch]', function () { off[this.dataset.batch] = !this.checked; draw(); });
+					list.on('change', '#rp-export-all', function () {
+						var checked = this.checked;
+						rows.forEach(function (row) { off[row.id] = !checked; });
+						draw();
+					});
+					$('#rp-export-pdf').on('click', function () {
+						var f = filter(), batches = rows.filter(function (row) { return !off[row.id]; }).map(function (row) { return String(row.id); });
+						if (!batches.length) { $('#rp-export-error').text('Pilih minimal satu pengajuan.'); return; }
+						// Modal progres dibuka setelah modal export benar-benar tertutup.
+						$('#rp-export-modal').one('hidden.bs.modal', function () {
+							window.recDownloadPdf($.extend({batches: batches}, f), {
+								title: 'Dokumen Pengajuan (' + f.from + ' s/d ' + f.to + ')',
+								filename: 'Dokumen_Pengajuan_' + f.from + '_sd_' + f.to + '.pdf'
+							});
+						}).modal('hide');
+					});
 					form.on('submit', function () {
 						form.attr('action', endpoint + '?' + $.param(filter()));
 						form.find('input[name="batches[]"]').remove();
@@ -315,6 +336,8 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 
 	</div>
 </div>
+
+<?php if (!empty($rp_transfer_available)) { $this->load->view('pdf_progress'); } ?>
 
 <script src="https://cdn.datatables.net/1.13.11/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.11/js/dataTables.bootstrap.min.js"></script>
@@ -391,7 +414,8 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 					className: 'text-center',
 					render: function(id) {
 						return '<a href="<?= site_url("record_request_payment/detail"); ?>/' + id + '" class="mini-btn view">View</a> ' +
-							'<a href="<?= site_url("record_request_payment/export_excel"); ?>/' + id + '" class="mini-btn print"><i class="fa fa-print"></i> Print</a>';
+							'<a href="<?= site_url("record_request_payment/export_excel"); ?>/' + id + '" class="mini-btn print"><i class="fa fa-print"></i> Print</a>'<?php if (!empty($rp_transfer_available)): ?> +
+							' <button type="button" class="mini-btn print rec-batch-pdf" data-id="' + Number(id) + '"><i class="fa fa-file-pdf-o"></i> PDF Dokumen</button>'<?php endif; ?>;
 					}
 				}
 			],
@@ -413,6 +437,14 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 					previous: 'Sebelumnya'
 				}
 			}
+		});
+
+		$('#table_record').on('click', '.rec-batch-pdf', function() {
+			var no = $('<div>').html(recTable.row($(this).closest('tr')).data().no_pengajuan).text().trim();
+			window.recDownloadPdf({batches: [String($(this).data('id'))]}, {
+				title: 'Dokumen Pengajuan ' + no,
+				filename: 'Dokumen_Pengajuan_' + no + '.pdf'
+			});
 		});
 
 		$('#rec_search').on('keyup', function() {

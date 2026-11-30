@@ -176,6 +176,7 @@ class Record_request_payment extends Admin_Controller
 			}
 		}
 		$this->template->set('rp_transfers', $transferGroups);
+		$this->template->set('rp_transfer_available', Rp_transfer::installed($this->db));
 		$this->template->set('rp_doc_transfers', $docTransfers);
 		$this->template->title('Detail Record - ' . $header->no_pengajuan);
 		try {
@@ -724,7 +725,8 @@ class Record_request_payment extends Admin_Controller
 		$files = Rp_transfer::write($this->db->select('id,nama,mime')->order_by('id')->get_where('tr_rp_transfer_file', [
 			'id_transfer' => $doc->id_transfer, 'id_detail' => $doc->id,
 		]))->result_array();
-		$this->load->view('print_transfer_document', compact('doc', 'files', 'original'));
+		$initial = Rp_document_attachments::initial($this->db, $doc->kategori, $doc->no_dokumen);
+		$this->load->view('print_transfer_document', compact('doc', 'files', 'original', 'initial'));
 		$this->completeAudit('Mencetak dokumen transfer', 1, ['row_count' => count($files)]);
 	}
 
@@ -771,6 +773,70 @@ class Record_request_payment extends Admin_Controller
 		} catch (Throwable $e) {
 			$this->completeAudit('Pratinjau cetak dokumen gagal', 0, ['reason' => 'document_unavailable']);
 			echo json_encode(['status' => 0, 'msg' => $e instanceof DomainException ? $e->getMessage() : 'Gagal memuat dokumen.']);
+		}
+	}
+
+	/** Data PDF dokumen pengajuan satu/beberapa PGJ (RP-R-40..42). Hanya membaca; PDF dirakit di browser. */
+	public function document_package()
+	{
+		$this->beginAudit(__FUNCTION__, [], ['row_count']);
+		$this->auth->restrict($this->viewPermission);
+		try {
+			$batches = $this->input->post('batches');
+			if (!is_array($batches) || !$batches || count($batches) > 200
+				|| array_filter($batches, static function ($id) { return !is_string($id) || !ctype_digit($id); })) {
+				throw new DomainException('Pilih minimal satu pengajuan.');
+			}
+			// Dari modal export: filter ikut berlaku. Dari baris/detail PGJ: seluruh dokumen.
+			$filter = $this->input->post('from') === null ? null : Rp_transfer_record::filters((array) $this->input->post());
+			$list = Rp_transfer_record::documentList($this->db, $batches, $filter);
+			if (!$list) {
+				throw new DomainException('Tidak ada dokumen pengajuan untuk dicetak.');
+			}
+			$ids = array_column($list, 'detail_id');
+			$details = [];
+			foreach (Rp_transfer::write($this->db->query(
+				'SELECT * FROM tr_rp_pengajuan_d WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids
+			))->result() as $row) {
+				$details[(int) $row->id] = $row;
+			}
+			$files = [];
+			if (Rp_transfer::installed($this->db)) {
+				foreach (Rp_transfer::write($this->db->query(
+					'SELECT f.id, f.id_detail, f.nama FROM tr_rp_transfer_file f JOIN tr_rp_pengajuan_d d ON d.id=f.id_detail AND d.id_transfer=f.id_transfer
+					 WHERE d.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY f.id', $ids
+				))->result_array() as $file) {
+					$files[(int) $file['id_detail']][] = ['name' => $file['nama'], 'url' => site_url('record_request_payment/transfer_file/' . $file['id'])];
+				}
+			}
+			$this->load->model('request_payment/Request_payment_model');
+			$documents = $cover = [];
+			foreach ($list as $item) {
+				if (empty($details[$item['detail_id']])) {
+					throw new DomainException('Data dokumen berubah. Muat ulang halaman.');
+				}
+				$doc = $details[$item['detail_id']];
+				$source = clone $doc;
+				$source->id = !empty($doc->id_dokumen) ? $doc->id_dokumen : $doc->no_dokumen;
+				$documents[] = [
+					'no_dokumen' => $item['no_dokumen'], 'no_pengajuan' => $item['no_pengajuan'],
+					'print_url' => $this->Request_payment_model->build_print_url($source),
+					'initial' => Rp_document_attachments::initial($this->db, $doc->kategori, $doc->no_dokumen),
+					'additional' => $files[$item['detail_id']] ?? [],
+				];
+				$cover[$item['id_pengajuan']] = $cover[$item['id_pengajuan']]
+					?? ['no_pengajuan' => $item['no_pengajuan'], 'company' => $item['company'] ?: 'Tanpa company', 'documents' => []];
+				$cover[$item['id_pengajuan']]['documents'][] = $item['no_dokumen'];
+			}
+			$this->completeAudit('Menyiapkan PDF dokumen pengajuan', 1, ['row_count' => count($documents)]);
+			$this->output->set_content_type('application/json')->set_output(json_encode([
+				'status' => 1, 'printed_at' => date('d-m-Y H:i:s'), 'batches' => array_values($cover), 'documents' => $documents,
+			]));
+		} catch (Throwable $e) {
+			$this->completeAudit('PDF dokumen pengajuan gagal disiapkan', 0, ['reason' => 'document_package_failure']);
+			$this->output->set_content_type('application/json')->set_output(json_encode([
+				'status' => 0, 'msg' => $e instanceof DomainException ? $e->getMessage() : 'Gagal menyiapkan dokumen.',
+			]));
 		}
 	}
 

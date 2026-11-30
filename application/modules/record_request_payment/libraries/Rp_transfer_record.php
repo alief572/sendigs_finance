@@ -149,6 +149,46 @@ final class Rp_transfer_record
         return $groups;
     }
 
+    /**
+     * Dokumen untuk PDF dokumen pengajuan (RP-R-40/41), urutan sama dengan export Excel.
+     * Tanpa $filter = seluruh dokumen disetujui pada PGJ itu. Filter kategori berlaku per dokumen, bukan per transfer.
+     */
+    public static function documentList($db, array $batchIds, $filter = null)
+    {
+        $batchIds = array_values(array_unique(array_map('intval', $batchIds)));
+        if (!$batchIds) {
+            return [];
+        }
+        if ($filter === null) {
+            $dates = array_column(Rp_transfer::write($db->query(
+                "SELECT decided_at FROM tr_rp_pengajuan_h WHERE status='done' AND deleted=0 AND id IN ("
+                . implode(',', array_fill(0, count($batchIds), '?')) . ')', $batchIds
+            ))->result_array(), 'decided_at');
+            if (!$dates) {
+                return [];
+            }
+            $filter = ['from' => substr(min($dates), 0, 10), 'to' => substr(max($dates), 0, 10)];
+        }
+        $category = $filter['category'] ?? '';
+        $documents = [];
+        foreach (self::exportGroups($db, $filter) as $group) {
+            if (!in_array((int) $group['id_pengajuan'], $batchIds, true)) {
+                continue;
+            }
+            foreach ($group['docs'] as $doc) {
+                if ($category !== '' && !self::matches($doc['kategori'], $category)) {
+                    continue;
+                }
+                $documents[] = [
+                    'detail_id' => (int) (empty($group['legacy']) ? $doc['detail_id'] : $doc['id']),
+                    'id_pengajuan' => (int) $group['id_pengajuan'], 'no_pengajuan' => (string) $group['no_pengajuan'],
+                    'company' => (string) ($group['company_nama'] ?? ''), 'no_dokumen' => (string) $doc['no_dokumen'],
+                ];
+            }
+        }
+        return $documents;
+    }
+
     private static function matches($kategori, $category)
     {
         $name = strtolower(str_replace('_', ' ', (string) $kategori));

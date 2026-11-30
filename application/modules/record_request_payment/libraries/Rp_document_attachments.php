@@ -61,7 +61,24 @@ final class Rp_document_attachments
             }
             return self::files($names, 'assets/pr', $root);
         }
-        // Direct Payment dan Petty Cash: halaman cetaknya tidak memuat lampiran.
+        // Refill Petty Cash: bukti pengeluaran yang sama dengan cetakan pelaporan.
+        if (strpos($number, 'RPC-') === 0) {
+            $files = array();
+            foreach (self::rows($db, 'tr_pelaporan_petty_cash', ['no_pelaporan' => $number]) as $report) {
+                foreach (self::rows($db, 'tr_pelaporan_petty_cash_detail', ['pelaporan_id' => $report['id']]) as $link) {
+                    foreach (self::rows($db, 'tr_expense_petty_cash_detail', ['pencatatan_id' => $link['pencatatan_id']]) as $detail) {
+                        foreach (self::rows($db, 'tr_expense_petty_cash_evidence', ['detail_id' => $detail['id']]) as $evidence) {
+                            $stored = (string) $evidence['encrypted_name'];
+                            $exists = $stored !== '' && basename($stored) === $stored && is_file($root . '/assets/expense_petty_cash/' . $stored);
+                            $files[$stored] = ['name' => $evidence['original_name'] ?: $stored,
+                                'url' => $exists ? base_url('assets/expense_petty_cash/' . rawurlencode($stored)) : null];
+                        }
+                    }
+                }
+            }
+            return array_values($files);
+        }
+        // Direct Payment dan Hutang Petty Cash: halaman cetaknya tidak memuat lampiran.
         return [];
     }
 

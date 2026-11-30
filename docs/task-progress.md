@@ -1,3 +1,15 @@
+# Record Request Payment: PDF dokumen pengajuan RP-R-40..42 (30 November 2026)
+
+- Rencana: `docs/implementation-plan.md` bagian teratas. Di-commit dan di-push ke `development` 30 November 2026.
+- Selesai: fase 1-4 (kode dan tes otomatis). Gerbang fase 1 diperiksa user pada 30 November 2026 ("sudah aku cek, lanjut").
+- Menunggu: user memeriksa di browser tombol PDF per baris, modal Export (Excel / PDF) + Select all, dan Cetak Dokumen berlampiran tambahan.
+- Fase 3-4: `views/index.php`, `views/print_transfer_document.php`, controller `print_transfer_document` (mengirim lampiran awal), `tests/Export_modal_client_test.js` (10 PASS). Semua suite modul dan Rp_transfer dijalankan ulang: PASS.
+- File: `assets/js/rp-document-pdf.js`, `assets/js/vendor/{pdf-lib-1.17.1,html2canvas-1.4.1}.min.js`, record_request_payment (`views/pdf_progress.php`, `views/detail.php`, controller, `Rp_transfer_record.php`, `Rp_document_attachments.php`, tes).
+- Keputusan teknis: form HTML dirender tanpa script (CSP `script-src 'none'`, bukan sandbox, agar html2canvas jalan); lampiran dirakit mesin sendiri (gabungan data server dan DOM); filter "Petty Cash" sama dengan Excel (tanpa Hutang Petty Cash).
+- Validasi (PHP 7.4 container, Node 24): Audit 57, Document_attachments 13, Document_package 10, Items_export, Payment_legacy 13, Tabs 71, Tabs_query 16, Tabs_view 48, Rp_transfer 82, Document_pdf_client 21: PASS; `php -l`, `node --check` PASS. Tabs_client_test tidak dijalankan (butuh php di host).
+- Revisi (permintaan user: format lampiran mengikuti print Request Payment): lampiran tidak lagi dicopot jadi halaman penuh; dirender di tempatnya di dalam form dengan struktur dan class yang sama dengan script cetak, jadi judul/keterangan/ukuran asli berlaku (lampiran inline menjadi gambar). Lampiran yang tidak ditampilkan halaman cetak dan lampiran tambahan tetap halaman sendiri. Document_pdf_client 25 PASS, Export_modal_client 10 PASS. Menunggu pemeriksaan user di browser.
+- Belum terbukti: render html2canvas di browser asli; lampiran pada cetakan kasbon konsultan (mPDF).
+
 # Alokasi Penerimaan: Unlocated → Penerimaan Piutang (30 November 2026)
 
 - Rencana: `docs/implementation-plan.md` bagian teratas. Status: semua fase 1-6 selesai dan teruji otomatis. Belum di-commit, belum diuji di browser.

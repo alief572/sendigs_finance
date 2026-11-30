@@ -1,3 +1,13 @@
+## Record Request Payment: PDF dokumen pengajuan, RP-R-40..42 (30 November 2026)
+
+Sumber: `specs/docs/request-payment`. Keputusan user: hasil berupa file `.pdf` terunduh; filter Kategori per dokumen; Cetak Dokumen per item memakai mesin yang sama.
+Pendekatan: PDF dirakit di browser (`pdf-lib` menyalin PDF/gambar utuh; cetakan HTML difoto `html2canvas`, teksnya tidak bisa diseleksi).
+
+1. Mesin PDF `assets/js/rp-document-pdf.js` + gerbang: user memeriksa hasil per kategori. Kriteria: bentuk sama dengan print per item, lampiran lengkap, kegagalan ditandai.
+2. Data server: `Rp_transfer_record::documentList`, endpoint `document_package`, lampiran Refill Petty Cash.
+3. UI: tombol detail, PDF per baris, modal export (Excel / PDF), Select all. Bergantung pada gerbang fase 1.
+4. `print_transfer_document.php` memakai mesin yang sama. Bergantung pada gerbang fase 1.
+
 ## Alokasi Penerimaan: Unlocated → Penerimaan Piutang, AP-R-35..43 (30 November 2026)
 
 Sumber: `specs/docs/alokasi-penerimaan` (origin/development 702e664b), hanya bagian "Siap dikerjakan" (AP-R-42). Bagian draft (Pengembalian Kasbon, Mutasi, Transaksi Bank, Pembayaran, Dashboard, Kalibrasi) tidak dikerjakan.
