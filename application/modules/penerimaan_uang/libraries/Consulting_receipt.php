@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 require_once dirname(__DIR__, 2) . '/invoicing/libraries/Invoice_consulting_service.php';
 require_once __DIR__ . '/Penerimaan_calculation.php';
+require_once dirname(__DIR__, 2) . '/penerimaan_pph_23/libraries/Pph_bukti_potong.php';
 
 class Consulting_receipt
 {
@@ -861,7 +862,8 @@ class Consulting_receipt
 
             foreach ($details as $detail) {
                 if ((string)($detail['sts_pph_23'] ?? '0') === '1'
-                    || $s->one('SELECT id FROM tr_penerimaan_pph_23 WHERE id_detail_penerimaan=? LIMIT 1', array($detail['id']))) {
+                    || $s->one('SELECT id FROM tr_penerimaan_pph_23 WHERE id_detail_penerimaan=? LIMIT 1', array($detail['id']))
+                    || Pph_bukti_potong::has_dependency($s->db, array($detail['id']))) {
                     throw new RuntimeException('Penerimaan memiliki bukti potong terkait; selesaikan dependensinya terlebih dahulu.');
                 }
                 $invoice = $s->one('SELECT * FROM tr_invoicing WHERE id=? FOR UPDATE', array($detail['id_inv']));

@@ -2456,6 +2456,21 @@ class Penerimaan_uang extends Admin_Controller
             return;
 
         }
+        // Bukti Potong PPh: penerimaan yang sudah punya bukti potong atau di-Close tidak boleh di-rollback.
+        require_once dirname(__DIR__, 2) . '/penerimaan_pph_23/libraries/Pph_bukti_potong.php';
+        try {
+            $detailRows = $this->db->get_where('tr_penerimaan_piutang_detail', ['id_header' => $no_surat])->result_array();
+            $adaBuktiPotong = Pph_bukti_potong::has_dependency($this->db, array_column($detailRows, 'id'));
+        } catch (RuntimeException $e) {
+            echo json_encode(['status' => 0, 'msg' => $e->getMessage()]);
+            $this->completeAudit('Rollback penerimaan ditolak (bukti potong tidak dapat diperiksa)', 0, array('reason' => 'withholding_check_failed', 'outcome' => 'rejected'));
+            return;
+        }
+        if ($adaBuktiPotong) {
+            echo json_encode(['status' => 0, 'msg' => 'Penerimaan sudah punya data Bukti Potong PPh; rollback tidak bisa dilakukan.']);
+            $this->completeAudit('Rollback penerimaan ditolak (ada bukti potong)', 0, array('reason' => 'withholding_recorded', 'outcome' => 'rejected'));
+            return;
+        }
         // Lebih Bayar invoice lama: voucher deposit hanya boleh dihapus bila belum terpakai sama sekali.
         $lebihVoucher = $this->db->table_exists('tr_customer_deposit')
             ? $this->db->get_where('tr_customer_deposit', ['no_referensi' => $no_surat, 'tipe_sumber' => 'LEBIH_BAYAR'])->row_array() : null;
