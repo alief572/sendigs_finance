@@ -8,7 +8,7 @@ $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); 
 <style>
 @page{size:A4 portrait;margin:15mm}*{box-sizing:border-box}body{margin:0;color:#000}
 .env{width:180mm;margin:0 auto;border:2.5px solid #4f81bd;border-radius:6mm;padding:1mm}.in{border:1px solid #4f81bd;border-radius:5mm;padding:6mm 8mm 7mm}
-.yth{text-align:center;font-family:'Script MT Bold','Brush Script MT',cursive;font-size:16pt;font-weight:700;font-style:italic}
+.yth{text-align:center;font-family:'Script MT Bold','Brush Script MT',cursive;font-size:20pt;font-weight:700;font-style:italic}
 .pt{text-align:center;font-family:'Bell MT',Georgia,serif;font-size:17pt;font-weight:700;margin:4mm 0}
 .ad{text-align:center;font-family:'Californian FB',Georgia,serif;font-size:12.5pt;line-height:1.35;margin:0 6mm}
 .attn{text-align:center;font-family:'Bell MT',Georgia,serif;font-size:15pt;font-weight:700;margin:5mm 0 7mm}
