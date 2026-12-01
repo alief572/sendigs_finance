@@ -8,7 +8,7 @@ function has_permission($permission){return true;}function base_url($p=''){retur
 function checkIndex($condition,$message){if(!$condition)throw new RuntimeException($message);}
 class KwitansiIndexInput {public $values=array();function get($key){return $this->values[$key]??null;}}
 class KwitansiIndexModel {
- public $rows=array(),$filters;function get_kwitansi_list($filters){$this->filters=$filters;return $this->rows;}function get_kwitansi_customer_list(){return array(array('id_customer'=>'C1','nm_customer'=>'Customer <unsafe>'));}
+ public $rows=array(),$filters;function get_kwitansi_list($filters){$this->filters=$filters;return $this->rows;}function get_companies(){return array(array('id'=>'7','nm_company'=>'STM'));}function get_kwitansi_customer_list(){return array(array('id_customer'=>'C1','nm_customer'=>'Customer <unsafe>'));}
 }
 class KwitansiIndexTemplate {
  public $data=array(),$html;function set($name,$value){$this->data[$name]=$value;}function title($title){}function render($view){extract($this->data);ob_start();include dirname(__DIR__).'/views/'.$view.'.php';$this->html=ob_get_clean();}
