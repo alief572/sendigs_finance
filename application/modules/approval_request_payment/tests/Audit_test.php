@@ -259,6 +259,8 @@ function run_approval($method, $options = array(), $post = array(), $callArgs = 
     return array($event, $output, $controller);
 }
 
+if (defined('APPROVAL_FIXTURE_ONLY')) { return; } // dipakai ulang oleh Kpph_test.php
+
 if ($child && strpos($child, '--approval-exit-') === 0) {
     $m = substr($child, strlen('--approval-exit-'));
     $args = $m === 'detail' ? array(15) : array();

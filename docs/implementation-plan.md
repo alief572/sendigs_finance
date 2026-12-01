@@ -252,3 +252,4 @@ Rencana lengkap: `C:\Users\Febry\.claude\plans\nah-jadi-di-folder-squishy-flurry
 4. Fase 4: Preview Jurnal di Approval dan Konfirmasi, paritas dengan jurnal nyata (selesai).
 5. Fase 5: Payment Hutang: COA Hutang ke STM/Piutang per company, bank pembayar dan Bank STM penerima dipilih saat Payment (selesai).
 6. Fase 6 (tampilan template Jurnal All) tidak dikerjakan; penyamaan Payment dengan RP-R-36..39 ditunda sesuai spec.
+- Tahap 2 pengamanan (1 Desember 2026): alur KPPH Request Payment -> Approval -> Payment kini punya tes lintas modul (`Kpph_test` di request_payment, approval_request_payment, pembayaran_material; `Refund_status_test`; `Rp_index_client_test.js`). Keputusan: `copy_to_payment` mengecualikan `pengembalian_pph` (hanya lewat approval PGJ); PPN/PPh dipaksa 0 untuk KPPH di server dan dinonaktifkan di UI. Celah lain dicatat sebagai TODO di `docs/task-progress.md`.
