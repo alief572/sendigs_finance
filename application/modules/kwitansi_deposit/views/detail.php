@@ -36,6 +36,22 @@
         </table>
     </div>
 
-    <div style="margin-top: 12px;"><a class="btn btn-danger" href="<?= site_url('kwitansi_deposit') ?>">Back</a></div>
+    <div style="margin-top: 12px;"><a class="btn btn-danger" href="<?= site_url('kwitansi_deposit') ?>">Back</a> <button type="button" class="btn btn-success" id="btn_print_kw">Print Kwitansi</button></div>
 </div>
 </div>
+<?php
+$companies = $results['companies'] ?? array();
+include __DIR__ . '/print_modal.php';
+$printData = array(
+    'id' => (int)($h['id'] ?? 0),
+    'no' => (string)$h['no_kwitansi'],
+    'company' => (string)($h['id_company'] ?? ''),
+    'ket' => (string)(!empty($results['print_note']) ? $results['print_note'] : ($h['keterangan'] ?? ''))
+);
+?>
+<script>
+(function () {
+    var data = <?= json_encode($printData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    document.getElementById('btn_print_kw').onclick = function () { kwPrintModal(data); };
+})();
+</script>
