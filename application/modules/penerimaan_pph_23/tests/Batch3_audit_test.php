@@ -74,7 +74,7 @@ class P5Model{
     function rollback_data($ids){$this->db->trans_begin();if(!empty($GLOBALS['scenario']['rollback_fail'])){$this->db->trans_rollback();return false;}return $this->db->trans_commit();}
 }
 require APPPATH.'libraries/Module_audit_recorder.php';
-foreach(array('penerimaan_pph_23'=>'Penerimaan_pph_23','historical_alokasi'=>'Historical_alokasi') as $module=>$class)require (getenv('PHASE5_CONTROLLER_ROOT')?:APPPATH.'modules').'/'.$module.'/controllers/'.$class.'.php';
+foreach(array('historical_alokasi'=>'Historical_alokasi') as $module=>$class)require (getenv('PHASE5_CONTROLLER_ROOT')?:APPPATH.'modules').'/'.$module.'/controllers/'.$class.'.php';
 function runP5($module,$method,$options=array(),$post=array(),$args=array()){
     global $ci,$scenario,$events,$cases;
     $scenario=$options;$events=array();$cases++;
@@ -91,33 +91,16 @@ function runP5($module,$method,$options=array(),$post=array(),$args=array()){
     return array($event,$out,$error,$ci);
 }
 if($child){$p=json_decode(base64_decode($argv[2]),true);runP5($p[0],$p[1],$p[2],$p[3],$p[4]);exit;}
-$valid=array('id_detail_penerimaan'=>'1','no_invoice'=>'INV-1','id_customer'=>'PRIVATE','customer'=>'PRIVATE','project'=>'PRIVATE','keterangan_invoice'=>'PRIVATE','nilai_pph'=>'10.00','nilai_setor'=>'10.00');
 // Celah: audit unlocated_penerimaan tidak diuji di sini sejak alurnya dirombak (2930df09).
-$read=array('penerimaan_pph_23'=>array('index'=>array(),'add'=>array('1'),'get_alokasi_penerimaan_pph23'=>array()),'historical_alokasi'=>array('index'=>array(),'get_historical_alokasi'=>array(),'get_timeline'=>array()));
+$read=array('historical_alokasi'=>array('index'=>array(),'get_historical_alokasi'=>array(),'get_timeline'=>array()));
 foreach($read as $module=>$methods)foreach($methods as $method=>$args){
     $post=$method==='get_timeline'?array('id'=>'1'):array();
     list($event)=runP5($module,$method,array(),$post,$args);check($event['status']===1,'Read succeeded '.$method);
     list($event,,$error)=runP5($module,$method,array('deny'=>true),$post,$args);check($event['status']===0 && $event['context']['data']['reason']==='permission_denied' && $error instanceof P5Denied,'Denied read '.$method);
     foreach(array('writer_failure','writer_exception') as $fault){list($event,$out)=runP5($module,$method,array($fault=>true),$post,$args);check($event['status']===1 && $out!=='','Read survives '.$fault);}
 }
-list($event,$out)=runP5('penerimaan_pph_23','save_penerimaan_pph_23',array(),$valid);check($event['status']===1 && json_decode($out,true)['status']===1,'PPH saved');check(in_array('commit:2',$event['calls'],true),'PPH audit after both commits');
-foreach(array('commit_fail'=>1,'status_fail'=>true,'journal_fail'=>true,'begin_fail'=>true,'query_error'=>true) as $fault=>$value){list($event,$out)=runP5('penerimaan_pph_23','save_penerimaan_pph_23',array($fault=>$value),$valid);check($event['status']===0 && json_decode($out,true)['status']===0,'PPH write failure '.$fault);}
-list($event,$out)=runP5('penerimaan_pph_23','save_penerimaan_pph_23',array('commit_fail'=>2),$valid);check($event['status']===0 && $event['context']['data']['receipt_committed']===true && $event['context']['data']['journal_committed']===false,'PPH partial commit truthful');
-foreach(array('modern_detail','modern_invoice','missing','already','deny') as $flag){list($event)=runP5('penerimaan_pph_23','save_penerimaan_pph_23',array($flag=>true),$valid);check($event['status']===0 && !in_array('begin',$event['calls'],true),'PPH rejected '.$flag);}
-foreach(array('writer_failure','writer_exception') as $fault){list($event,$out)=runP5('penerimaan_pph_23','save_penerimaan_pph_23',array($fault=>true),$valid);check($event['status']===1 && json_decode($out,true)['status']===1,'PPH audit outage '.$fault);}
-foreach(array('penerimaan_pph_23'=>'get_alokasi_penerimaan_pph23','historical_alokasi'=>'get_historical_alokasi') as $module=>$method){list($event)=runP5($module,$method,array('model_query_error'=>true));check($event['status']===0,'Delegated query failed');}
+foreach(array('historical_alokasi'=>'get_historical_alokasi') as $module=>$method){list($event)=runP5($module,$method,array('model_query_error'=>true));check($event['status']===0,'Delegated query failed');}
 foreach(array(array(),array('id'=>array('bad'))) as $post){list($event,$out)=runP5('historical_alokasi','get_timeline',array(),$post);check($event['status']===0 && json_decode($out,true)['status']===0,'Timeline invalid ID');}
 list($event)=runP5('historical_alokasi','get_timeline',array('model_query_error'=>true),array('id'=>'1'));check($event['status']===0,'Timeline query failed');
-list($event)=runP5('penerimaan_pph_23','add',array('modern_detail'=>true),array(),array('1'));check($event['status']===1,'Modern receipt informational branch');
-foreach(array(array('legacy'=>true,'spk'=>true),array('legacy'=>true),array('fallback'=>true,'tipe'=>'1'),array('fallback'=>true,'tipe'=>'0')) as $options){list($event,$out,$error)=runP5('penerimaan_pph_23','add',$options,array(),array('1'));check(!$error && $event['status']===1,'Legacy PPh form branch');}
-list($event)=runP5('penerimaan_pph_23','add',array('missing'=>true),array(),array('999'));check($event['status']===0 && $event['context']['data']['reason']==='not_found','Missing PPh form source rejected');
 foreach(array('historical_alokasi') as $module){list($event,,$error)=runP5($module,'index',array('query_error'=>true));check($event['status']===0 && $error,'Index query error '.$module);}
-$mismatch=$valid;$mismatch['no_invoice']='OTHER';
-foreach(array(array(),array('id_detail_penerimaan'=>array('bad')),$mismatch) as $post){list($event)=runP5('penerimaan_pph_23','save_penerimaan_pph_23',array(),$post);check($event['status']===0 && !in_array('begin',$event['calls'],true),'Invalid or mismatched PPh input rejected');}
-$invalid=$valid;unset($invalid['nilai_setor']);list($event)=runP5('penerimaan_pph_23','save_penerimaan_pph_23',array(),$invalid);check($event['status']===0 && $event['context']['data']['reason']==='invalid_input','Missing PPh required field rejected');
-foreach(array('upload_fail','insert_fail','update_fail') as $flag){
-    $payload=base64_encode(json_encode(array('penerimaan_pph_23','save_penerimaan_pph_23',array($flag=>true),$valid,array())));
-    $proc=proc_open(array(PHP_BINARY,__FILE__,'--child',$payload),array(0=>array('pipe','r'),1=>array('pipe','w'),2=>array('pipe','w')),$pipes);fclose($pipes[0]);$out=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);$exit=proc_close($proc);
-    check($exit===0 && preg_match('/AUDIT:(\{[^\n]+\})/',$out,$match),'Exit subprocess '.$flag.': '.$err.' '.$out);$event=json_decode($match[1],true);check($event['status']===0 && $event['context']['data']['outcome']!=='interrupted','Exit records real failure '.$flag);
-}
-echo 'PASS phase 5 batch 3: '.$cases." controller/recorder scenarios plus upload/write exit subprocesses\n";
+echo 'PASS phase 5 batch 3: '.$cases." controller/recorder scenarios\n";

@@ -4037,7 +4037,7 @@ class Request_payment extends Admin_Controller
 				}
 
 				// Data yang sudah ada di request_payment, update status saja
-				if ($tipe_lower == 'petty cash hutang' || $tipe_lower == 'petty_cash_hutang' || $tipe_lower == 'petty cash' || $tipe_lower == 'petty_cash' || $tipe_lower == 'refill pettycash' || $tipe_lower == 'refill_pettycash') {
+				if ($tipe_lower == 'petty cash hutang' || $tipe_lower == 'petty_cash_hutang' || $tipe_lower == 'petty cash' || $tipe_lower == 'petty_cash' || $tipe_lower == 'refill pettycash' || $tipe_lower == 'refill_pettycash' || $tipe_lower == 'pengembalian_pph') {
 					$tipe_update = $item->tipe;
 					if ($tipe_lower == 'petty cash hutang' || $tipe_lower == 'petty_cash_hutang') {
 						$tipe_update = 'petty_cash_hutang';

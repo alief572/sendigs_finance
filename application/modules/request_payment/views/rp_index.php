@@ -397,7 +397,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 						<option value="Periodik">Periodik</option>
 						<option value="Transport">Transport</option>
 						<option value="Petty Cash">Petty Cash</option>
-						<option value="Direct Payment">Direct Payment</option>
+						<option value="Direct Payment">Direct Payment</option><option value="Pengembalian PPh">Pengembalian PPh</option>
 					</select>
 				</div>
 				<div class="col-md-2 col-sm-4">
@@ -461,6 +461,12 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 				<div class="rp-card" style="border-left-color:#00c0ef;">
 					<div class="rp-card-label">Petty Cash</div>
 					<div class="rp-card-val" style="color:#00c0ef;">Rp <span id="rp_card_PettyCash">0</span></div>
+				</div>
+			</div>
+			<div class="rp-card-col">
+				<div class="rp-card" style="border-left-color:#39cccc;">
+					<div class="rp-card-label">Pengembalian PPh</div>
+					<div class="rp-card-val" style="color:#39cccc;">Rp <span id="rp_card_PengembalianPPh">0</span></div>
 				</div>
 			</div>
 			<div class="rp-card-col">
@@ -604,6 +610,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 				$('#rp_card_Transport').text(rpFmt(t['Transport'] || 0));
 				$('#rp_card_PettyCash').text(rpFmt(t['Petty Cash'] || 0));
 				$('#rp_card_DirectPayment').text(rpFmt(t['Direct Payment'] || 0));
+				$('#rp_card_PengembalianPPh').text(rpFmt(t['Pengembalian PPh'] || 0));
 			}
 		});
 	}
@@ -755,7 +762,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 						} else {
 							printBtn = '<span class="rp-btn-print disabled" title="Tidak ada dokumen cetak"><i class="fa fa-print"></i></span>';
 						}
-						return '<span class="rp-kategori-badge">' + (row.kategori || '-') + '</span>' +
+						return '<span class="rp-kategori-badge">' + (row.kategori === 'pengembalian_pph' ? 'Pengembalian PPh' : (row.kategori || '-')) + '</span>' +
 							'<div class="rp-docnum-wrap">' +
 							printBtn +
 							'<span class="rp-docnum">' + row.no_dokumen + '</span>' +
