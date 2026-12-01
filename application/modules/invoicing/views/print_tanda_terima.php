@@ -6,12 +6,12 @@ $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); 
 <meta charset="utf-8">
 <title>Tanda Terima <?= $e($invoice->no_invoice) ?></title>
 <style>
-@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:Cambria,Georgia,serif;font-size:11pt;margin:0;color:#000}
+@page{size:A4 portrait;margin:6mm 12mm 12mm}*{box-sizing:border-box}body{font-family:Cambria,Georgia,serif;font-size:11pt;margin:0;color:#000}
 .wrap{width:186mm;margin:0 auto}.kop{width:100%;border-collapse:collapse}.kop td{vertical-align:top}.kop .lg{width:52mm}.kop .lg img{width:50mm}
-.kop .ad{font-family:Calibri,Arial,sans-serif;font-size:7.5pt;line-height:1.35;width:62mm;padding-top:1mm}
-.to{border:1px solid #000;border-radius:4mm;padding:3mm 4mm;font-family:'Times New Roman',serif;font-size:9pt;min-height:20mm}
-.banner{width:100%;display:block}.boxrow{display:flex;justify-content:flex-end;margin-top:2mm}.boxrow .to{width:85mm}
-.title{display:flex;align-items:baseline;margin-top:3mm}.title h1{flex:1;text-align:center;font-size:14pt;margin:0}
+.kop .ad{font-family:Calibri,Arial,sans-serif;font-size:7.5pt;line-height:1.15;width:62mm}
+.to{border:1px solid #000;border-radius:3mm;padding:1.5mm 3mm;font-family:'Times New Roman',serif;font-size:9pt;line-height:1.2}.to b+b{display:block;margin-top:2mm}
+.banner{width:100%;display:block}.boxrow{display:flex;justify-content:flex-end;margin-top:1mm}.boxrow .to{width:85mm}
+.title{display:flex;align-items:baseline;margin-top:1mm;line-height:1.15}.title h1{flex:1;text-align:center;font-size:14pt;margin:0}
 table.l{width:100%;border-collapse:collapse;margin-top:1mm;font-family:'Times New Roman',serif;font-size:10pt}
 table.l th{border:1px solid #000;font-family:Cambria,serif;font-weight:400;font-size:11pt;padding:.5mm}
 table.l td{border-left:1px solid #000;border-right:1px solid #000;padding:0 2mm;vertical-align:top}
@@ -19,13 +19,13 @@ table.l td.c{text-align:center}table.l tr.fill td{height:<?= max(12, 52 - count(
 .sig{display:flex;justify-content:space-between;margin-top:1mm}.sig div{width:48%}.sig .r{text-align:center}
 .nm{display:flex;justify-content:space-between;margin-top:26mm;font-weight:700}.nm span{width:48%}.nm .r{text-align:center}
 .nb{font-family:Calibri,Arial,sans-serif;font-size:8pt;margin-top:3mm}
-@media screen{body{background:#eee}.wrap{background:#fff;padding:10mm;margin:8mm auto;box-shadow:0 0 6px #aaa;width:210mm}}
+@media screen{body{background:#eee}.wrap{background:#fff;padding:5mm 10mm 10mm;margin:8mm auto;box-shadow:0 0 6px #aaa;width:210mm}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <?php ob_start(); ?>
-<div class="to"><b><?= $e(mb_strtoupper((string) $invoice->nm_customer, 'UTF-8')) ?></b><br><br><b>Attn : <?= $e($attn) ?></b></div>
+<div class="to"><b><?= $e(mb_strtoupper((string) $invoice->nm_customer, 'UTF-8')) ?></b><b>Attn : <?= $e($attn) ?></b></div>
 <?php $box = ob_get_clean(); ?>
 <?php if ($kop['key'] === 'stm') : ?>
     <table class="kop"><tr>
@@ -49,7 +49,7 @@ table.l td.c{text-align:center}table.l tr.fill td{height:<?= max(12, 52 - count(
     </table>
     <div>Tanggal : <?= $e($tanggal) ?></div>
     <div class="sig"><div><?= $e($kop['nama']) ?></div><div class="r">Penerima</div></div>
-    <div class="nm"><span>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<?= $e($ttd) ?>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span><span class="r">(<?= str_repeat('&nbsp;', 24) ?>)</span></div>
+    <div class="nm"><span>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<?= $e($ttd) ?>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span><span class="r">(<?= str_repeat('&nbsp;', 48) ?>)</span></div>
     <div class="nb">NB : Apabila dokumen sudah diterima mohon untuk tanda terima ini di Email : Finance@sentralsistem.com</div>
 </div>
 <script>window.onload = function () { setTimeout(function () { window.print(); }, 300); };</script>
