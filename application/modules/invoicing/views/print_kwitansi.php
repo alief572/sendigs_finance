@@ -156,15 +156,17 @@ $escape = function($val) { return htmlspecialchars((string)$val, ENT_QUOTES, 'UT
         <td width="50%" style="text-align: right;">
             <table border="0" style="float: right;">
                 <tr>
-                    <td>Nomor Invoice</td>
+                    <td><?= isset($label_nomor) ? $escape($label_nomor) : 'Nomor Invoice' ?></td>
                     <td style="width: 10px; text-align: center;">:</td>
                     <td><?= $escape($data_invoice->no_invoice) ?></td>
                 </tr>
+                <?php if (empty($tanpa_po)) : ?>
                 <tr>
                     <td>Nomor PO</td>
                     <td style="width: 10px; text-align: center;">:</td>
                     <td><?= (!empty($data_invoice->no_po)) ? $escape($data_invoice->no_po) : '' ?></td>
                 </tr>
+                <?php endif; ?>
             </table>
         </td>
     </tr>
@@ -196,6 +198,7 @@ $escape = function($val) { return htmlspecialchars((string)$val, ENT_QUOTES, 'UT
                     <td style="width: 10px; text-align: center;">:</td>
                     <td style="text-align: right;"><?= number_format($data_invoice->total_nominal) ?></td>
                 </tr>
+                <?php if (empty($tanpa_ppn)) : ?>
                 <tr>
                     <td style="font-weight: bold; text-align: right;">DPP Nilai Lain</td>
                     <td style="text-align: center;">:</td>
@@ -206,6 +209,7 @@ $escape = function($val) { return htmlspecialchars((string)$val, ENT_QUOTES, 'UT
                     <td style="text-align: center;">:</td>
                     <td style="text-align: right;"><?= number_format($data_invoice->pajak) ?></td>
                 </tr>
+                <?php endif; ?>
                 <tr>
                     <td style="font-weight: bold; text-align: right; border-top: 1px solid #000; padding-top: 5px;">Total Harga</td>
                     <td style="text-align: center; border-top: 1px solid #000; padding-top: 5px;">:</td>

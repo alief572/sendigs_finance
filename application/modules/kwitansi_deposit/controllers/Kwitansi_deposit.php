@@ -32,7 +32,8 @@ class Kwitansi_deposit extends Admin_Controller
         $data = array(
             'kwitansiList' => $kwitansiList,
             'customers' => $customers,
-            'filters' => $filters
+            'filters' => $filters,
+            'companies' => $this->Kwitansi_deposit_model->get_companies()
         );
 
         $this->template->set('results', $data);
@@ -152,12 +153,67 @@ class Kwitansi_deposit extends Admin_Controller
 
         $data = array(
             'header' => $header,
-            'journals' => $journals
+            'journals' => $journals,
+            'companies' => $this->Kwitansi_deposit_model->get_companies(),
+            'print_note' => $this->Kwitansi_deposit_model->get_print_note($header['no_kwitansi'])
         );
 
         $this->template->set('results', $data);
         $this->template->title('Detail Kwitansi Deposit - ' . $header['no_kwitansi']);
         $this->template->render('detail');
+    }
+
+    /**
+     * Cetak kwitansi deposit dengan template kwitansi Invoicing (tanpa Nomor PO dan baris DPP/PPN, label Nomor Kwitansi).
+     * Keterangan disimpan; nilai selalu dari tr_kwitansi_deposit.
+     */
+    public function print_kwitansi($id = null)
+    {
+        $this->auth->restrict($this->viewPermission);
+
+        $header = $id ? $this->Kwitansi_deposit_model->get_kwitansi_by_id($id) : null;
+        if (!$header) {
+            show_error('Kwitansi deposit tidak ditemukan.', 404);
+            return;
+        }
+
+        $company = $this->input->post('company');
+        $keterangan = $this->input->post('keterangan_print');
+        $companyIds = array_map('strval', array_column($this->Kwitansi_deposit_model->get_companies(), 'id'));
+        $error = null;
+        if (!is_string($company) || !in_array($company, $companyIds, true)) {
+            $error = 'Company wajib dipilih.';
+        } elseif (!is_string($keterangan) || trim($keterangan) === '' || mb_strlen($keterangan, 'UTF-8') > 1000) {
+            $error = 'Keterangan Print wajib diisi (maksimal 1000 karakter).';
+        }
+        if ($error !== null) {
+            show_error($error, 400);
+            return;
+        }
+
+        $keterangan = trim($keterangan);
+        if (!$this->Kwitansi_deposit_model->save_print_note($header['no_kwitansi'], $keterangan)) {
+            show_error('Gagal menyimpan keterangan print.', 500);
+            return;
+        }
+
+        // Company 4/5 memakai template Vuca, sama seperti invoice Vuca di Invoicing.
+        $view = in_array($company, array('4', '5'), true) ? 'invoicing/print_kwitansi_vuca' : 'invoicing/print_kwitansi';
+        $this->load->view($view, array(
+            'data_invoice' => (object)array(
+                'no_invoice' => $header['no_kwitansi'],
+                'nm_customer' => $header['nm_customer'],
+                'total_nominal' => (float)$header['nilai_kwitansi'],
+                'pajak' => 0,
+                'dpp_nilai_lain' => 0,
+                'print_keterangan' => $keterangan,
+                'tanggal_invoice' => $header['tanggal_kwitansi']
+            ),
+            'id_company' => $company,
+            'label_nomor' => 'Nomor Kwitansi',
+            'tanpa_ppn' => true,
+            'tanpa_po' => true
+        ));
     }
 
     public function journal($id = null)
