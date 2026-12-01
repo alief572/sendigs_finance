@@ -723,6 +723,62 @@ class Invoicing extends Admin_Controller
         $this->auditPage('Membuka form edit invoice Vuca', !empty($get_invoicing), 'vuca', array('id_invoicing' => $id_invoicing), 'not_found');
     }
 
+    /** Cetak Tanda Terima (INV-R-27). Isian dikirim bersama permintaan cetak dan tidak disimpan. */
+    public function print_tanda_terima($id_invoicing = '', $id_company = '')
+    {
+        $this->beginAudit(__FUNCTION__);
+        $this->receipt_print('Mencetak tanda terima', 'print_tanda_terima', $id_invoicing, $id_company, function ($invoice) {
+            return array(
+                'attn' => Invoice_receipt_print::text($this->input->post('attn'), 'Attn'),
+                'ttd' => Invoice_receipt_print::text($this->input->post('ttd'), 'Nama penanda tangan'),
+                'lampiran' => Invoice_receipt_print::attachments($this->input->post('lampiran_ket'), $this->input->post('lampiran_qty')),
+                'tanggal' => Invoice_receipt_print::date_id($invoice->tanggal_invoice),
+            );
+        });
+    }
+
+    /** Cetak Alamat Amplop (INV-R-27). Alamat kiriman form hanya dipakai bila data alamat kosong. */
+    public function print_alamat_amplop($id_invoicing = '', $id_company = '')
+    {
+        $this->beginAudit(__FUNCTION__);
+        $this->receipt_print('Mencetak alamat amplop', 'print_alamat_amplop', $id_invoicing, $id_company, function ($invoice) {
+            $alamat = trim((string) ($invoice->address ?? ''));
+            return array(
+                'attn' => Invoice_receipt_print::text($this->input->post('attn'), 'Up / Attn'),
+                'alamat' => $alamat !== '' ? $alamat : Invoice_receipt_print::text($this->input->post('alamat'), 'Alamat', 500, false),
+            );
+        });
+    }
+
+    private function receipt_print($message, $view, $id_invoicing, $id_company, $fields)
+    {
+        $this->auditRestrict($this->viewPermission);
+        require_once __DIR__ . '/../libraries/Invoice_receipt_print.php';
+        $audit = array('id_invoicing' => $id_invoicing);
+        $invoice = $this->db->get_where('tr_invoicing', array('id' => $id_invoicing))->row();
+        if (!$invoice) {
+            $this->auditPage($message, false, null, $audit, 'not_found');
+            show_error('Invoice tidak ditemukan.', 404);
+            return;
+        }
+        try {
+            if (!preg_match('/^\d{1,10}$/', (string) $id_company)) throw new InvalidArgumentException('Company wajib dipilih.');
+            $invoice = $this->with_customer($invoice);
+            // Non konsultasi: alamat kosong di invoice diambil dari penawarannya, sama dengan data tombol di tab Invoiced.
+            if ((string) ($invoice->non_kons ?? '') === '1' && trim((string) ($invoice->address ?? '')) === '') {
+                $quote = $this->db->get_where(DBCNL . '.kons_tr_penawaran_non_konsultasi', array('id_penawaran' => $invoice->id_penawaran))->row();
+                $invoice->address = $quote->address ?? '';
+            }
+            $data = $fields($invoice) + array('invoice' => $invoice, 'kop' => Invoice_receipt_print::kop($id_company));
+        } catch (InvalidArgumentException $e) {
+            $this->auditPage($message, false, null, $audit, 'invalid_input');
+            show_error($e->getMessage(), 400);
+            return;
+        }
+        $this->auditPage($message, true, null, $audit);
+        $this->load->view($view, $data);
+    }
+
     public function print_invoicing($id_invoicing, $id_company = 1)
     {
         $this->beginAudit(__FUNCTION__);
@@ -1418,7 +1474,8 @@ class Invoicing extends Admin_Controller
                 'no_faktur' => (string)$item->no_faktur, 'customer' => (string)$item->nm_customer, 'project' => (string)$item->nm_project, 'leader' => (string)$item->nm_project_leader,
                 'sales_name' => (string)$item->nm_sales, 'company' => (string)$item->company_name, 'top' => (string)$item->term_payment, 'persen_top' => (string)$item->persen_payment,
                 'tax_label' => $this->Invoicing_model->tax_label_for($item->tax_treatment ?? ''), 'sales' => $m['sales'] ?? null, 'dpp' => $m === null ? null : Invoice_calculation::cents(number_format((float)$item->dpp_nilai_lain, 2, '.', '')),
-                'ppn' => $m['ppn'] ?? null, 'gross' => $m['gross'] ?? null, 'saldo' => $m['saldo'] ?? null, 'status' => 'Invoiced'];
+                'ppn' => $m['ppn'] ?? null, 'gross' => $m['gross'] ?? null, 'saldo' => $m['saldo'] ?? null,
+                'status' => (($item->jenis ?? '') === 'non_kons' && (string)($item->sts_close ?? '') === '1') ? 'Close' : 'Invoiced'];
         }
         $label = function ($v, $all) { return $v === '' ? $all : $v; };
         $bulanNama = Xlsx_export::MONTHS_ID;
