@@ -105,6 +105,10 @@ list($e, $out, $c) = pu_run('rollback_penerimaan', $rb + array('lock_fail' => tr
 check($e['status'] === 0 && pd($e)['reason'] === 'serialized_failed' && pb_json($out)['status'] === 0 && empty($c->db->deletes), 'rollback: lock gagal');
 list($e, $out) = pu_run('rollback_penerimaan', $rb + array('deposit' => true, 'legacy_schema' => true, 'strict_sql' => true, 'voucher' => array('id' => 9, 'status' => 'TERPAKAI', 'nominal_terpakai' => '5.00'), 'voucher_mutations' => array(array('jenis_mutasi' => 'IN'))), $rbPost);
 check($e['status'] === 0 && pd($e)['reason'] === 'deposit_used' && pb_json($out)['status'] === 0, 'rollback: voucher lebih bayar sudah dipakai');
+// Bukti Potong PPh tercatat: rollback ditolak sebelum ada yang dihapus.
+list($e, $out, $c) = pu_run('rollback_penerimaan', array_merge($rb, array('deposit' => true, 'legacy_schema' => true, 'strict_sql' => true, 'withholding' => array(array('id' => 3)),
+    'rows' => array_merge($rb['rows'] ?? array(), array('tr_penerimaan_piutang_detail' => array(array('id' => 1, 'id_header' => 'NEW')))))), $rbPost);
+check($e['status'] === 0 && pd($e)['reason'] === 'withholding_recorded' && pb_json($out)['status'] === 0 && empty($c->db->deletes), 'rollback: ada bukti potong ditolak');
 list($e, $out, $c) = pu_run('rollback_penerimaan', $rb + array('deposit' => true, 'voucher' => null, 'voucher_mutations' => array(array('jenis_mutasi' => 'OUT')), 'fail_tr_customer_deposit' => true,
     'query_match' => 'tr_customer_deposit', 'query_rows' => array(array('id' => 1, 'id_deposit' => 1, 'nominal' => '100.00', 'sisa_saldo' => '0.00', 'nominal_terpakai' => '100.00', 'nominal_awal' => '100.00'))), $rbPost);
 check($e['status'] === 0 && pd($e)['reason'] === 'deposit_restore_failed' && pb_json($out)['status'] === 0 && in_array('trans_rollback', $c->db->calls, true) && empty($c->db->deletes), 'rollback: pengembalian deposit gagal -> rollback, tidak menghapus');

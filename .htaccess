@@ -1,6 +1,8 @@
 RewriteEngine On
 # Bukti terima invoice hanya lewat monitoring_piutang/bukti (butuh login)
 RewriteRule ^uploads/bukti_terima_invoice(/|$) - [F,L,NC]
+# Berkas Bukti Potong PPh (NPWP, surat pengembalian, bukti setor lama) hanya lewat penerimaan_pph_23/berkas (butuh login)
+RewriteRule ^uploads/(pph_bukti_potong|pph_pengembalian|penerimaan_pph_23)(/|$) - [F,L,NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ index.php/$1 [L]

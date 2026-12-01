@@ -102,6 +102,11 @@ class Pembayaran_material_model extends BF_Model
 			return ['id_company' => $override['id'], 'nm_company' => $override['nama']];
 		}
 
+		if ($tipe == 'pengembalian_pph' || strpos($no_doc, 'KPPH/') === 0) {
+			$refund = $this->auditTrackQuery($this->db->get_where('tr_pph_pengembalian', ['no_dokumen' => $no_doc]), $this->db)->row();
+			return !empty($refund) ? ['id_company' => (string) $refund->id_company, 'nm_company' => (string) $refund->nm_company] : $empty;
+		}
+
 		$id_penawaran     = null;
 		$id_spk_penawaran = null;
 		$is_consultant    = false;
@@ -960,7 +965,24 @@ class Pembayaran_material_model extends BF_Model
 		foreach ($get_payment as $item_payment) :
 			$item_ref_id = (!empty($item_payment->no_doc) && (strpos($item_payment->no_doc, 'RPC') !== false || strpos($item_payment->no_doc, 'PHP') !== false)) ? $item_payment->no_doc : $item_payment->id;
 
-			if ($item_payment->tipe == 'kasbon') {
+			if ($item_payment->tipe == 'pengembalian_pph') {
+				// Pengembalian PPh ke client: Debit PPh Disetor; kredit bank dibuat setelah loop seperti dokumen lain.
+				$get_refund = $this->auditTrackQuery($this->db->get_where('tr_pph_pengembalian', ['no_dokumen' => $item_payment->no_doc]), $this->db)->row();
+				$id_company = $get_refund->id_company ?? '';
+				$nm_company = $get_refund->nm_company ?? '';
+				$id_divisi = '';
+				$nm_divisi = '';
+				$nm_coa = '';
+				if ($get_refund) {
+					$load_coas([$get_refund->coa_pph]);
+					$nm_coa = $coa_cache[$get_refund->coa_pph] ?? '';
+				}
+				if (!$get_refund || $nm_coa === '') {
+					$auditSummary['source_missing'] = true;
+				} else {
+					$hasil_jurnal .= $generate_tr($no_jurnal++, $item_ref_id, $tgl_bayar_display, $tgl_bayar_value, $id_company, $nm_company, $id_divisi, $nm_divisi, $get_refund->coa_pph, $nm_coa, 'Pengembalian PPh - ' . $item_payment->no_doc, $item_payment->jumlah, 0);
+				}
+			} else if ($item_payment->tipe == 'kasbon') {
 				$get_kasbon = $this->auditTrackQuery($this->db->get_where('tr_kasbon', ['no_doc' => $item_payment->no_doc]), $this->db)->row();
 				if (!$get_kasbon) { $auditSummary['source_missing'] = true; }
 

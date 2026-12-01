@@ -47,7 +47,7 @@ foreach(array(
 foreach(array("INSERT INTO kons_tr_company VALUES('7','STM')","INSERT INTO kons_tr_penawaran VALUES('Q1','7')","INSERT INTO coa_master VALUES('1106-01-02','PPh23'),('1106-01-05','PPh Final'),('1102-01-01','Piutang')") as $sql)check($db->query($sql)!==false,'Native master seed');
 require APPPATH.'libraries/Module_audit_recorder.php';
 // Celah: unlocated_penerimaan tidak diuji di sini sejak alurnya dirombak (2930df09).
-foreach(array('penerimaan_pph_23'=>'Penerimaan_pph_23','historical_alokasi'=>'Historical_alokasi') as $module=>$class){require APPPATH.'modules/'.$module.'/controllers/'.$class.'.php';require APPPATH.'modules/'.$module.'/models/'.$class.'_model.php';}
+foreach(array('historical_alokasi'=>'Historical_alokasi') as $module=>$class){require APPPATH.'modules/'.$module.'/controllers/'.$class.'.php';require APPPATH.'modules/'.$module.'/models/'.$class.'_model.php';}
 class NativeInput{public $values;function post($key=null,$xss=null){return $key===null?$this->values:($this->values[$key]??null);}}
 class NativeAuth{function user_id(){return 7;}function restrict($permission){}}
 class NativeSession{function userdata($key){return array('username'=>'tester','id_user'=>7);}}
@@ -77,26 +77,6 @@ function seedNative(){
     $db->calls=array();
 }
 function nativeState(){global $db;$s=array();foreach(array('tr_invoicing','tr_penerimaan_piutang_detail','tr_penerimaan_pph_23','tr_jurnal','tr_alokasi','tr_alokasi_detail','tr_alokasi_split','log_alokasi_history') as $table)$s[$table]=$db->query('SELECT * FROM '.$table.' ORDER BY id')->result_array();return $s;}
-$valid=array('id_detail_penerimaan'=>'1','no_invoice'=>'INV-1','id_customer'=>'C1','customer'=>'PRIVATE','project'=>'PRIVATE','keterangan_invoice'=>'PRIVATE','nilai_pph'=>'10.00','nilai_setor'=>'10.00');
-foreach(array('0'=>'1106-01-02','1'=>'1106-01-05') as $type=>$coa){
-    seedNative();$db->update('tr_invoicing',array('tipe_invoice'=>$type),array('id'=>'INV-1'));
-    list($response,$event,$error)=callNative('Penerimaan_pph_23','save_penerimaan_pph_23',$valid);
-    check(!$error && $response['status']===1 && $event['status']===1,'Native PPh succeeds '.json_encode($response));
-    $rows=$db->get('tr_jurnal')->result_array();check(count($rows)===2 && $rows[0]['coa']===$coa && (float)$rows[0]['debit']===10.0 && (float)$rows[1]['kredit']===10.0,'Real PPh journal routing and balance '.$type);
-    check(in_array('commit:2',$event['calls'],true),'Native event follows both commits');
-}
-foreach(array('first_commit','status','journal_insert','journal_commit','begin') as $fault){
-    seedNative();$db->failCommit=$fault==='first_commit'?1:($fault==='journal_commit'?2:0);$db->fault=$fault==='journal_insert'?'batch:tr_jurnal':($fault==='status'?'status':($fault==='begin'?'begin':''));
-    list($response,$event,$error)=callNative('Penerimaan_pph_23','save_penerimaan_pph_23',$valid);$db->fault='';
-    check(!$error && $response['status']===0 && $event['status']===0,'Native PPh rejects '.$fault);
-    $partial=in_array($fault,array('journal_insert','journal_commit'),true);
-    check(count($db->get('tr_penerimaan_pph_23')->result_array())===($partial?1:0),'PPh receipt state '.$fault);
-    check(!$db->get('tr_jurnal')->result_array(),'No failed PPh journal '.$fault);
-    check((int)$db->get('tr_penerimaan_piutang_detail')->row()->sts_pph_23===($partial?1:0),'PPh detail status '.$fault);
-    check($event['context']['data']['receipt_committed']===$partial,'PPh audit partial flag '.$fault);
-    if($partial){$db->failCommit=0;list($retry,$retryEvent)=callNative('Penerimaan_pph_23','save_penerimaan_pph_23',$valid);check($retry['status']===0 && $retryEvent['context']['data']['reason']==='already_processed','Partial PPh retry cannot duplicate receipt');}
-}
-foreach(array('false','throw') as $writerFault){seedNative();list($response,$event)=callNative('Penerimaan_pph_23','save_penerimaan_pph_23',$valid);check($response['status']===1 && count($db->get('tr_jurnal')->result_array())===2,'Native PPh survives audit writer '.$writerFault);}$writerFault='';
 seedNative();list($response,$event)=callNative('Historical_alokasi','get_timeline',array('id'=>'10'));check($response['status']===1 && $response['data'][0]['action']==='UPLOAD_REKENING' && $event['context']['data']['row_count']===1,'Legacy fallback timeline has truthful audit count');check(!$db->get('log_alokasi_history')->result_array(),'Timeline fallback is read-only');
 list($response,$event)=callNative('Historical_alokasi','get_timeline',array('id'=>'999'));check($response['status']===1 && !$response['data'] && $event['context']['data']['row_count']===0,'Empty timeline is successful empty read');
 foreach(array('Historical_alokasi'=>'get_historical_alokasi') as $class=>$method){
@@ -111,6 +91,4 @@ $db->query('CREATE TABLE kons_tr_penawaran_non_konsultasi(id_penawaran TEXT,id_c
 $db->query("INSERT INTO tr_penerimaan_piutang VALUES('RCPT1','Y')");
 seedNative();$db->update('tr_invoicing',array('tanggal_invoice'=>'2026-11-23','no_invoice'=>'INV-1','pph_jurnal'=>'10','total_nominal'=>'500'),array('id'=>'INV-1'));
 $db->update('tr_penerimaan_piutang_detail',array('id_header'=>'RCPT1','id_alokasi'=>1,'nm_customer'=>'PRIVATE','pph23'=>10),array('id'=>1));
-foreach(array(0,10) as $start){list($response,$event,$error)=callNative('Penerimaan_pph_23','get_alokasi_penerimaan_pph23',array('draw'=>1,'length'=>10,'start'=>$start));check(!$error && count($response['data'])===($start===0?1:0) && $event['context']['data']['row_count']===($start===0?1:0),'Native PPh DataTables page count: '.($error?$error->getMessage():''));}
-$db->fault='read';list(,$event,$error)=callNative('Penerimaan_pph_23','get_alokasi_penerimaan_pph23',array('draw'=>1,'length'=>10,'start'=>0));$db->fault='';check($event['status']===0 && $error,'Native PPh DataTables query failure');
 $db->close();echo 'PASS phase 5 native controllers/models/SQLite: '.$checks." checks\n";

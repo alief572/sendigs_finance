@@ -23,7 +23,7 @@ class LegacyResult {
 class LegacyDb {
     public $invoice, $inserted, $batches = array(), $history = array(), $journals = array(), $historyChoice = 'N';
     // Hook Lebih Bayar invoice lama; nonaktif secara default sehingga kasus lama tidak berubah.
-    public $deposit = false, $companyId = '1', $inserts = array(), $deletes = array(), $voucher = null, $voucherMutations = array();
+    public $deposit = false, $companyId = '1', $inserts = array(), $deletes = array(), $voucher = null, $voucherMutations = array(), $withholding = array();
     private $table;
     public $receiptLock = false;
     // Record Unlocated untuk split fixture (null = draft dari Alokasi biasa).
@@ -33,6 +33,8 @@ class LegacyDb {
         if (strpos($sql,'SELECT RELEASE_LOCK(')===0 && count($params)===1 && in_array($params[0],array('sendigs_receipt_v2','sendigs_invoice_write'),true)) { $this->receiptLock=false; return new LegacyResult(array(array('released'=>1))); }
         if (strpos($sql,'SELECT * FROM tr_unlocated_penerimaan WHERE id_alokasi_split=?')===0) return new LegacyResult($this->unlocated ? array($this->unlocated) : array());
         if ($this->deposit && strpos($sql,'SELECT no_deposit FROM tr_customer_deposit')===0) return new LegacyResult(array());
+        // Guard Bukti Potong PPh pada rollback.
+        if (strpos($sql,'SELECT id FROM tr_pph_')===0) return new LegacyResult($this->withholding);
         throw new RuntimeException('Unexpected fixture SQL: '.$sql);
     }
     function field_exists($field,$table){return $this->deposit && $field === 'consulting_snapshot';}
