@@ -340,6 +340,10 @@ class Request_payment extends Admin_Controller
 			if ($flag_pph21 && $flag_pph23) {
 				$flag_pph23 = 0;
 			}
+			// Pengembalian PPh = uang client yang dikembalikan utuh; tidak dikenai PPN/PPh, apa pun yang dikirim browser.
+			if ($src->kategori === 'pengembalian_pph') {
+				$flag_ppn = $flag_pph23 = $flag_pph21 = 0;
+			}
 			$admin = isset($it['admin']) ? (int) $it['admin'] : 0;
 
 			$dpp  = (float) $src->nilai_pengajuan;

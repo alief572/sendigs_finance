@@ -1229,6 +1229,8 @@ class Request_payment_model extends BF_Model
         $this->db->from('request_payment a');
         $this->db->join('payment_approve b', 'b.no_doc = a.no_doc', 'left');
         $this->db->where('b.no_doc IS NULL');
+        // Pengembalian PPh hanya boleh masuk payment lewat approval PGJ (tr_rp_record/payment_approve), bukan salinan massal ini.
+        $this->db->where('a.tipe !=', 'pengembalian_pph');
         $get_request_payment = $this->db->get()->result_array();
         $this->trackAuditDbError();
         if (!$this->auditQueriesOk) {
