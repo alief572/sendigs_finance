@@ -3,10 +3,11 @@
 $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
 ?>
 <style>
-    .bp-cards { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
-    .bp-card { flex: 1 1 220px; border: 1px solid #ddd; border-top: 3px solid #3c8dbc; border-radius: 4px; padding: 10px 14px; }
-    .bp-card span { display: block; color: #666; font-size: 12px; }
-    .bp-card strong { font-size: 18px; }
+    .bp-cards { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+    .bp-card { flex: 1; min-width: 200px; border: 1px solid #d8e0eb; border-radius: 4px; padding: 10px 12px; background: #f8fafc; }
+    .bp-card span { display: block; color: #526176; font-size: 12px; margin-bottom: 3px; }
+    .bp-card strong { font-size: 17px; }
+    .bp-card strong.bp-telat { color: #dd4b39; font-weight: 600; }
     .bp-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
     .bp-filters select, .bp-filters input.form-control { width: auto; min-width: 150px; }
     .bp-company { flex: 0 1 300px; min-width: 220px; }
@@ -175,11 +176,11 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         var tunggu = base.filter(function (x) { return x.status === 'menunggu'; });
         var telat = tunggu.filter(function (x) { return x.umur > <?= (int) Pph_bukti_potong::UMUR_MERAH ?>; });
         var proses = base.filter(function (x) { return x.status === 'proses'; });
-        function card(label, value, note) { return '<div class="bp-card"><span>' + label + '</span><strong>' + value + '</strong><span>' + note + '</span></div>'; }
-        $('#bp-cards').html(card('Tidak dipotong, belum diproses', money(sum(belum)), belum.length + ' data')
-            + card('Proses Request Payment', money(sum(proses)), proses.length + ' data')
-            + card('Menunggu bukti potong', money(sum(tunggu)), tunggu.length + ' data')
-            + card('Lebih dari 30 hari', telat.length, money(sum(telat))));
+        function card(label, value, cls) { return '<div class="bp-card"><span>' + label + '</span><strong' + (cls ? ' class="' + cls + '"' : '') + '>' + value + '</strong></div>'; }
+        $('#bp-cards').html(card('Tidak dipotong, belum diproses', money(sum(belum)))
+            + card('Proses Request Payment (pengembalian)', money(sum(proses)))
+            + card('Menunggu bukti potong', money(sum(tunggu)))
+            + card('Lebih dari 30 hari sejak penerimaan', telat.length + ' invoice', 'bp-telat'));
     }
 
     function dikembalikan(x) { return x.refund && x.tab === 'dipotong' ? '<br><small>Dikembalikan ' + esc(x.refund.no) + '</small>' : ''; }
