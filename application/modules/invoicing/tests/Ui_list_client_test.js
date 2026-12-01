@@ -34,7 +34,8 @@ $.extend = Object.assign; $.param = obj => new URLSearchParams(obj).toString();
 const ajaxCalls = [];
 $.ajax = options => { ajaxCalls.push(options); const api = {done() { return api; }, fail() { return api; }}; return api; };
 let focused, checks = 0;
-const context = {document, $, siteurl: '/', active_controller: 'invoicing/', window: {}};
+const CompanyMulti = {init() {}, val(selector) { return element(selector).value || ''; }};
+const context = {document, $, CompanyMulti, siteurl: '/', active_controller: 'invoicing/', window: {}};
 vm.createContext(context); vm.runInContext(script, context); ready.forEach(callback => callback());
 function check(actual, expected, message) { checks++; assert.deepEqual(actual, expected, message); }
 function tableEvent(selector, event, json) { return element(selector).handlers[event].call(element(selector), {}, {}, json); }

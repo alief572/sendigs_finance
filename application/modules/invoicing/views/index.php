@@ -314,6 +314,70 @@ $ENABLE_DELETE  = has_permission('Invoicing.Delete');
     </div>
 </div>
 
+<?php
+$receipt_company = '';
+foreach ($data_company as $item) $receipt_company .= '<option value="' . $item->id . '">' . $item->nm_company . '</option>';
+?>
+<div class="modal" id="modal_print_tt" tabindex="-1" role="dialog" aria-labelledby="title_print_tt" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+                <h4 class="modal-title" id="title_print_tt"><span class="fa fa-file-text-o"></span> Print Tanda Terima</h4>
+            </div>
+            <form method="post" target="_blank" class="receipt-print-form">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-sm-6 form-group"><label for="tt_company">Company (kop) *</label>
+                            <select name="company" id="tt_company" class="form-control form-control-sm" required><option value="">- Company -</option><?= $receipt_company ?></select></div>
+                        <div class="col-sm-6 form-group"><label>Tanggal (tanggal invoice)</label><p class="form-control-static rc-date"></p></div>
+                        <div class="col-sm-6 form-group"><label>Kepada</label><p class="form-control-static rc-customer"></p></div>
+                        <div class="col-sm-6 form-group"><label for="tt_attn">Attn *</label>
+                            <input type="text" name="attn" id="tt_attn" class="form-control form-control-sm" value="Finance Dept" maxlength="200" required></div>
+                    </div>
+                    <table class="table table-bordered table-condensed">
+                        <thead><tr><th style="width:50px">No</th><th>Keterangan lampiran *</th><th style="width:110px">Jumlah *</th><th style="width:80px">Aksi</th></tr></thead>
+                        <tbody id="tt_items"></tbody>
+                    </table>
+                    <button type="button" class="btn btn-sm btn-default" id="tt_add"><i class="fa fa-plus"></i> Tambah baris</button>
+                    <div class="form-group" style="margin-top:10px"><label for="tt_ttd">Nama penanda tangan *</label>
+                        <input type="text" name="ttd" id="tt_ttd" class="form-control form-control-sm" value="Aas Khoerunnisa" maxlength="200" required></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success"><i class="fa fa-print"></i> Cetak</button>
+                    <button type="button" class="btn btn-danger" data-dismiss="modal"><span class="glyphicon glyphicon-remove"></span> Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="modal_print_amplop" tabindex="-1" role="dialog" aria-labelledby="title_print_amplop" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+                <h4 class="modal-title" id="title_print_amplop"><span class="fa fa-envelope-o"></span> Print Alamat Amplop</h4>
+            </div>
+            <form method="post" target="_blank" class="receipt-print-form">
+                <div class="modal-body">
+                    <div class="form-group"><label for="amp_company">Company (pengirim) *</label>
+                        <select name="company" id="amp_company" class="form-control form-control-sm" required><option value="">- Company -</option><?= $receipt_company ?></select></div>
+                    <div class="form-group"><label>Kepada Yth.</label><p class="form-control-static rc-customer"></p></div>
+                    <div class="form-group"><label for="amp_alamat">Alamat</label>
+                        <textarea name="alamat" id="amp_alamat" class="form-control form-control-sm" rows="3" maxlength="500"></textarea></div>
+                    <div class="form-group"><label for="amp_attn">Up / Attn *</label>
+                        <input type="text" name="attn" id="amp_attn" class="form-control form-control-sm" value="Finance Dept." maxlength="200" required></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success"><i class="fa fa-print"></i> Cetak</button>
+                    <button type="button" class="btn btn-danger" data-dismiss="modal"><span class="glyphicon glyphicon-remove"></span> Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div id="form-data"></div>
 <!-- DataTables -->
 <!-- <script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
@@ -323,6 +387,7 @@ $ENABLE_DELETE  = has_permission('Invoicing.Delete');
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="<?= base_url('assets/js/company-multi.js') ?>"></script>
 <script src="<?= base_url('assets/js/invoicing/action-menu.js?v='.filemtime(FCPATH.'assets/js/invoicing/action-menu.js')) ?>"></script>
+<script src="<?= base_url('assets/js/invoicing/receipt-print.js?v='.filemtime(FCPATH.'assets/js/invoicing/receipt-print.js')) ?>"></script>
 <!-- page script -->
 <script type="text/javascript">
     $(document).ready(function() {
@@ -657,7 +722,8 @@ $ENABLE_DELETE  = has_permission('Invoicing.Delete');
         if (row.no_invoice && row.fu_url) { // buka invoice di Follow Up Piutang (mockup tab Invoiced)
             number = '<a href="' + invoiceCellText(row.fu_url) + '" title="Buka di Follow Up Piutang">' + number + '</a>';
         }
-        return '<div class="invoice-cell-primary">' + number + '</div><div class="invoice-cell-secondary"><span class="invoice-cell-label">SPK:</span> ' + invoiceCellText(row.no_spk) + '</div>';
+        var nonKons = row.jenis === 'non_kons';
+        return '<div class="invoice-cell-primary">' + number + (nonKons ? ' <span class="badge bg-gray">Non Konsultasi</span>' : '') + '</div><div class="invoice-cell-secondary"><span class="invoice-cell-label">' + (nonKons ? 'Penawaran:' : 'SPK:') + '</span> ' + invoiceCellText(row.no_spk) + '</div>';
     }
 
     function invoiceCustomerCell(data, type, row) {
@@ -666,7 +732,8 @@ $ENABLE_DELETE  = has_permission('Invoicing.Delete');
     }
 
     function invoiceTeamCell(data, type, row) {
-        if (type !== 'display') return [row.project_leader || '', row.sales || ''].join(' ');
+        if (type !== 'display') return row.jenis === 'non_kons' ? String(row.pic || '') : [row.project_leader || '', row.sales || ''].join(' ');
+        if (row.jenis === 'non_kons') return '<dl class="invoice-cell-team"><dt>PIC</dt><dd>' + invoiceCellText(row.pic) + '</dd></dl>';
         return '<dl class="invoice-cell-team"><dt>Project Leader</dt><dd>' + invoiceCellText(row.project_leader) + '</dd><dt>Sales</dt><dd>' + invoiceCellText(row.sales) + '</dd></dl>';
     }
 

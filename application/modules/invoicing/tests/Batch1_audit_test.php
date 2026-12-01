@@ -516,12 +516,33 @@ check($stopped && iv_data($e)['outcome'] === 'denied', 'close_penawaran: denied'
 $src = file_get_contents(dirname(__DIR__) . '/controllers/Invoicing.php');
 preg_match_all('/\n    public function (\w+)\(/', $src, $m);
 $public = array_values(array_filter($m[1], function ($n) { return $n[0] !== '_' && $n !== '__construct'; }));
-check(count($public) === 39, 'jumlah endpoint publik 39, dapat ' . count($public));
+check(count($public) === 41, 'jumlah endpoint publik 41, dapat ' . count($public));
 foreach ($public as $name) {
     preg_match('/\n    public function ' . $name . '\(.*?(?=\n    (?:public|private) function )/s', $src, $mm);
     $body = $mm[0] ?? '';
     check(strpos($body, 'beginAudit(') !== false || in_array($name, array('save_invoice_vuca', 'update_invoice_vuca'), true), "$name: tidak memanggil beginAudit");
 }
+
+// ---- cetak tanda terima dan alamat amplop (INV-R-27): izin View, tidak menulis, isi isian tidak masuk audit
+$receiptPost = array('attn' => 'PRIVATE attn', 'ttd' => 'PRIVATE ttd', 'alamat' => 'PRIVATE alamat', 'lampiran_ket' => array('PRIVATE lampiran'), 'lampiran_qty' => array('2'));
+foreach (array('print_tanda_terima', 'print_alamat_amplop') as $m) {
+    list($e, $out, , $c) = iv_run($m, array(), $receiptPost, array('00001-INV-XI-26', '3'));
+    check($e['status'] === 1 && iv_data($e)['outcome'] === 'rendered' && strpos($out, 'view ' . $m) !== false, "$m: rendered");
+    check($c->db->writes === array(), "$m: tidak menulis database");
+    list($e, , $stopped) = iv_run($m, array('deny_perm' => true), $receiptPost, array('00001-INV-XI-26', '3'));
+    check($stopped && iv_data($e)['outcome'] === 'denied', "$m: denied tanpa izin View");
+    list($e) = iv_run($m, array('invoice_missing' => true), $receiptPost, array('x', '3'));
+    check($e['status'] === 0 && iv_data($e)['outcome'] === 'not_found' && $GLOBALS['show_error_code'] === 404, "$m: invoice tidak ada");
+    list($e, $out) = iv_run($m, array(), $receiptPost, array('00001-INV-XI-26', 'abc'));
+    check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_input' && $GLOBALS['show_error_code'] === 400 && strpos($out, 'view ') === false, "$m: company tidak valid");
+    list($e, $out) = iv_run($m, array(), array_merge($receiptPost, array('attn' => ' ')), array('00001-INV-XI-26', '3'));
+    check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_input' && strpos($out, 'view ') === false, "$m: Attn kosong ditolak");
+    iv_writers($m, $receiptPost, array('00001-INV-XI-26', '3'), function ($e, $out, $w) use ($m) { check(strpos($out, 'view ' . $m) !== false, "$m: utuh saat $w"); });
+}
+list($e) = iv_run('print_tanda_terima', array(), array_merge($receiptPost, array('lampiran_qty' => array('0'))), array('00001-INV-XI-26', '3'));
+check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_input', 'print_tanda_terima: jumlah 0 ditolak');
+list($e, $out) = iv_run('print_alamat_amplop', array('invoice_extra' => array('non_kons' => '1', 'address' => '')), $receiptPost, array('00001-INV-XI-26', '3'));
+check($e['status'] === 1 && strpos($out, 'view print_alamat_amplop') !== false, 'print_alamat_amplop: non konsultasi tanpa alamat membaca penawaran');
 
 // ---- subprocess: exit nyata -> fallback interrupted
 $GLOBALS['scenarioCount']++;
