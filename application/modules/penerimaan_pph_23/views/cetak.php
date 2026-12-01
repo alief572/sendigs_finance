@@ -7,7 +7,7 @@ $isPdf = strtolower(pathinfo($bupot['file'], PATHINFO_EXTENSION)) === 'pdf';
 $rows = array(
     'No. Record' => $bupot['no_record'], 'No. Bukti Potong' => $bupot['nomor'], 'Tanggal Bukti Potong' => date('d/m/Y', strtotime($bupot['tanggal'])),
     'Pemotong' => $row['customer'], 'NPWP / NITKU' => $bupot['npwp'] ?: '-', 'No. Invoice' => $row['no_invoice'], 'Company' => $row['company'],
-    'Jenis' => $row['jenis'] === 'final' ? 'PPh Final' : 'PPh 23', 'Nilai PPh' => number_format($bupot['nilai'] / 100, 2),
+    'Jenis' => $row['jenis'] === 'final' ? 'PPh Final 0,5%' : 'PPh 23', 'Nilai PPh' => number_format($bupot['nilai'] / 100, 2),
     'Penerimaan' => $row['penerimaan'] . ' (' . date('d/m/Y', strtotime($row['tanggal'])) . ', ' . ($row['dipotong'] ? 'Dipotong PPh' : 'Tidak Dipotong PPh') . ')',
     'Nama File' => $bupot['file'],
 );
