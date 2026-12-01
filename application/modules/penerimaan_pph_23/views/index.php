@@ -44,7 +44,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         <li class="active"><a href="#" data-tab="dipotong">PPh Dipotong <span class="badge"></span></a></li>
         <li><a href="#" data-tab="tidak">PPh Tidak Dipotong <span class="badge"></span></a></li>
         <li><a href="#" data-tab="diterima">Bukti Potong Diterima <span class="badge"></span></a></li>
-        <li><a href="#" data-tab="history">History <span class="badge"></span></a></li>
+        <li><a href="#" data-tab="history">History Lama <span class="badge"></span></a></li>
     </ul>
     <div class="bp-filters">
         <div class="bp-company"><select class="form-control" id="bp-company" multiple aria-label="Company"><option>STM</option><option>VUCA</option><option>SUSTAIN</option></select></div>
