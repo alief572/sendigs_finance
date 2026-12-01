@@ -55,11 +55,15 @@ class Penerimaan_pph_23_model extends BF_Model
 
     public function create_jurnal($id)
     {
+        $started=false;
+        try {
         $get_penerimaan_pph23 = $this->db->get_where('tr_penerimaan_pph_23', ['id' => $id])->row();
 
+        if (!$get_penerimaan_pph23) return false;
         $id_invoice = (!empty($get_penerimaan_pph23)) ? $get_penerimaan_pph23->id_inv : '';
         $get_invoice = $this->db->get_where('tr_invoicing', ['id' => $id_invoice])->row();
 
+        if (!$get_invoice) return false;
         require_once dirname(__DIR__,2).'/invoicing/libraries/Invoice_consulting.php';
         if(Invoice_consulting::is_snapshot_invoice($get_invoice))return false;
 
@@ -114,14 +118,16 @@ class Penerimaan_pph_23_model extends BF_Model
             ];
         }
 
-        $this->db->trans_begin();
-
-        $this->db->insert_batch('tr_jurnal', $arr_input_jurnal);
-
-        if ($this->db->trans_status() === false) {
+        if ($this->db->trans_begin()===false) return false;
+        $started=true;
+        if ($this->db->insert_batch('tr_jurnal',$arr_input_jurnal)===false || $this->db->trans_status()===false || $this->db->trans_commit()===false) {
             $this->db->trans_rollback();
-        } else {
-            $this->db->trans_commit();
+            return false;
+        }
+        return true;
+        } catch (Throwable $e) {
+            if ($started) $this->db->trans_rollback();
+            return false;
         }
     }
 
@@ -425,5 +431,6 @@ class Penerimaan_pph_23_model extends BF_Model
 
         header('Content-Type: application/json');
         echo json_encode($response);
+        return count($hasil);
     }
 }

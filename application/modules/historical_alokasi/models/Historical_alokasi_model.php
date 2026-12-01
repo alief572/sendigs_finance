@@ -140,6 +140,7 @@ class Historical_alokasi_model extends BF_Model
         ];
 
         echo json_encode($response);
+        return count($hasil);
     }
 
     public function get_timeline($id_detail)
