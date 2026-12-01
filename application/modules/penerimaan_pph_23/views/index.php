@@ -26,6 +26,18 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     @media (max-width: 600px) { #bp-tabs > li, #bp-tabs > li > a { width: 100%; } #bp-tabs > li > a { border-radius: 4px; } }
     .bp-note { color: #777; font-size: 12px; margin-bottom: 8px; }
     .bp-ringkas th { width: 170px; text-align: center; }
+    /* Preview jurnal format tabel jurnal sendigs (mockup): kepala biru, baris baru berlatar kuning. */
+    .bp-jv { width: 100%; font-size: 12.5px; border-collapse: collapse; margin-bottom: 4px; }
+    .bp-jv thead th, .bp-jv tfoot th { padding: 7px 9px; background: #1a78b1; color: #fff; font-weight: 600; }
+    .bp-jv td { padding: 7px 9px; border: 1px solid #d8e0eb; vertical-align: top; background: #fff7e6; }
+    .bp-jv td:nth-child(-n+3) { white-space: nowrap; }
+    .bp-jv td:nth-child(5) { min-width: 220px; }
+    .bp-jv .bp-money { text-align: right; white-space: nowrap; }
+    .bp-jv-title { margin: 14px 0 6px; }
+    #rf-banner { padding: 10px 14px; margin-bottom: 12px; color: #fff; }
+    #rf-banner.alert-warning { background: #f39c12; border-color: #e08e0b; }
+    #rf-banner.alert-success { background: #00a65a; border-color: #008d4c; }
+    #bp-modal-refund .modal-body { max-height: calc(100vh - 200px); overflow-y: auto; }
     .bp-gear { display: inline-block; }
     .bp-gear-btn { min-width: 32px; min-height: 28px; }
     .bp-gear-menu { display: none; position: fixed; z-index: 1040; min-width: 160px; margin: 0; padding: 4px 0; list-style: none; text-align: left; background: #fff; border: 1px solid #d2d6de; border-radius: 3px; box-shadow: 0 4px 12px rgba(0, 0, 0, .15); }
@@ -86,23 +98,29 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
 
 <div class="modal" id="bp-modal-refund" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-lg"><div class="modal-content">
-        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Process to Request Payment</h4></div>
-        <form id="bp-form-refund" enctype="multipart/form-data">
+        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Process to Request Payment · Pengembalian <span class="bp-pph"></span></h4></div>
+        <form id="bp-form-refund" enctype="multipart/form-data" novalidate>
             <div class="modal-body">
-                <input type="hidden" name="id"><p class="bp-info"></p>
+                <input type="hidden" name="id">
+                <table class="table table-bordered bp-ringkas"><tbody></tbody></table>
                 <div class="row">
-                    <div class="col-sm-6 form-group"><label for="rf-tgl">Tanggal Request *</label><input type="date" class="form-control" id="rf-tgl" name="tanggal" required></div>
-                    <div class="col-sm-6 form-group"><label>Nominal Pengembalian</label><p class="form-control-static bp-nominal"></p></div>
-                    <div class="col-sm-4 form-group"><label for="rf-bank">Bank Tujuan *</label><input class="form-control" id="rf-bank" name="bank" maxlength="100" required></div>
-                    <div class="col-sm-4 form-group"><label for="rf-rek">No. Rekening *</label><input class="form-control" id="rf-rek" name="no_rekening" maxlength="50" inputmode="numeric" pattern="[0-9]+" required></div>
-                    <div class="col-sm-4 form-group"><label for="rf-nama">Nama Rekening *</label><input class="form-control" id="rf-nama" name="nama_rekening" maxlength="150" required></div>
-                    <div class="col-sm-12 form-group"><label for="rf-surat">Surat Permintaan dari Client * (PDF/JPG/PNG)</label><input type="file" id="rf-surat" name="surat" accept=".pdf,.jpg,.jpeg,.png" required></div>
-                    <div class="col-sm-12 form-group"><label for="rf-ket">Keterangan *</label><input class="form-control" id="rf-ket" name="keterangan" maxlength="150" required></div>
+                    <div class="col-sm-6 form-group"><label for="rf-tgl">Tanggal Request <span class="text-danger">*</span></label><input type="date" class="form-control" id="rf-tgl" name="tanggal" required></div>
+                    <div class="col-sm-6 form-group"><label for="rf-nominal">Nominal Pengembalian</label><input class="form-control text-right" id="rf-nominal" readonly tabindex="-1"></div>
+                    <div class="clearfix"></div>
+                    <div class="col-sm-6 form-group"><label for="rf-bank">Bank Tujuan (client) <span class="text-danger">*</span></label><input class="form-control" id="rf-bank" name="bank" maxlength="100" placeholder="mis. BCA" required></div>
+                    <div class="col-sm-6 form-group"><label for="rf-rek">No. Rekening <span class="text-danger">*</span></label><input class="form-control" id="rf-rek" name="no_rekening" maxlength="50" inputmode="numeric" pattern="[0-9]+" placeholder="angka saja" required></div>
+                    <div class="clearfix"></div>
+                    <div class="col-sm-6 form-group"><label for="rf-nama">Nama Rekening <span class="text-danger">*</span></label><input class="form-control" id="rf-nama" name="nama_rekening" maxlength="150" required></div>
+                    <div class="col-sm-6 form-group"><label for="rf-surat">Surat Permintaan dari Client <span class="text-danger">*</span></label><input type="file" class="form-control" id="rf-surat" name="surat" accept=".pdf,.jpg,.jpeg,.png" required><small class="text-muted">Surat request client agar PPh ditransfer balik (PDF/JPG/PNG).</small></div>
+                    <div class="clearfix"></div>
+                    <div class="col-sm-12 form-group"><label for="rf-ket">Keterangan <span class="text-danger">*</span></label><input class="form-control" id="rf-ket" name="keterangan" maxlength="150" required></div>
                 </div>
-                <label>Preview jurnal (terbentuk saat Payment)</label>
-                <table class="table table-bordered table-condensed"><thead><tr><th>Tanggal</th><th>Akun</th><th class="text-right">Debit</th><th class="text-right">Kredit</th></tr></thead><tbody class="bp-jurnal"></tbody></table>
+                <div class="alert" id="rf-banner" role="status"></div>
+                <h5 class="bp-jv-title"><b>Preview Jurnal</b> <small>(terbentuk saat Payment di modul Request Payment)</small></h5>
+                <div class="table-responsive"><table class="bp-jv"><thead><tr><th>Tanggal Jurnal</th><th>COA</th><th>Nama Company</th><th>Nama Account</th><th>Deskripsi</th><th class="bp-money">Debit</th><th class="bp-money">Credit</th></tr></thead><tbody class="bp-jurnal"></tbody><tfoot class="bp-jurnal-total"></tfoot></table></div>
+                <p class="bp-note">Tanggal jurnal = tanggal Payment. Bank perusahaan yang mentransfer dipilih di menu Payment.</p>
             </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-warning">Process to Request Payment</button><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button></div>
+            <div class="modal-footer"><button type="submit" class="btn btn-success">Process to Request Payment</button><button type="button" class="btn btn-danger" data-dismiss="modal">Batal</button></div>
         </form>
     </div></div>
 </div>
@@ -354,18 +372,63 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
             banner();
         }
         if (act === 'refund') {
+            RF = x;
+            modal.find('.bp-pph').text(jenis(x));
+            form.find('.bp-ringkas tbody').html(ringkas(x));
             form.find('[name="nama_rekening"]').val(x.customer);
             form.find('[name="keterangan"]').val(('Pengembalian PPh ' + x.no_invoice + ' - ' + x.customer).slice(0, 150));
             form.find('[name="tanggal"]').val(<?= json_encode(date('Y-m-d')) ?>);
-            form.find('.bp-nominal').text(money(x.nilai));
-            form.find('.bp-jurnal').html('<tr><td>(tanggal Payment)</td><td>' + COA[x.jenis] + '</td><td class="text-right">' + money(x.nilai) + '</td><td class="text-right">-</td></tr>'
-                + '<tr><td>(tanggal Payment)</td><td>Bank pembayar (dipilih saat Payment)</td><td class="text-right">-</td><td class="text-right">' + money(x.nilai) + '</td></tr>');
+            form.find('#rf-nominal').val(money(x.nilai));
+            refundPreview();
         }
         modal.modal('show');
     });
+    // Separator ribuan otomatis (100,000.50), sama dengan format tabel; koma dibuang lagi oleh cekBukti() dan server.
+    function formatNominal(v) {
+        v = String(v).replace(/[^\d.]/g, '');
+        var i = v.indexOf('.'), bulat = i < 0 ? v : v.slice(0, i), sen = i < 0 ? null : v.slice(i + 1).replace(/\./g, '').slice(0, 2);
+        bulat = bulat.replace(/^0+(?=\d)/, '').slice(0, 13);
+        if (sen !== null && !bulat) bulat = '0';
+        return bulat.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (sen === null ? '' : '.' + sen);
+    }
+    $('#bp-nilai').on('input', function () {
+        var el = this, pos = el.selectionStart, nyata = el.value.slice(0, pos).replace(/[^\d.]/g, '').length;
+        var baru = formatNominal(el.value);
+        if (baru === el.value) return;
+        el.value = baru;
+        // Kursor tetap setelah digit yang sama, bukan loncat ke akhir.
+        for (pos = 0; nyata > 0 && pos < baru.length; pos++) if (/[\d.]/.test(baru[pos])) nyata--;
+        el.setSelectionRange(pos, pos);
+    });
     $('#bp-form-input').on('input change', banner);
     $('#bp-form-input').on('submit', function (e) { e.preventDefault(); if (banner()) submit($(this), 'save_bukti'); });
-    $('#bp-form-refund').on('submit', function (e) { e.preventDefault(); submit($(this), 'process_refund'); });
+    // Modal Process to Request Payment: ringkasan, banner isian, dan preview jurnal ikut isian. Server tetap memeriksa ulang.
+    var RF = null;
+    function cekRefund() {
+        var f = $('#bp-form-refund');
+        if (!f.find('[name="tanggal"]').val()) return 'Isi tanggal request.';
+        if (!$.trim(f.find('[name="bank"]').val())) return 'Isi bank tujuan client.';
+        if (!/^\d+$/.test($.trim(f.find('[name="no_rekening"]').val()))) return 'No. rekening harus angka.';
+        if (!$.trim(f.find('[name="nama_rekening"]').val())) return 'Isi nama rekening.';
+        if (!f.find('[name="surat"]')[0].files.length) return 'Upload surat permintaan dari client.';
+        if (!$.trim(f.find('[name="keterangan"]').val())) return 'Isi keterangan.';
+        return '';
+    }
+    function refundPreview() {
+        var f = $('#bp-form-refund'), err = cekRefund(), nm = jenis(RF), co = RF.grup || RF.company;
+        var bank = $.trim(f.find('[name="bank"]').val()) || '-', rek = $.trim(f.find('[name="no_rekening"]').val());
+        var an = $.trim(f.find('[name="nama_rekening"]').val()) || '-', nilai = money(RF.nilai);
+        $('#rf-banner').attr('class', 'alert ' + (err ? 'alert-warning' : 'alert-success'))
+            .text(err || 'Siap diproses. Dokumen pengembalian masuk Request Payment; status menjadi Proses Request Payment.');
+        function line(coa, acc, desc, d, k) { return '<tr><td>(tanggal Payment)</td><td>' + coa + '</td><td>' + esc(co) + '</td><td>' + acc + '</td><td>' + desc + '</td><td class="bp-money">' + d + '</td><td class="bp-money">' + k + '</td></tr>'; }
+        f.find('.bp-jurnal').html(
+            line(esc(COA[RF.jenis].split(' ')[0]), esc(COA[RF.jenis].replace(/^\S+\s/, '')), 'Pengembalian ' + esc(nm) + ' tidak dipotong ' + esc(RF.no_invoice) + ' ke ' + esc(RF.customer), nilai, '0.00')
+            + line('<i class="text-muted">(dipilih saat Payment)</i>', 'Bank pembayar', 'Transfer pengembalian ' + esc(nm) + ' ke ' + esc(RF.customer) + ' (' + esc(bank) + ' ' + esc(rek) + ' a.n. ' + esc(an) + ')', '0.00', nilai));
+        f.find('.bp-jurnal-total').html('<tr><th colspan="5" class="bp-money">Total</th><th class="bp-money">' + nilai + '</th><th class="bp-money">' + nilai + '</th></tr>');
+        return !err;
+    }
+    $('#bp-form-refund').on('input change', refundPreview);
+    $('#bp-form-refund').on('submit', function (e) { e.preventDefault(); if (refundPreview()) submit($(this), 'process_refund'); });
     $('#bp-form-close').on('submit', function (e) { e.preventDefault(); submit($(this), 'close_pph'); });
     // Select2 dimuat tema admin; diinisialisasi setelah halaman siap.
     $(function () { CompanyMulti.init('#bp-company'); });
