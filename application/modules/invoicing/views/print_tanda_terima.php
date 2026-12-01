@@ -9,7 +9,7 @@ $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); 
 @page{size:A4 portrait;margin:6mm 12mm 12mm}*{box-sizing:border-box}body{font-family:Cambria,Georgia,serif;font-size:11pt;margin:0;color:#000}
 .wrap{width:186mm;margin:0 auto}.kop{width:100%;border-collapse:collapse}.kop td{vertical-align:top}.kop .lg{width:52mm}.kop .lg img{width:50mm}
 .kop .ad{font-family:Calibri,Arial,sans-serif;font-size:7.5pt;line-height:1.15;width:62mm}
-.to{border:1px solid #000;border-radius:3mm;padding:1.5mm 3mm;font-family:'Times New Roman',serif;font-size:9pt;line-height:1.2}.to b+b{display:block;margin-top:2mm}
+.to{border:1px solid #000;border-radius:4mm;padding:3mm 4mm;font-family:'Times New Roman',serif;font-size:9pt;min-height:20mm}
 .banner{width:100%;display:block}.boxrow{display:flex;justify-content:flex-end;margin-top:1mm}.boxrow .to{width:85mm}
 .title{display:flex;align-items:baseline;margin-top:1mm;line-height:1.15}.title h1{flex:1;text-align:center;font-size:14pt;margin:0}
 table.l{width:100%;border-collapse:collapse;margin-top:1mm;font-family:'Times New Roman',serif;font-size:10pt}
@@ -25,7 +25,7 @@ table.l td.c{text-align:center}table.l tr.fill td{height:<?= max(12, 52 - count(
 <body>
 <div class="wrap">
 <?php ob_start(); ?>
-<div class="to"><b><?= $e(mb_strtoupper((string) $invoice->nm_customer, 'UTF-8')) ?></b><b>Attn : <?= $e($attn) ?></b></div>
+<div class="to"><b><?= $e(mb_strtoupper((string) $invoice->nm_customer, 'UTF-8')) ?></b><br><br><b>Attn : <?= $e($attn) ?></b></div>
 <?php $box = ob_get_clean(); ?>
 <?php if ($kop['key'] === 'stm') : ?>
     <table class="kop"><tr>
