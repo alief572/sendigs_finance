@@ -62,6 +62,16 @@ foreach ($cases as $name => $change) {
     add($db, 2);
     rejected(function () use ($db) { Rp_transfer_payment::target($db, ['PA-1', 'PA-2'], SINCE); }, 'DOC-1', 'Mixed selection: ' . $name);
 }
+// Pengembalian PPh (KPPH): tanpa pajak, dibayarkan = DPP penuh, nomor memuat "/"; layak masuk form transfer.
+$kpph = ['no_doc' => 'KPPH/2026/12/0001', 'tipe' => 'pengembalian_pph', 'jumlah' => 85668];
+$kpphDetail = ['no_dokumen' => 'KPPH/2026/12/0001', 'kategori' => 'pengembalian_pph', 'dpp' => 85668, 'nilai_ppn' => 0, 'nilai_pph' => 0, 'dibayarkan' => 85668, 'flag_pph23' => 0];
+$db = fixture(); add($db, 1, $kpph, $kpphDetail);
+check(Rp_transfer_payment::target($db, ['PA-1'], SINCE) === 'transfer', 'KPPH tanpa pajak memakai form transfer');
+$draft = Rp_transfer_payment::draft($db, ['PA-1'], ACCOUNT, SINCE);
+check($draft['docs'][0]['no_dokumen'] === 'KPPH/2026/12/0001' && Rp_transfer_payment::planned($draft)['net'] === 8566800, 'Draft KPPH membayar DPP penuh');
+$db = fixture(); add($db, 1, $kpph, array_replace($kpphDetail, ['dibayarkan' => 83668]));
+check(Rp_transfer_payment::target($db, ['PA-1'], SINCE) === 'legacy', 'KPPH dengan nominal dibayarkan tidak sama dengan DPP tidak otomatis ke form transfer');
+
 $db = fixture(); add($db, 1);
 $db->insert('tr_rp_pengajuan_d', ['id_pengajuan' => 2, 'no_dokumen' => 'DOC-1', 'kategori' => 'Transport', 'decision' => 'approved']);
 check(Rp_transfer_payment::target($db, ['PA-1'], SINCE) === 'legacy', 'Ambiguous submission detail stays legacy');
