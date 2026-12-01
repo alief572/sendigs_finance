@@ -2944,6 +2944,73 @@ class Request_payment_model extends BF_Model
     }
 
     /**
+     * Nama Request By untuk form Transfer dan Submit, mengikuti aturan list:
+     * Cash = pembuat PR; Direct Payment = pembuat di konsultan; Kasbon = pembuat PR,
+     * ditimpa pembuat di konsultan bila kasbon berasal dari konsultan.
+     * Selain itu, atau bila sumbernya tidak ketemu, $default dipakai.
+     */
+    public function resolve_request_by($no_dokumen, $kategori, $default)
+    {
+        $kat = strtolower(trim((string) $kategori));
+
+        if ($kat === 'kasbon') {
+            $kasbon = $this->db->get_where('tr_kasbon', ['no_doc' => $no_dokumen])->row();
+            $this->trackAuditDbError();
+            if (empty($kasbon)) {
+                return $default;
+            }
+            $name = null;
+            $tables = [
+                'pr departemen' => 'rutin_non_planning_header',
+                'pr stok'       => 'material_planning_base_on_produksi',
+            ];
+            if (isset($tables[$kasbon->tipe_pr ?? ''])) {
+                $detail = $this->db->get_where('tr_pr_detail_kasbon', ['id_kasbon' => $no_dokumen])->num_rows();
+                $this->trackAuditDbError();
+                if ($detail > 0) {
+                    $maker = $this->db->select('u.nm_lengkap')
+                        ->from($tables[$kasbon->tipe_pr] . ' h')
+                        ->join('users u', 'u.id_user = h.created_by')
+                        ->where('h.no_pr', $kasbon->id_pr)
+                        ->limit(1)->get()->row();
+                    $this->trackAuditDbError();
+                    $name = $maker->nm_lengkap ?? null;
+                }
+            }
+            if (!empty($kasbon->no_kasbon_consultant)) {
+                $name = $this->consultant_maker_name($kasbon->no_kasbon_consultant) ?: $name;
+            }
+            return $name ?: $default;
+        }
+
+        $isDirect = in_array($kat, ['direct payment', 'direct_payment'], true)
+            || strpos($no_dokumen, 'DPM') === 0 || strpos($no_dokumen, 'DP-') === 0;
+        if ($kat !== 'cash' && !$isDirect) {
+            return $default;
+        }
+        // Nomor DPM juga dipakai dokumen Cash (tr_pr_non_po)
+        $isCash = $kat === 'cash' || $this->db->get_where('tr_pr_non_po', ['no_non_po' => $no_dokumen])->num_rows() > 0;
+        $this->trackAuditDbError();
+        $name = $isCash ? $this->resolve_cash_pr_maker($no_dokumen) : $this->consultant_maker_name($no_dokumen);
+        return $name ?: $default;
+    }
+
+    private function consultant_maker_name($id)
+    {
+        if (empty($this->consultant)) {
+            return null;
+        }
+        $header = $this->consultant->select('created_by')->get_where('kons_tr_kasbon_project_header', ['id' => $id])->row();
+        $this->trackAuditDbError($this->consultant);
+        if (empty($header->created_by)) {
+            return null;
+        }
+        $user = $this->consultant->query('SELECT nm_lengkap, username FROM users WHERE id_user = ? OR username = ?', [$header->created_by, $header->created_by])->row();
+        $this->trackAuditDbError($this->consultant);
+        return ($user->nm_lengkap ?? '') ?: ($user->username ?? null);
+    }
+
+    /**
      * Resolve company dari department_id lewat HRIS, dipakai sebagai fallback saat
      * departemen user belum tersalin ke db_sendigs_ss.departments (salinan lokal
      * bisa ketinggalan dari master di hr_sentral). HRIS = source of truth.
