@@ -148,7 +148,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     function esc(v) { return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
     function money(c) { return c === null || c === undefined ? '-' : (c / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
     function dmy(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : '-'; }
-    function jenis(x) { return x.jenis === 'final' ? 'PPh Final' : 'PPh 23'; }
+    function jenis(x) { return x.jenis === 'final' ? 'PPh Final 0,5%' : 'PPh 23'; }
     // Tanggal acuan filter: penerimaan, tanggal bukti potong, atau tanggal setor.
     function tanggalAcuan(x) { return tab === 'diterima' ? x.bupot.tanggal : x.tanggal; }
     function source() { return tab === 'history' ? HISTORY : tab === 'diterima' ? ROWS.filter(function (x) { return x.bupot; }) : ROWS.filter(function (x) { return x.tab === tab; }); }
@@ -212,11 +212,17 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         open.removeClass('open').find('.bp-gear-btn').attr('aria-expanded', 'false');
         if (refocus) open.find('.bp-gear-btn').focus();
     }
-    function invoiceCell(x) { return esc(x.no_invoice) + (x.jenis === 'final' ? ' <span class="label label-info">PPh Final</span>' : ''); }
+    var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    // Format mockup tabel: 13-Nov-2026.
+    function dMy(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m && BULAN[m[2] - 1] ? m[3] + '-' + BULAN[m[2] - 1] + '-' + m[1] : '-'; }
+    function invoiceCell(x) {
+        return esc(x.no_invoice) + '<br><small>' + dMy(x.tgl_invoice) + '</small>'
+            + (x.jenis === 'final' ? ' <span class="label label-info">' + jenis(x) + '</span>' : '');
+    }
 
     var COLS = {
         pph: [['No. Invoice', invoiceCell], ['Customer', function (x) { return esc(x.customer); }], ['Company', function (x) { return esc(x.company); }],
-            ['Penerimaan', function (x) { return esc(x.penerimaan) + '<br><small>' + dmy(x.tanggal) + '</small>'; }], ['Nominal PPh', function (x) { return money(x.nilai); }],
+            ['Penerimaan', function (x) { return esc(x.penerimaan) + '<br><small>' + dMy(x.tanggal) + '</small>'; }], ['Nominal PPh', function (x) { return money(x.nilai); }],
             ['Status', statusCell], ['Bukti Potong', function (x) { return x.bupot ? esc(x.bupot.nomor) : '-'; }], ['Aksi', aksi]],
         diterima: [['No. Bukti Potong', function (x) { return esc(x.bupot.nomor) + '<br><small>' + esc(x.bupot.no_record) + '</small>'; }], ['Tanggal', function (x) { return dmy(x.bupot.tanggal); }],
             ['Pemotong', function (x) { return esc(x.customer); }], ['NPWP / NITKU', function (x) { return esc(x.bupot.npwp || '-'); }], ['No. Invoice', function (x) { return esc(x.no_invoice); }],
