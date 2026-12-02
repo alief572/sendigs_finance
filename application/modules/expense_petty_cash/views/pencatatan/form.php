@@ -414,4 +414,4 @@ $keterangan = ($edit_mode && isset($pencatatan->header->keterangan)) ? $pencatat
 </script>
 
 <!-- Form Pencatatan JS (dynamic rows, calculations, uploads, validation) -->
-<script src="<?= base_url('assets/js/modules/expense_petty_cash/form_pencatatan.js') ?>"></script>
+<script src="<?= base_url('assets/js/modules/expense_petty_cash/form_pencatatan.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/modules/expense_petty_cash/form_pencatatan.js') ?>"></script>

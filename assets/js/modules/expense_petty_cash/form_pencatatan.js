@@ -654,21 +654,41 @@
   }
 
   function deleteEvidence($btn) {
-    var evidenceId = $btn.data("id");
+    // attr(), bukan data(): data() mengubah tipe nilai (angka/true/null) sehingga nama file bisa berubah.
+    var evidenceId = $btn.attr("data-id") || "";
+    var encryptedName = $btn.attr("data-encrypted") || "";
     var $item = $btn.closest(".evidence-item");
 
+    // Penghapusan item ini masih berjalan: abaikan klik berikutnya.
+    if ($item.data("deleting")) return;
+
+    function removeItem() {
+      $item.fadeOut(200, function () {
+        $(this).remove();
+      });
+    }
+
+    // Tidak ada id maupun nama file: tidak ada yang bisa dihapus di server, cukup lepas dari tampilan.
+    if (!evidenceId && !encryptedName) {
+      removeItem();
+      return;
+    }
+
+    $item.data("deleting", true);
     $btn.html('<i class="fa fa-spinner fa-spin"></i>');
 
     $.ajax({
+      // File yang baru diupload belum punya id: server menghapusnya lewat encrypted_name.
       url: FORM_DATA.base_url + "delete_evidence/" + evidenceId,
       type: "POST",
+      data: { encrypted_name: encryptedName },
       dataType: "json",
       success: function (response) {
-        if (response.status === "success") {
-          $item.fadeOut(200, function () {
-            $(this).remove();
-          });
+        // Server membalas status boolean. File fisik yang sudah hilang tetap dibalas true.
+        if (response.status === true) {
+          removeItem();
         } else {
+          $item.removeData("deleting");
           Swal.fire({
             icon: "error",
             title: "Gagal Menghapus",
@@ -679,6 +699,7 @@
         }
       },
       error: function () {
+        $item.removeData("deleting");
         Swal.fire({
           icon: "error",
           title: "Error",
