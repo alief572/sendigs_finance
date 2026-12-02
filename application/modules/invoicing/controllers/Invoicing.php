@@ -732,7 +732,7 @@ class Invoicing extends Admin_Controller
                 'attn' => Invoice_receipt_print::text($this->input->post('attn'), 'Attn'),
                 'ttd' => Invoice_receipt_print::text($this->input->post('ttd'), 'Nama penanda tangan'),
                 'lampiran' => Invoice_receipt_print::attachments($this->input->post('lampiran_ket'), $this->input->post('lampiran_qty')),
-                'tanggal' => Invoice_receipt_print::date_id($invoice->tanggal_invoice),
+                'tanggal' => Invoice_receipt_print::date_id(Invoice_receipt_print::receipt_date($this->input->post('tanggal'), $invoice->tanggal_invoice)),
             );
         });
     }

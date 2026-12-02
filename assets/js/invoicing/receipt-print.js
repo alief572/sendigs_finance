@@ -35,7 +35,12 @@
 
     $(document).on('click', '.pilih_print_tt', function () {
         var button = $(this);
-        open('#modal_print_tt', 'print_tanda_terima', button).find('.rc-date').text(button.attr('data-date'));
+        var form = open('#modal_print_tt', 'print_tanda_terima', button);
+        form.find('.rc-date').text(button.attr('data-date'));
+        // Default tanggal invoice; batas maksimal hari ini (tanggal browser, server tetap memvalidasi).
+        var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        var iso = button.attr('data-date-iso') || today;
+        form.find('[name="tanggal"]').attr('max', today).val(iso > today ? today : iso);
         rowNo = 0;
         $('#tt_items').empty();
         addRow('Invoice : ' + button.attr('data-no'), 1);
