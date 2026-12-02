@@ -165,6 +165,12 @@ same($dec['fu_next_plan'], null, 'bermasalah tanpa jadwal FU berikut');
 // no faktur (MP-FR-18)
 ok(in_array('No faktur wajib diisi.', errs(array_merge($base, ['no_faktur' => '']))), 'terima baru tanpa no faktur ditolak');
 ok(count(errs(array_merge($base, ['no_faktur' => '']), ['tgl_terima' => '2026-10-02', 'no_faktur' => ''])) === 0, 'data lama tanpa faktur tidak diblokir');
+// faktur kosong terkunci sejak FU 1 (mis. 297/STM/2026): FU 2 tetap bisa disimpan, faktur tidak berubah
+$oldFu1 = array_merge($base, ['no_faktur' => '', 'fu1_plan' => '2026-10-05', 'fu1_aktual' => '2026-10-06', 'fu1_ket' => 'ok', 'fu1_status' => 'SEDANG DALAM PROSES']);
+$newFu2 = array_merge($oldFu1, ['fu2_plan' => '2026-10-13', 'fu2_aktual' => '2026-10-12', 'fu2_ket' => 'sudah dihubungi', 'fu2_status' => 'MASIH MENUNGGU JAWABAN']);
+$mergedFu2 = $A::lock_saved($newFu2, $oldFu1);
+same($mergedFu2['no_faktur'], '', 'faktur kosong tetap kosong setelah FU 1 terkunci');
+same(errs($mergedFu2, $oldFu1), [], 'FU 2 bisa disimpan walau faktur kosong terkunci sejak FU 1');
 ok(count(errs(array_merge($base, ['plan_bayar' => '2026-12-01']))) > 0, 'plan tanpa keterangan');
 ok(count(errs(array_merge($base, ['plan_bayar' => '2020-01-01', 'ket_plan_bayar' => 'x']))) === 0, 'tanggal plan bebas');
 
