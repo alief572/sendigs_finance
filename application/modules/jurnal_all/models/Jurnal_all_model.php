@@ -81,7 +81,7 @@ class Jurnal_all_model extends BF_Model
         }
         $search = is_array($values['search'] ?? null) ? ($values['search']['value'] ?? '') : ($values['q'] ?? '');
         return ['tab'=>$tab,'year'=>$year === '' ? '' : (int)$year,'month'=>$month,'company'=>$this->scalar($values['company'] ?? ''),
-            'category'=>$tab === 'PAY' ? $this->scalar($values['category'] ?? '') : '', 'bank'=>$tab === 'PAY' ? $this->scalar($values['bank'] ?? '') : '',
+            'category'=>in_array($tab,['PAY','RCV'],true) ? $this->scalar($values['category'] ?? '') : '', 'bank'=>$tab === 'PAY' ? $this->scalar($values['bank'] ?? '') : '',
             'q'=>$this->scalar($search)];
     }
 
@@ -91,6 +91,8 @@ class Jurnal_all_model extends BF_Model
         $types = $f['tab'] === 'PAY' ? array_merge(self::SOURCES['PAY'], ['Refill Pettycash','Payment Hutang Petty Cash'])
             : ($f['tab'] === 'PCS' ? ['Petty Cash'] : self::SOURCES[$f['tab']]);
         $types=array_values(array_diff($types,[Jurnal_debt_groups::TYPE]));
+        // Tab Penerimaan: kategori = jenis_transaksi, jadi jenis lain tidak perlu dibaca (filter pasca-enrich tetap berlaku).
+        if ($f['tab'] === 'RCV' && in_array($f['category'],$types,true)) $types=[$f['category']];
         if ($f['tab'] === 'INV') $types=array_merge($types,self::SOURCES['KWD']);
         $select = "MIN(a.id) AS id, a.no_transaksi, a.jenis_transaksi, MIN(a.tgl_jurnal) AS tgl_jurnal,
             MAX(a.nm_company) AS nm_company, MAX(a.id_company) AS id_company, MAX(a.nm_divisi) AS nm_divisi,
@@ -243,6 +245,8 @@ class Jurnal_all_model extends BF_Model
         foreach ($rows as $row) {
             foreach ($row['categories'] as $category) $categories[$category]=$category;
         }
+        // Penerimaan: kedua kategori selalu bisa dipilih, walau periode terpilih belum punya jurnal Unlocated.
+        if ($f['tab']==='RCV') $categories=array_combine(self::SOURCES['RCV'],self::SOURCES['RCV']);
         asort($categories); $companies=array_column(Piutang_aging::company_options(),'nm_company','id');
         $years=$this->read($this->db->select('MIN(tgl_jurnal) AS first_date, MAX(tgl_jurnal) AS last_date')->get('tr_jurnal'))->row_array();
         $first=max(1900,(int)substr($years['first_date'] ?? date('Y'),0,4));
