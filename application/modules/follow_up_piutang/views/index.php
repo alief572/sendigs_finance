@@ -595,6 +595,12 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         var a = r.bukti_terima ? [{path: r.bukti_terima, nama: r.bukti_terima_nama}] : [];
         return a.concat(r.bukti_extra || []);
     }
+    // No faktur wajib (MP-FR-18), sama dengan Piutang_aging::validate_ar: saat tanggal terima baru pertama kali disimpan, atau bila faktur
+    // yang sudah tersimpan hendak dikosongkan. Tanggal terima yang sudah tersimpan tanpa faktur (terkunci setelah FU 1) tidak menahan Simpan FU berikutnya.
+    function fakturWajib(tglTerima, faktur, old) {
+        var t = function (v) { return String(v == null ? '' : v).trim(); };
+        return t(tglTerima) !== '' && t(faktur) === '' && (t(old.tgl_terima) === '' || t(old.no_faktur) !== '');
+    }
     function fileUrl(f) { return f._u || (f._u = URL.createObjectURL(f)); }
     function clearPicked() { picked.forEach(function (f) { if (f._u) { URL.revokeObjectURL(f._u); } }); picked = []; }
     // Satu kartu per file: gambar tampil sebagai thumbnail, PDF sebagai ikon; klik pratinjau atau nama membuka file di tab baru.
@@ -761,9 +767,10 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
                 '<div class="frow" style="margin-top:8px">' + (jne ? '<label><span>No resi JNE' + (stage === 2 ? ' <b class="req">*</b>' : '') + '</span>' +
                 inp('no_resi', r.no_resi, 'text', ro || L.resi || stage > 2, ' maxlength="100"') + '</label>' : '') +
                 // No faktur bisa dikoreksi sampai FU 1 disimpan, juga di tahap 3 (MP-FR-18); server mengunci setelah FU 1.
-                '<label><span>No faktur <b class="req">*</b></span>' + inp('no_faktur', r.no_faktur, 'text', ro || !!L.faktur, ' maxlength="100"') + '</label>' +
+                '<label><span>No faktur' + (L.faktur && !$.trim(r.no_faktur) ? '' : ' <b class="req">*</b>') + '</span>' + inp('no_faktur', r.no_faktur, 'text', ro || !!L.faktur, ' maxlength="100"') + '</label>' +
                 '<p class="hint' + (jne ? '' : ' span2') + '" style="margin:0;align-self:end">' + (jne ? 'No resi wajib untuk pengiriman via JNE.' : 'Dikirim via ' + esc(r.kirim_via || '–') + ': tidak perlu no resi.') +
-                (!ro && !L.faktur ? '<br>No faktur dari Invoicing; koreksi di sini sampai FU 1 disimpan ikut mengubah No faktur di Invoicing.' : '') + '</p></div>' +
+                (!ro && !L.faktur ? '<br>No faktur dari Invoicing; koreksi di sini sampai FU 1 disimpan ikut mengubah No faktur di Invoicing.' : '') +
+                (!ro && L.faktur && !$.trim(r.no_faktur) ? '<br>No faktur kosong di Invoicing dan terkunci karena FU 1 sudah disimpan; follow up tetap bisa dilanjutkan. Lengkapi lewat Invoicing.' : '') + '</p></div>' +
                 '<div class="bukti-box' + (lb ? '' : ' bukti-open') + '">Bukti terima <span class="asof">(JPG / PNG / PDF, maks 5 MB per file, boleh lebih dari 1, <span class="req">wajib minimal 1</span>)</span>' + buktiHtml(r, lb) +
                 (lt && !lb ? '<p class="hint" style="margin:4px 0 0">' + ico('exclamation-triangle') + ' Invoice ini belum punya bukti terima. Lengkapi bukti agar data bisa disimpan.</p>' : '') + '</div>' +
                 (lt && r.tgl_terima ? '<p class="hint" style="margin-top:6px">' + ico('lock') + ' Terkunci: tanggal terima' + (jne ? ', no resi' : '') + ', dan keterangan sudah disimpan' +
@@ -953,7 +960,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     $('#btn-save').on('click', function () {
         $('#fu-modal-msg').hide();
         // wajib: tanggal terima terisi harus punya file (yang sudah tersimpan atau yang baru dipilih); server memeriksa lagi
-        if ($('[name=tgl_terima]').val() && !$.trim($('[name=no_faktur]').val())) { mfail('No faktur wajib diisi.'); return; }
+        if (fakturWajib($('[name=tgl_terima]').val(), $('[name=no_faktur]').val(), cur.row)) { mfail('No faktur wajib diisi.'); return; }
         if ($('[name=tgl_terima]').val() && !picked.length && !savedBukti(cur.row).length) { mfail('Bukti terima (file) wajib diunggah.'); return; }
         if (cur.stage === 2 && cur.row.kirim_via === 'JNE' && $('[name=tgl_terima]').val() && !$.trim($('[name=no_resi]').val())) { mfail('No resi wajib diisi bila dikirim via JNE.'); return; }
         // PIC tidak wajib, tetapi nomor yang diisi harus valid (sama dengan Piutang_aging::valid_phone)
