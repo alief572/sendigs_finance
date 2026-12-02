@@ -644,11 +644,14 @@ class Piutang_aging
         if ($picTelp && !self::valid_phone(trim($r['fu_pic_telp']))) {
             $e[] = 'Nomor WA / telepon PIC harus 8-20 digit.';
         }
-        $oldDone = $oldStatus = [];
+        $oldDone = $oldStatus = $oldSaved = [];
         foreach (self::fu_list($old) as $x) {
             $oldDone[$x['ke']] = self::filled($x['aktual']);
             $oldStatus[$x['ke']] = $x['status'] ?? null;
+            // FU yang sudah pernah disimpan (jadwal, keterangan, status, atau tanggal dilakukan), walau tanggal dilakukannya kosong
+            $oldSaved[$x['ke']] = self::filled($x['plan']) || self::filled($x['ket']) || self::filled($x['status'] ?? null) || self::filled($x['aktual']);
         }
+        $newAktual = false;
         $prevDone = true;
         foreach ($fus as $f) {
             foreach (['plan', 'aktual'] as $k) {
@@ -675,9 +678,18 @@ class Piutang_aging
                     $e[] = "FU {$f['ke']}: status PLAN BAYAR wajib disertai plan tanggal bayar.";
                 }
                 $prevDone = true;
+                if (empty($oldDone[$f['ke']])) {
+                    $newAktual = true;
+                }
             } else {
-                $prevDone = false;
+                // FU sebelumnya yang sudah terlanjur diinput (tanpa tanggal dilakukan) tidak menghalangi FU berikutnya diisi
+                $prevDone = !empty($oldSaved[$f['ke']]);
             }
+        }
+        // Tanggal dilakukan wajib (MP-FR-10): Simpan di tahap Follow Up harus mengisi minimal satu tanggal dilakukan baru, kecuali plan bayar diisi.
+        // Tidak bergantung pada FU sebelumnya. Simpan pertama tanggal terima (tahap 2) dan invoice tanpa FU berjalan tidak terkena.
+        if (self::filled($old['tgl_terima'] ?? null) && !self::filled($r['plan_bayar'] ?? null) && !$newAktual && self::fu_current($r) !== null) {
+            $e[] = 'Tanggal dilakukan FU wajib diisi.';
         }
         if (self::filled($r['plan_bayar'] ?? null) && self::is_bermasalah($r)) {
             $e[] = 'Invoice bermasalah tidak bisa diberi plan bayar.';
