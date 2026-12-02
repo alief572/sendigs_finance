@@ -356,7 +356,9 @@ foreach ($data_company as $item) $receipt_company .= '<option value="' . $item->
                     <div class="row">
                         <div class="col-sm-6 form-group"><label for="tt_company">Company (kop) *</label>
                             <select name="company" id="tt_company" class="form-control form-control-sm" required><option value="">- Company -</option><?= $receipt_company ?></select></div>
-                        <div class="col-sm-6 form-group"><label>Tanggal (tanggal invoice)</label><p class="form-control-static rc-date"></p></div>
+                        <div class="col-sm-6 form-group"><label for="tt_tanggal">Tanggal *</label>
+                            <input type="date" name="tanggal" id="tt_tanggal" class="form-control form-control-sm" max="<?= date('Y-m-d') ?>" required>
+                            <small class="text-muted">Default tanggal invoice <span class="rc-date"></span>; tidak boleh melewati hari ini.</small></div>
                         <div class="col-sm-6 form-group"><label>Kepada</label><p class="form-control-static rc-customer"></p></div>
                         <div class="col-sm-6 form-group"><label for="tt_attn">Attn *</label>
                             <input type="text" name="attn" id="tt_attn" class="form-control form-control-sm" value="Finance Dept" maxlength="200" required></div>

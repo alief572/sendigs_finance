@@ -22,6 +22,9 @@ foreach (array(array(null, null), array(array(), array()), array(array('a'), arr
 }
 ok(ditolak(function () { Invoice_receipt_print::text(str_repeat('a', 201), 'Attn'); }), 'teks terlalu panjang ditolak');
 ok(Invoice_receipt_print::text(null, 'Alamat', 500, false) === '', 'alamat boleh kosong');
+$rd = function ($v) { try { return Invoice_receipt_print::receipt_date($v, 'DEF'); } catch (InvalidArgumentException $e) { return 'ERR'; } };
+ok($rd('') === 'DEF' && $rd(null) === 'DEF' && $rd('2020-01-31') === '2020-01-31' && $rd(date('Y-m-d')) === date('Y-m-d')
+    && $rd(date('Y-m-d', strtotime('+1 day'))) === 'ERR' && $rd('2026-02-30') === 'ERR' && $rd('abc') === 'ERR' && $rd(array('x')) === 'ERR', 'tanggal tanda terima: default, batas hari ini, format salah');
 ok(Invoice_receipt_print::date_id('2026-11-05') === '5 November 2026' && Invoice_receipt_print::date_id('0000-00-00') === '-' && Invoice_receipt_print::date_id(null) === '-', 'tanggal Indonesia');
 
 $invoice = (object) array('no_invoice' => 'INV-1', 'nm_customer' => 'pt <script>x</script>');
