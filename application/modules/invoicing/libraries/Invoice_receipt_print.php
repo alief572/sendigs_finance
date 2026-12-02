@@ -43,6 +43,18 @@ class Invoice_receipt_print
         return $rows;
     }
 
+    /** Tanggal input user (Y-m-d). Kosong -> $default (tanggal invoice). Format salah atau lewat hari ini ditolak. */
+    public static function receipt_date($value, $default)
+    {
+        if ($value !== null && !is_string($value)) throw new InvalidArgumentException('Tanggal tidak valid.');
+        $value = trim((string) $value);
+        if ($value === '') return $default;
+        $d = DateTime::createFromFormat('!Y-m-d', $value);
+        if (!$d || $d->format('Y-m-d') !== $value) throw new InvalidArgumentException('Tanggal tidak valid.');
+        if ($value > date('Y-m-d')) throw new InvalidArgumentException('Tanggal tidak boleh melewati hari ini.');
+        return $value;
+    }
+
     /** "2026-11-05" -> "5 November 2026"; kosong -> "-". */
     public static function date_id($date)
     {

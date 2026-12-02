@@ -390,13 +390,19 @@ class Invoicing_model extends BF_Model
         return (!empty($value) && strpos((string)$value, '0000-00-00') !== 0) ? date('d/m/Y', strtotime($value)) : '-';
     }
 
+    /** Format Y-m-d untuk nilai awal input tanggal; kosong bila tidak ada. */
+    private static function invoiced_date_iso($value)
+    {
+        return (!empty($value) && strpos((string)$value, '0000-00-00') !== 0) ? date('Y-m-d', strtotime($value)) : '';
+    }
+
     /** Aksi Cetak tanda terima dan Cetak alamat amplop (INV-R-27). data-* hanya mengisi modal; cetakan membaca ulang di server. */
     public function receipt_buttons($id_invoicing, $item)
     {
         $esc = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
         $party = self::receipt_party($item);
         $data = ' data-id_inv="' . $esc($id_invoicing) . '" data-company="' . $esc($item->id_company ?? '') . '" data-no="' . $esc($item->no_invoice ?? '')
-            . '" data-date="' . $esc(self::invoiced_date($item->tgl_invoice_final ?? '')) . '" data-customer="' . $esc($party['customer']) . '" data-address="' . $esc($party['address']) . '"';
+            . '" data-date="' . $esc(self::invoiced_date($item->tgl_invoice_final ?? '')) . '" data-date-iso="' . $esc(self::invoiced_date_iso($item->tgl_invoice_final ?? '')) . '" data-customer="' . $esc($party['customer']) . '" data-address="' . $esc($party['address']) . '"';
         return ' <a href="javascript:void(0);" class="btn btn-sm btn-default pilih_print_tt" title="Print Tanda Terima"' . $data . '><i class="fa fa-file-text-o"></i></a>'
             . ' <a href="javascript:void(0);" class="btn btn-sm btn-default pilih_print_amplop" title="Print Alamat Amplop"' . $data . '><i class="fa fa-envelope-o"></i></a>';
     }
