@@ -451,6 +451,9 @@ class RutinModel extends Pengajuan_rutin_model {
         if (!empty($scenario['inactive_master'])) {
             $master['aktif'] = 0;
         }
+        if (!empty($scenario['ulang_master'])) {
+            $master['boleh_ulang_periode'] = 1; // Member Parkir: boleh diajukan lagi di periode yang sama
+        }
         $out = array($master);
         if (!empty($scenario['two_items'])) {
             $out[] = array_merge($master, array('id' => 11, 'nama' => 'Budget 2', 'nilai' => 50, 'items' => array())); // tanpa riwayat: tetap bebas walau master 10 terkunci
@@ -823,6 +826,12 @@ check(strpos(json_decode($output, true)['msg'], 'pakai tombol Hapus') !== false,
 list($event, $output, $ctrl) = pengajuan_run('save_data', array('is_admin' => true, 'locked_master' => true));
 check($event['status'] === 0 && $event['context']['data']['outcome'] === 'not_editable', 'save_data: locked item rejected on server');
 check(!item_writes($ctrl, 'insert', 'tr_pengajuan_rutin'), 'save_data: nothing written for locked item');
+
+// E2. Master berflag boleh_ulang_periode: periode yang sama sudah ada pengajuan, tetap tersimpan sebagai item baru
+list($event, $output, $ctrl) = pengajuan_run('save_data', array('is_admin' => true, 'locked_master' => true, 'ulang_master' => true));
+check($event['status'] === 1 && $event['context']['data']['outcome'] === 'saved' && $ctrl->db->committed === true, 'save_data: flagged master can be submitted again in the same period');
+$det = item_writes($ctrl, 'insert', 'tr_pengajuan_rutin_detail')[0][1][1];
+check($det['id_budget'] === 10 && $det['item_status'] === 0 && !isset($det['revisi_dari']) && preg_match('/^PI-\d{4}-\d{5}$/', $det['no_item']) === 1, 'save_data: flagged master writes a fresh waiting item (not a revision)');
 
 // F. Item ditutup juga tidak bisa diajukan
 list($event, , $ctrl) = pengajuan_run('save_data', array('is_admin' => true, 'closed_master' => true));

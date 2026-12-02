@@ -65,6 +65,7 @@ class Periodik_logic
 	 * Status baris budget pada form untuk satu periode.
 	 * off (nonaktif), done (masa habis), lock (sudah diajukan di periode itu atau pembayaran terakhir
 	 * menunggu), back (ditolak, boleh diajukan ulang), closed (ditolak lalu ditutup, tersembunyi), free.
+	 * Master dengan boleh_ulang_periode=1 tidak pernah lock/back karena periode yang sama (free + daftar 'same').
 	 * $items = semua item master ini di batch lain (batch yang sedang diedit sudah dikeluarkan).
 	 */
 	public static function state(array $master, array $items, $periode)
@@ -88,6 +89,17 @@ class Periodik_logic
 			if (self::period_key($master['tipe'], $i['periode']) === $key) {
 				$same[] = $i;
 			}
+		}
+		// Master berflag boleh_ulang_periode (mis. Member Parkir, diajukan di akhir bulan sebelumnya): pengajuan di
+		// periode yang sama tidak mengunci dan tidak memicu "back"; hanya dikembalikan sebagai informasi di 'same'.
+		if (!empty($master['boleh_ulang_periode'])) {
+			$out['same'] = array();
+			foreach ($same as $i) {
+				if ($i['status'] !== 'R') {
+					$out['same'][] = $i;
+				}
+			}
+			$same = array();
 		}
 		foreach ($same as $i) {
 			if ($i['status'] !== 'R') {

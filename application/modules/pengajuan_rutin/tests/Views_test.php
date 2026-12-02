@@ -91,6 +91,13 @@ check(strpos($form, 'name="biaya[10]"') !== false && strpos($form, 'name="doc_10
 check(strpos($form, 'name="biaya[12]" data-biaya="12" data-max="1500000" value="0" disabled') !== false, 'form: locked amount is disabled so it is never posted');
 check(strpos($form, 'type="number"') === false && substr_count($form, 'inputmode="numeric"') === 5, 'form: every cost input is a masked text field (no type=number)');
 check(strpos($form, 'fd.set(inp.name, PJ.moneyValue(inp.value))') !== false && strpos($form, 'PJ.maskMoney(e.target)') !== false, 'form: masks while typing and posts plain numbers (FormData rewritten before send)');
+check(strpos($form, 'boleh diajukan lagi') === false, 'form: no "boleh diajukan lagi" tag for ordinary masters');
+
+// master boleh_ulang_periode (Member Parkir): periode yang sama sudah ada pengajuan, tetap bisa diisi dan diberi tag informasi
+$parkir = array_merge($m, ['id' => 77, 'nama' => 'Member Parkir', 'masa_berlaku' => 0, 'boleh_ulang_periode' => 1]);
+$formUlang = render('input_form', ['type' => 'add', 'dept' => 'DEP-1', 'dept_name' => 'Finance & Accounting', 'periode' => '2026-11', 'period_options' => ['2026-11' => 'November 2026'], 'rows' => [$mkRow($parkir, '2026-11', [item('W', ['id_budget' => 77, 'no_item' => 'PI-2026-00019'])])], 'hidden' => [], 'batch' => null]);
+check(strpos($formUlang, 'Periode ini sudah ada pengajuan: PI-2026-00019 (boleh diajukan lagi)') !== false, 'form flag: informs existing same-period item');
+check(strpos($formUlang, 'name="biaya[77]" data-biaya="77" data-max="1500000" value="0" disabled') === false && strpos($formUlang, 'placeholder="Terkunci"') === false && strpos($formUlang, 'Sudah diajukan (') === false, 'form flag: row stays editable, not locked');
 check(strpos($form, 'data-biaya="10" data-max="1500000"') !== false && strpos($form, 'Perkiraan biaya tidak boleh melebihi budget') !== false, 'form: budget ceiling carried to the input and enforced before submit');
 js_syntax($form, 'input_form');
 $edit = render('input_form', ['type' => 'edit', 'dept' => 'DEP-1', 'dept_name' => 'FA', 'periode' => '2026-11', 'period_options' => ['2026-11' => 'November 2026'],
