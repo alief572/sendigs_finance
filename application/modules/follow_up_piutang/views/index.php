@@ -162,6 +162,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     /* Fase 6: usulan jadwal FU berikutnya, peringatan bermasalah, baris disorot setelah simpan / buka */
     .fu-next { margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--blue); border-radius: 3px; background: var(--row); max-width: 520px; }
     .fu-next label { display: flex; flex-direction: column; gap: 3px; margin: 0; font-weight: 400; color: var(--muted); max-width: 200px; }
+    .fu-pbwarn { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--green); }
     .fu-bmwarn { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--red); background: rgba(180, 35, 24, .08); }
     .fu-pill.unsaved { background: var(--orange); }
     #fu-table tbody tr.fu-flash > td { animation: fu-flash 2.4s ease 1; }
@@ -274,7 +275,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         '3': 'Invoice sudah diterima customer. Isi PIC penerima follow up, lakukan FU 1 - 4 sesuai jadwal sampai customer memberi rencana tanggal bayar. Bila perlu, tambah FU 5 dst. setelah FU 4.',
         '4': 'Customer sudah memberi rencana tanggal bayar, follow up berhenti dan data tidak bisa diubah lagi. Setelah pembayaran diterima, klik Close.',
         late: 'Follow up yang jadwalnya sudah lewat dan belum ada rencana bayar. Segera lakukan follow up.',
-        bermasalah: 'Status FU terakhir INVOICE BERMASALAH (mis. batal, revisi invoice, customer menolak; alasannya di keterangan FU). Follow up berhenti dan piutang tetap dihitung di Monitoring sampai ada penyelesaian.',
+        bermasalah: 'Status FU REVISI INVOICE, BATAL, atau BERMASALAH (alasannya di keterangan FU). Follow up berhenti dan piutang tetap dihitung di Monitoring sampai ada penyelesaian.',
         close: 'Invoice yang sudah close, per tahun close.'
     };
     var GROUP_HINTS = {
@@ -298,7 +299,8 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     var group = 'proses', WARN_FU = 'Isi status dan keterangan sebelum menyimpan; tanggal dilakukan tanpa keduanya akan ditolak saat Simpan.';
     var f = {tab: '1'}, cur = null, table = null, VIA = ['JNE', 'Driver'], picked = [], closeRow = null, lastCards = null;
     var lastSub = {}, flashId = null, openAfter = null, resolveTab = false, tourOpenFirst = false; // sub-tab terakhir per tab utama; baris yang disorot / dibuka setelah daftar dimuat
-    var BM = 'INVOICE BERMASALAH';
+    var BM_LIST = <?= json_encode(Piutang_aging::FU_STATUS_BERMASALAH) ?>, PB = <?= json_encode(Piutang_aging::FU_PLAN_BAYAR) ?>;
+    function isBm(st) { return BM_LIST.indexOf(st) !== -1; }
     function groupOf(t) { return t === 'all' ? 'monitoring' : (t === 'late' || t === 'bermasalah' || t === 'close') ? 'perhatian' : 'proses'; }
     function addDays(d, n) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().substr(0, 10); }
 
@@ -403,7 +405,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         if (String(t).length <= 60) { return esc(t); }
         return '<span class="kt"><span class="kt-s">' + esc(String(t).substr(0, 60)) + '… </span><span class="kt-f">' + esc(t) + ' </span><button type="button" class="more" aria-expanded="false">selengkapnya ▾</button></span>';
     }
-    function stPill(st) { return st ? '<span class="fu-pill ' + (st === 'INVOICE BERMASALAH' ? 'bm' : 'info') + '">' + esc(st) + '</span>' : ''; }
+    function stPill(st) { return st ? '<span class="fu-pill ' + (isBm(st) ? 'bm' : 'info') + '">' + esc(st) + '</span>' : ''; }
     function lbl(a, v) { return '<span class="fk"><b>' + a + '</b> ' + (v == null || v === '' ? '–' : v) + '</span>'; }
     function fuLabel(x, i) {
         var plan = x['fu' + i + '_plan'], akt = x['fu' + i + '_aktual'];
@@ -656,13 +658,19 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
             (lkf ? '' : '<button type="button" class="fu-btn g sm fu-today" data-name="' + N('aktual') + '">Hari ini</button>') + '</span></label>' +
             '<label>Keterangan / jawaban customer' + inp(N('ket'), x.ket, 'text', lkf) + '</label></div>' +
             '<div class="frow"><label><span>Status FU <span class="req">(wajib bila tanggal dilakukan diisi)</span></span><select name="' + N('status') + '"' + (lkf ? ' disabled' : '') + '><option value="">- Pilih -</option>' +
-            ((cur.status_opts && cur.status_opts[x.ke]) || []).map(function (v) { return '<option' + (x.status === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></label>' +
-            (x.status === BM ? '<span class="hint" style="margin:0">Follow up berhenti; jelaskan masalahnya di keterangan.</span>' : '') + '</div>' +
-            (lkf ? '' : '<p class="fu-warn" hidden>' + WARN_FU + '</p>' + BMWARN + '<div class="fu-next" hidden></div>');
+            statusOptions((cur.status_opts && cur.status_opts[x.ke]) || [], x.status) + '</select></label>' +
+            (isBm(x.status) ? '<span class="hint" style="margin:0">Follow up berhenti; jelaskan masalahnya di keterangan.</span>' : '') + '</div>' +
+            (lkf ? '' : '<p class="fu-warn" hidden>' + WARN_FU + '</p>' + BMWARN + PBWARN + '<div class="fu-next" hidden></div>');
     }
-    // Peringatan saat status INVOICE BERMASALAH dipilih (mockup stEffectHtml), sebelum disimpan.
+    // Nilai tersimpan yang sudah tidak ada di daftar (data lama) tetap ditampilkan.
+    function statusOptions(list, saved) {
+        if (saved && list.indexOf(saved) === -1) { list = list.concat([saved]); }
+        return list.map(function (v) { return '<option' + (saved === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
+    }
+    // Peringatan saat status bermasalah dipilih (mockup stEffectHtml), sebelum disimpan.
     var BMWARN = '<p class="fu-bmwarn" hidden>' + ico('exclamation-triangle') + ' <b>INVOICE BERMASALAH</b>: setelah disimpan follow up berhenti, tidak ada jadwal FU berikutnya, ' +
-        'plan bayar tidak bisa diisi, Close ditolak, dan invoice pindah ke tab Invoice Bermasalah. Jelaskan penyebabnya (batal, revisi invoice, customer menolak, dll.) di keterangan.</p>';
+        'plan bayar tidak bisa diisi, Close ditolak, dan invoice pindah ke tab Invoice Bermasalah. Jelaskan penyebabnya di keterangan.</p>';
+    var PBWARN = '<p class="fu-pbwarn" hidden><b>PLAN BAYAR</b>: isi juga plan tanggal bayar dan keterangannya di bagian 4. Plan Bayar Customer sebelum menyimpan.</p>';
 
     // Blok FU tambahan baru (FU 5 dst.): jadwal otomatis +14 hari dari FU sebelumnya dilakukan; bisa dibatalkan sebelum disimpan.
     function extraBlock(ke, plan) {
@@ -675,7 +683,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
             '<label>Keterangan / jawaban customer' + inp(n('ket'), '', 'text') + '</label></div>' +
             '<div class="frow"><label><span>Status FU <span class="req">(wajib bila tanggal dilakukan diisi)</span></span><select name="' + n('status') + '"><option value="">- Pilih -</option>' +
             ((cur.status_opts && cur.status_opts[ke]) || cur.extra_status_opts || []).map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '</select></label></div>' +
-            '<p class="fu-warn" hidden>' + WARN_FU + '</p>' + BMWARN + '<div class="fu-next" hidden></div></div>';
+            '<p class="fu-warn" hidden>' + WARN_FU + '</p>' + BMWARN + PBWARN + '<div class="fu-next" hidden></div></div>';
     }
 
     function addExtraBtn(ke) {
@@ -687,11 +695,14 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     // (FU 1-3: input jadwal FU n+1 yang ikut disimpan; FU 4 dst.: tombol tambah FU berikutnya). Mockup fuRender.
     function fuActUpdate($a) {
         var ke = Number($a.data('ke')), akt = $a.find('input[name*="aktual"]').val(), st = $a.find('select[name*="status"]').val(), ket = $.trim($a.find('input[name*="[ket]"], input[name$="_ket"]').val());
-        var bm = st === BM, $n = $a.children('.fu-next');
+        var bm = isBm(st), $n = $a.children('.fu-next');
         $a.find('.fu-warn').first().prop('hidden', !(akt && (!st || !ket)));
         $a.children('.fu-bmwarn').prop('hidden', !bm);
+        $a.children('.fu-pbwarn').prop('hidden', st !== PB);
         $a.find('.fu-unsaved').first().prop('hidden', !akt);
         if (!akt || bm) { $n.prop('hidden', true).find('input').prop('disabled', true); return; }
+        // PLAN BAYAR: sudah ada rencana bayar, tidak perlu jadwal FU berikutnya.
+        if (st === PB) { $n.prop('hidden', true).find('input').prop('disabled', true); return; }
         var next = ke + 1, sug = addDays(akt, gapOf(next));
         if (ke < 4) {
             if (!$n.find('input').length) {
@@ -1021,7 +1032,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         {pg: 'Proses → 1. Kirim Invoice', go: tourForm('1'), wait: 1600, el: '#fu-form', t: '11. Kirim invoice', d: 'Isi tanggal kirim dan dikirim via (JNE / Driver). Data kirim terkunci setelah disimpan, lalu invoice pindah ke tab 2.'},
         {el: '#btn-save', t: '12. Simpan', d: 'Simpan di setiap tahap. Tutorial tidak menyimpan apa pun.'},
         {pg: 'Proses → 2. Konfirmasi Diterima', go: tourForm('2'), wait: 1600, el: '#fu-form', t: '13. Konfirmasi diterima', d: 'Isi tanggal terima, no resi (wajib bila via JNE), no faktur, dan bukti terima (bisa Ctrl+V screenshot). Lalu pindah ke tab 3.'},
-        {pg: 'Proses → 3. Follow Up Customer', go: tourForm('3'), wait: 1600, el: '#fu-form', t: '14. Follow up customer', d: 'FU 1 - 4 terjadwal otomatis. Isi status, keterangan, dan tanggal dilakukan; FU yang disimpan terkunci. Status INVOICE BERMASALAH menghentikan follow up. Plan bayar memindahkan invoice ke tab 4.'},
+        {pg: 'Proses → 3. Follow Up Customer', go: tourForm('3'), wait: 1600, el: '#fu-form', t: '14. Follow up customer', d: 'FU 1 - 4 terjadwal otomatis. Isi status, keterangan, dan tanggal dilakukan; FU yang disimpan terkunci. Status REVISI INVOICE, BATAL, atau BERMASALAH menghentikan follow up. Plan bayar memindahkan invoice ke tab 4.'},
         {pg: 'Proses → 4. Tunggu Bayar & Close', go: tourTab('4'), wait: 900, el: '#fu-panel', t: '15. Tunggu bayar & close', d: 'Satu-satunya tempat <b>Close</b>: aktif bila sudah ada plan bayar dan sudah lunas. Keterangan close wajib.'},
         {pg: 'Perlu Perhatian & Selesai → FU Terlambat', go: tourTab('late'), wait: 900, el: '#fu-cards', t: '16. Perlu Perhatian & Selesai', d: 'Card FU terlambat, Invoice bermasalah, Closed. Tab FU Terlambat berisi follow up yang jadwalnya sudah lewat.'},
         {pg: 'Perlu Perhatian & Selesai → Invoice Bermasalah', go: tourTab('bermasalah'), wait: 900, el: '#fu-panel', t: '17. Invoice bermasalah', d: 'Follow up berhenti; keterangan menjelaskan kenapa (batal, revisi, dll.). Penyelesaiannya menunggu prosedur.'},

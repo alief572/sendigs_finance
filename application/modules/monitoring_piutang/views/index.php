@@ -365,7 +365,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
             d.fu.forEach(function (x) {
                 var akt = x.aktual ? '✓ ' + dmy(x.aktual) : (!x.plan ? '<span class="mpd-muted">Belum dijadwalkan</span>' : '<span class="' + (x.plan < today ? 'mpd-red' : 'mpd-muted') + '">Belum dilakukan</span>');
                 h += '<tr><td><b>FU ' + x.ke + '</b>' + (x.ke > 4 ? '<span class="k">tambahan</span>' : '') + '</td><td>' + dv(x.plan) + '</td><td>' + akt + '</td><td>' +
-                    (x.status ? '<span class="mp-pill ' + (x.status === 'INVOICE BERMASALAH' ? 'R' : 'B') + '">' + esc(x.status) + '</span>' : '') + '</td><td>' + esc(x.ket) + '</td></tr>';
+                    (x.status ? '<span class="mp-pill ' + (<?= json_encode(Piutang_aging::FU_STATUS_BERMASALAH) ?>.indexOf(x.status) !== -1 ? 'R' : 'B') + '">' + esc(x.status) + '</span>' : '') + '</td><td>' + esc(x.ket) + '</td></tr>';
             });
             h += '</tbody></table></div><h5 class="mpd-h">Riwayat Penerimaan</h5>';
             h += d.receipts.length ? '<div class="table-responsive"><table class="mpd-tbl"><thead><tr><th>Tanggal</th><th>No Penerimaan</th><th class="mpd-r">Nominal</th></tr></thead><tbody>' +

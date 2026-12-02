@@ -120,10 +120,22 @@ ok(count(errs($base + ['fu2_aktual' => '2026-10-05', 'fu2_ket' => 'ok', 'fu2_sta
 $fu1 = $base + ['fu1_aktual' => '2026-10-05', 'fu1_ket' => 'ok'];
 ok(in_array('FU 1: status wajib diisi bila tanggal dilakukan diisi.', errs($fu1)), 'FU1 dilakukan tanpa status ditolak');
 ok(count(errs($fu1, $fu1)) === 0, 'FU lama sudah dilakukan tanpa status tidak diblokir');
-ok(in_array('FU 1: status tidak valid.', errs(array_merge($fu1, ['fu1_status' => 'BERMASALAH']))), 'status di luar pilihan FU1');
-ok(in_array('FU 1: status tidak valid.', errs(array_merge($fu1, ['fu1_status' => 'INVOICE BERMASALAH']))), 'FU1 tidak punya opsi bermasalah');
+ok(in_array('FU 1: status tidak valid.', errs(array_merge($fu1, ['fu1_status' => 'STATUS LAIN']))), 'status di luar pilihan');
+ok(in_array('FU 1: status tidak valid.', errs(array_merge($fu1, ['fu1_status' => 'INVOICE BERMASALAH']))), 'nilai lama tidak bisa dipilih baru');
+ok(!in_array('FU 1: status tidak valid.', errs(array_merge($fu1, ['fu1_status' => 'INVOICE BERMASALAH']), array_merge($fu1, ['fu1_status' => 'INVOICE BERMASALAH']))), 'nilai lama yang tersimpan tetap diterima');
 ok(count(errs(array_merge($fu1, ['fu1_status' => 'BELUM DI TERIMA DI KEUANGAN']))) === 0, 'FU1 status belum diterima valid');
-same($A::fu_status_options(5), $A::fu_status_options(3), 'FU 5 dst pakai daftar FU3');
+// Satu daftar untuk semua FU (permintaan user 1 Des 2026).
+$daftar = ['SUDAH DI TERIMA DI KEUANGAN', 'BELUM DI TERIMA DI KEUANGAN', 'SEDANG DALAM PROSES', 'BELUM PLAN BAYAR', 'PLAN BAYAR', 'MASIH MENUNGGU JAWABAN', 'REVISI INVOICE', 'BATAL', 'BERMASALAH'];
+foreach ([1, 2, 3, 4, 5, 12] as $ke) { same($A::fu_status_options($ke), $daftar, "daftar status FU $ke"); }
+foreach ($daftar as $status) {
+    $isi = array_merge($fu1, ['fu1_status' => $status]);
+    same($A::is_bermasalah($isi), in_array($status, ['REVISI INVOICE', 'BATAL', 'BERMASALAH'], true), "bermasalah: $status");
+    if ($status !== 'PLAN BAYAR') { ok(count(errs($isi)) === 0, "FU1 boleh $status"); }
+}
+$pb = array_merge($fu1, ['fu1_status' => 'PLAN BAYAR']);
+ok(in_array('FU 1: status PLAN BAYAR wajib disertai plan tanggal bayar.', errs($pb)), 'PLAN BAYAR tanpa tanggal ditolak');
+ok(count(errs(array_merge($pb, ['plan_bayar' => '2026-12-01', 'ket_plan_bayar' => 'janji transfer']))) === 0, 'PLAN BAYAR dengan tanggal dan keterangan diterima');
+ok(count(errs($pb, $pb)) === 0, 'FU PLAN BAYAR yang sudah tersimpan tidak diblokir');
 // INVOICE BERMASALAH: follow up berhenti, plan bayar dan close ditolak, tidak terlambat
 $bm = ['fu1_aktual' => '2026-10-05', 'fu1_ket' => 'ok', 'fu1_status' => 'SUDAH DI TERIMA DI KEUANGAN', 'fu2_aktual' => '2026-10-10', 'fu2_ket' => 'customer menolak', 'fu2_status' => 'INVOICE BERMASALAH'] + $base;
 ok($A::is_bermasalah($bm), 'is_bermasalah');

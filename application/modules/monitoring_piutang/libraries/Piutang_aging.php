@@ -17,13 +17,15 @@ class Piutang_aging
     const BARU_HARI = 3;
     const FU_OFFSET = [1 => 3, 2 => 7, 3 => 14, 4 => 14]; // FU1 dari tgl terima, sisanya dari FU sebelumnya dilakukan
     const FU_EXTRA_OFFSET = 14;
-    const FU_BERMASALAH = 'INVOICE BERMASALAH';
-    /** Status wajib per FU saat tanggal dilakukan diisi (MP-FR-17); FU 3 dan seterusnya memakai daftar yang sama. */
-    const FU_STATUS = [
-        1 => ['SUDAH DI TERIMA DI KEUANGAN', 'BELUM DI TERIMA DI KEUANGAN'],
-        2 => ['SEDANG DALAM PROSES', 'INVOICE BERMASALAH'],
-        3 => ['BELUM PLAN BAYAR', 'MASIH MENUNGGU JAWABAN', 'INVOICE BERMASALAH'],
-    ];
+    /** Status wajib saat tanggal dilakukan diisi (MP-FR-17); daftar yang sama untuk semua FU. */
+    const FU_STATUS = ['SUDAH DI TERIMA DI KEUANGAN', 'BELUM DI TERIMA DI KEUANGAN', 'SEDANG DALAM PROSES', 'BELUM PLAN BAYAR',
+        'PLAN BAYAR', 'MASIH MENUNGGU JAWABAN', 'REVISI INVOICE', 'BATAL', 'BERMASALAH'];
+    /** Memilih status ini mewajibkan plan tanggal bayar. */
+    const FU_PLAN_BAYAR = 'PLAN BAYAR';
+    /** Nilai lama: tidak bisa dipilih lagi, tetapi data tersimpan tetap diterima. */
+    const FU_BERMASALAH_LAMA = 'INVOICE BERMASALAH';
+    /** Status yang menghentikan follow up dan memindahkan invoice ke Invoice Bermasalah. */
+    const FU_STATUS_BERMASALAH = ['REVISI INVOICE', 'BATAL', 'BERMASALAH', 'INVOICE BERMASALAH'];
     /** Cadangan bila config/piutang.php tidak terbaca; nilai sebenarnya dari tanggal_mulai(). */
     const TANGGAL_MULAI_DEFAULT = '2026-10-01';
     private static $tanggalMulai = null;
@@ -433,28 +435,28 @@ class Piutang_aging
         return !self::filled($old['tgl_terima'] ?? null) || !self::filled($old['bukti_terima'] ?? null);
     }
 
-    /** Opsi status untuk FU ke-$ke. */
+    /** Opsi status untuk FU ke-$ke (sama untuk semua FU). */
     public static function fu_status_options($ke)
     {
-        return self::FU_STATUS[min((int) $ke, 3)] ?? self::FU_STATUS[3];
+        return self::FU_STATUS;
     }
 
-    /** Ada FU dilakukan dengan status INVOICE BERMASALAH: follow up berhenti, plan bayar dan close ditolak (MP-FR-17). */
+    /** Ada FU dilakukan dengan status bermasalah: follow up berhenti, plan bayar dan close ditolak (MP-FR-17). */
     public static function is_bermasalah($r)
     {
         foreach (self::fu_list($r) as $f) {
-            if (self::filled($f['aktual']) && ($f['status'] ?? null) === self::FU_BERMASALAH) {
+            if (self::filled($f['aktual']) && in_array($f['status'] ?? null, self::FU_STATUS_BERMASALAH, true)) {
                 return true;
             }
         }
         return false;
     }
 
-    /** Keterangan FU yang menandai INVOICE BERMASALAH ('' bila tidak ada). */
+    /** Keterangan FU yang menandai invoice bermasalah ('' bila tidak ada). */
     public static function ket_bermasalah($r)
     {
         foreach (self::fu_list($r) as $f) {
-            if (self::filled($f['aktual']) && ($f['status'] ?? null) === self::FU_BERMASALAH) {
+            if (self::filled($f['aktual']) && in_array($f['status'] ?? null, self::FU_STATUS_BERMASALAH, true)) {
                 return (string) ($f['ket'] ?? '');
             }
         }
@@ -642,9 +644,10 @@ class Piutang_aging
         if ($picTelp && !self::valid_phone(trim($r['fu_pic_telp']))) {
             $e[] = 'Nomor WA / telepon PIC harus 8-20 digit.';
         }
-        $oldDone = [];
+        $oldDone = $oldStatus = [];
         foreach (self::fu_list($old) as $x) {
             $oldDone[$x['ke']] = self::filled($x['aktual']);
+            $oldStatus[$x['ke']] = $x['status'] ?? null;
         }
         $prevDone = true;
         foreach ($fus as $f) {
@@ -665,8 +668,11 @@ class Piutang_aging
                     if (empty($oldDone[$f['ke']])) {
                         $e[] = "FU {$f['ke']}: status wajib diisi bila tanggal dilakukan diisi.";
                     }
-                } elseif (!in_array($f['status'], self::fu_status_options($f['ke']), true)) {
+                } elseif (!in_array($f['status'], self::fu_status_options($f['ke']), true)
+                    && !($f['status'] === self::FU_BERMASALAH_LAMA && ($oldStatus[$f['ke']] ?? null) === self::FU_BERMASALAH_LAMA)) {
                     $e[] = "FU {$f['ke']}: status tidak valid.";
+                } elseif ($f['status'] === self::FU_PLAN_BAYAR && empty($oldDone[$f['ke']]) && !self::filled($r['plan_bayar'] ?? null)) {
+                    $e[] = "FU {$f['ke']}: status PLAN BAYAR wajib disertai plan tanggal bayar.";
                 }
                 $prevDone = true;
             } else {
