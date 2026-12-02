@@ -37,6 +37,21 @@ $tahunan = array('tipe' => 'tahun') + $bulanan;
 check(Periodik_logic::state($tahunan, array(item('A', '2026-03')), '2026-11')['state'] === 'lock', 'lock tahun sama');
 check(Periodik_logic::state($tahunan, array(item('A', '2025-11')), '2026-11')['state'] === 'free', 'tahun lain tidak terkunci');
 
+// boleh_ulang_periode (Member Parkir): periode yang sama tidak mengunci, hanya informasi di 'same'
+$ulang = array('boleh_ulang_periode' => 1) + $bulanan;
+$st = Periodik_logic::state($ulang, array(item('W', '2026-12', array('no_item' => 'PI-2026-00019'))), '2026-12');
+check($st['state'] === 'free' && count($st['same']) === 1 && $st['same'][0]['no_item'] === 'PI-2026-00019', 'ulang: menunggu di periode sama -> free + same');
+check(Periodik_logic::state($ulang, array(item('A', '2026-12')), '2026-12')['state'] === 'free', 'ulang: disetujui di periode sama -> free');
+$st = Periodik_logic::state($ulang, array(item('R', '2026-12')), '2026-12');
+check($st['state'] === 'free' && $st['same'] === array() && !isset($st['back']), 'ulang: ditolak belum diajukan ulang -> free, bukan back, tidak dihitung di same');
+check(Periodik_logic::state($ulang, array(item('W', '2026-11')), '2026-12')['same'] === array(), 'ulang: periode lain tidak masuk same');
+check(Periodik_logic::state(array('aktif' => 0) + $ulang, array(), '2026-12')['state'] === 'off', 'ulang: nonaktif tetap off');
+check(Periodik_logic::state(array('masa_berlaku' => 1, 'masa_awal' => 1) + $ulang, array(), '2026-12')['state'] === 'done', 'ulang: masa habis tetap done');
+$st = Periodik_logic::state(array('masa_berlaku' => 2) + $ulang, array(item('A', '2026-10'), item('W', '2026-11', array('no_item' => 'PI-2026-00009'))), '2026-12');
+check($st['state'] === 'lock' && !empty($st['last']), 'ulang: pembayaran terakhir menunggu tetap lock');
+check(Periodik_logic::state(array('boleh_ulang_periode' => 0) + $bulanan, array(item('W', '2026-12')), '2026-12')['state'] === 'lock', 'flag 0: perilaku lama (lock)');
+check(Periodik_logic::state(array('boleh_ulang_periode' => 1, 'tipe' => 'tahun') + $bulanan, array(item('A', '2026-03')), '2026-11')['state'] === 'free', 'ulang berlaku juga untuk tahunan berflag');
+
 // lock pembayaran terakhir: used + pend >= masa
 $tiga = array('masa_berlaku' => 3) + $bulanan;
 $st = Periodik_logic::state($tiga, array(item('A', '2026-08'), item('A', '2026-09'), item('W', '2026-10', array('no_item' => 'PI-2026-00009'))), '2026-11');
