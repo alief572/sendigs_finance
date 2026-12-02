@@ -38,16 +38,36 @@ class Master_bank extends Admin_Controller
 		$this->db->from('list_bank a');
 		$get_list_bank = $this->db->get()->result();
 
-		$this->accounting->select('a.no_perkiraan, a.nama');
-		$this->accounting->from('coa_master a');
-		$this->accounting->where('a.kode_bank IS NOT NULL');
-		$get_coa_bank = $this->accounting->get()->result_array();
+		$get_coa_bank = $this->bank_coa_options();
 
 		history("View data bank");
 		$this->template->set('list_bank', $get_list_bank);
 		$this->template->set('list_coa_bank', $get_coa_bank);
 		$this->template->title('Master Bank');
 		$this->template->render('index');
+	}
+
+	/**
+	 * Pilihan COA bank untuk form. Kolom kode_bank hanya ada di coa_master DB company, tidak di DB GL
+	 * (koneksi 'accounting'); di sana akun bank dikenali dari nomor 1101-02-xx level 5 (header 1101-02-00 level 4 tidak ikut).
+	 */
+	private function bank_coa_options()
+	{
+		$this->accounting->select('a.no_perkiraan, a.nama');
+		$this->accounting->from('coa_master a');
+		if ($this->accounting->field_exists('kode_bank', 'coa_master')) {
+			$this->accounting->where('a.kode_bank IS NOT NULL');
+		} else {
+			$this->accounting->like('a.no_perkiraan', '1101-02-', 'after');
+			$this->accounting->where('a.level', '5');
+		}
+		$result = $this->accounting->get();
+		if ($result === false) {
+			$error = $this->accounting->error();
+			log_message('error', 'Master Bank: daftar COA bank gagal dibaca (' . (isset($error['code']) ? $error['code'] : '?') . ').');
+			show_error('Daftar COA bank tidak dapat dimuat. Silakan coba lagi.', 500);
+		}
+		return $result->result_array();
 	}
 
 	public function add()
@@ -157,11 +177,17 @@ class Master_bank extends Admin_Controller
 
 		$get_data_bank = $this->db->get_where('ms_bank', ['id' => $id])->row();
 
+		if (empty($get_data_bank)) {
+			echo json_encode(['status' => 0, 'msg' => 'Data bank tidak ditemukan.']);
+			return;
+		}
+
 		$response = [
 			'id' => $get_data_bank->id,
 			'bank' => $get_data_bank->bank,
-			'no_rek' => $get_data_bank->rekening,
-			'nama_rek' => $get_data_bank->nama
+			'no_rek' => (string) $get_data_bank->rekening,
+			'nama_rek' => $get_data_bank->nama,
+			'coa_bank' => $get_data_bank->coa_bank
 		];
 
 		echo json_encode($response);

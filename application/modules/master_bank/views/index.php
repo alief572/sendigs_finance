@@ -10,12 +10,17 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 	}
 </style>
 <div id='alert_edit' class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
+<div id="bank-config" hidden
+	data-list-url="<?= html_escape(site_url('master_bank/get_data_bank')) ?>"
+	data-edit-url="<?= html_escape(site_url('master_bank/EditBank')) ?>"
+	data-save-url="<?= html_escape(site_url('master_bank/save_bank')) ?>"
+	data-delete-url="<?= html_escape(site_url('master_bank/del_bank')) ?>"></div>
 <link rel="stylesheet" href="https://cdn.datatables.net/2.3.2/css/dataTables.dataTables.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chosen/1.8.7/chosen.min.css">
 <div class="box">
 	<div class="box-header">
 		<?php if ($ENABLE_ADD) : ?>
-			<button class="btn btn-success btn-sm add" title="Add"><i class="fa fa-plus">&nbsp;</i>Add</button>
+			<button type="button" id="bank-add" class="btn btn-success btn-sm add" title="Add"><i class="fa fa-plus">&nbsp;</i>Add</button>
 		<?php endif; ?>
 
 		<span class="pull-right">
@@ -43,7 +48,7 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 	<!-- /.box-body -->
 </div>
 
-<div class="modal modal-default fade" id="dialog-popup" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+<div class="modal modal-default fade" id="dialog-popup" tabindex="-1" role="dialog" aria-labelledby="head_title" aria-hidden="true">
 	<div class="modal-dialog modal-md">
 		<div class="modal-content">
 			<div class="modal-header">
@@ -57,22 +62,22 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 						<!-- <form id="data_form" autocomplete="off"> -->
 						<div class="form-group">
 							<label for="bank">Bank <span class="text-red">*</span></label>
-							<select class="form-control form-control-sm list_bank" name="bank" required>
+							<select class="form-control form-control-sm list_bank" name="bank" id="bank" required>
 								<option value="">- Pilih Bank -</option>
 								<?php
 								foreach ($list_bank as $item) :
-									echo '<option value="' . $item->id . '">' . strtoupper($item->nama_bank) . '</option>';
+									echo '<option value="' . html_escape($item->id) . '">' . html_escape(strtoupper($item->nama_bank)) . '</option>';
 								endforeach;
 								?>
 							</select>
 						</div>
 						<div class="form-group">
 							<label for="no_rek">No. Rekening <span class="text-red">*</span></label>
-							<input type="text" name="no_rek" id="no_rek" class="form-control form-control-sm" required>
+							<input type="text" class="form-control" name="no_rek" id="no_rek" autocomplete="off" required>
 						</div>
 						<div class="form-group">
 							<label for="nama_rek">Nama Rekening <span class="text-red">*</span></label>
-							<input type="text" name="nama_rek" id="nama_rek" class="form-control form-control-sm" required>
+							<input type="text" class="form-control" name="nama_rek" id="nama_rek" autocomplete="off" required>
 						</div>
 						<div class="form-group">
 							<label for="coa_bank">COA Bank <span class="text-red">*</span></label>
@@ -80,7 +85,7 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 								<option value="">- Pilih COA Bank</option>
 								<?php
 								foreach ($list_coa_bank as $item) {
-									echo '<option value="' . $item['no_perkiraan'] . '">' . $item['no_perkiraan'] . ' - ' . $item['nama'] . '</option>';
+									echo '<option value="' . html_escape($item['no_perkiraan']) . '">' . html_escape($item['no_perkiraan'] . ' - ' . $item['nama']) . '</option>';
 								}
 								?>
 							</select>
@@ -107,6 +112,13 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 
 <!-- page script -->
 <script type="text/javascript">
+	var BANK_URL = {
+		list: $('#bank-config').attr('data-list-url'),
+		edit: $('#bank-config').attr('data-edit-url'),
+		save: $('#bank-config').attr('data-save-url'),
+		del: $('#bank-config').attr('data-delete-url')
+	};
+
 	$(document).ready(function() {
 		DataTables();
 
@@ -144,7 +156,7 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 
 				$.ajax({
 					type: 'post',
-					url: 'master_bank/save_bank',
+					url: BANK_URL.save,
 					data: data,
 					dataType: 'json',
 					cache: false,
@@ -200,7 +212,7 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 			if (result) {
 				$.ajax({
 					type: 'post',
-					url: siteurl + active_controller + 'del_bank',
+					url: BANK_URL.del,
 					data: {
 						'id': id
 					},
@@ -248,13 +260,24 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 	function EditBank(id) {
 		$.ajax({
 			type: 'post',
-			url: siteurl + active_controller + 'EditBank',
+			url: BANK_URL.edit,
 			data: {
 				'id': id
 			},
 			dataType: 'json',
 			cache: false,
 			success: function(result) {
+				if (result.status === 0) {
+					swal({
+						type: 'warning',
+						title: 'Failed !',
+						text: result.msg,
+						showConfirmButton: false,
+						timer: 3000,
+						timerProgressBar: true
+					});
+					return;
+				}
 				$('#id').val(result.id);
 				$('.list_bank').val(result.bank);
 				$('#coa_bank').val(result.coa_bank);
@@ -288,7 +311,7 @@ $ENABLE_DELETE  = has_permission('Master_Bank.Delete');
 			destroy: true,
 			ajax: {
 				type: 'post',
-				url: siteurl + active_controller + 'get_data_bank',
+				url: BANK_URL.list,
 				dataType: 'json'
 			},
 			columns: [{
