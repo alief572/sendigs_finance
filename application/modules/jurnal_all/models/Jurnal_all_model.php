@@ -1547,7 +1547,7 @@ class Jurnal_all_model extends BF_Model
     private function invoiceMap($ids)
     {
         if (!$ids) return [];
-        $company="CASE WHEN b.non_kons='1' AND b.consulting_version=3 THEN b.consulting_company_id ELSE COALESCE(NULLIF(c.company,''),NULLIF(s.id_company,''),n.id_company) END";
+        $company="CASE WHEN b.non_kons='1' AND b.consulting_version=3 THEN b.consulting_company_id ELSE COALESCE(NULLIF(c.company,''),NULLIF(s.id_company,''),NULLIF(n.id_company,''),CASE WHEN b.consulting_version=3 THEN NULLIF(b.consulting_company_id,'') END) END";
         $division="CASE WHEN n.id_penawaran IS NOT NULL THEN COALESCE(NULLIF(TRIM(n.id_divisi),''),NULLIF(TRIM(n.nm_divisi),'')) ELSE COALESCE(NULLIF(TRIM(s.nm_divisi),''),NULLIF(TRIM(c.nm_divisi),''),NULLIF(TRIM(s.id_divisi),''),NULLIF(TRIM(c.id_divisi),'')) END";
         $rows=$this->read($this->db->select("b.id,b.no_invoice,b.nm_customer,COALESCE(NULLIF(TRIM(b.nm_project),''),s.nm_project) AS nm_project,b.id_spk_penawaran,b.id_penawaran,b.no_po,b.non_kons, ".$company.' AS company_id,co.nm_company AS company_name, '.$division.' AS division_code',false)
             ->from('tr_invoicing b')->join(DBCNL.'.kons_tr_penawaran c','c.id_quotation=b.id_penawaran','left')
