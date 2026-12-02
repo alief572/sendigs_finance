@@ -601,6 +601,12 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         var t = function (v) { return String(v == null ? '' : v).trim(); };
         return t(tglTerima) !== '' && t(faktur) === '' && (t(old.tgl_terima) === '' || t(old.no_faktur) !== '');
     }
+    // Tanggal dilakukan wajib (MP-FR-10), sama dengan Piutang_aging::validate_ar: Simpan di tahap Follow Up (stage 3) harus mengisi tanggal dilakukan
+    // pada FU berjalan, kecuali plan bayar diisi. aktualVals = nilai input tanggal dilakukan FU berjalan / FU tambahan baru (kosong bila tidak ada FU berjalan).
+    function fuAktualWajib(stage, planBayar, aktualVals) {
+        var t = function (v) { return String(v == null ? '' : v).trim(); };
+        return stage === 3 && t(planBayar) === '' && aktualVals.length > 0 && aktualVals.every(function (v) { return t(v) === ''; });
+    }
     function fileUrl(f) { return f._u || (f._u = URL.createObjectURL(f)); }
     function clearPicked() { picked.forEach(function (f) { if (f._u) { URL.revokeObjectURL(f._u); } }); picked = []; }
     // Satu kartu per file: gambar tampil sebagai thumbnail, PDF sebagai ikon; klik pratinjau atau nama membuka file di tab baru.
@@ -660,7 +666,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         var plan = x.plan || (cur.suggest && cur.suggest[x.ke]) || '';
         return '<div class="frow"><label>Jadwal follow up' + inp(N('plan'), plan, 'date', lkf || done) +
             (done ? '' : '<span class="hint" style="margin:0">Otomatis: ' + fuRule(x.ke) + '. Boleh diubah / diundur.</span>') + '</label>' +
-            '<label>Tanggal dilakukan<span class="ingrp">' + inp(N('aktual'), x.aktual, 'date', lkf) +
+            '<label>Tanggal dilakukan' + (lkf ? '' : ' <b class="req">*</b>') + '<span class="ingrp">' + inp(N('aktual'), x.aktual, 'date', lkf) +
             (lkf ? '' : '<button type="button" class="fu-btn g sm fu-today" data-name="' + N('aktual') + '">Hari ini</button>') + '</span></label>' +
             '<label>Keterangan / jawaban customer' + inp(N('ket'), x.ket, 'text', lkf) + '</label></div>' +
             '<div class="frow"><label><span>Status FU <span class="req">(wajib bila tanggal dilakukan diisi)</span></span><select name="' + N('status') + '"' + (lkf ? ' disabled' : '') + '><option value="">- Pilih -</option>' +
@@ -685,7 +691,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
             '<span class="fu-pill unsaved fu-unsaved" hidden>belum disimpan</span> <button type="button" class="linkbtn fu-extra-cancel">Batal tambah FU ' + ke + '</button></div>' +
             '<input type="hidden" name="' + n('ke') + '" value="' + ke + '">' +
             '<div class="frow"><label>Jadwal follow up' + inp(n('plan'), plan || '', 'date') + '<span class="hint" style="margin:0">Otomatis: FU ' + (ke - 1) + ' dilakukan + 14 hari. Boleh diubah.</span></label>' +
-            '<label>Tanggal dilakukan<span class="ingrp">' + inp(n('aktual'), '', 'date') + '<button type="button" class="fu-btn g sm fu-today" data-name="' + n('aktual') + '">Hari ini</button></span></label>' +
+            '<label>Tanggal dilakukan <b class="req">*</b><span class="ingrp">' + inp(n('aktual'), '', 'date') + '<button type="button" class="fu-btn g sm fu-today" data-name="' + n('aktual') + '">Hari ini</button></span></label>' +
             '<label>Keterangan / jawaban customer' + inp(n('ket'), '', 'text') + '</label></div>' +
             '<div class="frow"><label><span>Status FU <span class="req">(wajib bila tanggal dilakukan diisi)</span></span><select name="' + n('status') + '"><option value="">- Pilih -</option>' +
             ((cur.status_opts && cur.status_opts[ke]) || cur.extra_status_opts || []).map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '</select></label></div>' +
@@ -782,7 +788,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
             h += '<h3>3. Follow Up</h3><div class="picbox"><div class="frow"><label><span>Nama PIC penerima follow up <span class="asof">(opsional)</span></span>' + inp('fu_pic_nama', r.fu_pic_nama, 'text', ro, ' placeholder="Nama orang yang dihubungi"') + '</label>' +
                 '<label><span>No WA / Telepon PIC <span class="asof">(opsional)</span></span>' + inp('fu_pic_telp', r.fu_pic_telp, 'tel', ro, ' placeholder="0812xxxxxxxx"') + '</label></div>' +
                 '<p class="hint" style="margin:6px 0 0">Tidak wajib. Berlaku untuk semua FU; nomor harus 8–20 digit (boleh +, spasi, tanda -). Bisa diubah atau dikosongkan sampai plan bayar disimpan.</p></div>' +
-                '<p class="hint">Follow up berjalan satu per satu. Isi <b>tanggal dilakukan</b> setelah follow up benar-benar dilakukan, lalu FU berikutnya dijadwalkan otomatis.</p>';
+                '<p class="hint">Follow up berjalan satu per satu. Isi <b>tanggal dilakukan</b> (wajib) setelah follow up benar-benar dilakukan, lalu FU berikutnya dijadwalkan otomatis.</p>';
             var doneHtml = '', activeHtml = '', shownCurrent = false, lastDone = -1;
             d.fu.forEach(function (x, i) { if (x.aktual) { lastDone = i; } });
             d.fu.forEach(function (x, i) {
@@ -820,7 +826,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         // Langkah berikutnya (mockup #nextStep), hanya bila form bisa diisi.
         var NEXT = {1: 'Isi tanggal kirim dan dikirim via, lalu Simpan. Bagian Diterima Customer muncul setelah data pengiriman tersimpan.',
             2: 'Isi tanggal terima' + (r.kirim_via === 'JNE' ? ', no resi JNE' : '') + ', no faktur, dan bukti terima, lalu Simpan. Follow up muncul setelah tanggal terima tersimpan.',
-            3: 'Isi FU yang berjalan (tanggal dilakukan, status, keterangan), atau isi plan bayar bila customer sudah memberi rencana tanggal bayar.'};
+            3: 'Isi FU yang berjalan (tanggal dilakukan wajib, status, keterangan), atau isi plan bayar bila customer sudah memberi rencana tanggal bayar.'};
         if (!ro && !(stage === 3 && r.bermasalah)) { h += '<p class="hint" id="fu-nextstep" style="margin-top:12px">' + ico('info-circle') + ' ' + NEXT[stage] + '</p>'; }
         $('#fu-modal-body').html(h + '</form>');
         $('#btn-save').toggle(!ro);
@@ -961,6 +967,8 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         $('#fu-modal-msg').hide();
         // wajib: tanggal terima terisi harus punya file (yang sudah tersimpan atau yang baru dipilih); server memeriksa lagi
         if (fakturWajib($('[name=tgl_terima]').val(), $('[name=no_faktur]').val(), cur.row)) { mfail('No faktur wajib diisi.'); return; }
+        var fuAkt = $('#fu-form .fuact input[name$="_aktual"]:not(:disabled), #fu-form .fuact input[name$="[aktual]"]:not(:disabled)').map(function () { return $(this).val(); }).get();
+        if (!cur.row.bermasalah && fuAktualWajib(cur.stage, $('[name=plan_bayar]').val(), fuAkt)) { mfail('Tanggal dilakukan FU wajib diisi.'); return; }
         if ($('[name=tgl_terima]').val() && !picked.length && !savedBukti(cur.row).length) { mfail('Bukti terima (file) wajib diunggah.'); return; }
         if (cur.stage === 2 && cur.row.kirim_via === 'JNE' && $('[name=tgl_terima]').val() && !$.trim($('[name=no_resi]').val())) { mfail('No resi wajib diisi bila dikirim via JNE.'); return; }
         // PIC tidak wajib, tetapi nomor yang diisi harus valid (sama dengan Piutang_aging::valid_phone)

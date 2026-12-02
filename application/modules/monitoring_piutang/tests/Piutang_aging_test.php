@@ -94,7 +94,8 @@ $jneTerima = row(['tgl_kirim' => '2026-10-02', 'kirim_via' => 'JNE', 'tgl_terima
 ok(in_array('No resi wajib diisi bila dikirim via JNE.', errs($jneTerima)), 'tahap 2: JNE terima tanpa no resi ditolak');
 ok(count(errs($jneTerima + ['no_resi' => 'JNE123'])) === 0 && count(errs(array_merge($jneTerima, ['no_resi' => 'JNE123']))) === 0, 'tahap 2: JNE terima dengan no resi valid');
 ok(count(errs(array_merge($jneTerima, ['kirim_via' => 'Driver']))) === 0, 'tahap 2: Driver terima tanpa resi boleh');
-ok(count(errs($jneTerima, ['tgl_terima' => '2026-10-03'])) === 0, 'data lama sudah terima tanpa resi tidak diblokir saat simpan ulang');
+ok(count(errs($jneTerima + ['fu1_aktual' => '2026-10-04', 'fu1_ket' => 'ok', 'fu1_status' => 'SEDANG DALAM PROSES'], ['tgl_terima' => '2026-10-03'])) === 0, 'data lama sudah terima tanpa resi tidak diblokir saat simpan ulang (FU diisi)');
+ok(in_array('Tanggal dilakukan FU wajib diisi.', errs($jneTerima, ['tgl_terima' => '2026-10-03'])), 'tahap FU: simpan tanpa tanggal dilakukan ditolak');
 ok(count(errs(row(['tgl_kirim' => '2026-10-02', 'kirim_via' => 'Driver', 'ket_kirim' => 'Pak Budi']))) === 0, 'Driver tanpa resi boleh');
 ok(count(errs(row(['tgl_kirim' => '2026-10-02', 'kirim_via' => 'Grab']))) > 0, 'via luar pilihan');
 ok(count(errs(row(['tgl_kirim' => '2026-10-02', 'kirim_via' => 'Kurir X']), ['kirim_via' => 'Kurir X'])) === 0, 'via lama tetap boleh');
@@ -119,7 +120,7 @@ ok(count(errs($base + ['fu2_aktual' => '2026-10-05', 'fu2_ket' => 'ok', 'fu2_sta
 // status per FU (MP-FR-17)
 $fu1 = $base + ['fu1_aktual' => '2026-10-05', 'fu1_ket' => 'ok'];
 ok(in_array('FU 1: status wajib diisi bila tanggal dilakukan diisi.', errs($fu1)), 'FU1 dilakukan tanpa status ditolak');
-ok(count(errs($fu1, $fu1)) === 0, 'FU lama sudah dilakukan tanpa status tidak diblokir');
+ok(!in_array('FU 1: status wajib diisi bila tanggal dilakukan diisi.', errs($fu1, $fu1)), 'FU lama sudah dilakukan tanpa status tidak diblokir');
 ok(in_array('FU 1: status tidak valid.', errs(array_merge($fu1, ['fu1_status' => 'STATUS LAIN']))), 'status di luar pilihan');
 ok(in_array('FU 1: status tidak valid.', errs(array_merge($fu1, ['fu1_status' => 'INVOICE BERMASALAH']))), 'nilai lama tidak bisa dipilih baru');
 ok(!in_array('FU 1: status tidak valid.', errs(array_merge($fu1, ['fu1_status' => 'INVOICE BERMASALAH']), array_merge($fu1, ['fu1_status' => 'INVOICE BERMASALAH']))), 'nilai lama yang tersimpan tetap diterima');
@@ -135,7 +136,7 @@ foreach ($daftar as $status) {
 $pb = array_merge($fu1, ['fu1_status' => 'PLAN BAYAR']);
 ok(in_array('FU 1: status PLAN BAYAR wajib disertai plan tanggal bayar.', errs($pb)), 'PLAN BAYAR tanpa tanggal ditolak');
 ok(count(errs(array_merge($pb, ['plan_bayar' => '2026-12-01', 'ket_plan_bayar' => 'janji transfer']))) === 0, 'PLAN BAYAR dengan tanggal dan keterangan diterima');
-ok(count(errs($pb, $pb)) === 0, 'FU PLAN BAYAR yang sudah tersimpan tidak diblokir');
+ok(!in_array('FU 1: status PLAN BAYAR wajib disertai plan tanggal bayar.', errs($pb, $pb)), 'FU PLAN BAYAR yang sudah tersimpan tidak diblokir');
 // INVOICE BERMASALAH: follow up berhenti, plan bayar dan close ditolak, tidak terlambat
 $bm = ['fu1_aktual' => '2026-10-05', 'fu1_ket' => 'ok', 'fu1_status' => 'SUDAH DI TERIMA DI KEUANGAN', 'fu2_aktual' => '2026-10-10', 'fu2_ket' => 'customer menolak', 'fu2_status' => 'INVOICE BERMASALAH'] + $base;
 ok($A::is_bermasalah($bm), 'is_bermasalah');
@@ -164,13 +165,31 @@ same($dec['bukti_text'], 'tanda terima.pdf, b.png', 'decorate: nama bukti untuk 
 same($dec['fu_next_plan'], null, 'bermasalah tanpa jadwal FU berikut');
 // no faktur (MP-FR-18)
 ok(in_array('No faktur wajib diisi.', errs(array_merge($base, ['no_faktur' => '']))), 'terima baru tanpa no faktur ditolak');
-ok(count(errs(array_merge($base, ['no_faktur' => '']), ['tgl_terima' => '2026-10-02', 'no_faktur' => ''])) === 0, 'data lama tanpa faktur tidak diblokir');
+ok(!in_array('No faktur wajib diisi.', errs(array_merge($base, ['no_faktur' => '']), ['tgl_terima' => '2026-10-02', 'no_faktur' => ''])), 'data lama tanpa faktur tidak diblokir');
 // faktur kosong terkunci sejak FU 1 (mis. 297/STM/2026): FU 2 tetap bisa disimpan, faktur tidak berubah
 $oldFu1 = array_merge($base, ['no_faktur' => '', 'fu1_plan' => '2026-10-05', 'fu1_aktual' => '2026-10-06', 'fu1_ket' => 'ok', 'fu1_status' => 'SEDANG DALAM PROSES']);
 $newFu2 = array_merge($oldFu1, ['fu2_plan' => '2026-10-13', 'fu2_aktual' => '2026-10-12', 'fu2_ket' => 'sudah dihubungi', 'fu2_status' => 'MASIH MENUNGGU JAWABAN']);
 $mergedFu2 = $A::lock_saved($newFu2, $oldFu1);
 same($mergedFu2['no_faktur'], '', 'faktur kosong tetap kosong setelah FU 1 terkunci');
 same(errs($mergedFu2, $oldFu1), [], 'FU 2 bisa disimpan walau faktur kosong terkunci sejak FU 1');
+
+// Tanggal dilakukan FU wajib saat Simpan di tahap Follow Up (MP-FR-10), kecuali plan bayar diisi
+$wajib = 'Tanggal dilakukan FU wajib diisi.';
+$oldTerima = array_merge($base, ['no_faktur' => 'F-1']);
+ok(in_array($wajib, errs(array_merge($oldTerima, ['fu1_plan' => '2026-10-10', 'fu1_ket' => 'baru dihubungi']), $oldTerima)), 'FU berjalan hanya jadwal + keterangan ditolak');
+ok(in_array($wajib, errs(array_merge($oldTerima, ['fu_pic_nama' => 'Budi']), $oldTerima)), 'hanya ubah PIC tanpa tanggal dilakukan ditolak');
+ok(in_array($wajib, errs(array_merge($oldFu1, ['fu2_plan' => '2026-10-20']), $oldFu1)), 'jadwal diundur tanpa tanggal dilakukan ditolak');
+ok(!in_array($wajib, errs(array_merge($oldTerima, ['fu1_aktual' => '2026-10-05', 'fu1_ket' => 'ok', 'fu1_status' => 'SEDANG DALAM PROSES']), $oldTerima)), 'tanggal dilakukan baru terisi lolos');
+ok(!in_array($wajib, errs(array_merge($oldTerima, ['plan_bayar' => '2026-12-01', 'ket_plan_bayar' => 'janji']), $oldTerima)), 'plan bayar menggantikan tanggal dilakukan');
+ok(!in_array($wajib, errs($base)), 'Simpan pertama tanggal terima (tahap 2) tidak terkena');
+$allDone = array_merge($base, ['fu1_aktual' => '2026-10-05', 'fu1_ket' => 'a', 'fu1_status' => 'SEDANG DALAM PROSES', 'fu2_aktual' => '2026-10-12', 'fu2_ket' => 'b', 'fu2_status' => 'SEDANG DALAM PROSES', 'fu3_aktual' => '2026-10-26', 'fu3_ket' => 'c', 'fu3_status' => 'SEDANG DALAM PROSES', 'fu4_aktual' => '2026-11-09', 'fu4_ket' => 'd', 'fu4_status' => 'SEDANG DALAM PROSES']);
+ok(!in_array($wajib, errs($allDone, $allDone)), 'semua FU standar sudah dilakukan: tidak ada FU berjalan');
+ok(in_array($wajib, errs(array_merge($allDone, ['extra_fu' => [['ke' => 5, 'plan' => '2026-11-23', 'aktual' => null, 'ket' => null, 'status' => null]]]), $allDone)), 'FU tambahan tanpa tanggal dilakukan ditolak');
+// FU 1 sudah terlanjur diinput tanpa tanggal dilakukan: FU 2 tetap boleh diisi (tidak bergantung pada FU sebelumnya)
+$oldFu1Saved = array_merge($oldTerima, ['fu1_plan' => '2026-10-10', 'fu1_ket' => 'sudah dihubungi']);
+$newFu2Only = array_merge($oldFu1Saved, ['fu2_aktual' => '2026-10-12', 'fu2_ket' => 'ok', 'fu2_status' => 'SEDANG DALAM PROSES']);
+same(errs($newFu2Only, $oldFu1Saved), [], 'FU 2 boleh diisi walau FU 1 terlanjur diinput tanpa tanggal dilakukan');
+ok(count(errs($newFu2Only, $oldTerima)) > 0, 'FU 2 diisi saat FU 1 belum pernah diinput tetap ditolak (urutan)');
 ok(count(errs(array_merge($base, ['plan_bayar' => '2026-12-01']))) > 0, 'plan tanpa keterangan');
 ok(count(errs(array_merge($base, ['plan_bayar' => '2020-01-01', 'ket_plan_bayar' => 'x']))) === 0, 'tanggal plan bebas');
 
