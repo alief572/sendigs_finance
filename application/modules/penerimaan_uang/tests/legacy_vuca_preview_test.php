@@ -290,4 +290,20 @@ $db->batches = array(); $db->historyChoice = 'N'; $db->history = array();
 $res = $saveY(array('pph23_dipotong'=>'N', 'pph_actual_1'=>'1.00'));
 expectLegacy($res['status'] === 1 && $rowOf('1106-01-02')['debit'] === '0.00' && $rowOf('1106-01-02')['kredit'] === '0.00' && $rowOf('1102-01-01')['kredit'] === '3043170.00', 'N ignores pph_actual: no PPh line, piutang credited gross (mockup)');
 $db->historyChoice = 'Y'; $db->history = array(array('id_header'=>'OLD'));
+// Draft dari Unlocated (AP-R-40, AP-R-42): preview legacy harus mendebit Penerimaan Belum Teridentifikasi, bukan Bank.
+$db->history = array(); $db->journals = array(); $db->historyChoice = 'N';
+$db->invoice = array_replace($originalInvoice, array('id'=>'189','no_invoice'=>'189/STM/2026','tipe_invoice'=>'0','nm_customer'=>'Customer','pph_jurnal'=>'0.00','total_akhir_jurnal'=>'5000000.00','tagihan_ppn_jurnal'=>'5000000.00','saldo_piutang'=>'5000000.00'));
+$unlocatedPost = array('choose_inv'=>array('189'),'id_alokasi'=>5102,'pph23_dipotong'=>'N','ppn_dipotong'=>'Y','customer'=>'Customer','nominal_penerimaan_bank'=>'5,000,000');
+$c->input->values = $unlocatedPost;
+$c->process_alokasi();
+expectLegacy(strpos($c->template->data['hasil_jurnal'], 'name="coa_bank_debit" value="BANK"') !== false, 'Draft tanpa Unlocated tetap mendebit Bank');
+$db->unlocated = array('id_alokasi_split'=>5102,'no_unlocated'=>'UNL-261200001','id_company'=>'1','nm_company'=>'STM','coa_unlocated'=>'2105-01-05');
+$c->process_alokasi();
+$unlJournal = $c->template->data['hasil_jurnal'];
+expectLegacy(strpos($unlJournal, 'name="coa_bank_debit" value="2105-01-05"') !== false && strpos($unlJournal, 'name="coa_bank_debit" value="BANK"') === false, 'Preview Unlocated mendebit COA Penerimaan Belum Teridentifikasi');
+// Invoice company lain dari Unlocated ditolak di preview, bukan baru saat Proses.
+$db->unlocated['id_company'] = '4';
+ob_start(); $c->process_alokasi(); $mismatch = ob_get_clean();
+expectLegacy(strpos($mismatch, 'milik company lain dari Unlocated UNL-261200001') !== false, 'Preview menolak invoice company lain dari Unlocated');
+$db->unlocated = null;
 echo "PASS: MINARTA final receipt and server journals, history validation, partial PPh, overpayment, cents, and legacy Vuca regressions\n";
