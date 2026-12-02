@@ -1,6 +1,8 @@
 (function (root) {
     'use strict';
     const tabs = ['INV', 'RCV', 'PAY', 'EXP', 'PCS'];
+    // Tab yang punya filter dan kolom Kategori Transaksi (Penerimaan: Penerimaan Piutang / Unlocated Penerimaan).
+    const categoryTabs = ['RCV', 'PAY'];
     const defaults = () => ({ year: String(new Date().getFullYear()), month: '', company: '', category: '', bank: '', q: '', start: 0, length: 10 });
     const escape = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const money = value => {
@@ -16,7 +18,7 @@
     function columns(tab, posted) {
         return [['No.', null], ...(posted ? [['No. Jurnal Accounting', 'source_numbers'], ['Tgl Posting', 'posted_at']] : []),
             ['Tgl Jurnal', 'tgl_jurnal', 0], ['No. Transaksi', 'display_no_transaksi', 1], ['No. Referensi', 'no_referensi', 2],
-            ...(tab === 'PAY' ? [['Kategori Transaksi', 'category', 3]] : []), ['Keterangan', 'keterangan', 4], ['Company', 'nm_company', 5],
+            ...(categoryTabs.includes(tab) ? [['Kategori Transaksi', 'category', 3]] : []), ['Keterangan', 'keterangan', 4], ['Company', 'nm_company', 5],
             ['Debit', 'debit', 6], ['Kredit', 'kredit', 7], ['Aksi', 'action']];
     }
     function mount(el) {
@@ -154,7 +156,7 @@
                 if (button.classList.contains('ja-tab')) { button.setAttribute('aria-selected', String(on)); button.tabIndex = on ? 0 : -1; }
             });
             find('#ja-panel').setAttribute('aria-labelledby', 'ja-tab-' + tab);
-            find('#ja-category').hidden = tab !== 'PAY'; if (find('#ja-bank')) find('#ja-bank').hidden = tab !== 'PAY';find('#ja-invoice-period-hint').hidden = tab !== 'INV'; load();
+            find('#ja-category').hidden = !categoryTabs.includes(tab); if (find('#ja-bank')) find('#ja-bank').hidden = tab !== 'PAY';find('#ja-invoice-period-hint').hidden = tab !== 'INV'; load();
         }
         async function openDetail(button) {
             if (busy || loading) return;
