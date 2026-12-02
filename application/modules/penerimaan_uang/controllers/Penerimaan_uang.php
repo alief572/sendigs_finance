@@ -753,6 +753,10 @@ class Penerimaan_uang extends Admin_Controller
 
         $uang_masuk = $split['nominal'];
 
+        // Draft dari Unlocated (AP-R-40, AP-R-42): kas sudah dijurnal saat Proses Unlocated, jadi baris kas mendebit Penerimaan Belum Teridentifikasi.
+        require_once dirname(__DIR__, 2) . '/unlocated_penerimaan/libraries/Unlocated_journal.php';
+        $unlocated = Unlocated_journal::source($this->db, $split['id'] ?? null);
+
 
 
 
@@ -848,6 +852,12 @@ class Penerimaan_uang extends Admin_Controller
 
 
 
+            if ($unlocated && Invoice_consulting_service::accounting_group($id_company) !== Invoice_consulting_service::accounting_group($unlocated['id_company'])) {
+                echo '<div class="alert alert-danger" role="alert">' . htmlspecialchars('Invoice ' . ($get_inv['no_invoice'] ?? '') . ' milik company lain dari Unlocated ' . $unlocated['no_unlocated'] . ' (' . $unlocated['nm_company'] . '). Pilih invoice company yang sama.', ENT_QUOTES, 'UTF-8') . '</div>';
+                $this->auditPreviewRejected('unlocated_company_mismatch', $auditCount, $auditDeposit, $auditAlokasi);
+                return;
+            }
+
             $lebihCompanies[$this->legacy_owner_id($id_company)] = (string)$nm_company;
             $lebihInvoiceNos[] = (string)$get_inv['no_invoice'];
             $get_bank = $this->db->get_where('ms_bank', ['id' => $detail['tipe_bank']])->row_array();
@@ -858,15 +868,15 @@ class Penerimaan_uang extends Admin_Controller
 
             $this->accounting->from('coa_master a');
 
-            $this->accounting->where('a.no_perkiraan', $get_bank['coa_bank']);
+            $this->accounting->where('a.no_perkiraan', $unlocated ? $unlocated['coa_unlocated'] : $get_bank['coa_bank']);
 
             $get_coa_bank = $this->accounting->get()->row_array();
 
 
 
-            $coa_bank = (!empty($get_bank)) ? $get_bank['coa_bank'] : '';
+            $coa_bank = $unlocated ? $unlocated['coa_unlocated'] : ((!empty($get_bank)) ? $get_bank['coa_bank'] : '');
 
-            $nm_coa_bank = (!empty($get_coa_bank)) ? $get_coa_bank['nm_coa'] : '';
+            $nm_coa_bank = (!empty($get_coa_bank)) ? $get_coa_bank['nm_coa'] : ($unlocated ? 'Penerimaan Belum Teridentifikasi' : '');
 
 
 
