@@ -852,12 +852,6 @@ class Penerimaan_uang extends Admin_Controller
 
 
 
-            if ($unlocated && Invoice_consulting_service::accounting_group($id_company) !== Invoice_consulting_service::accounting_group($unlocated['id_company'])) {
-                echo '<div class="alert alert-danger" role="alert">' . htmlspecialchars('Invoice ' . ($get_inv['no_invoice'] ?? '') . ' milik company lain dari Unlocated ' . $unlocated['no_unlocated'] . ' (' . $unlocated['nm_company'] . '). Pilih invoice company yang sama.', ENT_QUOTES, 'UTF-8') . '</div>';
-                $this->auditPreviewRejected('unlocated_company_mismatch', $auditCount, $auditDeposit, $auditAlokasi);
-                return;
-            }
-
             $lebihCompanies[$this->legacy_owner_id($id_company)] = (string)$nm_company;
             $lebihInvoiceNos[] = (string)$get_inv['no_invoice'];
             $get_bank = $this->db->get_where('ms_bank', ['id' => $detail['tipe_bank']])->row_array();
@@ -1629,11 +1623,6 @@ class Penerimaan_uang extends Admin_Controller
 
                 $nm_company = (!empty($get_company)) ? $get_company['nm_company'] : '';
 
-            }
-
-            if ($unlocated && Invoice_consulting_service::accounting_group($id_company) !== Invoice_consulting_service::accounting_group($unlocated['id_company'])) {
-                $this->legacy_fail('Invoice ' . ($get_inv['no_invoice'] ?? '') . ' milik company lain dari Unlocated ' . $unlocated['no_unlocated'] . ' (' . $unlocated['nm_company'] . '). Pilih invoice company yang sama.', 'unlocated_company_mismatch');
-                return;
             }
 
 

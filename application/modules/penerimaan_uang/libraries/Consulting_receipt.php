@@ -189,7 +189,6 @@ class Consulting_receipt
             if ($company !== null && $company !== $invoiceCompany) throw new RuntimeException('Invoice harus berasal dari company yang sama.');
             $company = $invoiceCompany;
             if ($unlocated) {
-                if ((string)$unlocated['id_company'] !== (string)$context['owner']['id']) throw new RuntimeException('Invoice milik company lain dari Unlocated ' . $unlocated['no_unlocated'] . ' (' . $unlocated['nm_company'] . '). Pilih invoice company yang sama.');
                 $context['accounts']['bank'] = $this->account($context['owner']['id'], $unlocated['coa_unlocated']);
             } else {
                 $context['accounts']['bank'] = $this->account($context['owner']['id'], $bank['coa_bank']);
