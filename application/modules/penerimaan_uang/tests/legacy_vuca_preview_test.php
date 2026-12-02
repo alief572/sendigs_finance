@@ -301,9 +301,9 @@ $db->unlocated = array('id_alokasi_split'=>5102,'no_unlocated'=>'UNL-261200001',
 $c->process_alokasi();
 $unlJournal = $c->template->data['hasil_jurnal'];
 expectLegacy(strpos($unlJournal, 'name="coa_bank_debit" value="2105-01-05"') !== false && strpos($unlJournal, 'name="coa_bank_debit" value="BANK"') === false, 'Preview Unlocated mendebit COA Penerimaan Belum Teridentifikasi');
-// Invoice company lain dari Unlocated ditolak di preview, bukan baru saat Proses.
+// Invoice company lain dari Unlocated tidak ditolak: spec tidak melarang (keputusan 2 Des 2026).
 $db->unlocated['id_company'] = '4';
 ob_start(); $c->process_alokasi(); $mismatch = ob_get_clean();
-expectLegacy(strpos($mismatch, 'milik company lain dari Unlocated UNL-261200001') !== false, 'Preview menolak invoice company lain dari Unlocated');
+expectLegacy(strpos($mismatch, 'company lain') === false && strpos($c->template->data['hasil_jurnal'], 'name="coa_bank_debit" value="2105-01-05"') !== false, 'Preview tidak menolak invoice company lain dari Unlocated');
 $db->unlocated = null;
 echo "PASS: MINARTA final receipt and server journals, history validation, partial PPh, overpayment, cents, and legacy Vuca regressions\n";

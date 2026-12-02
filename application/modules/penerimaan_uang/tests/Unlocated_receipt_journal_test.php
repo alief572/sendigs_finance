@@ -63,11 +63,10 @@ checkAssert($debit === $kredit && $cash === 21833083333, 'Jurnal seimbang; Debit
 $snapshot = json_decode($db->receipt_details[0]['consulting_snapshot'], true);
 checkAssert($snapshot['accounts']['bank']['code'] === '2101-09-99', 'Snapshot menyimpan akun kas UNL (posting membandingkan snapshot)'); $checks++;
 
-// 3. Invoice company lain dari UNL ditolak.
+// 3. Invoice company lain dari UNL tidak ditolak: spec tidak melarang (keputusan 2 Des 2026).
 list($db, $engine) = unlocatedEngine(array(array('id_company' => '4', 'nm_company' => 'VUCA') + $record));
-try { $engine->preview($previewPost); $ok = false; }
-catch (RuntimeException $e) { $ok = strpos($e->getMessage(), 'company lain') !== false; }
-checkAssert($ok, 'Invoice company berbeda dari UNL ditolak'); $checks++;
+$engine->preview($previewPost);
+checkAssert(true, 'Invoice company berbeda dari UNL tidak ditolak'); $checks++;
 
 // 4. COA UNL yang tidak ada di master accounting ditolak.
 list($db, $engine) = unlocatedEngine(array(array('coa_unlocated' => '9999-99-99') + $record));
