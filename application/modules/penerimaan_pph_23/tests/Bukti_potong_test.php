@@ -68,7 +68,17 @@ ok(ditolak(function () { Pph_bukti_potong::validate_alasan('  '); }) !== false, 
 class FakeAuth { function restrict($p) { if (!has_permission($p)) throw new Denied($p); } function user_id() { return 7; } function user_name() { return 'tester'; } }
 class FakeInput { public $v = array(); function post($k) { return $this->v[$k] ?? null; } }
 class FakeLoad { public $viewed; function library($n) {} function view($v, $d = array()) { $this->viewed = $v; } }
-class FakeUpload { public $fail = false, $cfg; function initialize($c) { $this->cfg = $c; } function do_upload($f) { return !$this->fail; } function data() { return array('file_name' => 'abc.pdf'); } }
+class FakeUpload {
+    public $fail = false, $failAt = 0, $cfg, $seen = array();
+    function initialize($c) { $this->cfg = $c; }
+    function do_upload($f) { $this->seen[] = isset($_FILES[$f]) ? $_FILES[$f]['name'] : null; return !$this->fail && count($this->seen) !== $this->failAt; }
+    function data() { $n = count($this->seen); return array('file_name' => $n === 1 ? 'abc.pdf' : 'abc' . $n . '.png'); }
+}
+function files_input(array $names) {
+    $f = array('name' => $names, 'type' => array(), 'tmp_name' => array(), 'error' => array(), 'size' => array());
+    foreach ($names as $i => $n) { $f['type'][$i] = 'application/pdf'; $f['tmp_name'][$i] = '/tmp/' . $i; $f['error'][$i] = 0; $f['size'][$i] = 10; }
+    return $f;
+}
 class FakeModel {
     public $row, $writes = array(), $dipakai = false, $gagal = false;
     function get_rows($today, $id = null) { return $this->row ? array($this->row) : array(); }
@@ -80,7 +90,8 @@ class FakeModel {
         if ($this->gagal) throw new RuntimeException('Data gagal disimpan.');
         $this->writes[] = $data; return 'BPT/2026/11/0001';
     }
-    public $ada = true;
+    public $ada = true, $multi = true;
+    function multi_file_installed() { return $this->multi; }
     function refund_installed() { return $this->ada; }
     function owner_company($row) { return array('id_company' => '7', 'nm_company' => 'STM'); }
     function save_refund($row, $data, $user) { if ($this->gagal) throw new RuntimeException('Data gagal disimpan.'); $this->writes[] = $data; return 'KPPH/2026/11/0001'; }
@@ -95,12 +106,37 @@ function jalankan($method, array $set = array(), array $post = array()) {
     $c->Penerimaan_pph_23_model->dipakai = !empty($set['dipakai']);
     $c->Penerimaan_pph_23_model->gagal = !empty($set['gagal']);
     $c->upload->fail = !empty($set['upload']);
+    $c->upload->failAt = $set['failAt'] ?? 0;
+    $c->Penerimaan_pph_23_model->multi = $set['multi'] ?? true;
+    $_FILES = array('file' => files_input($set['files'] ?? array('a.pdf')));
     $c->input->v = $post + array('id' => '5', 'alasan' => 'bukan pemotong') + $isi;
     ob_start(); $c->$method(); $out = json_decode(ob_get_clean(), true);
     return array($c, $out);
 }
 list($c, $r) = jalankan('save_bukti');
-ok($r['status'] === 1 && $c->Penerimaan_pph_23_model->writes[0]['file'] === 'abc.pdf' && $c->upload->cfg['allowed_types'] === 'pdf', 'simpan bukti potong');
+ok($r['status'] === 1 && $c->Penerimaan_pph_23_model->writes[0]['file'] === 'abc.pdf' && $c->upload->cfg['allowed_types'] === 'pdf|jpg|jpeg|png' && !isset($c->Penerimaan_pph_23_model->writes[0]['file_lain']), 'simpan bukti potong');
+
+// ---- Banyak file
+list($c, $r) = jalankan('save_bukti', array('files' => array('a.pdf', 'b.png', 'c.png')));
+$w = $c->Penerimaan_pph_23_model->writes[0] ?? array();
+ok($r['status'] === 1 && $c->upload->seen === array('a.pdf', 'b.png', 'c.png') && $w['file'] === 'abc.pdf' && $w['file_lain'] === '["abc2.png","abc3.png"]', 'multi file: pertama di file, sisanya di file_lain');
+// berkas yang sudah terunggah dihapus bila file berikutnya atau penyimpanan gagal
+$asal = getcwd(); @mkdir(FCPATH . 'uploads/pph_bukti_potong', 0777, true); chdir(FCPATH);
+foreach (array('upload ke-2 gagal' => array('failAt' => 2), 'simpan gagal' => array('gagal' => true)) as $label => $set) {
+    foreach (array('abc.pdf', 'abc2.png') as $nama) file_put_contents('uploads/pph_bukti_potong/' . $nama, 'x');
+    list($c, $r) = jalankan('save_bukti', $set + array('files' => array('a.pdf', 'b.png')));
+    ok($r['status'] === 0 && !$c->Penerimaan_pph_23_model->writes && !is_file('uploads/pph_bukti_potong/abc.pdf'), 'multi file: ' . $label . ', unggahan dibersihkan');
+    ok(is_file('uploads/pph_bukti_potong/abc2.png') === ($label === 'upload ke-2 gagal'), 'multi file: ' . $label . ', hanya file yang terunggah yang dihapus');
+    if (is_file('uploads/pph_bukti_potong/abc2.png')) unlink('uploads/pph_bukti_potong/abc2.png');
+}
+chdir($asal); rmdir(FCPATH . 'uploads/pph_bukti_potong'); rmdir(FCPATH . 'uploads');
+list($c, $r) = jalankan('save_bukti', array('files' => array_fill(0, 11, 'a.pdf')));
+ok($r['status'] === 0 && !$c->upload->seen && strpos($r['msg'], 'Maksimal 10') !== false, 'multi file: lebih dari 10 ditolak sebelum unggah');
+list($c, $r) = jalankan('save_bukti', array('multi' => false, 'files' => array('a.pdf', 'b.png')));
+ok($r['status'] === 0 && !$c->upload->seen && strpos($r['msg'], '005') !== false, 'multi file: tanpa migrasi ditolak');
+list($c, $r) = jalankan('save_bukti', array('multi' => false));
+ok($r['status'] === 1, 'satu file tetap bisa tanpa migrasi');
+$_FILES = array();
 foreach (array(array('row' => null), array('row' => array('bisa_bukti' => false) + $baris), array('dipakai' => true), array('upload' => true), array('gagal' => true)) as $set) {
     list($c, $r) = jalankan('save_bukti', $set);
     ok($r['status'] === 0 && !$c->Penerimaan_pph_23_model->writes, 'ditolak: ' . implode(',', array_keys($set)));
@@ -260,6 +296,10 @@ $row = array('id' => 5, 'customer' => '<b>PT</b>', 'company' => 'STM', 'no_invoi
     'bupot' => array('no_record' => 'BPT/2026/11/0001', 'nomor' => '26', 'tanggal' => '2026-11-26', 'npwp' => '', 'nilai' => 30000000, 'file' => 'a.png'));
 $html = $render('cetak', array('row' => $row, 'dicetak_oleh' => 'tester'));
 ok(strpos($html, '300,000.00') !== false && strpos($html, '<b>PT</b>') === false && strpos($html, '<img src="/penerimaan_pph_23/berkas/bupot/5"') !== false && strpos($html, 'uploads/') === false, 'cetak: gambar ikut lewat controller berkas');
+$multi = $row; $multi['bupot']['files'] = array('a.png', 'b.pdf', 'c.jpg');
+$htmlMulti = $render('cetak', array('row' => $multi, 'dicetak_oleh' => 'tester'));
+ok(strpos($htmlMulti, '<img src="/penerimaan_pph_23/berkas/bupot/5"') !== false && strpos($htmlMulti, 'data-url="/penerimaan_pph_23/berkas/bupot/5/1"') !== false
+    && strpos($htmlMulti, '<img src="/penerimaan_pph_23/berkas/bupot/5/2"') !== false && strpos($htmlMulti, 'a.png, b.pdf, c.jpg') !== false && substr_count($htmlMulti, 'window.print()') === 1, 'cetak: semua lampiran, cetak sekali');
 $row['bupot']['file'] = 'a.pdf';
 $htmlPdf = str_replace('\/', '/', $render('cetak', array('row' => $row, 'dicetak_oleh' => 'tester'))); // json_encode menulis "\/"
 ok(strpos($htmlPdf, 'pdfjs/pdf.min.js') !== false && strpos($htmlPdf, 'withCredentials: true') !== false && strpos($htmlPdf, '/penerimaan_pph_23/berkas/bupot/5') !== false && strpos($htmlPdf, 'uploads/') === false, 'cetak: PDF lewat pdf.js dengan cookie sesi');
