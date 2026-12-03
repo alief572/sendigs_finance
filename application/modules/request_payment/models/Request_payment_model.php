@@ -762,6 +762,25 @@ class Request_payment_model extends BF_Model
         $this->db->where($cond, null, false);
     }
 
+    /** Keterangan dokumen periodik sebagai daftar bernomor; $fallback dipakai bila detail tidak ditemukan. */
+    public function periodik_keperluan_html(array $details, $isItem, $fallback)
+    {
+        if (!$details) {
+            return $fallback;
+        }
+        $esc = function ($s) {
+            return htmlspecialchars(trim((string) $s), ENT_QUOTES, 'UTF-8');
+        };
+        $html = '<ol class="rp-periodik-items">';
+        foreach ($details as $d) {
+            $ket = $esc($d->keterangan);
+            $html .= '<li>' . $esc($d->nama) . ($ket !== '' ? '<small>' . nl2br($ket) . '</small>' : '') . '</li>';
+        }
+        $html .= '</ol>';
+        // Dokumen per item (PI-...) tetap menyebut batch asalnya.
+        return $isItem ? $html . '<small>Batch ' . $esc($details[0]->no_doc) . '</small>' : $html;
+    }
+
     /**
      * Get data for DataTables server-side processing with filters, tab logic, and company derivation.
      *
@@ -1064,6 +1083,14 @@ class Request_payment_model extends BF_Model
                         $keperluan = (!empty($get_pr_asset)) ? 'PR Asset - ' . $get_pr_non_po->no_pr . ' - ' . $get_pr_asset->nm_barang : '';
                     }
                 }
+            }
+            if ($item->kategori == 'Periodik') {
+                // Daftar bernomor seperti index pengajuan_rutin: nama item + keterangan yang diinput user.
+                $key = periodik_doc_key($item->no_dokumen);
+                $dtl = $this->db->select('no_doc, nama, keterangan')->order_by('id', 'asc')
+                    ->get_where('tr_pengajuan_rutin_detail', [$key['col'] => $key['val']]);
+                $this->trackAuditDbError();
+                $keperluan = $this->periodik_keperluan_html($dtl ? $dtl->result() : [], $key['col'] === 'no_item', $keperluan);
             }
 
             // Format tanggal

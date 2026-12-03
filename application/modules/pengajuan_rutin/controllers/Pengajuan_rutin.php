@@ -267,14 +267,12 @@ class Pengajuan_rutin extends Admin_Controller
 				$c = array_count_values($letters);
 				$status .= '<span class="sub">' . (int) ($c['A'] ?? 0) . ' approved, ' . (int) ($c['R'] ?? 0) . ' rejected</span>';
 			}
-			$list = '<ol class="items">';
-			foreach ($b['items'] as $i) { $list .= '<li>' . $this->esc($i['desc']) . '</li>'; }
 			$rows[] = array(
 				'DT_RowAttr' => array('data-batch' => $b['no']),
 				$start + $ix + 1,
 				$this->esc(isset($names[$b['dept']]) ? $names[$b['dept']] : $b['dept']),
 				$this->esc($b['no']),
-				$list . '</ol>',
+				$this->itemList($b['items']),
 				number_format((float) array_sum(array_column($b['items'], 'nominal')), 0, ',', '.'),
 				'<span style="white-space:nowrap">' . $this->esc(Periodik_logic::fdate($b['date'])) . '</span>',
 				$status,
@@ -282,6 +280,22 @@ class Pengajuan_rutin extends Admin_Controller
 			);
 		}
 		return $rows;
+	}
+
+	/** Daftar bernomor item satu batch: deskripsi dengan keterangan inputan user di bawahnya. */
+	private function itemList(array $items)
+	{
+		$list = '<ol class="items">';
+		foreach ($items as $i) {
+			$list .= '<li>' . $this->esc($i['desc']) . $this->ketSub($i) . '</li>';
+		}
+		return $list . '</ol>';
+	}
+
+	private function ketSub(array $i)
+	{
+		$ket = trim($i['ket']);
+		return $ket !== '' ? '<span class="sub">' . $this->esc($ket) . '</span>' : '';
 	}
 
 	private function itemRows(array $pairs, $view)
@@ -301,8 +315,8 @@ class Pengajuan_rutin extends Admin_Controller
 				'<span style="white-space:nowrap">' . $this->esc(isset($names[$b['dept']]) ? $names[$b['dept']] : $b['dept']) . '</span>',
 				$this->esc($i['desc']),
 				number_format((float) $i['nominal'], 0, ',', '.'),
+				$this->esc($i['ket']),
 			);
-			if ($view === 'wait') { $row[] = $this->esc($i['ket']); }
 			$row[] = Periodik_logic::steps_html($i, isset($rp[$i['no_item']]) ? $rp[$i['no_item']] : null);
 			$rows[] = $row;
 		}
@@ -854,6 +868,7 @@ class Pengajuan_rutin extends Admin_Controller
 				$start + $ix + 1,
 				$this->esc(isset($names[$b['dept']]) ? $names[$b['dept']] : $b['dept']),
 				$this->esc($b['no']),
+				$this->itemList($b['items']),
 				count($b['items']),
 				number_format((float) array_sum(array_column($b['items'], 'nominal')), 0, ',', '.'),
 				'<span style="white-space:nowrap">' . $this->esc(substr((string) $b['date'], 0, 10)) . '</span>',
@@ -876,7 +891,7 @@ class Pengajuan_rutin extends Admin_Controller
 				'<span style="white-space:nowrap">' . $this->esc(substr($i['at'], 0, 16)) . '</span><span class="sub">' . $this->esc($i['by']) . '</span>',
 				$this->esc($i['no_item']),
 				'<span style="white-space:nowrap">' . $this->esc($b['no']) . '</span>',
-				$this->esc($i['desc']),
+				$this->esc($i['desc']) . $this->ketSub($i),
 				number_format((float) $i['nominal'], 0, ',', '.'),
 				'<span class="pill ' . $this->esc($i['status']) . '">' . $this->esc($label[$i['status']] ?? $i['status']) . '</span>',
 				$i['note'] !== '' ? '<span class="note">' . $this->esc($i['note']) . '</span>' : '',
