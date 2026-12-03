@@ -450,8 +450,8 @@ foreach ($rows as $umkmRow) {
                 if (dep > 0 && lebih > 0) {
                     errors.push('Deposit Dipakai dan Lebih Bayar tidak boleh terisi bersamaan pada ' + meta.invoice + '.');
                 }
-                if (pph > meta.remaining_pph) {
-                    errors.push(meta.tax_treatment === 'UMKM' ? 'PPh Final 0,5% melebihi sisa batas Penjualan invoice ' + meta.invoice + '.' : 'PPh 23 melebihi sisa batas 2% Penjualan invoice ' + meta.invoice + '.');
+                if (meta.tax_treatment === 'UMKM' && pph > meta.remaining_pph) {
+                    errors.push('PPh Final 0,5% melebihi sisa batas Penjualan invoice ' + meta.invoice + '.');
                 }
                 if (pph > piutang) {
                     errors.push(meta.pph_label + ' ' + meta.invoice + ' melebihi piutang dagang invoice.');

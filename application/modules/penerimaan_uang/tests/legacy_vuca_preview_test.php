@@ -281,7 +281,10 @@ expectLegacy($res['status'] === 1, 'Y with a lower PPh saves: '.json_encode($res
 $dr = 0; $cr = 0; foreach ($db->batches['tr_jurnal'] as $line) { $dr += (float)$line['debit']; $cr += (float)$line['kredit']; }
 expectLegacy($db->batches['tr_jurnal'][0]['debit'] === '2774990.00' && $rowOf('1102-01-01')['kredit'] === '3043170.00' && $rowOf('1106-01-02')['debit'] === '268180.00' && abs($dr - $cr) < 0.005, 'Edited PPh is debited, piutang credited gross and the journal still balances');
 expectLegacy($db->batches['tr_penerimaan_piutang_detail'][0]['sisa_piutang'] === '0.00' && $db->batches['tr_penerimaan_piutang_detail'][0]['penerimaan'] === '3043170.00' && $db->batches['tr_penerimaan_piutang_detail'][0]['pph23'] === '268180.00', 'Detail Alokasi = gross piutang, PPh = edited value, sisa settles to zero');
-foreach (array('p above the budget' => array('pph_actual_1'=>'468,181.00'), 'negative p' => array('pph_actual_1'=>'-1.00'), 'malformed p' => array('pph_actual_1'=>'12abc'),
+$db->batches = array();
+$res = $saveY(array('pph_actual_1'=>'568,180.00'));
+expectLegacy($res['status'] === 1 && $rowOf('1106-01-02')['debit'] === '568180.00' && $db->batches['tr_jurnal'][0]['debit'] === '2474990.00' && $rowOf('1102-01-01')['kredit'] === '3043170.00', 'Y accepts PPh above the invoice budget and the bank debit shrinks: '.json_encode($res));
+foreach (array('p above the receivable' => array('pph_actual_1'=>'3,043,171.00'), 'negative p' => array('pph_actual_1'=>'-1.00'), 'malformed p' => array('pph_actual_1'=>'12abc'),
     'adjustment larger than the receipt' => array('pph_actual_1'=>'0.00', 'penerimaan_1'=>'100,000.00')) as $label => $override) {
     $before = $db->batches; $res = $saveY($override);
     expectLegacy($res['status'] === 0 && !empty($res['message']) && $db->batches === $before, "Y rejects $label without writing");

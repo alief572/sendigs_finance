@@ -45,13 +45,22 @@ $db->alloc_details[]=array_merge($db->alloc_details[0],array('id'=>20,'nominal_d
 $db->alloc_splits[]=array_merge($db->alloc_splits[0],array('id'=>200,'id_alokasi_detail'=>20,'nominal'=>'118000000.00','nilai_terpakai'=>'0.00'));
 $next=$engine->preview(array('choose_inv'=>array(1),'id_alokasi'=>200,'pph23_dipotong'=>'Y'));
 checkAssert($next['rows'][0]['default_pph']===0,'PPh already consumed is not offered again');
-$nextPost=contractPost($next);$nextPost['id_alokasi']=200;$nextPost['biaya_admin_1']='0.00';$nextPost['pph_actual_1']='0.01';
-rejected($engine->save($nextPost),'Repeated PPh must reject');
-$nextPost['pph_actual_1']='0.00';
+$nextPost=contractPost($next);$nextPost['id_alokasi']=200;$nextPost['biaya_admin_1']='0.00';
 checkAssert($engine->save($nextPost)['status']===1,'Final installment without repeated PPh');
 
 list($db,$engine,$preview,$post)=contractFixture();
-$post['pph_actual_1']='4000000.01';rejected($engine->save($post),'PPh above 2% of penjualan rejected');
+$post['pph_actual_1']='222000000.01';rejected($engine->save($post),'PPh above the receivable rejected');
+
+// PPh 23 diinput bebas: 5.000.000 di atas 2% (4.000.000), lalu cicilan berikutnya tetap bisa diproses dan menambah PPh lagi.
+list($db,$engine,$preview,$post)=contractFixture('99000000.00');
+$post['biaya_admin_1']='0.00';$post['pph_actual_1']='5000000.00';$post['sisa_piutang_1']='118000000.00';$post['penerimaan_1']='104000000.00';
+$res=$engine->save($post);checkAssert($res['status']===1,'PPh above 2% saves: '.json_encode($res));
+$db->alloc_details[]=array_merge($db->alloc_details[0],array('id'=>20,'nominal_debit'=>'117000000.00','nilai_terpakai'=>'0.00'));
+$db->alloc_splits[]=array_merge($db->alloc_splits[0],array('id'=>200,'id_alokasi_detail'=>20,'nominal'=>'117000000.00','nilai_terpakai'=>'0.00'));
+$next=$engine->preview(array('choose_inv'=>array(1),'id_alokasi'=>200,'pph23_dipotong'=>'Y'));
+checkAssert($next['rows'][0]['default_pph']===0 && $next['rows'][0]['remaining_pph']===0,'PPh above the limit never turns the default negative');
+$nextPost=contractPost($next);$nextPost['id_alokasi']=200;$nextPost['biaya_admin_1']='0.00';$nextPost['pph_actual_1']='1000000.00';$nextPost['sisa_piutang_1']='0.00';$nextPost['penerimaan_1']='118000000.00';
+$res=$engine->save($nextPost);checkAssert($res['status']===1,'Next installment after PPh above 2% saves: '.json_encode($res));
 list($db,$engine,$preview,$post)=contractFixture();
 $db->invoices[0]['saldo_piutang']='221999999.99';rejected($engine->save($post),'Stale invoice rejected');
 

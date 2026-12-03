@@ -73,7 +73,7 @@ class Consulting_receipt
     {
         $s = $this->s;
         $rows = $s->rows('SELECT d.*, h.no_surat AS receipt_no FROM tr_penerimaan_piutang_detail d LEFT JOIN tr_penerimaan_piutang h ON h.no_surat=d.id_header WHERE d.id_inv=? ORDER BY d.id', array($invoice['id']));
-        $used = 0; $previous = Penerimaan_calculation::cents($invoice['total_akhir_jurnal']);
+        $used = 0; $previous = Penerimaan_calculation::cents($invoice['total_akhir_jurnal']); $final = false;
         foreach ($rows as $row) {
             $snap = json_decode($row['consulting_snapshot'] ?? '', true);
             if (empty($row['receipt_no']) || (int)($row['consulting_version'] ?? 0) !== 3 || !is_array($snap)
@@ -109,9 +109,10 @@ class Consulting_receipt
                 }
                 if ($actual !== $snap['pph'] + $self) throw new RuntimeException('Jurnal PPh berbeda dari riwayat penerimaan; perlu rekonsiliasi.');
             }
-            $used += $snap['pph'] + $self; $previous = $remaining;
+            $used += $snap['pph'] + $self; $previous = $remaining; $final = $final || $umkm;
         }
-        if ($used > $limit || $previous !== Penerimaan_calculation::cents($invoice['saldo_piutang'])) {
+        // PPh 23 diinput bebas, jadi hanya PPh Final UMKM yang masih dibatasi.
+        if (($final && $used > $limit) || $previous !== Penerimaan_calculation::cents($invoice['saldo_piutang'])) {
             throw new RuntimeException('Riwayat PPh/saldo invoice tidak konsisten; perlu rekonsiliasi.');
         }
         return array('used' => $used, 'fingerprint' => Invoice_calculation::fingerprint($rows));
@@ -119,7 +120,7 @@ class Consulting_receipt
 
     public function available_pph($invoice, $limit)
     {
-        return $limit - $this->receipt_history($invoice, $limit)['used'];
+        return max(0, $limit - $this->receipt_history($invoice, $limit)['used']);
     }
 
     private function invoice_context($invoice, $choice)
@@ -133,7 +134,7 @@ class Consulting_receipt
             $salesCents = Penerimaan_calculation::cents($invoice['total_nominal_jurnal']);
             $taxCalc = Penerimaan_calculation::tax_calc($salesCents, $taxTreatment);
             $history = $this->receipt_history($invoice, $taxCalc['pph_default']);
-            $remainingPph = $taxCalc['pph_default'] - $history['used'];
+            $remainingPph = max(0, $taxCalc['pph_default'] - $history['used']);
             $defaultPph = $choice === 'Y' ? $remainingPph : 0;
 
             // Referensi mengikuti jurnal invoice: SPK konsultasi, nomor penawaran non konsultasi.
@@ -597,7 +598,7 @@ class Consulting_receipt
                 if ($sisa > $balance) throw new InvalidArgumentException('Sisa piutang melebihi piutang dagang invoice ' . $invoice['no_invoice'] . '.');
 
                 if ($allocated + $sisa !== $balance || $allocated <= 0) throw new InvalidArgumentException('Alokasi penerimaan + sisa piutang harus sama dengan saldo invoice ' . $invoice['no_invoice'] . '.');
-                if ($pph > $context['remaining_pph']) throw new InvalidArgumentException(($context['tax_treatment'] === 'UMKM' ? 'PPh Final 0,5% melebihi sisa batas' : 'PPh 23 melebihi sisa batas 2%') . ' Penjualan invoice ' . $invoice['no_invoice'] . '.');
+                if ($context['tax_treatment'] === 'UMKM' && $pph > $context['remaining_pph']) throw new InvalidArgumentException('PPh Final 0,5% melebihi sisa batas Penjualan invoice ' . $invoice['no_invoice'] . '.');
                 // UMKM setor sendiri: sisa batas PPh Final dijurnal penuh pada penerimaan pertama (sesuai Excel), bukan dari input user.
                 $pphFinalSelf = ($context['tax_treatment'] === 'UMKM' && $preview['choice'] === 'N') ? (int)$context['remaining_pph'] : 0;
                 $reduction = $allocated;

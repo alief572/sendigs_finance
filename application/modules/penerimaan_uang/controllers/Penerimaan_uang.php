@@ -796,7 +796,7 @@ class Penerimaan_uang extends Admin_Controller
 
             try {
 
-                // Y: anggaran PPh yang bisa disesuaikan pengguna (kolom PPH 23 editable); N: sisa batas PPh seperti sebelumnya.
+                // Y: anggaran PPh hanya untuk nilai default dan basis bruto (kolom PPH 23 diinput bebas); N: sisa batas PPh seperti sebelumnya.
                 $remaining_pph = $pph23_dipotong === 'Y'
                     ? $this->Penerimaan_uang_model->deducted_pph_budget($get_inv)
                     : $this->Penerimaan_uang_model->remaining_receipt_pph($get_inv, $pph23_dipotong);
@@ -1666,7 +1666,7 @@ class Penerimaan_uang extends Admin_Controller
                 if ($admin_total_cents > Penerimaan_calculation::MAX_ADMIN_CENTS) {
                     throw new InvalidArgumentException('Total biaya admin melebihi ' . number_format(Penerimaan_calculation::MAX_ADMIN_CENTS / 100) . '.');
                 }
-                $calculation = Penerimaan_calculation::settle($balance_cents, $pph_budget, $post['pph23_dipotong'], $pph_actual, $admin_cents, $sisa_cents, $dep_cents);
+                $calculation = Penerimaan_calculation::settle($balance_cents, $post['pph23_dipotong'], $pph_actual, $admin_cents, $sisa_cents, $dep_cents);
                 if ($receipt_cents < 0 || $receipt_cents + $sisa_cents !== $balance_cents) {
                     throw new InvalidArgumentException('Alokasi penerimaan + sisa piutang harus sama dengan piutang dagang invoice ' . ($get_inv['no_invoice'] ?? '') . '.');
                 }
