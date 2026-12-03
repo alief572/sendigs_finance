@@ -16,7 +16,9 @@ function audit_log($message,$status=null,$context=array()){
     if(!empty($scenario['writer_exception']))throw new RuntimeException('PRIVATE');
     return empty($scenario['writer_failure']);
 }
-class Admin_Controller{} class BF_Model{} class P5Denied extends RuntimeException{}
+#[\AllowDynamicProperties]
+class Admin_Controller{} #[\AllowDynamicProperties]
+class BF_Model{} class P5Denied extends RuntimeException{}
 class P5Result{
     private $rows;function __construct($rows){$this->rows=$rows;}
     function row_array(){return $this->rows[0]??array();}
@@ -80,7 +82,7 @@ function runP5($module,$method,$options=array(),$post=array(),$args=array()){
     $scenario=$options;$events=array();$cases++;
     $class=ucfirst($module);$ci=(new ReflectionClass($class))->newInstanceWithoutConstructor();
     $ci->db=new P5Db;$ci->auth=new P5Auth;$ci->input=new P5Input;$ci->input->post=$post;$ci->load=new P5Load;$ci->session=new P5Session;$ci->template=new P5Template;$ci->upload=new P5Upload;
-    foreach(array('consultant','accounting') as $property)if(property_exists($class,$property)){$p=new ReflectionProperty($class,$property);$p->setAccessible(true);$p->setValue($ci,$ci->db);}
+    foreach(array('consultant','accounting') as $property)if(property_exists($class,$property)){$p=new ReflectionProperty($class,$property);if (PHP_VERSION_ID < 80100) { $p->setAccessible(true); }$p->setValue($ci,$ci->db);}
     $model=new P5Model;$model->db=$ci->db;$ci->{$class.'_model'}=$model;$ci->module_audit_recorder=new Module_audit_recorder;
     ob_start();$error=null;
     try{call_user_func_array(array($ci,$method),$args);}catch(Throwable $e){$error=$e;}

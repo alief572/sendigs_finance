@@ -5,8 +5,10 @@
  * Fixture in-memory tanpa koneksi database. Jalankan: php Petty_hutang_test.php
  */
 if (!defined('BASEPATH')) { define('BASEPATH', __DIR__); }
-if (!class_exists('BF_Model')) { class BF_Model {} }
-if (!class_exists('CI_Model')) { class CI_Model {} }
+if (!class_exists('BF_Model')) { #[\AllowDynamicProperties]
+class BF_Model {} }
+if (!class_exists('CI_Model')) { #[\AllowDynamicProperties]
+class CI_Model {} }
 require dirname(__DIR__) . '/models/Pembayaran_material_model.php';
 
 $GLOBALS['checks'] = 0;

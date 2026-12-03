@@ -15,7 +15,7 @@ class Coa_master_stub {
 }
 $stub=new Coa_master_stub();
 $model=new Jurnal_all_model();$model->db=$db;
-$glDbs=new ReflectionProperty('Jurnal_all_model','glDbs');$glDbs->setAccessible(true);
+$glDbs=new ReflectionProperty('Jurnal_all_model','glDbs');if (PHP_VERSION_ID < 80100) { $glDbs->setAccessible(true); }
 $glDbs->setValue($model,['accounting_stm'=>$stub]);
 
 $kwId=journal('Kwitansi Deposit','0','KW-COA','7','500.00','500.00'); // coa 5101-01, owner STM
@@ -48,7 +48,7 @@ check($model->detail($modern,false)['header']['id_company']==='4','modern non co
 
 // Invoice deposit v3 tanpa penawaran/SPK/company sumber: company tampil dari pemilik snapshot (fallback), bukan kosong.
 $db->insert('tr_invoicing',['id'=>'INV-DEP-V3','no_invoice'=>'KD/2026/09/0001','id_spk_penawaran'=>'SPK-NOCOMPANY','non_kons'=>'0','consulting_version'=>3,'consulting_company_id'=>'4']);
-$invoiceMap=new ReflectionMethod($model,'invoiceMap');$invoiceMap->setAccessible(true);
+$invoiceMap=new ReflectionMethod($model,'invoiceMap');if (PHP_VERSION_ID < 80100) { $invoiceMap->setAccessible(true); }
 $map=$invoiceMap->invoke($model,['INV-DEP-V3']);
 check(($map['INV-DEP-V3']['company_id'] ?? null)==='4','invoice v3 tanpa sumber company memakai pemilik snapshot sebagai fallback');
 check(($map['INV-DEP-V3']['company_name'] ?? null)==='VUCA','nama company fallback terisi');

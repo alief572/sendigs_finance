@@ -1,3 +1,13 @@
+## Upgrade development ke PHP 8.5.12, pendekatan patch (3 Desember 2026)
+
+Rencana lengkap: `C:\Users\Febry\.claude\plans\lanjut-pakai-pendekatan-patch-snuggly-lightning.md`. Keputusan: patch per file dari `upgrade/php-8.5` (bukan merge), `vendor/` tetap dilacak, image `php:8.5.12-apache-trixie`.
+
+1. Fase 0: worktree `scratch/worktrees/php85-dev`, branch `upgrade/php-8.5-dev`; baseline suite PHP 7.4.
+2. Fase 1: fondasi runtime (Dockerfile, php.ini, composer, system/, adapter library, tools/php85) dan `vendor/` dari lockfile di image 8.5.12. Bergantung pada fase 0.
+3. Fase 2: patch kompatibilitas kode aplikasi; file yang diubah `development` di-merge 3-arah dan konflik fitur memakai versi `development`; lint seluruh `application/`. Bergantung pada fase 1.
+4. Fase 3: suite audit penuh (E_ALL) dibanding baseline 7.4, tes klien Node, cek akses `uploads/pph_*`. Bergantung pada fase 2.
+5. Fase 4: `docs/php85-release.md`, checkpoint akhir, laporan. Bergantung pada fase 3.
+
 ## Record Request Payment: PDF dokumen pengajuan, RP-R-40..42 (30 November 2026)
 
 Sumber: `specs/docs/request-payment`. Keputusan user: hasil berupa file `.pdf` terunduh; filter Kategori per dokumen; Cetak Dokumen per item memakai mesin yang sama.

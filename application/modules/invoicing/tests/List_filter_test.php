@@ -3,6 +3,7 @@
 define('BASEPATH', __DIR__);
 define('DBCNL', 'consultant_fixture');
 set_error_handler(function ($s, $m, $f, $l) { throw new ErrorException($m, 0, $s, $f, $l); });
+#[\AllowDynamicProperties]
 class BF_Model {}
 function base_url($p = '') { return '/' . $p; }
 function int_to_roman($m) { return 'X'; }
@@ -131,7 +132,7 @@ ok(strpos(wheresText($db), 'YEAR(') === false, 'invoiced_rows: Semua tahun tanpa
 list($db) = runRows(array('tahun' => 'x; DROP', 'bulan' => '13', 'company' => '1 OR 1=1', 'ppn' => 'zzz'));
 ok(in_array(array('YEAR(f.tanggal_invoice) =', (int)date('Y'), false), $db->wheres, true) && strpos(wheresText($db), 'MONTH(') === false
     && strpos(wheresText($db), 'COALESCE') === false && strpos(wheresText($db), 'tax_treatment') === false, 'invoiced_rows: filter tidak valid diabaikan, tahun jatuh ke tahun berjalan');
-foreach (array('PKP' => 'PKP', 'WAPU' => 'WAPU', 'KB' => 'Kawasan Berikat', 'UMKM' => 'UMKM Non-PKP', '' => '-', null => '-', 'xyz' => 'XYZ') as $code => $label) {
+foreach (array('PKP' => 'PKP', 'WAPU' => 'WAPU', 'KB' => 'Kawasan Berikat', 'UMKM' => 'UMKM Non-PKP', '' => '-', 'xyz' => 'XYZ') as $code => $label) {
     ok(Invoicing_model::tax_label_for($code) === $label, 'tax_label_for ' . json_encode($code));
 }
 
