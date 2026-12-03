@@ -243,7 +243,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     function initTable() {
         $.fn.dataTable.ext.errMode = 'none';
         tbl = $('#mp-list').DataTable({
-            serverSide: true, processing: false, searching: false, ordering: true, order: [], autoWidth: false, pageLength: 25, lengthMenu: [10, 25, 50, 100], dom: DOM,
+            serverSide: true, processing: false, searching: false, ordering: true, order: [], autoWidth: false, pageLength: 25, lengthMenu: [5, 10, 15, 20, 25, 50, 100], dom: DOM,
             language: dtLang('Tidak ada piutang untuk filter ini.'),
             columns: LIST_COLS, colReorder: {iFixedColumns: 2},
             createdRow: function (tr, data, idx) { $(tr).addClass('click'); },
@@ -268,7 +268,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     function zc(v) { return '<span class="' + (v ? '' : 'z') + '">' + (v ? rp(v) : '–') + '</span>'; }
     function initRekap() {
         rkTbl = $('#mp-rekap').DataTable({
-            serverSide: true, processing: false, searching: false, pageLength: 25, lengthMenu: [10, 25, 50, 100], order: [], autoWidth: false, dom: DOM,
+            serverSide: true, processing: false, searching: false, pageLength: 25, lengthMenu: [5, 10, 15, 20, 25, 50, 100], order: [], autoWidth: false, dom: DOM,
             language: dtLang('Tidak ada piutang untuk filter ini.'),
             columns: RK_COLS, colReorder: {iFixedColumns: 1},
             ajax: function (d, cb) {

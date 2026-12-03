@@ -527,7 +527,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         $('#fu-table').empty().toggleClass('wide', f.tab === 'all')
             .append('<thead>' + headHtml(cols) + '</thead><tbody></tbody>' + (f.tab === 'all' ? footHtml(cols) : ''));
         table = $('#fu-table').DataTable({
-            serverSide: true, processing: false, ordering: false, autoWidth: false, pageLength: 100, lengthMenu: [25, 50, 100, 250],
+            serverSide: true, processing: false, ordering: false, autoWidth: false, pageLength: 100, lengthMenu: [5, 10, 15, 20, 25, 50, 100, 250],
             // R = ColReorder: seret judul untuk memindah kolom; No dan Invoice terkunci. Urutan tidak disimpan (sama dengan mockup).
             dom: 'Rrt<"fu-foot"<"dataTables_length_wrap"l><"dataTables_info_wrap"i>p>', searchDelay: 400,
             colReorder: {iFixedColumns: 2}, columnDefs: [{targets: '_all', orderable: false}], // urutan baris tetap dari server
