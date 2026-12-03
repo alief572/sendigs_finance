@@ -1,6 +1,7 @@
 <?php
 define('BASEPATH', __DIR__);
 define('APPPATH', dirname(__DIR__, 3) . '/');
+if (!defined('FCPATH')) { define('FCPATH', dirname(__DIR__, 4) . '/'); }
 $checks = 0;
 function check($ok, $message) { global $checks; $checks++; if (!$ok) { throw new RuntimeException($message); } }
 function has_permission($permission) { global $denied; return !in_array($permission, $denied, true); }

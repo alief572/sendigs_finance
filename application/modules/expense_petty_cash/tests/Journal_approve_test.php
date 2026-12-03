@@ -7,7 +7,8 @@ if (!defined('BASEPATH')) { define('BASEPATH', __DIR__); }
 foreach (array('DBACC' => 'acc', 'DBACC_STM' => 'acc_stm', 'DBACC_VUCA' => 'acc_vuca', 'DBACC_SUSTAIN' => 'acc_sustain') as $c => $v) {
     if (!defined($c)) { define($c, $v); }
 }
-if (!class_exists('BF_Model')) { class BF_Model {} }
+if (!class_exists('BF_Model')) { #[\AllowDynamicProperties]
+class BF_Model {} }
 if (!function_exists('log_message')) { function log_message($l, $m) {} }
 
 require dirname(__DIR__) . '/models/Expense_petty_cash_model.php';

@@ -27,7 +27,7 @@ function unlocatedEngine($unlocated) {
     $db->invoices = array(makeInvoice(1, 'INV-PKP-001', 'PKP', 20000000000, 18333333333, 2200000000, 366666667, 22200000000, 22200000000));
     $ci = new MockCi($db);
     $engine = new Consulting_receipt($ci);
-    $ref = new ReflectionProperty('Consulting_receipt', 's'); $ref->setAccessible(true); $ref->setValue($engine, new UnlocatedService($ci));
+    $ref = new ReflectionProperty('Consulting_receipt', 's'); if (PHP_VERSION_ID < 80100) { $ref->setAccessible(true); } $ref->setValue($engine, new UnlocatedService($ci));
     return array($db, $engine);
 }
 

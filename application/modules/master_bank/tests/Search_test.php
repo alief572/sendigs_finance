@@ -1,5 +1,6 @@
 <?php
 define('BASEPATH', __DIR__);
+#[\AllowDynamicProperties]
 class BF_Model {}
 function has_permission($permission) { return false; }
 require dirname(__DIR__) . '/models/Master_bank_model.php';
