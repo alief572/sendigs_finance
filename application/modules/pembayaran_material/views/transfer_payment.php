@@ -282,7 +282,7 @@ include dirname(__DIR__, 2) . '/request_payment/views/transfer_tutorial.php';
 			.done(response => {
 				if (Number(response.status) === 1) {
 					alert(response.pesan);
-					window.location.href = <?= json_encode(site_url('pembayaran_material/payment_list')) ?>;
+					window.location.href = <?= json_encode(site_url('pembayaran_material/list_request_payment/2')) ?>;
 					return;
 				}
 				message(response.pesan, true);
