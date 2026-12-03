@@ -39,20 +39,45 @@ class Penerimaan_pph_23_model extends BF_Model
         return $this->db->table_exists('tr_pph_pengembalian');
     }
 
-    /** array('dir', 'name') untuk berkas yang tercatat di database, null bila jenis tidak dikenal, tabel belum ada, atau kosong. */
-    public function berkas($jenis, $id)
+    /** Kolom file tambahan bukti potong (migrasi 005). */
+    public function multi_file_installed()
+    {
+        return $this->db->field_exists('file_lain', 'tr_pph_bukti_potong');
+    }
+
+    /** Nama file tambahan dari kolom file_lain (array JSON). */
+    private static function file_lain($json)
+    {
+        $list = json_decode((string) $json, true);
+        return is_array($list) ? array_values(array_filter($list, 'is_string')) : array();
+    }
+
+    /**
+     * array('dir', 'name') untuk berkas yang tercatat di database, null bila jenis tidak dikenal, tabel belum ada, atau kosong.
+     * $urut > 0 hanya untuk file tambahan bukti potong.
+     */
+    public function berkas($jenis, $id, $urut = 0)
     {
         if (!is_string($jenis) || !isset(self::BERKAS[$jenis]) || !is_scalar($id)) return null;
         $b = self::BERKAS[$jenis];
         if (!$this->db->table_exists($b['table'])) return null;
+        if ($urut > 0) {
+            if ($jenis !== 'bupot' || !$this->multi_file_installed()) return null;
+            $b['column'] = 'file_lain';
+        }
         $rows = $this->rows_of($this->db->query('SELECT ' . $b['column'] . ' AS name FROM ' . $b['table'] . ' WHERE ' . $b['key'] . ' = ? LIMIT 1', array((string) $id)));
         $name = $rows ? (string) $rows[0]['name'] : '';
+        if ($urut > 0) {
+            $lain = self::file_lain($name);
+            $name = isset($lain[$urut - 1]) ? $lain[$urut - 1] : '';
+        }
         return $name === '' ? null : array('dir' => $b['dir'], 'name' => $name);
     }
 
     private function source_sql()
     {
         $refund = $this->refund_installed();
+        $fileLain = $this->multi_file_installed() ? 'b.file_lain' : 'NULL';
         // Status pengembalian dibaca dari data Request Payment; modul ini tidak mengubah approval maupun payment.
         $kolom = $refund ? "g.no_dokumen AS kpph_no, g.nominal AS kpph_nominal, g.surat AS kpph_surat, g.bank AS kpph_bank, g.no_rekening AS kpph_rekening,
                 g.nama_rekening AS kpph_nama, g.tanggal_request AS kpph_tanggal,
@@ -70,7 +95,7 @@ class Penerimaan_pph_23_model extends BF_Model
                 i.pph_jurnal, i.id_penawaran, i.id_spk_penawaran, i.consulting_company_id, i.non_kons, i.nm_project, i.nm_customer AS inv_customer, i.tanggal_invoice, i.print_keterangan,
                 (SELECT COUNT(*) FROM tr_penerimaan_piutang_detail x WHERE x.id_inv = d.id_inv) AS receipts,
                 EXISTS (SELECT 1 FROM tr_penerimaan_pph_23 p WHERE p.id_detail_penerimaan = d.id) AS ada_setor_lama,
-                b.id AS bupot_id, b.no_record, b.no_bukti_potong, b.tanggal AS bupot_tanggal, b.npwp AS bupot_npwp, b.nilai_pph AS bupot_nilai, b.file AS bupot_file,
+                b.id AS bupot_id, b.no_record, b.no_bukti_potong, b.tanggal AS bupot_tanggal, b.npwp AS bupot_npwp, b.nilai_pph AS bupot_nilai, b.file AS bupot_file, $fileLain AS bupot_file_lain,
                 t.status AS tindak_status, t.alasan AS tindak_alasan, t.created_date AS tindak_tanggal, t.created_by AS tindak_by
             FROM tr_penerimaan_piutang_detail d
             JOIN tr_penerimaan_piutang h ON h.no_surat = d.id_header
@@ -101,7 +126,8 @@ class Penerimaan_pph_23_model extends BF_Model
                 'umur' => Pph_bukti_potong::age_days($r['tgl_penerimaan'], $today),
                 'dipotong' => $r['pph23_dipotong'] === 'Y',
                 'bupot' => $r['bupot_id'] ? array('no_record' => $r['no_record'], 'nomor' => $r['no_bukti_potong'], 'tanggal' => $r['bupot_tanggal'],
-                    'npwp' => (string) $r['bupot_npwp'], 'nilai' => (int) round($r['bupot_nilai'] * 100), 'file' => $r['bupot_file']) : null,
+                    'npwp' => (string) $r['bupot_npwp'], 'nilai' => (int) round($r['bupot_nilai'] * 100), 'file' => $r['bupot_file'],
+                    'files' => array_merge(array($r['bupot_file']), self::file_lain($r['bupot_file_lain'] ?? ''))) : null,
                 'refund' => empty($r['kpph_no']) ? null : array('no' => $r['kpph_no'], 'tahap' => Pph_bukti_potong::refund_stage($r), 'tanggal' => $r['kpph_tanggal'],
                     'bank' => $r['kpph_bank'], 'no_rekening' => $r['kpph_rekening'], 'nama_rekening' => $r['kpph_nama'], 'surat' => $r['kpph_surat'],
                     'no_payment' => $r['pay_no'], 'tanggal_bayar' => $r['pay_date']),

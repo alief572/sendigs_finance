@@ -15,6 +15,7 @@ class Penerimaan_pph_23 extends Admin_Controller
 
     const UPLOAD_DIR = './uploads/pph_bukti_potong/';
     const SURAT_DIR = './uploads/pph_pengembalian/';
+    const MAX_FILE_BUPOT = 10;
     const BERKAS_MIME = array('pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png');
 
     private function beginAudit($method)
@@ -76,7 +77,7 @@ class Penerimaan_pph_23 extends Admin_Controller
     {
         $this->beginAudit(__FUNCTION__);
         $this->auditRestrict($this->addPermission);
-        $file = null;
+        $files = array();
         try {
             $row = $this->posted_row();
             if (!$row['bisa_bukti']) throw new InvalidArgumentException('Baris ini tidak menunggu bukti potong.');
@@ -85,12 +86,14 @@ class Penerimaan_pph_23 extends Admin_Controller
                 'npwp' => $this->input->post('npwp'), 'nilai' => $this->input->post('nilai'),
             ), $row['nilai']);
             // Aturan nomor bukti potong per customer diperiksa di model, di dalam transaksi (bersama status baris).
-            $file = $this->upload_file('file', self::UPLOAD_DIR, 'File bukti potong', 'pdf');
-            $number = $this->Penerimaan_pph_23_model->save_bukti($row, $data + array('file' => $file), $this->auth->user_id());
+            $this->upload_bukti_files($files);
+            $data['file'] = $files[0];
+            if (count($files) > 1) $data['file_lain'] = json_encode(array_slice($files, 1));
+            $number = $this->Penerimaan_pph_23_model->save_bukti($row, $data, $this->auth->user_id());
             $this->completeAudit('Menyimpan bukti potong', 1, array('id_detail_penerimaan' => $row['id'], 'id' => $number, 'outcome' => 'committed'));
             echo json_encode(array('status' => 1, 'msg' => 'Bukti potong tersimpan: ' . $number));
         } catch (Throwable $e) {
-            if ($file !== null) $this->remove_file(self::UPLOAD_DIR, $file);
+            foreach ($files as $name) $this->remove_file(self::UPLOAD_DIR, $name);
             $this->fail('Menyimpan bukti potong gagal', $e);
         }
     }
@@ -156,14 +159,14 @@ class Penerimaan_pph_23 extends Admin_Controller
      * berkas hanya sampai ke browser lewat sini. Nama file diambil dari database berdasarkan id, tidak dari URL.
      * Di URL, "/" pada id (bukti setor lama, mis. 00001/PNR-PPH-23/II/26) ditulis "~" karena router menolak "/" dan "|".
      */
-    public function berkas($jenis = '', $id = '')
+    public function berkas($jenis = '', $id = '', $urut = '0')
     {
         $this->beginAudit(__FUNCTION__);
         $this->authorizeBerkas($jenis);
         $found = null;
-        if (is_string($jenis) && is_string($id) && preg_match('/^[A-Za-z0-9_.\-~]{1,100}$/', $id)) {
+        if (is_string($jenis) && is_string($id) && preg_match('/^[A-Za-z0-9_.\-~]{1,100}$/', $id) && preg_match('/^\d{1,2}$/', (string) $urut)) {
             try {
-                $found = $this->Penerimaan_pph_23_model->berkas($jenis, str_replace('~', '/', $id));
+                $found = $this->Penerimaan_pph_23_model->berkas($jenis, str_replace('~', '/', $id), (int) $urut);
             } catch (Throwable $e) {
                 $this->completeAudit('Membuka berkas PPh gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
                 throw $e;
@@ -217,6 +220,30 @@ class Penerimaan_pph_23 extends Admin_Controller
         $invalid = $e instanceof InvalidArgumentException;
         $this->completeAudit($message, 0, array('reason' => $invalid ? 'invalid_input' : 'write_failed', 'outcome' => $invalid ? 'rejected' : 'failed'));
         echo json_encode(array('status' => 0, 'msg' => ($invalid || $e instanceof RuntimeException) ? $e->getMessage() : 'Gagal menyimpan data.'));
+    }
+
+    /**
+     * Unggah semua file bukti potong (input file[]). $saved diisi satu per satu supaya pemanggil bisa
+     * menghapus yang sudah terunggah bila file berikutnya atau penyimpanan data gagal.
+     */
+    private function upload_bukti_files(array &$saved)
+    {
+        $in = isset($_FILES['file']) ? $_FILES['file'] : array('name' => '');
+        $names = (array) $in['name'];
+        if (count($names) > self::MAX_FILE_BUPOT) throw new InvalidArgumentException('Maksimal ' . self::MAX_FILE_BUPOT . ' file bukti potong.');
+        if (count($names) > 1 && !$this->Penerimaan_pph_23_model->multi_file_installed()) {
+            throw new InvalidArgumentException('Migrasi 005_bukti_potong_file_lain belum dijalankan; sementara hanya bisa satu file.');
+        }
+        foreach (array_keys($names) as $i) {
+            $one = array();
+            foreach ($in as $key => $values) {
+                $values = (array) $values;
+                $one[$key] = $values[$i];
+            }
+            $_FILES['bupot_file'] = $one;
+            $saved[] = $this->upload_file('bupot_file', self::UPLOAD_DIR, 'File bukti potong');
+        }
+        unset($_FILES['bupot_file']);
     }
 
     private function upload_file($field, $dir, $label, $types = 'pdf|jpg|jpeg|png')
