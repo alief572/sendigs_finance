@@ -125,6 +125,16 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 		cursor: pointer;
 	}
 
+	.rp-periodik-items {
+		margin: 0;
+		padding-left: 18px;
+	}
+
+	.rp-periodik-items small {
+		display: block;
+		color: #777;
+	}
+
 	.rp-nilai {
 		text-align: right;
 		white-space: nowrap;

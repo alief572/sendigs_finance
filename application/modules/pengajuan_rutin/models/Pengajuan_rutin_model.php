@@ -369,7 +369,7 @@ class Pengajuan_rutin_model extends BF_Model
 			$this->db->from('tr_pengajuan_rutin h')->join('tr_pengajuan_rutin_detail d', 'd.no_doc = h.no_doc')->where('d.item_status <>', 0);
 			if ($search !== '') {
 				$like = $this->db->escape('%' . $this->db->escape_like_str($search) . '%') . " ESCAPE '!'";
-				$this->db->where("(d.no_item LIKE $like OR h.no_doc LIKE $like OR d.nama LIKE $like OR d.item_reject_ket LIKE $like)", null, false);
+				$this->db->where("(d.no_item LIKE $like OR h.no_doc LIKE $like OR d.nama LIKE $like OR d.keterangan LIKE $like OR d.item_reject_ket LIKE $like)", null, false);
 			}
 		};
 		$from('');

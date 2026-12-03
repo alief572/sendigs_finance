@@ -373,6 +373,7 @@ class RutinModel extends Pengajuan_rutin_model {
             return array();
         }
         $items = array(rutin_item($scenario['item_letter'] ?? 'W', array(
+            'ket' => $scenario['item_ket'] ?? '',
             'resub' => !empty($scenario['resub']) ? 'PI-2026-00002' : '', 'ref' => $scenario['item_ref'] ?? '',
             'no_item' => !empty($scenario['legacy_item']) ? 'BP-2611-001' : 'PI-2026-00001', // batch lama: nomor item = nomor batch
         )));
@@ -651,9 +652,13 @@ check(strpos($dt['data'][0][7], 'data-view="1"') !== false, 'data_list: Lihat ac
 list($event, $output) = pengajuan_run('data_list', array('is_admin' => true), array('view' => 'rec', 'mode' => 'item', 'filter' => 'R', 'start' => '20', 'length' => '10', 'draw' => '1'));
 $dt = json_decode($output, true);
 check($GLOBALS['rutinListArgs'] === array(null, 'rec', 'item', 'R', '', 20, 10), 'data_list: admin sees all departments, filter and paging forwarded');
-check(count($dt['data'][0]) === 7 && $dt['data'][0][1] === '<span style="white-space:nowrap">BP-2611-001</span>', 'data_list: rec item row has no Keterangan column');
+check(count($dt['data'][0]) === 8 && $dt['data'][0][1] === '<span style="white-space:nowrap">BP-2611-001</span>', 'data_list: rec item row carries Keterangan column');
 list($event, $output) = pengajuan_run('data_list', array('is_admin' => true), array('view' => 'wait', 'mode' => 'item'));
 check(count(json_decode($output, true)['data'][0]) === 8, 'data_list: wait item row carries Keterangan column');
+list(, $output) = pengajuan_run('data_list', array('is_admin' => true, 'item_ket' => 'AWS <b>Okt</b>'), array('view' => 'wait', 'mode' => 'batch'));
+check(strpos(json_decode($output, true)['data'][0][3], '<span class="sub">AWS &lt;b&gt;Okt&lt;/b&gt;</span></li>') !== false, 'data_list: batch row shows escaped item note under description');
+list(, $output) = pengajuan_run('data_list', array('is_admin' => true, 'item_ket' => '  '), array('view' => 'wait', 'mode' => 'batch'));
+check(strpos(json_decode($output, true)['data'][0][3], 'class="sub"') === false, 'data_list: blank item note adds no line');
 list($event, $output) = pengajuan_run('data_list', array('query_error_detail' => true), array('view' => 'wait', 'mode' => 'batch'));
 check($event['status'] === 0 && isset(json_decode($output, true)['error']) && json_decode($output, true)['data'] === array(), 'data_list: query error reported and audited');
 
