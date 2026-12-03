@@ -113,7 +113,7 @@ $apps = render('app_list', ['wait_count' => 3, 'can_decide' => true]);
 check(strpos($apps, 'Menunggu approval (3)') !== false && strpos($apps, 'Record approval') !== false, 'app_list: tab labels, waiting count from server');
 check(strpos($apps, 'serverSide: true') !== false && strpos($apps, "'pengajuan_rutin/app_data'") !== false && strpos($apps, 'jquery.dataTables.min.js') !== false, 'app_list: DataTables configured for server-side processing');
 check(strpos($apps, 'data-dt="wait"') !== false && strpos($apps, 'data-dt="rec"') !== false && strpos($apps, '<tbody>') === false, 'app_list: empty table skeletons for both tabs');
-foreach (['Departement', 'Jumlah item', 'Nominal', 'Action', 'Diputuskan', 'No. Item', 'Keputusan', 'Keterangan reject'] as $col) { check(strpos($apps, '>' . $col . '<') !== false, "app_list: column $col"); }
+foreach (['Departement', 'Item', 'Jumlah item', 'Nominal', 'Action', 'Diputuskan', 'No. Item', 'Keputusan', 'Keterangan reject'] as $col) { check(strpos($apps, '>' . $col . '<') !== false, "app_list: column $col"); }
 js_syntax($apps, 'app_list');
 
 // ---- approval_form.php
