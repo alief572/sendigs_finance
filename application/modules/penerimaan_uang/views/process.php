@@ -188,7 +188,7 @@
             return s.join(dec);
         }
 
-        // PPh yang dipotong pada baris i (mockup): Y = kolom PPH 23 (default sisa anggaran, 0..anggaran, bisa diedit); N = 0.
+        // PPh yang dipotong pada baris i: Y = kolom PPH 23 (default dari anggaran, diinput bebas); N = 0.
         function pphValue(i, budget, errors) {
             if ($('input[name="pph23_dipotong"]').val() == 'N') {
                 return 0;
@@ -202,8 +202,8 @@
             if (link.length) {
                 link.toggle(Math.abs(actual - parseFloat(el.attr('data-default'))) > 0.004);
             }
-            if (actual < 0 || actual > budget) {
-                errors.push('PPh 23 baris ' + i + ' harus antara 0 dan ' + number_format(budget) + '.');
+            if (actual < 0) {
+                errors.push('PPh 23 baris ' + i + ' tidak boleh minus.');
                 return 0;
             }
             return actual;

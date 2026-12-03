@@ -8,14 +8,15 @@
 
 # Penyelarasan konsep penerimaan Consultant — 26 Oktober 2026
 
-Implementasi workspace mengikuti keputusan pengguna: deposit customer ditambahkan pada 30 Oktober 2026 (lihat bagian "Deposit Customer" di bawah); invoice legacy tetap jalur historis; batch baru/legacy ditolak; PPh kumulatif maksimal sisa 2% DPP; dua desimal, pembulatan half-up dan kontrol tepat nol.
+Implementasi workspace mengikuti keputusan pengguna: deposit customer ditambahkan pada 30 Oktober 2026 (lihat bagian "Deposit Customer" di bawah); invoice legacy tetap jalur historis; batch baru/legacy ditolak; PPh kumulatif maksimal sisa 2% DPP (dicabut 3 Desember 2026, lihat di bawah); dua desimal, pembulatan half-up dan kontrol tepat nol.
 
 ## Kontrak aktif
 
 - Untuk invoice baru, `penerimaan_<n>` adalah alokasi pelunasan piutang gross. Alokasi + sisa = saldo awal transaksi. Kas bank = alokasi - PPh aktual - admin. Pilihan PPh N selalu nol.
 - Seluruh kas batch harus sama dengan sisa nominal alokasi bank database. Uang berlebih diisi sebagai Lebih Bayar per invoice (masuk ke saldo Deposit Customer) atau dibagi ulang di modul alokasi. Total admin maksimal Rp10.000 per penerimaan.
 - Form memformat angka dengan koma ribuan/titik desimal dan menserialisasi monetary fields sebagai angka mentah dua desimal. Server tetap memakai parser ketat, menghitung ulang nominal/jurnal, memeriksa fingerprint dan mengunci invoice/alokasi dengan mekanisme transaksi existing.
-- Default PPh adalah sisa batas 2% Penjualan setelah snapshot penerimaan yang masih berlaku. Riwayat yang tidak lengkap, tidak sesuai jurnal, atau tidak sesuai rantai saldo ditolak untuk rekonsiliasi. Tidak ada koreksi historis otomatis.
+- 3 Desember 2026 (permintaan user): nilai PPh 23 diinput bebas pada invoice baru maupun lama; batas 2% / anggaran `pph_jurnal` tidak lagi menolak. Yang tetap ditolak: minus, melebihi piutang dagang, dan kas bank minus. PPh Final 0,5% UMKM tetap dibatasi.
+- Default PPh adalah sisa batas 2% Penjualan (minimal 0) setelah snapshot penerimaan yang masih berlaku. Riwayat yang tidak lengkap, tidak sesuai jurnal, atau tidak sesuai rantai saldo ditolak untuk rekonsiliasi. Tidak ada koreksi historis otomatis.
 - Snapshot baru memakai `calculation_version=4` dalam kolom JSON existing. `consulting_version=3` dan `consulting_batch=3` dipertahankan untuk integrasi modul existing. Tidak ada migration/tabel baru.
 - Preview, jurnal simpan dan GL menggunakan komponen/COA snapshot yang sama: debit kas/PPh/admin, kredit saldo awal transaksi, debit sisa. Tanggal mengikuti rekening koran; rincian/report/ekspor memakai snapshot untuk angka historis.
 - Rollback mengembalikan saldo, pemakaian bank, dan batas PPh; menolak transaksi posted, cicilan bukan terbaru, jurnal/snapshot berbeda, serta bukti potong terkait. Header/detail/jurnal/saldo berubah atomik dan sukses hanya setelah commit.

@@ -119,16 +119,16 @@ class Penerimaan_calculation
 
     /**
      * Perhitungan mockup per invoice (sen): kas bank = Piutang bruto - PPh - Admin - Sisa; saldo baru = Sisa.
-     * PPh hanya untuk pilihan Y (0..anggaran); N selalu 0. Alokasi tidak ikut hitungan (hanya tampilan: Alokasi + Sisa = Piutang).
+     * PPh hanya untuk pilihan Y, diinput bebas selama kas bank tidak minus; N selalu 0. Alokasi tidak ikut hitungan (hanya tampilan: Alokasi + Sisa = Piutang).
      */
-    public static function settle($balance, $budgetPph, $choice, $pphActual, $admin, $sisa, $dep = 0)
+    public static function settle($balance, $choice, $pphActual, $admin, $sisa, $dep = 0)
     {
-        if (!in_array($choice, array('Y', 'N'), true) || min($balance, $budgetPph, $admin, $sisa, $dep) < 0) {
+        if (!in_array($choice, array('Y', 'N'), true) || min($balance, $admin, $sisa, $dep) < 0) {
             throw new InvalidArgumentException('Pilihan PPh atau nominal tidak valid.');
         }
         $pph = $choice === 'Y' ? $pphActual : 0;
-        if ($pph < 0 || $pph > $budgetPph) {
-            throw new InvalidArgumentException('PPh 23 yang dipotong harus antara 0 dan sisa batas PPh invoice.');
+        if ($pph < 0) {
+            throw new InvalidArgumentException('PPh 23 yang dipotong tidak boleh minus.');
         }
         if ($sisa > $balance) {
             throw new InvalidArgumentException('Sisa piutang melebihi piutang dagang invoice.');
