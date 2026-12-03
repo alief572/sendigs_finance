@@ -3,6 +3,9 @@
 $isStm = (string) $group['company_id'] === '7';
 // shortcut: nama TTD STM dari contoh voucher; pindahkan ke config bila TTD berganti atau company lain punya TTD tetap.
 $signers = $isStm ? ['Tati Rina', 'Fikri Darmawan A'] : ['(diisi user)', '(diisi user)'];
+// Logo per company pemilik pengajuan: [file, tinggi cetak]. SSC & VUCA diambil dari mockup "Voucher Sustain Baru" / "Voucher VUCA".
+$logos = ['7' => ['logo_stm_voucher.png', '12mm'], '3' => ['logo_ssc_voucher.png', '18mm'], '4' => ['logo_vuca_voucher.png', '12mm']];
+$logo = $logos[(string) $group['company_id']] ?? null;
 $months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 $date = new DateTimeImmutable($group['tgl_bayar']);
 $money = static function ($value) { return (float) $value ? number_format((float) $value, 2, ',', '.') : ''; };
@@ -21,7 +24,7 @@ $rows = array_pad($journal, max(7, count($journal)), null);
 		.wrap{width:190mm;margin:0 auto}
 		.hd{display:flex;justify-content:space-between;align-items:center;border-top:2px solid #000;border-bottom:2px solid #000;padding:2mm 0}
 		/* Tanpa 'Segoe Print': bila Maiandra GD tidak tersedia (mis. diblokir proteksi font browser), jangan jadi tulisan tangan. */
-		.ttl{font-family:'Maiandra GD',Candara,sans-serif;font-size:24pt}.hd img{height:12mm}.hd .co{font-weight:700;font-size:14pt}
+		.ttl{font-family:'Maiandra GD',Candara,sans-serif;font-size:24pt}.hd img{width:auto}.hd .co{font-weight:700;font-size:14pt}
 		.meta{display:flex;justify-content:space-between;align-items:flex-end;margin:1mm 0 3mm}.meta td{padding:0 2mm 0 0}
 		table.v{width:100%;border-collapse:collapse;border:2px solid #000}
 		table.v th{font-weight:400;border:1px solid #000;border-bottom:2px solid #000;padding:1mm}
@@ -38,7 +41,7 @@ $rows = array_pad($journal, max(7, count($journal)), null);
 <body>
 <div class="wrap">
 	<div class="hd"><span class="ttl">BUKTI BANK KELUAR</span>
-		<?php if ($isStm): ?><img src="<?= base_url('assets/images/logo_stm_voucher.png') ?>" alt="Logo <?= html_escape($group['company_nama']) ?>">
+		<?php if ($logo): ?><img src="<?= base_url('assets/images/' . $logo[0]) ?>" style="height:<?= $logo[1] ?>" alt="Logo <?= html_escape($group['company_nama']) ?>">
 		<?php else: ?><span class="co"><?= html_escape($group['company_nama']) ?></span><?php endif; ?>
 	</div>
 	<div class="meta">
