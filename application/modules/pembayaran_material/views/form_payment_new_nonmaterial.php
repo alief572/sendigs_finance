@@ -203,7 +203,7 @@
 								swal({
 									title: "Success!", text: "Data saved", type: "success", timer: 1500, showConfirmButton: false
 								});
-								window.location.href = base_url + active_controller+ "/payment_list";
+								window.location.href = base_url + active_controller+ "/list_request_payment/2";
 							} else {
 								swal({
 									title: "Failed!", text: "Save Error", type: "error", timer: 1500, showConfirmButton: false
