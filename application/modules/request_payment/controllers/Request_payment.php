@@ -340,10 +340,6 @@ class Request_payment extends Admin_Controller
 			if ($flag_pph21 && $flag_pph23) {
 				$flag_pph23 = 0;
 			}
-			// Pengembalian PPh = uang client yang dikembalikan utuh; tidak dikenai PPN/PPh, apa pun yang dikirim browser.
-			if ($src->kategori === 'pengembalian_pph') {
-				$flag_ppn = $flag_pph23 = $flag_pph21 = 0;
-			}
 			$admin = isset($it['admin']) ? (int) $it['admin'] : 0;
 
 			$dpp  = (float) $src->nilai_pengajuan;
@@ -4041,7 +4037,7 @@ class Request_payment extends Admin_Controller
 				}
 
 				// Data yang sudah ada di request_payment, update status saja
-				if ($tipe_lower == 'petty cash hutang' || $tipe_lower == 'petty_cash_hutang' || $tipe_lower == 'petty cash' || $tipe_lower == 'petty_cash' || $tipe_lower == 'refill pettycash' || $tipe_lower == 'refill_pettycash' || $tipe_lower == 'pengembalian_pph') {
+				if ($tipe_lower == 'petty cash hutang' || $tipe_lower == 'petty_cash_hutang' || $tipe_lower == 'petty cash' || $tipe_lower == 'petty_cash' || $tipe_lower == 'refill pettycash' || $tipe_lower == 'refill_pettycash') {
 					$tipe_update = $item->tipe;
 					if ($tipe_lower == 'petty cash hutang' || $tipe_lower == 'petty_cash_hutang') {
 						$tipe_update = 'petty_cash_hutang';

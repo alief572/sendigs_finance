@@ -1077,8 +1077,6 @@ class Request_payment_model extends BF_Model
             $display_kategori = $item->kategori;
             if ($item->kategori == 'refill_pettycash') {
                 $display_kategori = 'Refill Pettycash';
-            } elseif ($item->kategori == 'pengembalian_pph') {
-                $display_kategori = 'Pengembalian PPh';
             }
 
             $badge_class = isset($badge_colors[$display_kategori]) ? $badge_colors[$display_kategori] : (isset($badge_colors[$item->kategori]) ? $badge_colors[$item->kategori] : 'badge-default');
@@ -1229,8 +1227,6 @@ class Request_payment_model extends BF_Model
         $this->db->from('request_payment a');
         $this->db->join('payment_approve b', 'b.no_doc = a.no_doc', 'left');
         $this->db->where('b.no_doc IS NULL');
-        // Pengembalian PPh hanya boleh masuk payment lewat approval PGJ (tr_rp_record/payment_approve), bukan salinan massal ini.
-        $this->db->where('a.tipe !=', 'pengembalian_pph');
         $get_request_payment = $this->db->get()->result_array();
         $this->trackAuditDbError();
         if (!$this->auditQueriesOk) {
@@ -2257,7 +2253,6 @@ class Request_payment_model extends BF_Model
             'Transport'      => ['Transport', 'Transportasi'],
             'Petty Cash'     => ['Petty Cash', 'Petty Cash Hutang', 'refill_pettycash', 'Refill Pettycash'],
             'Direct Payment' => ['Direct Payment'],
-            'Pengembalian PPh' => ['pengembalian_pph'],
         ];
     }
 
@@ -2292,15 +2287,6 @@ class Request_payment_model extends BF_Model
         $override = company_override($r->no_dokumen ?? '');
         if ($override) {
             return ['company_id' => $override['id'], 'company_nama' => $override['nama']];
-        }
-
-        // Pengembalian PPh (Bukti Potong): company = pemilik jurnal penerimaan, tersimpan di dokumennya.
-        if (strpos((string) ($r->no_dokumen ?? ''), 'KPPH/') === 0) {
-            $refund = $this->db->get_where('tr_pph_pengembalian', ['no_dokumen' => $r->no_dokumen])->row();
-            $this->trackAuditDbError();
-            if (!empty($refund)) {
-                return ['company_id' => (string) $refund->id_company, 'company_nama' => (string) $refund->nm_company];
-            }
         }
 
         $company_map   = self::company_map();
@@ -2630,7 +2616,6 @@ class Request_payment_model extends BF_Model
             'Transport'      => 0.0,
             'Petty Cash'     => 0.0,
             'Direct Payment' => 0.0,
-            'Pengembalian PPh' => 0.0,
         ];
 
         $total_pengajuan = 0;
@@ -2779,12 +2764,6 @@ class Request_payment_model extends BF_Model
                     return base_url('expense_petty_cash/print_pelaporan/' . $get_rpc->id);
                 }
             }
-        }
-        // Pengembalian PPh: dokumen pendukungnya surat permintaan client
-        if (strpos($no_dok, 'KPPH/') === 0) {
-            $refund = $this->db->get_where('tr_pph_pengembalian', ['no_dokumen' => $no_dok])->row();
-            // Folder upload diblokir di .htaccess; surat dibuka lewat controller (izin PPh/Request Payment/Approval/Record).
-            return !empty($refund) ? site_url('penerimaan_pph_23/berkas/surat/' . rawurlencode((string) $refund->id_detail_penerimaan)) : '';
         }
         // Petty Cash Hutang (PHP)
         if (strpos($no_dok, 'PHP-') === 0 || $kategori == 'Petty Cash Hutang') {

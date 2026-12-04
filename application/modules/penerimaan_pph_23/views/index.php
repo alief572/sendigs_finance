@@ -1,515 +1,311 @@
-<?php
-// Bukti Potong PPh: data dikirim sekali, tab / filter / paging dikerjakan di browser.
-$flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
-?>
+<link rel="stylesheet" href="https://cdn.datatables.net/2.3.2/css/dataTables.dataTables.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chosen/1.8.7/chosen.min.css" integrity="sha512-yVvxUQV0QESBt1SyZbNJMAwyKvFTLMyXSyBHDO4BG5t7k/Lw34tyqlSDlKIrIENIzCl+RVUNjmCPG+V/GMesRw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
 <style>
-    .bp-cards { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
-    .bp-card { flex: 1; min-width: 200px; border: 1px solid #d8e0eb; border-radius: 4px; padding: 10px 12px; background: #f8fafc; }
-    .bp-card span { display: block; color: #526176; font-size: 12px; margin-bottom: 3px; }
-    .bp-card strong { font-size: 17px; }
-    .bp-card strong.bp-telat { color: #dd4b39; font-weight: 600; }
-    .bp-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
-    .bp-filters select, .bp-filters input.form-control { width: auto; min-width: 150px; }
-    .bp-company { flex: 0 1 300px; min-width: 220px; }
-    .bp-late { color: #b42318; font-weight: 600; }
-    /* Tab bergaya Follow Up Piutang: aktif terisi biru, jumlah sebagai pil. */
-    #bp-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid #1d5f93; margin-bottom: 4px; }
-    #bp-tabs:before, #bp-tabs:after { display: none; }
-    #bp-tabs > li { float: none; margin: 0; }
-    #bp-tabs > li > a { margin: 0; padding: 10px 20px; border: 0; border-radius: 4px 4px 0 0; background: #f2f5f8; color: #5b6670; font-size: 15px; font-weight: 700; transition: background-color .15s; }
-    #bp-tabs > li > a:hover, #bp-tabs > li > a:focus { background: #e3ebf3; color: #1d5f93; }
-    #bp-tabs > li > a:focus { outline: 2px solid #1d5f93; outline-offset: -2px; }
-    #bp-tabs > li.active > a, #bp-tabs > li.active > a:hover, #bp-tabs > li.active > a:focus { border: 0; background: #1d5f93; color: #fff; }
-    #bp-tabs > li.active > a:focus { outline-color: #fff; outline-offset: -4px; }
-    #bp-tabs .badge { margin-left: 6px; background: #dfe3e8; color: #333a40; font-size: 12px; }
-    #bp-tabs > li.active .badge { background: #fff; color: #1d5f93; }
-    @media (max-width: 600px) { #bp-tabs > li, #bp-tabs > li > a { width: 100%; } #bp-tabs > li > a { border-radius: 4px; } }
-    .bp-note { color: #777; font-size: 12px; margin-bottom: 8px; }
-    .bp-ringkas th { width: 170px; text-align: center; }
-    .bp-drop { border: 2px dashed #3c8dbc; border-radius: 6px; background: #f9fbfd; padding: 16px 12px; text-align: center; }
-    .bp-drop.over { background: #e3ebf3; border-color: #1d5f93; }
-    .bp-drop .fa-cloud-upload { display: block; margin-bottom: 4px; font-size: 30px; color: #3c8dbc; }
-    .bp-files { list-style: none; margin: 8px 0 0; padding: 0; }
-    .bp-files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; padding: 5px 10px; border: 1px solid #d8e0eb; border-radius: 3px; }
-    .bp-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* Preview jurnal format tabel jurnal sendigs (mockup): kepala biru, baris baru berlatar kuning. */
-    .bp-jv { width: 100%; font-size: 12.5px; border-collapse: collapse; margin-bottom: 4px; }
-    .bp-jv thead th, .bp-jv tfoot th { padding: 7px 9px; background: #1a78b1; color: #fff; font-weight: 600; }
-    .bp-jv td { padding: 7px 9px; border: 1px solid #d8e0eb; vertical-align: top; background: #fff7e6; }
-    .bp-jv td:nth-child(-n+3) { white-space: nowrap; }
-    .bp-jv td:nth-child(5) { min-width: 220px; }
-    .bp-jv .bp-money { text-align: right; white-space: nowrap; }
-    .bp-jv-title { margin: 14px 0 6px; }
-    #rf-banner { padding: 10px 14px; margin-bottom: 12px; color: #fff; }
-    #rf-banner.alert-warning { background: #f39c12; border-color: #e08e0b; }
-    #rf-banner.alert-success { background: #00a65a; border-color: #008d4c; }
-    #bp-modal-refund .modal-body { max-height: calc(100vh - 200px); overflow-y: auto; }
-    .bp-gear { display: inline-block; }
-    .bp-gear-btn { min-width: 32px; min-height: 28px; }
-    .bp-gear-menu { display: none; position: fixed; z-index: 1040; min-width: 160px; margin: 0; padding: 4px 0; list-style: none; text-align: left; background: #fff; border: 1px solid #d2d6de; border-radius: 3px; box-shadow: 0 4px 12px rgba(0, 0, 0, .15); }
-    .bp-gear.open .bp-gear-menu { display: block; }
-    .bp-gear-menu button, .bp-gear-menu a { display: block; width: 100%; padding: 7px 12px; border: 0; background: none; text-align: left; color: #333; font-size: 13px; white-space: nowrap; cursor: pointer; }
-    .bp-gear-menu button:hover, .bp-gear-menu a:hover, .bp-gear-menu button:focus, .bp-gear-menu a:focus { background: #f4f6f8; color: #1d5f93; text-decoration: none; }
-    .bp-gear-menu .fa { width: 18px; }
+    .form-inline {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    body {
+        background-color: #f5f5f5;
+        padding-top: 20px;
+    }
+
+    .main-container {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        padding: 30px;
+        margin-bottom: 30px;
+    }
+
+    .form-inline .form-group {
+        margin-right: 15px;
+        margin-bottom: 10px;
+    }
+
+    .form-inline .form-group label {
+        margin-right: 8px;
+        font-weight: 600;
+        color: #555;
+    }
+
+    .form-inline .form-control {
+        border-radius: 4px;
+        border: 1px solid #ddd;
+        padding: 8px 12px;
+        font-size: 14px;
+        transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+    }
+
+    .form-inline .form-control:focus {
+        border-color: #66afe9;
+        outline: 0;
+        box-shadow: inset 0 1px 1px rgba(0, 0, 0, .075), 0 0 8px rgba(102, 175, 233, .6);
+    }
+
+    .btn {
+        border-radius: 6px;
+        font-weight: 500;
+        margin-right: 8px;
+        transition: all 0.2s ease-in-out;
+    }
+
+    .btn-primary {
+        background-color: #337ab7;
+        border-color: #2e6da4;
+    }
+
+    .btn-primary:hover {
+        background-color: #286090;
+        border-color: #204d74;
+    }
+
+    .btn-success {
+        background-color: #5cb85c;
+        border-color: #4cae4c;
+    }
+
+    .btn-success:hover {
+        background-color: #449d44;
+        border-color: #398439;
+    }
+
+    .form-control-sm {
+        height: 34px;
+        padding: 6px 12px;
+        font-size: 14px;
+    }
+
+    .search-section {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 6px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+
+    .search-section h4 {
+        color: #495057;
+        margin-bottom: 15px;
+        font-weight: 600;
+    }
+
+    .date-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .date-input-wrapper {
+        display: flex;
+        align-items: center;
+        margin-right: 15px;
+    }
+
+    .date-input-wrapper label {
+        margin-right: 8px;
+        white-space: nowrap;
+    }
+
+    @media (max-width: 768px) {
+        .form-inline .form-group {
+            display: block;
+            margin-bottom: 15px;
+        }
+
+        .date-group {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .date-input-wrapper {
+            margin-bottom: 10px;
+        }
+    }
 </style>
 
-<?php if (!$installed) : ?>
-    <div class="alert alert-warning">Tabel Bukti Potong PPh belum ada. Jalankan migrasi <code>penerimaan_pph_23/migrations/001_bukti_potong.sql</code>.</div>
-<?php else : ?>
-<div class="box"><div class="box-body">
-    <div class="bp-cards" id="bp-cards"></div>
-    <ul class="nav nav-tabs" id="bp-tabs">
-        <li class="active"><a href="#" data-tab="dipotong">PPh Dipotong <span class="badge"></span></a></li>
-        <li><a href="#" data-tab="tidak">PPh Tidak Dipotong <span class="badge"></span></a></li>
-        <li><a href="#" data-tab="diterima">Bukti Potong Diterima <span class="badge"></span></a></li>
-        <li><a href="#" data-tab="history">History Lama <span class="badge"></span></a></li>
-    </ul>
-    <div class="bp-filters">
-        <div class="bp-company"><select class="form-control" id="bp-company" multiple aria-label="Company"><option>STM</option><option>VUCA</option><option>SUSTAIN</option></select></div>
-        <select class="form-control" id="bp-bulan" aria-label="Bulan"><option value="">Semua Bulan</option></select>
-        <select class="form-control" id="bp-tahun" aria-label="Tahun"><option value="">Semua Tahun</option></select>
-        <select class="form-control" id="bp-status" aria-label="Status">
-            <option value="belum">Belum Selesai</option><option value="selesai">Selesai</option><option value="closed">Closed</option><option value="">Semua Status</option>
-        </select>
-        <input type="search" class="form-control" id="bp-cari" placeholder="Cari invoice, customer, nomor" aria-label="Cari">
+<div class="box">
+    <div class="box-header">
+        <div class="row">
+            <div class="col-md-3">
+                <select id="filter_company" class="form-control form-control-sm" multiple>
+                    <?php foreach ($list_company as $item): ?>
+                        <option value="<?= $item->id ?>"><?= $item->nm_company ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select id="filter_year" class="form-control form-control-sm select2">
+                    <option value="">- Semua Tahun -</option>
+                    <?php 
+                    $current_year = date('Y');
+                    for ($i = $current_year; $i >= $current_year - 5; $i--): ?>
+                        <option value="<?= $i ?>"><?= $i ?></option>
+                    <?php endfor; ?>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="filter_status" class="form-control form-control-sm select2">
+                    <option value="">- Semua Status -</option>
+                    <option value="1">Lunas</option>
+                    <option value="0">Belum Lunas</option>
+                </select>
+            </div>
+        </div>
     </div>
-    <div class="bp-note" id="bp-note"></div>
-    <div class="table-responsive"><table class="table table-bordered table-striped"><thead id="bp-head"></thead><tbody id="bp-body"></tbody><tfoot id="bp-foot"></tfoot></table></div>
-    <div><button type="button" class="btn btn-default btn-sm" id="bp-prev">Sebelumnya</button> <span id="bp-page"></span> <button type="button" class="btn btn-default btn-sm" id="bp-next">Berikutnya</button></div>
-</div></div>
+    <div class="box-body">
+        <table class="table table-striped" id="table_list">
+            <thead>
+                <tr>
+                    <th class="text-center">No.</th>
+                    <th class="text-center">No. Invoice</th>
+                    <th class="text-center">Customer</th>
+                    <th class="text-center">Company</th>
+                    <th class="text-center">Project</th>
+                    <th class="text-center">Keterangan Invoice</th>
+                    <th class="text-center">Nilai PPh</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-center">Action</th>
+                </tr>
+            </thead>
+            <tbody>
 
-<div class="modal" id="bp-modal-input" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg"><div class="modal-content">
-        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Input Bukti Potong <span class="bp-pph"></span></h4></div>
-        <form id="bp-form-input" enctype="multipart/form-data" novalidate>
-            <div class="modal-body">
-                <input type="hidden" name="id">
-                <table class="table table-bordered bp-ringkas"><tbody></tbody></table>
-                <div class="row">
-                    <div class="col-sm-6 form-group"><label for="bp-nomor">No Bukti Potong <span class="text-danger">*</span></label><input class="form-control" id="bp-nomor" name="no_bukti_potong" maxlength="60" required></div>
-                    <div class="col-sm-6 form-group"><label for="bp-tgl">Tanggal Bukti Potong <span class="text-danger">*</span></label><input type="date" class="form-control" id="bp-tgl" name="tanggal" required></div>
-                    <div class="clearfix"></div>
-                    <div class="col-sm-6 form-group"><label for="bp-npwp">NPWP / NITKU Pemotong <span class="text-danger">*</span></label><input class="form-control" id="bp-npwp" name="npwp" maxlength="60" required><small class="text-muted">Terisi dari master customer, bisa diubah.</small></div>
-                    <div class="col-sm-6 form-group"><label for="bp-nilai"><span class="bp-pph"></span> di Bukti Potong untuk invoice ini <span class="text-danger">*</span></label><input class="form-control text-right" id="bp-nilai" name="nilai" inputmode="decimal" placeholder="0.00" required></div>
-                    <div class="clearfix"></div>
-                    <div class="col-sm-12 form-group"><label for="bp-pick">File Bukti Potong (PDF/JPG/PNG) <span class="text-danger">*</span></label>
-                        <div class="bp-drop" id="bp-drop"><i class="fa fa-cloud-upload" aria-hidden="true"></i> Seret file ke sini, tekan <b>Ctrl+V</b> untuk paste, atau <button type="button" class="btn btn-default btn-sm" id="bp-pick">Pilih file</button><input type="file" id="bp-file" accept=".pdf,.jpg,.jpeg,.png" multiple style="display:none"></div>
-                        <small class="text-muted">Bisa lebih dari satu file: maksimal 10 file, 10 MB per file, total 40 MB.</small>
-                        <ul class="bp-files" id="bp-files"></ul>
-                    </div>
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="modal" id="dialog-popup" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+                <h4 class="modal-title" id="myModalLabel"><span class="fa fa-money"></span>&nbsp;Penerimaan Piutang</h4>
+            </div>
+            <form action="" id="frm_data" enctype="multipart/form-data">
+                <div class="modal-body" id="MyModalBody">
+
                 </div>
-                <div class="alert" id="bp-banner" role="status"></div>
-                <p class="bp-note">Tanpa jurnal: bukti potong hanya dicatat sebagai dokumen.</p>
-            </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-success">Proses</button><button type="button" class="btn btn-danger" data-dismiss="modal">Batal</button></div>
-        </form>
-    </div></div>
-</div>
-
-<div class="modal" id="bp-modal-refund" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg"><div class="modal-content">
-        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Process to Request Payment · Pengembalian <span class="bp-pph"></span></h4></div>
-        <form id="bp-form-refund" enctype="multipart/form-data" novalidate>
-            <div class="modal-body">
-                <input type="hidden" name="id">
-                <table class="table table-bordered bp-ringkas"><tbody></tbody></table>
-                <div class="row">
-                    <div class="col-sm-6 form-group"><label for="rf-tgl">Tanggal Request <span class="text-danger">*</span></label><input type="date" class="form-control" id="rf-tgl" name="tanggal" required></div>
-                    <div class="col-sm-6 form-group"><label for="rf-nominal">Nominal Pengembalian</label><input class="form-control text-right" id="rf-nominal" readonly tabindex="-1"></div>
-                    <div class="clearfix"></div>
-                    <div class="col-sm-6 form-group"><label for="rf-bank">Bank Tujuan (client) <span class="text-danger">*</span></label><input class="form-control" id="rf-bank" name="bank" maxlength="100" placeholder="mis. BCA" required></div>
-                    <div class="col-sm-6 form-group"><label for="rf-rek">No. Rekening <span class="text-danger">*</span></label><input class="form-control" id="rf-rek" name="no_rekening" maxlength="50" inputmode="numeric" pattern="[0-9]+" placeholder="angka saja" required></div>
-                    <div class="clearfix"></div>
-                    <div class="col-sm-6 form-group"><label for="rf-nama">Nama Rekening <span class="text-danger">*</span></label><input class="form-control" id="rf-nama" name="nama_rekening" maxlength="150" required></div>
-                    <div class="col-sm-6 form-group"><label for="rf-surat">Surat Permintaan dari Client <span class="text-danger">*</span></label><input type="file" class="form-control" id="rf-surat" name="surat" accept=".pdf,.jpg,.jpeg,.png" required><small class="text-muted">Surat request client agar PPh ditransfer balik (PDF/JPG/PNG).</small></div>
-                    <div class="clearfix"></div>
-                    <div class="col-sm-12 form-group"><label for="rf-ket">Keterangan <span class="text-danger">*</span></label><input class="form-control" id="rf-ket" name="keterangan" maxlength="150" required></div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success"><i class="fa fa-check"></i> Proses</button>
+                    <button type="button" class="btn btn-danger" data-dismiss="modal">
+                        <span class="glyphicon glyphicon-remove"></span> Batal</button>
                 </div>
-                <div class="alert" id="rf-banner" role="status"></div>
-                <h5 class="bp-jv-title"><b>Preview Jurnal</b> <small>(terbentuk saat Payment di modul Request Payment)</small></h5>
-                <div class="table-responsive"><table class="bp-jv"><thead><tr><th>Tanggal Jurnal</th><th>COA</th><th>Nama Company</th><th>Nama Account</th><th>Deskripsi</th><th class="bp-money">Debit</th><th class="bp-money">Credit</th></tr></thead><tbody class="bp-jurnal"></tbody><tfoot class="bp-jurnal-total"></tfoot></table></div>
-                <p class="bp-note">Tanggal jurnal = tanggal Payment. Bank perusahaan yang mentransfer dipilih di menu Payment.</p>
-            </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-success">Process to Request Payment</button><button type="button" class="btn btn-danger" data-dismiss="modal">Batal</button></div>
-        </form>
-    </div></div>
+            </form>
+        </div>
+    </div>
 </div>
 
-<div class="modal" id="bp-modal-close" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog"><div class="modal-content">
-        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Close tanpa bukti potong</h4></div>
-        <form id="bp-form-close">
-            <div class="modal-body">
-                <input type="hidden" name="id"><p class="bp-info"></p>
-                <div class="form-group"><label for="bp-alasan">Alasan Close *</label><textarea class="form-control" id="bp-alasan" name="alasan" maxlength="500" rows="3" required></textarea></div>
-                <p class="bp-note">Setelah di-Close, baris ini tidak bisa diproses lagi.</p>
-            </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-danger">Close</button><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button></div>
-        </form>
-    </div></div>
-</div>
-
-<div class="modal" id="bp-modal-detail" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog"><div class="modal-content">
-        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Detail</h4></div>
-        <div class="modal-body" id="bp-detail"></div>
-        <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button></div>
-    </div></div>
-</div>
-
+<script src="https://cdn.datatables.net/2.3.2/js/dataTables.min.js"></script>
 <script src="<?= base_url('assets/js/company-multi.js') ?>"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chosen/1.8.7/chosen.jquery.min.js" integrity="sha512-rMGGF4wg1R73ehtnxXBt5mbUfN9JUJwbk21KMlnLZDJh7BkPmeovBuddZCENJddHYYMkCh9hPFnPmS9sspki8g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
-(function ($) {
-    'use strict';
-    var ROWS = <?= json_encode($rows, $flags) ?>;
-    var HISTORY = <?= json_encode($history, $flags) ?>;
-    var CAN_ADD = <?= $can_add ? 'true' : 'false' ?>, CAN_MANAGE = <?= $can_manage ? 'true' : 'false' ?>;
-    var REFUND = <?= !empty($refund_installed) ? 'true' : 'false' ?>;
-    var FILE_SURAT = <?= json_encode(site_url('penerimaan_pph_23/berkas/surat') . '/', $flags) ?>;
-    var COA = {'23': '1106-01-02 PPh 23 Disetor', 'final': '1106-01-05 PPh Final Disetor'};
-    var BASE = <?= json_encode(site_url('penerimaan_pph_23') . '/', $flags) ?>;
-    var URL_RP = <?= json_encode(site_url('request_payment'), $flags) ?>;
-    var FILE_BUPOT = <?= json_encode(site_url('penerimaan_pph_23/berkas/bupot') . '/', $flags) ?>;
-    var FILE_LAMA = <?= json_encode(site_url('penerimaan_pph_23/berkas/lama') . '/', $flags) ?>;
-    var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    var PER = 25, tab = 'dipotong', page = 1;
+    $(document).ready(function() {
+        DataTables();
 
-    function esc(v) { return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
-    function money(c) { return c === null || c === undefined ? '-' : (c / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
-    function dmy(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : '-'; }
-    function jenis(x) { return x.jenis === 'final' ? 'PPh Final 0,5%' : 'PPh 23'; }
-    // Tanggal acuan filter: penerimaan, tanggal bukti potong, atau tanggal setor.
-    function tanggalAcuan(x) { return tab === 'diterima' ? x.bupot.tanggal : x.tanggal; }
-    function source() { return tab === 'history' ? HISTORY : tab === 'diterima' ? ROWS.filter(function (x) { return x.bupot; }) : ROWS.filter(function (x) { return x.tab === tab; }); }
-    function periode(x, tanggal) {
-        // Tidak ada yang dipilih = semua company; beberapa pilihan digabung ATAU.
-        var c = CompanyMulti.toList($('#bp-company').val()), b = $('#bp-bulan').val(), t = $('#bp-tahun').val();
-        return (!c.length || c.indexOf(x.grup) !== -1) &&(!b || (tanggal || '').slice(5, 7) === b) && (!t || (tanggal || '').slice(0, 4) === t);
-    }
-    function filtered() {
-        var q = $.trim($('#bp-cari').val()).toLowerCase(), st = $('#bp-status').val();
-        return source().filter(function (x) {
-            if (!periode(x, tanggalAcuan(x))) return false;
-            if ((tab === 'dipotong' || tab === 'tidak') && st) {
-                if (st === 'belum' ? (x.status === 'selesai' || x.status === 'closed') : x.status !== st) return false;
-            }
-            return !q || [x.no_invoice, x.customer, x.company, x.penerimaan, x.project, x.keterangan, x.bupot ? x.bupot.nomor + ' ' + x.bupot.no_record : ''].join(' ').toLowerCase().indexOf(q) !== -1;
+        $('.bank').chosen({
+            width: '100%'
+        });
+        $('.search_bank').chosen({
+            width: '450px'
+        });
+        $('.select2').chosen({
+            width: '100%'
+        });
+        CompanyMulti.init('#filter_company');
+
+        $(document).on('change', '#filter_company, #filter_year, #filter_status', function() {
+            $('#table_list').DataTable().ajax.reload();
+        });
+    });
+
+    function DataTables() {
+        if ($.fn.DataTable.isDataTable('#table_list')) {
+            $('#table_list').DataTable().destroy();
+        }
+
+        $('#table_list').DataTable({
+            serverSide: true,
+            processing: true,
+            stateSave: true,
+            paging: true,
+            pageLength: 25,
+            lengthMenu: [10, 25, 50, 100],
+            ajax: {
+                type: 'POST',
+                url: siteurl + active_controller + 'get_alokasi_penerimaan_pph23',
+                data: function(d) {
+                    d.filter_company = CompanyMulti.val('#filter_company');
+                    d.filter_year = $('#filter_year').val();
+                    d.filter_status = $('#filter_status').val();
+                },
+                dataType: 'json',
+                error: function(xhr, error, thrown) {
+                    console.error('DataTables AJAX error:', error, thrown);
+                    swal('Gagal memuat data. Silakan coba lagi.');
+                }
+            },
+            columns: [{
+                    data: 'no',
+                    className: 'text-center',
+                    width: '50px',
+                    orderable: false,
+                    searchable: false
+                },
+                {
+                    data: 'no_invoice',
+                    className: 'text-center'
+                },
+                {
+                    data: 'nm_customer'
+                },
+                {
+                    data: 'nm_company'
+                },
+                {
+                    data: 'nm_project'
+                },
+                {
+                    data: 'keterangan_invoice'
+                },
+                {
+                    data: 'nilai_pph',
+                    className: 'text-right'
+                },
+                {
+                    data: 'status',
+                    className: 'text-center',
+                    orderable: false,
+                    searchable: false
+                },
+                {
+                    data: 'action',
+                    className: 'text-center',
+                    width: '100px',
+                    orderable: false,
+                    searchable: false
+                }
+            ],
+            language: {
+                processing: '<i class="fa fa-spinner fa-spin"></i> Memuat data...',
+                emptyTable: 'Tidak ada data yang tersedia',
+                info: 'Menampilkan _START_ - _END_ dari _TOTAL_ data',
+                infoEmpty: 'Menampilkan 0 - 0 dari 0 data',
+                infoFiltered: '(disaring dari _MAX_ total data)',
+                lengthMenu: 'Tampilkan _MENU_ data',
+                search: 'Cari:',
+                zeroRecords: 'Tidak ditemukan data yang cocok',
+                paginate: {
+                    first: '<i class="fa fa-angle-double-left"></i>',
+                    last: '<i class="fa fa-angle-double-right"></i>',
+                    next: '<i class="fa fa-angle-right"></i>',
+                    previous: '<i class="fa fa-angle-left"></i>'
+                }
+            },
+            order: [],
+            responsive: true
         });
     }
-
-    function cards() {
-        var base = ROWS.filter(function (x) { return periode(x, x.tanggal); });
-        function sum(list) { return list.reduce(function (s, x) { return s + (x.nilai || 0); }, 0); }
-        var belum = base.filter(function (x) { return x.tab === 'tidak' && x.status === 'belum'; });
-        var tunggu = base.filter(function (x) { return x.status === 'menunggu'; });
-        var telat = tunggu.filter(function (x) { return x.umur > <?= (int) Pph_bukti_potong::UMUR_MERAH ?>; });
-        var proses = base.filter(function (x) { return x.status === 'proses'; });
-        function card(label, value, cls) { return '<div class="bp-card"><span>' + label + '</span><strong' + (cls ? ' class="' + cls + '"' : '') + '>' + value + '</strong></div>'; }
-        $('#bp-cards').html(card('Tidak dipotong, belum diproses', money(sum(belum)))
-            + card('Proses Request Payment (pengembalian)', money(sum(proses)))
-            + card('Menunggu bukti potong', money(sum(tunggu)))
-            + card('Lebih dari 30 hari sejak penerimaan', telat.length + ' invoice', 'bp-telat'));
-    }
-
-    function dikembalikan(x) { return x.refund && x.tab === 'dipotong' ? '<br><small>Dikembalikan ' + esc(x.refund.no) + '</small>' : ''; }
-    function statusCell(x) {
-        if (x.status === 'selesai') return '<span class="label label-success">Selesai</span>' + dikembalikan(x);
-        if (x.status === 'proses') return '<span class="label label-info">Proses Request Payment</span><br><small>' + esc(x.refund.no) + '<br>' + esc(x.refund.tahap) + '</small>';
-        if (x.status === 'closed') return '<span class="label label-default">Closed</span><br><small>' + esc(x.close.alasan) + '</small>';
-        var umur = x.umur === null ? '' : '<br><small class="' + (x.umur > 30 ? 'bp-late' : '') + '">' + x.umur + ' hari</small>';
-        return '<span class="label label-warning">' + (x.status === 'menunggu' ? 'Menunggu Bukti Potong' : 'Belum Diproses') + '</span>' + umur + dikembalikan(x);
-    }
-    // Kolom Aksi seperti mockup: tombol gear berisi menu.
-    function item(act, id, icon, label) { return '<li><button type="button" data-act="' + act + '" data-id="' + id + '"><i class="fa ' + icon + '" aria-hidden="true"></i> ' + label + '</button></li>'; }
-    function link(url, icon, label) { return '<li><a target="_blank" href="' + url + '"><i class="fa ' + icon + '" aria-hidden="true"></i> ' + label + '</a></li>'; }
-    function gear(items) {
-        return '<div class="bp-gear"><button type="button" class="btn btn-default btn-xs bp-gear-btn" aria-haspopup="true" aria-expanded="false" aria-label="Aksi"><i class="fa fa-cog" aria-hidden="true"></i></button>'
-            + '<ul class="bp-gear-menu">' + items.join('') + '</ul></div>';
-    }
-    function aksi(x) {
-        if (tab === 'diterima') return gear([item('detail', x.id, 'fa-eye', 'View'), link(BASE + 'cetak/' + x.id, 'fa-print', 'Print')]);
-        var items = [item('detail', x.id, 'fa-eye', 'Detail')];
-        if (CAN_ADD && REFUND && x.bisa_refund) items.push(item('refund', x.id, 'fa-share', 'Process to Request Payment'));
-        if (CAN_MANAGE && x.bisa_close) items.push(item('close', x.id, 'fa-times-circle', 'Close'));
-        if (x.status === 'proses') items.push(link(URL_RP, 'fa-external-link', 'Buka Request Payment'));
-        if (CAN_ADD && x.bisa_bukti) items.push(item('input', x.id, 'fa-file-text-o', 'Input Bukti Potong'));
-        return gear(items);
-    }
-    function closeGear(refocus) {
-        var open = $('.bp-gear.open');
-        if (!open.length) return;
-        open.removeClass('open').find('.bp-gear-btn').attr('aria-expanded', 'false');
-        if (refocus) open.find('.bp-gear-btn').focus();
-    }
-    var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    // Format mockup tabel: 13-Nov-2026.
-    function dMy(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m && BULAN[m[2] - 1] ? m[3] + '-' + BULAN[m[2] - 1] + '-' + m[1] : '-'; }
-    function invoiceCell(x) {
-        return esc(x.no_invoice) + '<br><small>' + dMy(x.tgl_invoice) + '</small>'
-            + (x.jenis === 'final' ? ' <span class="label label-info">' + jenis(x) + '</span>' : '');
-    }
-
-    var COLS = {
-        pph: [['No. Invoice', invoiceCell], ['Customer', function (x) { return esc(x.customer); }], ['Company', function (x) { return esc(x.company); }],
-            ['Penerimaan', function (x) { return esc(x.penerimaan) + '<br><small>' + dMy(x.tanggal) + '</small>'; }], ['Nominal PPh', function (x) { return money(x.nilai); }],
-            ['Status', statusCell], ['Bukti Potong', function (x) { return x.bupot ? esc(x.bupot.nomor) : '-'; }], ['Aksi', aksi]],
-        diterima: [['No. Bukti Potong', function (x) { return esc(x.bupot.nomor) + '<br><small>' + esc(x.bupot.no_record) + '</small>'; }], ['Tanggal', function (x) { return dmy(x.bupot.tanggal); }],
-            ['Pemotong', function (x) { return esc(x.customer); }], ['NPWP / NITKU', function (x) { return esc(x.bupot.npwp || '-'); }], ['No. Invoice', function (x) { return esc(x.no_invoice); }],
-            ['Company', function (x) { return esc(x.company); }], ['Jenis', jenis], ['Nilai PPh', function (x) { return money(x.bupot.nilai); }], ['Aksi', aksi]],
-        history: [['No. Invoice', function (x) { return esc(x.no_invoice); }], ['Customer', function (x) { return esc(x.customer); }], ['Company', function (x) { return esc(x.company); }],
-            ['Project', function (x) { return esc(x.project); }], ['Keterangan', function (x) { return esc(x.keterangan); }], ['Nilai PPh', function (x) { return money(x.nilai_pph); }],
-            ['Nilai Setor', function (x) { return money(x.nilai_setor); }], ['Tanggal Setor', function (x) { return dmy(x.tanggal); }],
-            ['Bukti Setor', function (x) { return x.file ? '<a class="btn btn-xs btn-info" target="_blank" href="' + FILE_LAMA + encodeURIComponent(String(x.id).replace(/\//g, '~')) + '">Lihat</a>' : '-'; }]]
-    };
-
-    function draw() {
-        var cols = COLS[tab] || COLS.pph, list = filtered(), pages = Math.max(1, Math.ceil(list.length / PER));
-        page = Math.min(page, pages);
-        var from = (page - 1) * PER;
-        $('#bp-status').toggle(tab === 'dipotong' || tab === 'tidak');
-        $('#bp-note').text('Filter Bulan dan Tahun berdasarkan ' + (tab === 'diterima' ? 'Tanggal Bukti Potong' : tab === 'history' ? 'Tanggal Setor' : 'Tanggal Penerimaan') + '.');
-        $('#bp-head').html('<tr><th>No.</th>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr>');
-        $('#bp-body').html(list.length ? list.slice(from, from + PER).map(function (x, i) {
-            return '<tr><td>' + (from + i + 1) + '</td>' + cols.map(function (c) { return '<td>' + c[1](x) + '</td>'; }).join('') + '</tr>';
-        }).join('') : '<tr><td colspan="' + (cols.length + 1) + '" class="text-center">Tidak ada data.</td></tr>');
-        $('#bp-foot').html(tab === 'diterima' ? '<tr><th colspan="8" class="text-right">Total</th><th>' + money(list.reduce(function (s, x) { return s + x.bupot.nilai; }, 0)) + '</th><th></th></tr>' : '');
-        $('#bp-page').text(list.length + ' data, halaman ' + page + ' dari ' + pages);
-        $('#bp-prev').prop('disabled', page <= 1);
-        $('#bp-next').prop('disabled', page >= pages);
-        cards();
-    }
-
-    function find(id) { return ROWS.filter(function (x) { return String(x.id) === String(id); })[0]; }
-    function info(x) { return '<b>' + esc(x.no_invoice) + '</b> · ' + esc(x.customer) + '<br>Penerimaan ' + esc(x.penerimaan) + ' (' + dmy(x.tanggal) + ') · ' + jenis(x) + ' ' + money(x.nilai); }
-    function detail(x) {
-        var h = '<p>' + info(x) + '</p><p>Company: ' + esc(x.company) + '<br>Pilihan di Penerimaan Piutang: ' + (x.dipotong ? 'Dipotong PPh' : 'Tidak Dipotong PPh') + '<br>Jurnal PPh mengikuti Penerimaan Piutang; menu ini tidak membuat jurnal.</p>';
-        if (x.bupot) h += '<hr><p><b>Bukti Potong</b> ' + esc(x.bupot.no_record) + '<br>Nomor: ' + esc(x.bupot.nomor) + '<br>Tanggal: ' + dmy(x.bupot.tanggal) + '<br>NPWP / NITKU: ' + esc(x.bupot.npwp || '-') + '<br>Nilai: ' + money(x.bupot.nilai) + '<br>' + berkasBupot(x) + '</p>';
-        if (x.refund) h += '<hr><p><b>Pengembalian ke Client</b> ' + esc(x.refund.no) + '<br>Tanggal request: ' + dmy(x.refund.tanggal) + '<br>Rekening: ' + esc(x.refund.bank) + ' ' + esc(x.refund.no_rekening) + ' a/n ' + esc(x.refund.nama_rekening) + '<br>Tahap: ' + esc(x.refund.tahap) + (x.refund.no_payment ? '<br>Payment: ' + esc(x.refund.no_payment) + ' (' + dmy(x.refund.tanggal_bayar) + ')' : '') + '<br><a target="_blank" href="' + FILE_SURAT + encodeURIComponent(x.id) + '">Lihat surat permintaan</a></p>';
-        if (x.close) h += '<hr><p><b>Closed</b> ' + dmy(x.close.tanggal) + ' (user ' + esc(x.close.user) + ')<br>' + esc(x.close.alasan) + '</p>';
-        return h;
-    }
-
-    function berkasBupot(x) {
-        var files = x.bupot.files || [x.bupot.file];
-        return files.map(function (name, i) {
-            return '<a target="_blank" href="' + FILE_BUPOT + encodeURIComponent(x.id) + (i ? '/' + i : '') + '">Lihat file' + (files.length > 1 ? ' ' + (i + 1) : '') + '</a>';
-        }).join(' · ');
-    }
-
-    // Modal Input Bukti Potong: ringkasan invoice dan pemeriksaan isian. Server tetap memeriksa ulang.
-    var BP = null;
-    // File yang dipilih, diseret, atau di-paste dikumpulkan di sini; input file hanya pintu masuk.
-    var PICKED = [], PASTE_NO = 0, MAX_FILE = 10, MAX_SIZE = 10 * 1048576, MAX_TOTAL = 40 * 1048576;
-    function ukuran(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
-    function renderFiles() {
-        $('#bp-files').html(PICKED.map(function (f, i) {
-            return '<li><span><i class="fa fa-file-o" aria-hidden="true"></i> ' + esc(f.name) + ' <small class="text-muted">' + ukuran(f.size) + '</small></span>'
-                + '<button type="button" class="btn btn-danger btn-xs" data-i="' + i + '" aria-label="Hapus ' + esc(f.name) + '">&times;</button></li>';
-        }).join(''));
-    }
-    function addFiles(list) {
-        Array.prototype.forEach.call(list || [], function (f) {
-            if (!PICKED.some(function (p) { return p.name === f.name && p.size === f.size; })) PICKED.push(f);
-        });
-        renderFiles();
-        banner();
-    }
-    function cekFile() {
-        if (!PICKED.length) return 'Upload file bukti potong.';
-        if (PICKED.length > MAX_FILE) return 'Maksimal ' + MAX_FILE + ' file bukti potong.';
-        var total = 0, i;
-        for (i = 0; i < PICKED.length; i++) {
-            if (!/\.(pdf|jpe?g|png)$/i.test(PICKED[i].name)) return 'File "' + PICKED[i].name + '" harus PDF/JPG/PNG.';
-            if (PICKED[i].size > MAX_SIZE) return 'File "' + PICKED[i].name + '" melebihi 10 MB.';
-            total += PICKED[i].size;
-        }
-        return total > MAX_TOTAL ? 'Total ukuran file melebihi 40 MB.' : '';
-    }
-    // Screenshot dari clipboard selalu bernama "image.png": diberi nomor supaya tidak dianggap file yang sama.
-    function namaPaste(f) {
-        if (f.name && !/^image\.\w+$/i.test(f.name)) return f;
-        var ext = f.type === 'image/jpeg' ? 'jpg' : f.type === 'application/pdf' ? 'pdf' : 'png';
-        return new File([f], 'paste-' + (++PASTE_NO) + '.' + ext, {type: f.type});
-    }
-    function seretFile(e) {
-        var dt = e.originalEvent.dataTransfer;
-        return dt && Array.prototype.indexOf.call(dt.types || [], 'Files') !== -1;
-    }
-    $('#bp-pick').on('click', function () { $('#bp-file')[0].click(); });
-    $('#bp-file').on('change', function () { addFiles(this.files); this.value = ''; });
-    $('#bp-files').on('click', '[data-i]', function () { PICKED.splice($(this).data('i'), 1); renderFiles(); banner(); });
-    // Seluruh modal menerima drop, supaya file yang meleset dari kotak tidak dibuka browser.
-    $('#bp-modal-input').on('dragenter dragover', function (e) { if (!seretFile(e)) return; e.preventDefault(); $('#bp-drop').addClass('over'); });
-    $('#bp-modal-input').on('dragleave', function (e) { if (!e.originalEvent.relatedTarget || !this.contains(e.originalEvent.relatedTarget)) $('#bp-drop').removeClass('over'); });
-    $('#bp-modal-input').on('drop', function (e) { if (!seretFile(e)) return; e.preventDefault(); $('#bp-drop').removeClass('over'); addFiles(e.originalEvent.dataTransfer.files); });
-    $('#bp-modal-input').on('paste', function (e) {
-        var cd = e.originalEvent.clipboardData;
-        if (!cd) return;
-        var files = Array.prototype.filter.call(cd.items || [], function (it) { return it.kind === 'file'; }).map(function (it) { return it.getAsFile(); }).filter(Boolean);
-        if (!files.length) files = Array.prototype.slice.call(cd.files || []);
-        // Teks (mis. salinan sel Excel yang juga membawa gambar) tetap masuk ke kotak isian.
-        if (!files.length || ($(e.target).is('input, textarea') && cd.getData('text/plain'))) return;
-        e.preventDefault();
-        addFiles(files.map(namaPaste));
-    });
-    function ringkas(x) {
-        var pph = jenis(x);
-        function row(k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; }
-        return row('No. Invoice', [x.no_invoice, dmy(x.tgl_invoice), x.ket_invoice].filter(function (v) { return v && v !== '-'; }).map(esc).join(' · '))
-            + row('Customer', esc(x.customer) + ' (' + esc(x.grup || x.company) + ')')
-            + row('Penerimaan', esc(x.penerimaan) + ' · ' + dmy(x.tanggal) + ' · ' + (x.dipotong ? 'Potong ' : 'Tidak Potong ') + pph)
-            + row(pph, '<b>' + money(x.nilai) + '</b>');
-    }
-    function cekBukti() {
-        var f = $('#bp-form-input'), nomor = $.trim(f.find('[name="no_bukti_potong"]').val());
-        var raw = $.trim(f.find('[name="nilai"]').val()).replace(/,/g, ''), nilai = Math.round(Number(raw) * 100);
-        var salahFile = cekFile();
-        var sama = ROWS.filter(function (x) { return x.bupot && x.bupot.nomor === nomor; });
-        if (!nomor) return {err: 'Isi nomor bukti potong.'};
-        if (sama.some(function (x) { return x.id_customer !== BP.id_customer; })) return {err: 'Nomor bukti potong ini sudah dipakai untuk customer lain.'};
-        if (!f.find('[name="tanggal"]').val()) return {err: 'Isi tanggal bukti potong.'};
-        if (!$.trim(f.find('[name="npwp"]').val())) return {err: 'Isi NPWP / NITKU pemotong.'};
-        if (!raw || !isFinite(nilai) || !nilai) return {err: 'Isi nilai ' + jenis(BP) + ' untuk invoice ini sesuai bukti potong.'};
-        if (nilai !== BP.nilai) return {beda: true, err: 'Nilai di bukti potong (' + money(nilai) + ') berbeda ' + money(Math.abs(nilai - BP.nilai)) + ' dari ' + jenis(BP) + ' di sistem (' + money(BP.nilai) + '). Konfirmasi ke customer dulu.'};
-        if (salahFile) return {err: salahFile};
-        return {err: '', info: sama.length ? ' Nomor ini juga dipakai untuk ' + sama.map(function (x) { return x.no_invoice; }).join(', ') + ' (satu bukti potong untuk beberapa invoice).' : ''};
-    }
-    function banner() {
-        var c = cekBukti();
-        $('#bp-banner').attr('class', 'alert ' + (c.err ? (c.beda ? 'alert-danger' : 'alert-warning') : 'alert-success'))
-            .text(c.err || 'Siap diproses. Setelah disimpan, status menjadi Selesai dan tercatat di tab Bukti Potong Diterima.' + c.info);
-        return !c.err;
-    }
-
-    function submit(form, url, data) {
-        var button = form.find('[type="submit"]').prop('disabled', true);
-        $.ajax({url: BASE + url, type: 'POST', dataType: 'json', data: data || new FormData(form[0]), processData: false, contentType: false})
-            .done(function (r) { swal(r.msg); if (r.status === 1) setTimeout(function () { window.location.reload(); }, 900); else button.prop('disabled', false); })
-            .fail(function () { swal('Gagal menyimpan. Muat ulang halaman dan periksa datanya sebelum mencoba lagi.'); button.prop('disabled', false); });
-    }
-
-    BULAN.forEach(function (n, i) { $('#bp-bulan').append($('<option>').val(('0' + (i + 1)).slice(-2)).text(n)); });
-    var years = {};
-    ROWS.concat(HISTORY).forEach(function (x) { if (x.tanggal) years[x.tanggal.slice(0, 4)] = 1; if (x.bupot) years[x.bupot.tanggal.slice(0, 4)] = 1; });
-    Object.keys(years).sort().reverse().forEach(function (y) { $('#bp-tahun').append($('<option>').text(y)); });
-    $('#bp-tabs a').each(function () {
-        var t = $(this).data('tab');
-        $(this).find('.badge').text(t === 'history' ? HISTORY.length : ROWS.filter(function (x) { return t === 'diterima' ? x.bupot : x.tab === t; }).length);
-    });
-
-    $('#bp-tabs a').on('click', function (e) {
-        e.preventDefault();
-        tab = $(this).data('tab'); page = 1;
-        $(this).parent().addClass('active').siblings().removeClass('active');
-        draw();
-    });
-    $('#bp-company, #bp-bulan, #bp-tahun, #bp-status').on('change', function () { page = 1; draw(); });
-    $('#bp-cari').on('input', function () { page = 1; draw(); });
-    $('#bp-prev').on('click', function () { page--; draw(); });
-    $('#bp-next').on('click', function () { page++; draw(); });
-    // Menu memakai position:fixed supaya tidak terpotong area scroll tabel; dibuka ke atas bila ruang bawah tidak cukup.
-    $('#bp-body').on('click', '.bp-gear-btn', function (e) {
-        e.stopPropagation();
-        var box = $(this).parent(), wasOpen = box.hasClass('open');
-        closeGear(false);
-        if (wasOpen) return;
-        box.addClass('open');
-        $(this).attr('aria-expanded', 'true');
-        var rect = this.getBoundingClientRect(), menu = box.find('.bp-gear-menu');
-        var height = menu.outerHeight(), top = rect.bottom + 2;
-        if (top + height > window.innerHeight) top = Math.max(4, rect.top - height - 2);
-        menu.css({top: top, left: Math.max(4, rect.right - menu.outerWidth())});
-    });
-    $(document).on('click', function () { closeGear(false); });
-    $(document).on('keydown', function (e) { if (e.key === 'Escape') closeGear(true); });
-    $(window).on('scroll resize', function () { closeGear(false); });
-    $('.table-responsive').on('scroll', function () { closeGear(false); });
-    $('#bp-body').on('click', '[data-act]', function () {
-        var x = find($(this).data('id')), act = $(this).data('act');
-        if (!x) return;
-        if (act === 'detail') { $('#bp-detail').html(detail(x)); $('#bp-modal-detail').modal('show'); return; }
-        var modal = $('#bp-modal-' + act), form = modal.find('form');
-        form[0].reset();
-        form.find('[type="submit"]').prop('disabled', false);
-        form.find('[name="id"]').val(x.id);
-        form.find('.bp-info').html(info(x));
-        form.find('[name="npwp"]').val(x.npwp);
-        if (act === 'input') {
-            BP = x;
-            PICKED = []; PASTE_NO = 0; renderFiles();
-            modal.find('.bp-pph').text(jenis(x));
-            form.find('.bp-ringkas tbody').html(ringkas(x));
-            form.find('[name="tanggal"]').val(<?= json_encode(date('Y-m-d')) ?>);
-            banner();
-        }
-        if (act === 'refund') {
-            RF = x;
-            modal.find('.bp-pph').text(jenis(x));
-            form.find('.bp-ringkas tbody').html(ringkas(x));
-            form.find('[name="nama_rekening"]').val(x.customer);
-            form.find('[name="keterangan"]').val(('Pengembalian PPh ' + x.no_invoice + ' - ' + x.customer).slice(0, 150));
-            form.find('[name="tanggal"]').val(<?= json_encode(date('Y-m-d')) ?>);
-            form.find('#rf-nominal').val(money(x.nilai));
-            refundPreview();
-        }
-        modal.modal('show');
-    });
-    // Separator ribuan otomatis (100,000.50), sama dengan format tabel; koma dibuang lagi oleh cekBukti() dan server.
-    function formatNominal(v) {
-        v = String(v).replace(/[^\d.]/g, '');
-        var i = v.indexOf('.'), bulat = i < 0 ? v : v.slice(0, i), sen = i < 0 ? null : v.slice(i + 1).replace(/\./g, '').slice(0, 2);
-        bulat = bulat.replace(/^0+(?=\d)/, '').slice(0, 13);
-        if (sen !== null && !bulat) bulat = '0';
-        return bulat.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (sen === null ? '' : '.' + sen);
-    }
-    $('#bp-nilai').on('input', function () {
-        var el = this, pos = el.selectionStart, nyata = el.value.slice(0, pos).replace(/[^\d.]/g, '').length;
-        var baru = formatNominal(el.value);
-        if (baru === el.value) return;
-        el.value = baru;
-        // Kursor tetap setelah digit yang sama, bukan loncat ke akhir.
-        for (pos = 0; nyata > 0 && pos < baru.length; pos++) if (/[\d.]/.test(baru[pos])) nyata--;
-        el.setSelectionRange(pos, pos);
-    });
-    $('#bp-form-input').on('input change', banner);
-    $('#bp-form-input').on('submit', function (e) {
-        e.preventDefault();
-        if (!banner()) return;
-        var data = new FormData(this);
-        PICKED.forEach(function (f) { data.append('file[]', f, f.name); });
-        submit($(this), 'save_bukti', data);
-    });
-    // Modal Process to Request Payment: ringkasan, banner isian, dan preview jurnal ikut isian. Server tetap memeriksa ulang.
-    var RF = null;
-    function cekRefund() {
-        var f = $('#bp-form-refund');
-        if (!f.find('[name="tanggal"]').val()) return 'Isi tanggal request.';
-        if (!$.trim(f.find('[name="bank"]').val())) return 'Isi bank tujuan client.';
-        if (!/^\d+$/.test($.trim(f.find('[name="no_rekening"]').val()))) return 'No. rekening harus angka.';
-        if (!$.trim(f.find('[name="nama_rekening"]').val())) return 'Isi nama rekening.';
-        if (!f.find('[name="surat"]')[0].files.length) return 'Upload surat permintaan dari client.';
-        if (!$.trim(f.find('[name="keterangan"]').val())) return 'Isi keterangan.';
-        return '';
-    }
-    function refundPreview() {
-        var f = $('#bp-form-refund'), err = cekRefund(), nm = jenis(RF), co = RF.grup || RF.company;
-        var bank = $.trim(f.find('[name="bank"]').val()) || '-', rek = $.trim(f.find('[name="no_rekening"]').val());
-        var an = $.trim(f.find('[name="nama_rekening"]').val()) || '-', nilai = money(RF.nilai);
-        $('#rf-banner').attr('class', 'alert ' + (err ? 'alert-warning' : 'alert-success'))
-            .text(err || 'Siap diproses. Dokumen pengembalian masuk Request Payment; status menjadi Proses Request Payment.');
-        function line(coa, acc, desc, d, k) { return '<tr><td>(tanggal Payment)</td><td>' + coa + '</td><td>' + esc(co) + '</td><td>' + acc + '</td><td>' + desc + '</td><td class="bp-money">' + d + '</td><td class="bp-money">' + k + '</td></tr>'; }
-        f.find('.bp-jurnal').html(
-            line(esc(COA[RF.jenis].split(' ')[0]), esc(COA[RF.jenis].replace(/^\S+\s/, '')), 'Pengembalian ' + esc(nm) + ' tidak dipotong ' + esc(RF.no_invoice) + ' ke ' + esc(RF.customer), nilai, '0.00')
-            + line('<i class="text-muted">(dipilih saat Payment)</i>', 'Bank pembayar', 'Transfer pengembalian ' + esc(nm) + ' ke ' + esc(RF.customer) + ' (' + esc(bank) + ' ' + esc(rek) + ' a.n. ' + esc(an) + ')', '0.00', nilai));
-        f.find('.bp-jurnal-total').html('<tr><th colspan="5" class="bp-money">Total</th><th class="bp-money">' + nilai + '</th><th class="bp-money">' + nilai + '</th></tr>');
-        return !err;
-    }
-    $('#bp-form-refund').on('input change', refundPreview);
-    $('#bp-form-refund').on('submit', function (e) { e.preventDefault(); if (refundPreview()) submit($(this), 'process_refund'); });
-    $('#bp-form-close').on('submit', function (e) { e.preventDefault(); submit($(this), 'close_pph'); });
-    // Select2 dimuat tema admin; diinisialisasi setelah halaman siap.
-    $(function () { CompanyMulti.init('#bp-company'); });
-    draw();
-}(jQuery));
 </script>
-<?php endif; ?>

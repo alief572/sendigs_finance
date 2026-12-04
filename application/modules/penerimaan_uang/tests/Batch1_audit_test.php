@@ -96,7 +96,6 @@ function pu_make($options, $post = array()) {
     if (array_key_exists('details', $options)) { $db->history = $options['details']; }
     if (!empty($options['deposit'])) { $db->deposit = true; }
     if (isset($options['voucher'])) { $db->voucher = $options['voucher']; }
-    if (isset($options['withholding'])) { $db->withholding = $options['withholding']; }
     if (isset($options['voucher_mutations'])) { $db->voucherMutations = $options['voucher_mutations']; }
     $ci = legacyController('Penerimaan_uang', $db);
     $ci->input = new AuInput; $ci->template = new AuTemplate;

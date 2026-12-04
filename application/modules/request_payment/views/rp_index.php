@@ -397,7 +397,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 						<option value="Periodik">Periodik</option>
 						<option value="Transport">Transport</option>
 						<option value="Petty Cash">Petty Cash</option>
-						<option value="Direct Payment">Direct Payment</option><option value="Pengembalian PPh">Pengembalian PPh</option>
+						<option value="Direct Payment">Direct Payment</option>
 					</select>
 				</div>
 				<div class="col-md-2 col-sm-4">
@@ -461,12 +461,6 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 				<div class="rp-card" style="border-left-color:#00c0ef;">
 					<div class="rp-card-label">Petty Cash</div>
 					<div class="rp-card-val" style="color:#00c0ef;">Rp <span id="rp_card_PettyCash">0</span></div>
-				</div>
-			</div>
-			<div class="rp-card-col">
-				<div class="rp-card" style="border-left-color:#39cccc;">
-					<div class="rp-card-label">Pengembalian PPh</div>
-					<div class="rp-card-val" style="color:#39cccc;">Rp <span id="rp_card_PengembalianPPh">0</span></div>
 				</div>
 			</div>
 			<div class="rp-card-col">
@@ -610,7 +604,6 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 				$('#rp_card_Transport').text(rpFmt(t['Transport'] || 0));
 				$('#rp_card_PettyCash').text(rpFmt(t['Petty Cash'] || 0));
 				$('#rp_card_DirectPayment').text(rpFmt(t['Direct Payment'] || 0));
-				$('#rp_card_PengembalianPPh').text(rpFmt(t['Pengembalian PPh'] || 0));
 			}
 		});
 	}
@@ -685,15 +678,10 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 	function rpRefreshRow(no) {
 		var st = rpGetState(no);
 		var c = rpCalc(st);
-		// Nomor dokumen bisa memuat '/' (KPPH/2026/12/0001): selector '#id' akan melempar syntax error, jadi cari lewat getElementById.
-		function setText(id, text) {
-			var el = document.getElementById(id + no);
-			if (el) el.textContent = text;
-		}
-		setText('rp_ppn_amt_', st.ppn ? rpFmt(c.ppn) : '');
-		setText('rp_pph23_amt_', st.pph23 ? rpFmt(c.pph) : '');
-		setText('rp_pph21_amt_', st.pph21 ? rpFmt(c.pph) : '');
-		setText('rp_dibayar_', rpFmt(c.dibayarkan));
+		$('#rp_ppn_amt_' + no).text(st.ppn ? rpFmt(c.ppn) : '');
+		$('#rp_pph23_amt_' + no).text(st.pph23 ? rpFmt(c.pph) : '');
+		$('#rp_pph21_amt_' + no).text(st.pph21 ? rpFmt(c.pph) : '');
+		$('#rp_dibayar_' + no).text(rpFmt(c.dibayarkan));
 	}
 
 	function rpApplyLockUI() {
@@ -767,7 +755,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 						} else {
 							printBtn = '<span class="rp-btn-print disabled" title="Tidak ada dokumen cetak"><i class="fa fa-print"></i></span>';
 						}
-						return '<span class="rp-kategori-badge">' + (row.kategori === 'pengembalian_pph' ? 'Pengembalian PPh' : (row.kategori || '-')) + '</span>' +
+						return '<span class="rp-kategori-badge">' + (row.kategori || '-') + '</span>' +
 							'<div class="rp-docnum-wrap">' +
 							printBtn +
 							'<span class="rp-docnum">' + row.no_dokumen + '</span>' +
@@ -817,7 +805,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 					render: function(data, type, row) {
 						var no = row.no_dokumen;
 						var st = rpGetState(no);
-						return '<div class="rp-tax-wrap"><input type="checkbox" class="rp-ppn" data-no="' + no + '" ' + (st.ppn ? 'checked' : '') + (row.kategori === 'pengembalian_pph' ? ' disabled title="Pengembalian PPh tidak dikenai pajak"' : '') + '>' +
+						return '<div class="rp-tax-wrap"><input type="checkbox" class="rp-ppn" data-no="' + no + '" ' + (st.ppn ? 'checked' : '') + '>' +
 							'<div class="rp-tax-amt" id="rp_ppn_amt_' + no + '"></div></div>';
 					}
 				},
@@ -828,7 +816,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 					render: function(data, type, row) {
 						var no = row.no_dokumen;
 						var st = rpGetState(no);
-						return '<div class="rp-tax-wrap"><input type="checkbox" class="rp-pph23" data-no="' + no + '" ' + (st.pph23 ? 'checked' : '') + (row.kategori === 'pengembalian_pph' ? ' disabled title="Pengembalian PPh tidak dikenai pajak"' : '') + '>' +
+						return '<div class="rp-tax-wrap"><input type="checkbox" class="rp-pph23" data-no="' + no + '" ' + (st.pph23 ? 'checked' : '') + '>' +
 							'<div class="rp-tax-amt" id="rp_pph23_amt_' + no + '"></div></div>';
 					}
 				},
@@ -839,7 +827,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 					render: function(data, type, row) {
 						var no = row.no_dokumen;
 						var st = rpGetState(no);
-						return '<div class="rp-tax-wrap"><input type="checkbox" class="rp-pph21" data-no="' + no + '" ' + (st.pph21 ? 'checked' : '') + (row.kategori === 'pengembalian_pph' ? ' disabled title="Pengembalian PPh tidak dikenai pajak"' : '') + '>' +
+						return '<div class="rp-tax-wrap"><input type="checkbox" class="rp-pph21" data-no="' + no + '" ' + (st.pph21 ? 'checked' : '') + '>' +
 							'<div class="rp-tax-amt" id="rp_pph21_amt_' + no + '"></div></div>';
 					}
 				},
