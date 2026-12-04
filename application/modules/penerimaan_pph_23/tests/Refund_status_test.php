@@ -6,6 +6,7 @@ define('APPPATH', dirname(__DIR__, 3) . '/');
 set_error_handler(function ($s, $m, $f, $l) { throw new ErrorException($m, 0, $s, $f, $l); });
 $checks = 0;
 function check($ok, $message) { $GLOBALS['checks']++; if (!$ok) throw new RuntimeException($message); }
+#[\AllowDynamicProperties]
 class BF_Model {}
 function log_message($level, $message) {}
 function load_class($name, $directory) { return null; }
@@ -58,7 +59,7 @@ function model($db) {
     $m = (new ReflectionClass('Penerimaan_pph_23_model'))->newInstanceWithoutConstructor();
     $m->db = $db;
     $p = new ReflectionProperty('Penerimaan_pph_23_model', 'consultant');
-    $p->setAccessible(true);
+    if (PHP_VERSION_ID < 80100) { $p->setAccessible(true); }
     $p->setValue($m, $db);
     return $m;
 }
