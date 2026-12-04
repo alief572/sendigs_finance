@@ -298,6 +298,9 @@ class Jurnal_all_model extends BF_Model
                 $anchor['company_error'] = $error instanceof DomainException ? $error->getMessage() : 'Validasi COA tujuan belum dapat dilakukan; posting diblokir.';
             }
         }
+        // Unlocated Penerimaan diproses sebelum COA ditetapkan: baris kredit tanpa COA. Selama config juga kosong, posting diblokir
+        // (modal menampilkan peringatan, tombol Posting nonaktif, dispatcher menolak). Setelah COA diisi, posting otomatis terbuka.
+        if (!$posted && $anchor['jenis_transaksi']==='Unlocated Penerimaan') $anchor['company_error']=$this->unlocated_coa_error($rows);
         $lineDivs = [];
         foreach ($rows as &$r) {
             $r=$this->periodicLineDivision($anchor,$r);
@@ -319,6 +322,21 @@ class Jurnal_all_model extends BF_Model
             }
         }
         return ['header'=>$anchor,'rows'=>$rows,'is_balance'=>$validAmounts && $debit>0 && $debit===$credit,'can_post'=>empty($anchor['payment_reference_error']) && empty($anchor['company_error'])];
+    }
+
+    private function unlocated_coa_error($rows)
+    {
+        foreach ($rows as $row) {
+            if (trim((string)$row['coa'])!=='' || ($this->cents($row['debit'])<=0 && $this->cents($row['kredit'])<=0)) continue;
+            try {
+                require_once dirname(__DIR__,2).'/unlocated_penerimaan/libraries/Unlocated_journal.php';
+                if (Unlocated_journal::config_coa(get_instance())!=='') return '';
+            } catch (Throwable $error) {
+                return $error instanceof RuntimeException ? $error->getMessage() : 'COA Penerimaan Belum Teridentifikasi belum dapat diperiksa; posting diblokir.';
+            }
+            return 'COA Penerimaan Belum Teridentifikasi belum ditetapkan (application/config/piutang.php). Jurnal ini belum bisa diposting; hubungi Accounting.';
+        }
+        return '';
     }
 
     // Invoice versi lama (legacy) diposting lewat alur terpisah dan sengaja tidak dicek.
