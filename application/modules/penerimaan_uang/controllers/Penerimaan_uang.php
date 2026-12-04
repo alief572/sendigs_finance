@@ -756,6 +756,15 @@ class Penerimaan_uang extends Admin_Controller
         // Draft dari Unlocated (AP-R-40, AP-R-42): kas sudah dijurnal saat Proses Unlocated, jadi baris kas mendebit Penerimaan Belum Teridentifikasi.
         require_once dirname(__DIR__, 2) . '/unlocated_penerimaan/libraries/Unlocated_journal.php';
         $unlocated = Unlocated_journal::source($this->db, $split['id'] ?? null);
+        if ($unlocated) {
+            // COA tersimpan, atau dari config bila Unlocated diproses sebelum COA ditetapkan; kosong keduanya -> ditolak.
+            try {
+                $unlocated['coa_unlocated'] = Unlocated_journal::resolve_coa($this, $unlocated);
+            } catch (RuntimeException $e) {
+                $this->legacy_fail($e->getMessage());
+                return;
+            }
+        }
 
 
 
@@ -1526,7 +1535,15 @@ class Penerimaan_uang extends Admin_Controller
         // Draft dari Unlocated (AP-R-40): kas sudah dijurnal saat Proses Unlocated, baris kas mendebit Penerimaan Belum Teridentifikasi.
         require_once dirname(__DIR__, 2) . '/unlocated_penerimaan/libraries/Unlocated_journal.php';
         $unlocated = Unlocated_journal::source($this->db, $split['id'] ?? null);
-        if ($unlocated) $coa_bank = $unlocated['coa_unlocated'];
+        if ($unlocated) {
+            try {
+                $unlocated['coa_unlocated'] = Unlocated_journal::resolve_coa($this, $unlocated);
+            } catch (RuntimeException $e) {
+                $this->legacy_fail($e->getMessage());
+                return;
+            }
+            $coa_bank = $unlocated['coa_unlocated'];
+        }
 
 
 

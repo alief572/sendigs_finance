@@ -188,7 +188,8 @@ class Consulting_receipt
             if ($company !== null && $company !== $invoiceCompany) throw new RuntimeException('Invoice harus berasal dari company yang sama.');
             $company = $invoiceCompany;
             if ($unlocated) {
-                $context['accounts']['bank'] = $this->account($context['owner']['id'], $unlocated['coa_unlocated']);
+                // COA tersimpan, atau dari config bila Unlocated diproses sebelum COA ditetapkan; kosong keduanya -> ditolak dengan pesan jelas.
+                $context['accounts']['bank'] = $this->account($context['owner']['id'], Unlocated_journal::resolve_coa($s->ci, $unlocated));
             } else {
                 $context['accounts']['bank'] = $this->account($context['owner']['id'], $bank['coa_bank']);
             }

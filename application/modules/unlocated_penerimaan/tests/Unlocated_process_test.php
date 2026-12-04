@@ -30,12 +30,13 @@ try {
     $p = $j->preview($uaUnl);
     check(count($p['splits']) === 2, 'rincian transaksi dipecah tampil (2 split)');
 
-    echo "COA belum diisi\n";
+    echo "COA belum diisi: tetap bisa diproses, hanya peringatan\n";
     $ci->config->items['coa_penerimaan_belum_teridentifikasi'] = '';
     $p = $j->preview($ub);
-    check(strpos((string)$p['error'], 'belum diisi') !== false && count($p['lines']) === 2 && $p['lines'][1]['coa'] === '(belum diisi)', 'preview memberi peringatan; baris jurnal tetap tampil dengan COA belum diisi');
-    $r = $j->process(array('id' => $ub));
-    check($r['status'] === 0 && strpos($r['msg'], 'belum diisi') !== false, 'Proses ditolak selama COA kosong');
+    check($p['error'] === null && strpos((string)$p['warning'], 'belum diisi') !== false && count($p['lines']) === 2 && $p['lines'][1]['coa'] === '(belum diisi)', 'preview hanya memberi peringatan (Simpan tetap aktif); baris jurnal tampil dengan COA belum diisi');
+    $ci->config->items['coa_penerimaan_belum_teridentifikasi'] = 'ABC';
+    $p = $j->preview($ub);
+    check(strpos((string)$p['error'], 'tidak valid') !== false && $p['warning'] === null, 'format COA salah tetap error, bukan peringatan');
     $ci->config->items['coa_penerimaan_belum_teridentifikasi'] = '9999-99-99';
     $r = $j->process(array('id' => $ub));
     check($r['status'] === 0 && strpos($r['msg'], 'tidak tersedia') !== false, 'Proses ditolak bila COA tidak ada di coa_master');
@@ -171,6 +172,40 @@ try {
     $cards = array_column($model->belum_diterima(), 'total', 'nm_company');
     check(array_sum($cards) == 38000000, 'card Belum diterima = total UNL yang belum diterima (38.000.000)');
     check(count($model->jurnal('UNL-261100001', 'Unlocated Penerimaan')) === 2, 'Lihat jurnal mengembalikan baris jurnal UNL');
+
+    echo "COA belum ditetapkan: input boleh, posting ditolak sampai COA diisi di config\n";
+    $acc = $T_ACC['accounting_vuca'];
+    list($ux) = unl_txn($m, 9020, 20, '2026-10-05', 1200000, 0, 'TRSF CR TANPA COA', array(array(2, 1200000)));
+    $ci->config->items['coa_penerimaan_belum_teridentifikasi'] = '';
+    $r = $j->process(array('id' => $ux));
+    check($r['status'] === 1 && $r['no_unlocated'] === 'UNL-261000001', 'Proses tetap berhasil saat COA di config kosong');
+    $rec = unl_one($m, "SELECT * FROM `$erp`.tr_unlocated_penerimaan WHERE no_unlocated='UNL-261000001'");
+    $rows = $m->query("SELECT * FROM `$erp`.tr_jurnal WHERE no_transaksi='UNL-261000001' ORDER BY id")->fetch_all(MYSQLI_ASSOC);
+    check($rec['coa_unlocated'] === '' && count($rows) === 2 && $rows[0]['coa'] === '1101-02-03' && $rows[1]['coa'] === '' && $rows[1]['kredit'] === '1200000.00' && $rows[1]['sts'] === '0', 'record dan jurnal staging tersimpan, COA kredit masih kosong');
+    $anchorX = $rows[0]['id'];
+    $jarhBefore = (int)unl_one($m, "SELECT COUNT(*) n FROM `$acc`.jarh")['n'];
+    $r = $j->post($anchorX);
+    check($r['status'] === 0 && strpos($r['msg'], 'belum diisi') !== false, 'posting ditolak dengan peringatan selama COA di config kosong');
+    check((int)unl_one($m, "SELECT COUNT(*) n FROM `$acc`.jarh")['n'] === $jarhBefore && unl_one($m, "SELECT COUNT(*) n FROM `$erp`.tr_jurnal WHERE no_transaksi='UNL-261000001' AND sts='0'")['n'] === '2', 'penolakan tidak menulis accounting dan jurnal tetap belum diposting');
+    check(unl_one($m, "SELECT coa_unlocated FROM `$erp`.tr_unlocated_penerimaan WHERE no_unlocated='UNL-261000001'")['coa_unlocated'] === '', 'penolakan tidak mengisi COA record');
+    $threw = false;
+    try { Unlocated_journal::resolve_coa($ci, $rec); } catch (RuntimeException $e) { $threw = strpos($e->getMessage(), 'belum diisi') !== false; }
+    check($threw, 'resolve_coa (dipakai Penerimaan Piutang dari Unlocated) menolak bila record dan config sama-sama kosong');
+    $ci->config->items['coa_penerimaan_belum_teridentifikasi'] = '9999-99-99';
+    $r = $j->post($anchorX);
+    check($r['status'] === 0 && strpos($r['msg'], 'tidak tersedia') !== false && unl_one($m, "SELECT coa_unlocated FROM `$erp`.tr_unlocated_penerimaan WHERE no_unlocated='UNL-261000001'")['coa_unlocated'] === '', 'COA di config yang tidak ada di coa_master ditolak, record tidak berubah');
+    $ci->config->items['coa_penerimaan_belum_teridentifikasi'] = T_COA;
+    check(Unlocated_journal::resolve_coa($ci, $rec) === T_COA, 'resolve_coa memakai COA config bila record kosong');
+    check(Unlocated_journal::resolve_coa($ci, array('coa_unlocated' => '1111-11-11')) === '1111-11-11', 'resolve_coa mempertahankan COA yang sudah tersimpan di record');
+    $r = $j->post($anchorX);
+    check($r['status'] === 1 && count($r['accounting_numbers']) === 1, 'COA diisi di config -> posting langsung berhasil, tanpa mengubah data lain');
+    $rec = unl_one($m, "SELECT * FROM `$erp`.tr_unlocated_penerimaan WHERE no_unlocated='UNL-261000001'");
+    $rows = $m->query("SELECT * FROM `$erp`.tr_jurnal WHERE no_transaksi='UNL-261000001' ORDER BY id")->fetch_all(MYSQLI_ASSOC);
+    check($rec['coa_unlocated'] === T_COA && $rows[1]['coa'] === T_COA && $rows[0]['sts'] === '1' && $rows[1]['sts'] === '1', 'COA terisi di record dan jurnal saat posting, status posting');
+    check((int)unl_one($m, "SELECT COUNT(*) n FROM `$acc`.jurnal WHERE no_reff='UNL-261000001' AND no_perkiraan='" . T_COA . "' AND kredit=1200000")['n'] === 1, 'baris kredit accounting memakai COA dari config');
+    $ci->config->items['coa_penerimaan_belum_teridentifikasi'] = '2222-22-22';
+    check(strpos($j->post($anchorX)['msg'], 'sudah diposting') !== false && unl_one($m, "SELECT coa_unlocated FROM `$erp`.tr_unlocated_penerimaan WHERE no_unlocated='UNL-261000001'")['coa_unlocated'] === T_COA, 'mengganti COA di config sesudahnya tidak mengubah data yang sudah diposting');
+    $ci->config->items['coa_penerimaan_belum_teridentifikasi'] = T_COA;
 
     echo "\nPASS $CHECKS checks\n";
 } catch (Throwable $e) {

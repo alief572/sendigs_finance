@@ -218,6 +218,7 @@
                 <div class="un-h" style="display:inline-block"><i class="fa fa-book"></i> Jurnal</div>
                 <span style="font-size:12px">(saat disimpan masuk <b>Jurnal All · tab Penerimaan</b>, Kategori Transaksi Unlocated Penerimaan, belum posting; + Post → Posting)</span>
                 <div class="alert alert-danger" id="p_error" style="display:none"></div>
+                <div class="alert alert-warning" id="p_warning" style="display:none"></div>
                 <div class="table-responsive">
                     <table class="table table-bordered un-jv">
                         <thead>
@@ -490,6 +491,7 @@
         $('#p_balance').text(result.lines.length ? (seimbang ? 'Debit dan kredit seimbang.' : 'Debit dan kredit tidak seimbang.') : '')
             .attr('class', seimbang ? 'text-success' : 'text-danger');
         $('#p_error').text(result.error || '').toggle(!!result.error);
+        $('#p_warning').text(result.warning || '').toggle(!!result.warning);
         $('#btn_proses_save').prop('disabled', !!result.error);
     }
 
