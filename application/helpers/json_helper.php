@@ -3580,7 +3580,9 @@ function Dekripsi($sData, $sKey = '200881173_limchaemoo')
 
 function terbilang($angka)
 {
-	$angka = abs($angka);
+	// Bulatkan ke int dulu: operator % dan indeks array dengan float berpecahan
+	// memicu deprecation "Implicit conversion from float" di PHP 8.1+.
+	$angka = (int) round(abs($angka));
 	$bilangan = [
 		"",
 		"Satu",
