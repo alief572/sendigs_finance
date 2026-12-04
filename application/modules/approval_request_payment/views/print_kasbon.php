@@ -274,7 +274,7 @@ if ($tipe == 'Expense') {
                         echo '<td class="text-center">' . number_format($item->qty_pengajuan, 2) . '</td>';
                         echo '<td class="text-right">' . number_format($item->nominal_pengajuan, 2) . '</td>';
                         echo '<td class="text-right">' . number_format($item->total_pengajuan, 2) . '</td>';
-                        echo '<td class="text-center">' . number_format($item->qty_budget_tambahan) . '</td>';
+                        echo '<td class="text-center">' . number_format((float) $item->qty_budget_tambahan) . '</td>';
                         echo '<td class="text-right">' . number_format($item->budget_tambahan, 2) . '</td>';
                         echo '<td class="text-center">' . number_format($sisa_qty, 2) . '</td>';
                         echo '<td class="text-right">' . number_format($sisa_budget, 2) . '</td>';
