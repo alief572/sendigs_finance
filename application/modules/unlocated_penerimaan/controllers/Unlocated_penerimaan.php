@@ -134,7 +134,7 @@ class Unlocated_penerimaan extends Admin_Controller
                 'tanggal'=>$detail['tanggal_transaksi'],'bank'=>trim(($bank['nama_bank'] ?? '').' - '.$bank['rekening'].' - '.$bank['nama']),
                 'coa_bank'=>(string)$bank['coa_bank'],'coa_bank_nama'=>$ctx['bank_account_name'],'company'=>$ctx['company'],'keterangan_bank'=>$detail['keterangan'],
                 'debit'=>(float)$detail['nominal_debit'],'kredit'=>(float)$detail['nominal_kredit'],'saldo'=>(float)$detail['saldo'],
-                'nominal'=>(float)$ctx['split']['nominal'],'splits'=>$splits,'lines'=>$lines,'error'=>$ctx['error']));
+                'nominal'=>(float)$ctx['split']['nominal'],'splits'=>$splits,'lines'=>$lines,'error'=>$ctx['error'],'warning'=>$ctx['warning']));
         } catch (InvalidArgumentException $e) {
             echo json_encode(array('status'=>0,'msg'=>$e->getMessage()));
         } catch (RuntimeException $e) {

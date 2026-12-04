@@ -31,13 +31,43 @@ class Unlocated_journal
         return $row ?: null;
     }
 
+    const COA_NAME = 'Penerimaan Belum Teridentifikasi';
+    const COA_MISSING = 'COA Penerimaan Belum Teridentifikasi belum diisi (application/config/piutang.php). Hubungi Accounting.';
+
+    /**
+     * Nomor COA dari config/piutang.php; string kosong bila belum diisi. Dibaca setiap dipanggil, jadi begitu Accounting
+     * mengisinya, Proses/Posting/Penerimaan berikutnya langsung memakainya tanpa perubahan data.
+     */
+    public static function config_coa($ci)
+    {
+        $ci->config->load('piutang', true, true);
+        $code = trim((string)$ci->config->item('coa_penerimaan_belum_teridentifikasi', 'piutang'));
+        if ($code !== '' && !preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $code)) throw new RuntimeException('Format COA Penerimaan Belum Teridentifikasi tidak valid.');
+        return $code;
+    }
+
+    /** COA record UNL: yang tersimpan, atau (record diproses sebelum COA ada) yang kini di config. Gagal bila keduanya kosong. */
+    public static function resolve_coa($ci, $record)
+    {
+        $stored = trim((string)($record['coa_unlocated'] ?? ''));
+        if ($stored !== '') return $stored;
+        $code = self::config_coa($ci);
+        if ($code === '') throw new RuntimeException(self::COA_MISSING);
+        return $code;
+    }
+
     public function coa_code()
     {
-        $this->ci->config->load('piutang', true, true);
-        $code = trim((string)$this->ci->config->item('coa_penerimaan_belum_teridentifikasi', 'piutang'));
-        if ($code === '') throw new RuntimeException('COA Penerimaan Belum Teridentifikasi belum diisi (application/config/piutang.php). Hubungi Accounting.');
-        if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $code)) throw new RuntimeException('Format COA Penerimaan Belum Teridentifikasi tidak valid.');
-        return $code;
+        return self::resolve_coa($this->ci, array());
+    }
+
+    /** Akun kredit untuk Proses. Config kosong -> placeholder (code '') dan $pending true: Unlocated tetap bisa diinput, COA diisi saat posting. */
+    private function unlocated_account($owner, &$pending)
+    {
+        $code = self::config_coa($this->ci);
+        $pending = $code === '';
+        if ($pending) return array('code' => '', 'name' => self::COA_NAME);
+        return $this->account($owner, $code, self::COA_NAME);
     }
 
     public function account($owner, $code, $label)
@@ -107,17 +137,22 @@ class Unlocated_journal
         $ctx = $this->context($splitId);
         if (self::source($this->s->db, $splitId)) throw new RuntimeException('Unlocated ini sudah diproses.');
         $this->check_open($ctx);
-        $error = null; $lines = array(); $bankAccount = null;
+        $error = null; $warning = null; $lines = array(); $bankAccount = null;
         try {
             $bankAccount = $this->account($ctx['owner'], (string)$ctx['bank']['coa_bank'], 'Bank');
-            $unlocatedAccount = $this->account($ctx['owner'], $this->coa_code(), 'Penerimaan Belum Teridentifikasi');
+            $unlocatedAccount = $this->unlocated_account($ctx['owner'], $pending);
+            if ($pending) {
+                // COA belum ditetapkan Accounting: boleh diproses, tapi jurnal baru bisa diposting setelah COA diisi di config.
+                $warning = 'COA Penerimaan Belum Teridentifikasi belum diisi. Unlocated tetap bisa diproses, tetapi jurnalnya belum bisa diposting sampai COA diisi (application/config/piutang.php).';
+                $unlocatedAccount['code'] = '(belum diisi)';
+            }
         } catch (RuntimeException $e) {
             $error = $e->getMessage();
-            // Baris jurnal tetap ditampilkan seperti mockup; Simpan nonaktif selama ada peringatan.
-            $unlocatedAccount = array('code' => '(belum diisi)', 'name' => 'Penerimaan Belum Teridentifikasi');
+            // Baris jurnal tetap ditampilkan seperti mockup; Simpan nonaktif selama ada error.
+            $unlocatedAccount = array('code' => '(belum diisi)', 'name' => self::COA_NAME);
         }
         if ($bankAccount) $lines = self::lines($ctx, $bankAccount, $unlocatedAccount, null, $note);
-        return $ctx + array('lines' => $lines, 'error' => $error, 'bank_account_name' => $bankAccount ? $bankAccount['name'] : null);
+        return $ctx + array('lines' => $lines, 'error' => $error, 'warning' => $warning, 'bank_account_name' => $bankAccount ? $bankAccount['name'] : null);
     }
 
     private function next_number($date)
@@ -150,8 +185,8 @@ class Unlocated_journal
             if (self::source($s->db, $splitId, true)) throw new RuntimeException('Unlocated ini sudah diproses.');
             $this->check_open($ctx);
             $bankAccount = $this->account($ctx['owner'], (string)$ctx['bank']['coa_bank'], 'Bank');
-            $unlocatedAccount = $this->account($ctx['owner'], $this->coa_code(), 'Penerimaan Belum Teridentifikasi');
-            if ($bankAccount['code'] === $unlocatedAccount['code']) throw new RuntimeException('COA Bank dan COA Penerimaan Belum Teridentifikasi tidak boleh sama.');
+            $unlocatedAccount = $this->unlocated_account($ctx['owner'], $pending);
+            if (!$pending && $bankAccount['code'] === $unlocatedAccount['code']) throw new RuntimeException('COA Bank dan COA Penerimaan Belum Teridentifikasi tidak boleh sama.');
 
             $date = $ctx['detail']['tanggal_transaksi'];
             $number = $this->next_number($date);
@@ -234,13 +269,27 @@ class Unlocated_journal
             $record = $s->one('SELECT * FROM ' . self::TABLE . ' WHERE no_unlocated=? FOR UPDATE', array($anchor['no_transaksi']));
             if (!$record) throw new RuntimeException('Record Unlocated ' . $anchor['no_transaksi'] . ' tidak ditemukan.');
             $rows = $s->rows('SELECT * FROM tr_jurnal WHERE no_transaksi=? AND jenis_transaksi=? ORDER BY id FOR UPDATE', array($record['no_unlocated'], self::JENIS));
+            // Diproses sebelum COA ditetapkan: COA diambil dari config sekarang; kosong -> ditolak dengan peringatan, data tidak berubah.
+            $coaUnlocated = trim((string)$record['coa_unlocated']);
+            $backfill = $coaUnlocated === '';
+            if ($backfill) {
+                $coaUnlocated = self::resolve_coa($this->ci, $record);
+                $unlocatedAccount = $this->account($record['id_company'], $coaUnlocated, self::COA_NAME);
+                if ($coaUnlocated === (string)$record['coa_bank']) throw new RuntimeException('COA Bank dan COA Penerimaan Belum Teridentifikasi tidak boleh sama.');
+            }
             $amount = Invoice_calculation::cents($record['nominal']);
-            $expected = array(array($record['coa_bank'], $amount, 0), array($record['coa_unlocated'], 0, $amount));
+            $expected = array(array($record['coa_bank'], $amount, 0), array($coaUnlocated, 0, $amount));
             if (count($rows) !== 2 || $amount <= 0) throw new RuntimeException('Jurnal Unlocated tidak lengkap; perlu rekonsiliasi.');
             foreach ($rows as $i => $row) {
                 if ((string)$row['sts'] === '1') throw new RuntimeException('Jurnal Unlocated sudah diposting.');
-                if ($row['coa'] !== $expected[$i][0] || Invoice_calculation::cents($row['debit']) !== $expected[$i][1] || Invoice_calculation::cents($row['kredit']) !== $expected[$i][2]
+                $rowCoa = ($backfill && $i === 1 && (string)$row['coa'] === '') ? $coaUnlocated : $row['coa'];
+                if ($rowCoa !== $expected[$i][0] || Invoice_calculation::cents($row['debit']) !== $expected[$i][1] || Invoice_calculation::cents($row['kredit']) !== $expected[$i][2]
                     || (string)$row['id_company'] !== (string)$record['id_company'] || $row['tgl_jurnal'] !== $record['tgl_jurnal']) throw new RuntimeException('Jurnal Unlocated berbeda dari record ' . $record['no_unlocated'] . '; perlu rekonsiliasi.');
+            }
+            if ($backfill) {
+                $s->checked($db->update('tr_jurnal', array('coa' => $coaUnlocated, 'nm_coa' => $unlocatedAccount['name']), array('id' => $rows[1]['id'])));
+                $s->checked($db->update(self::TABLE, array('coa_unlocated' => $coaUnlocated), array('id' => $record['id'])));
+                $rows[1]['coa'] = $coaUnlocated;
             }
             $acc = $s->accounting($record['id_company']);
             $dup = $acc->query('SELECT nomor FROM jarh WHERE no_reff=? LIMIT 1', array($record['no_unlocated']));
