@@ -1312,7 +1312,18 @@ class Non_rutin extends Admin_Controller
 
 		history('Print pengajuan non rutin ' . $kode_trans);
 		// $this->load->library(array('Mpdf'));
-		$mpdf = new Mpdf();
+		// Default tempDir mPDF (vendor/mpdf/mpdf/tmp) tidak writable di production.
+		$mpdfTemp = APPPATH . 'cache/mpdf';
+		if (!is_dir($mpdfTemp)) {
+			@mkdir($mpdfTemp, 0775, true);
+		}
+		if (!is_writable($mpdfTemp)) {
+			$mpdfTemp = sys_get_temp_dir() . '/mpdf';
+			if (!is_dir($mpdfTemp)) {
+				@mkdir($mpdfTemp, 0775, true);
+			}
+		}
+		$mpdf = new Mpdf(['tempDir' => $mpdfTemp]);
 		// $mpdf->SetImportUse();
 		// $mpdf->RestartDocTemplate();
 		$show = $this->template->load_view('print_pengajuan_non_rutin', $data);
