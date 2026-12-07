@@ -6,6 +6,7 @@ if (!defined('BASEPATH')) {
 
 require_once dirname(__DIR__, 3) . '/helpers/expense_upload_helper.php';
 require_once dirname(__DIR__) . '/libraries/Expense_company.php';
+require_once dirname(__DIR__) . '/libraries/Expense_approver.php';
 
 /*
  * @author Harboens
@@ -6108,7 +6109,8 @@ class Expense extends Admin_Controller
 				}
 			}
 
-			$approval_name = !empty($item['nmapproval']) ? $item['nmapproval'] : (!empty($item['approved_by']) ? $item['approved_by'] : (!empty($item['approval']) ? $item['approval'] : '-'));
+			$approval_name = Expense_approver::consultant_name($this->db, $item)
+				?? (!empty($item['nmapproval']) ? $item['nmapproval'] : (!empty($item['approved_by']) ? $item['approved_by'] : (!empty($item['approval']) ? $item['approval'] : '-')));
 
 			$hasil[] = [
 				'no' => $no,
