@@ -293,7 +293,7 @@ class Jurnal_all_model extends BF_Model
             }
         }
         if (!$posted && in_array($anchor['source'], ['INV', 'KWD'], true)) {
-            try { $this->validate_invoice_coa($anchor, $rows); $anchor['company_error'] = ''; }
+            try { $anchor['accounting_target'] = $this->validate_invoice_coa($anchor, $rows); $anchor['company_error'] = ''; }
             catch (Throwable $error) {
                 $anchor['company_error'] = $error instanceof DomainException ? $error->getMessage() : 'Validasi COA tujuan belum dapat dilakukan; posting diblokir.';
             }
@@ -348,7 +348,8 @@ class Jurnal_all_model extends BF_Model
         }
         $codes = [];
         foreach ($rows as $row) if ($this->cents($row['debit']) > 0 || $this->cents($row['kredit']) > 0) $codes[(string)$row['coa']] = true;
-        $owner = (string)$rows[0]['id_company'];
+        // Tujuan posting invoice = pemilik yang tersimpan di invoice; company di baris jurnal bisa tertimpa pilihan kop saat cetak.
+        $owner = (string)(!empty($invoice['consulting_company_id']) ? $invoice['consulting_company_id'] : $rows[0]['id_company']);
         if (!$codes || !Invoice_consulting_service::is_journal_owner($owner)) throw new DomainException('Company pemilik jurnal tidak valid; posting diblokir.');
         $group = Invoice_consulting_service::accounting_group($owner);
         if (!isset($this->glDbs[$group])) {
@@ -368,6 +369,7 @@ class Jurnal_all_model extends BF_Model
         }
         if ($missing) throw new DomainException('COA '.implode(', ', $missing).' tidak ditemukan di coa_master '.strtoupper(substr($group, 11)).'. Tambahkan COA terlebih dahulu; jurnal belum dapat diposting.');
         if ($ambiguous) throw new DomainException('COA '.implode(', ', $ambiguous).' ganda di coa_master tujuan; jurnal belum dapat diposting.');
+        return $group;
     }
 
     public function validate_expense_company($rows)
