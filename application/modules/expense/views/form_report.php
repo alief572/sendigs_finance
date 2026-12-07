@@ -123,6 +123,7 @@ foreach ($option_coa as $keys => $val) {
 				$st2_icon = 'fa-clock-o';
 				$st2_bg = '#edf2f7';
 				$st2_label = 'Menunggu';
+				$approvedByName = Expense_approver::consultant_name($this->db, $data) ?? ($data->approved_by ?? '');
 				if ($data->status == 9 && empty($data->sts_finance)) {
 					$st2_bg = '#e53e3e'; $st2_color = '#fff'; $st2_icon = 'fa-times'; $st2_label = 'Ditolak Finance';
 				} else if ($data->sts_finance == '1' || in_array((string)$data->status, ['1','2','3','4'])) {
@@ -136,7 +137,7 @@ foreach ($option_coa as $keys => $val) {
 						<i class="fa <?= $st2_icon ?>"></i>
 					</div>
 					<div style="font-size:13px; font-weight:700; color:#2d3748;">2. Dept Head Finance</div>
-					<div style="font-size:11px; color:#718096;"><?= !empty($data->approved_by) ? htmlspecialchars($data->approved_by) : $st2_label ?></div>
+					<div style="font-size:11px; color:#718096;"><?= !empty($approvedByName) ? htmlspecialchars($approvedByName) : $st2_label ?></div>
 					<div style="font-size:10px; color:#a0aec0;"><?= !empty($data->approved_on) ? date('d/m/Y H:i', strtotime($data->approved_on)) : '' ?></div>
 				</div>
 
@@ -159,7 +160,7 @@ foreach ($option_coa as $keys => $val) {
 						<i class="fa <?= $st3_icon ?>"></i>
 					</div>
 					<div style="font-size:13px; font-weight:700; color:#2d3748;">3. Direktur / Final</div>
-					<div style="font-size:11px; color:#718096;"><?= !empty($data->tgl_approval_direktur) ? htmlspecialchars(!empty($data->approval) ? $data->approval : (!empty($data->approved_by) ? $data->approved_by : 'Direktur')) : $st3_label ?></div>
+					<div style="font-size:11px; color:#718096;"><?= !empty($data->tgl_approval_direktur) ? htmlspecialchars(!empty($data->approval) ? $data->approval : (!empty($approvedByName) ? $approvedByName : 'Direktur')) : $st3_label ?></div>
 					<div style="font-size:10px; color:#a0aec0;"><?= !empty($data->tgl_approval_direktur) ? date('d/m/Y H:i', strtotime($data->tgl_approval_direktur)) : '' ?></div>
 				</div>
 			</div>

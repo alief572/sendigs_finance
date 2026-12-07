@@ -191,6 +191,8 @@
 		<?php
 		$pelapor = $this->db->query("SELECT b.nm_karyawan as name FROM users a left join employee b on a.employee_id=b.id WHERE a.username='" . $data->created_by . "'")->row();
 		$mengetahui = $this->db->query("SELECT b.nm_karyawan as name FROM users a left join employee b on a.employee_id=b.id WHERE a.username='" . $data->approved_by . "'")->row();
+		$approverConsultant = Expense_approver::consultant_name($this->db, $data);
+		if ($approverConsultant !== null) $mengetahui = (object) array('name' => $approverConsultant);
 		?>
 
 		<tr>
