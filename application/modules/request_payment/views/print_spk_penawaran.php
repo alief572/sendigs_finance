@@ -288,6 +288,80 @@ if (file_exists($path_logo_kemnaker)) {
 </table>
 
 <br>
+<h3 style="margin-bottom: 2px;">Detail Subcont Tenaga Ahli</h3>
+<hr style="margin-top: 2px; margin-bottom: 5px;">
+<table width="100%" border="1" cellpadding="3" style="border-collapse: collapse;">
+    <thead>
+        <tr style="background-color: #f2f2f2;">
+            <th align="center" width="5%">No.</th>
+            <th align="center" width="30%">Item</th>
+            <th align="center" width="10%">Qty</th>
+            <th align="center" width="15%">Price/Unit Budget</th>
+            <th align="center" width="15%">Total Budget</th>
+            <th align="center" width="25%">Keterangan</th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php
+        $no_subcont_tenaga_ahli = 1;
+        if (!empty($list_subcont_tenaga_ahli)) {
+            foreach ($list_subcont_tenaga_ahli as $item_subcont_tenaga_ahli) {
+                echo '<tr>';
+                echo '<td align="center">' . $no_subcont_tenaga_ahli . '</td>';
+                echo '<td align="left">' . $item_subcont_tenaga_ahli->nm_biaya . '</td>';
+                echo '<td align="center">' . number_format((float) $item_subcont_tenaga_ahli->qty) . '</td>';
+                echo '<td align="right">' . number_format((float) $item_subcont_tenaga_ahli->price_unit_budget, 2) . '</td>';
+                echo '<td align="right">' . number_format((float) $item_subcont_tenaga_ahli->total_budget, 2) . '</td>';
+                echo '<td align="left">' . $item_subcont_tenaga_ahli->keterangan . '</td>';
+                echo '</tr>';
+
+                $no_subcont_tenaga_ahli++;
+            }
+        } else {
+            echo '<tr><td colspan="6" align="center">- Tidak ada data subcont tenaga ahli -</td></tr>';
+        }
+        ?>
+    </tbody>
+</table>
+
+<br>
+<h3 style="margin-bottom: 2px;">Detail Subcont Perusahaan</h3>
+<hr style="margin-top: 2px; margin-bottom: 5px;">
+<table width="100%" border="1" cellpadding="3" style="border-collapse: collapse;">
+    <thead>
+        <tr style="background-color: #f2f2f2;">
+            <th align="center" width="5%">No.</th>
+            <th align="center" width="30%">Item</th>
+            <th align="center" width="10%">Qty</th>
+            <th align="center" width="15%">Price/Unit Budget</th>
+            <th align="center" width="15%">Total Budget</th>
+            <th align="center" width="25%">Keterangan</th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php
+        $no_subcont_perusahaan = 1;
+        if (!empty($list_subcont_perusahaan)) {
+            foreach ($list_subcont_perusahaan as $item_subcont_perusahaan) {
+                echo '<tr>';
+                echo '<td align="center">' . $no_subcont_perusahaan . '</td>';
+                echo '<td align="left">' . $item_subcont_perusahaan->nm_biaya . '</td>';
+                echo '<td align="center">' . number_format((float) $item_subcont_perusahaan->qty) . '</td>';
+                echo '<td align="right">' . number_format((float) $item_subcont_perusahaan->price_unit_budget, 2) . '</td>';
+                echo '<td align="right">' . number_format((float) $item_subcont_perusahaan->total_budget, 2) . '</td>';
+                echo '<td align="left">' . $item_subcont_perusahaan->keterangan . '</td>';
+                echo '</tr>';
+
+                $no_subcont_perusahaan++;
+            }
+        } else {
+            echo '<tr><td colspan="6" align="center">- Tidak ada data subcont perusahaan -</td></tr>';
+        }
+        ?>
+    </tbody>
+</table>
+
+<br>
 <h3 style="margin-bottom: 2px;">Summary</h3>
 <hr style="margin-top: 2px; margin-bottom: 5px;">
 <table width="100%" border="0" cellpadding="2">

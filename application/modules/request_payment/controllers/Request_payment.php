@@ -6073,6 +6073,20 @@ class Request_payment extends Admin_Controller
 		$get_lab = $this->consultant->get()->result();
 		$queriesOk = $queriesOk && $this->auditDbStatus($this->consultant);
 
+		$this->consultant->select('a.*, b.nm_biaya');
+		$this->consultant->from('kons_tr_penawaran_subcont_tenaga_ahli a');
+		$this->consultant->join('kons_master_tenaga_ahli b', 'b.id = a.id_item', 'left');
+		$this->consultant->where('a.id_penawaran', $get_spk_penawaran->id_penawaran);
+		$get_subcont_tenaga_ahli = $this->consultant->get()->result();
+		$queriesOk = $queriesOk && $this->auditDbStatus($this->consultant);
+
+		$this->consultant->select('a.*, b.nm_biaya');
+		$this->consultant->from('kons_tr_penawaran_subcont_perusahaan a');
+		$this->consultant->join('kons_master_subcont_perusahaan b', 'b.id = a.id_item', 'left');
+		$this->consultant->where('a.id_penawaran', $get_spk_penawaran->id_penawaran);
+		$get_subcont_perusahaan = $this->consultant->get()->result();
+		$queriesOk = $queriesOk && $this->auditDbStatus($this->consultant);
+
 		$ttl_mandays_subcont = 0;
 		$ttl_tandem = 0;
 		if (!empty($get_spk_penawaran_subcont)) {
@@ -6101,6 +6115,8 @@ class Request_payment extends Admin_Controller
 			'list_akomodasi' => $get_akomodasi,
 			'list_others' => $get_others,
 			'list_lab' => $get_lab,
+			'list_subcont_tenaga_ahli' => $get_subcont_tenaga_ahli,
+			'list_subcont_perusahaan' => $get_subcont_perusahaan,
 			'ttl_mandays_subcont' => $ttl_mandays_subcont,
 			'ttl_tandem' => $ttl_tandem,
 			'nm_paket' => $nm_paket
