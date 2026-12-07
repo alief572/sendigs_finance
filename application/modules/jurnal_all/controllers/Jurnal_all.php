@@ -8,6 +8,8 @@ class Jurnal_all extends Admin_Controller
     public function __construct()
     {
         parent::__construct();
+        // Peringatan PHP yang ikut tercetak merusak respons JSON dan file ekspor; CI tetap mencatatnya di log.
+        ini_set('display_errors', '0');
         $this->db->db_debug = false;
         $this->load->model('jurnal_all/Jurnal_all_model');
         $this->load->library('Module_audit_recorder');

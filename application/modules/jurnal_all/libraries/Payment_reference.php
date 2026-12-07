@@ -84,7 +84,7 @@ class Payment_reference
         if (array_intersect(array_column($approvals,'tipe'),['refill_pettycash','petty_cash_hutang'])) {
             $companions = $this->read($db->select('no_transaksi,jenis_transaksi')->where_in('jenis_transaksi',['Refill Pettycash','Payment Hutang Petty Cash'])->group_by(['no_transaksi','jenis_transaksi'])->get('tr_jurnal'));
         }
-        $vouchers = array_values(array_unique(array_filter(array_column($approvals,'id_payment'),'strlen')));
+        $vouchers = array_values(array_unique(array_filter(array_map('strval',array_column($approvals,'id_payment')),'strlen')));
         foreach (array_chunk($vouchers,200) as $chunk) {
             foreach ($this->read($db->where_in('id',$chunk)->get('tr_payment_paid')) as $row) $paid[$row['id']]=($paid[$row['id']] ?? 0)+1;
         }
