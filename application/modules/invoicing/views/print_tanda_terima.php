@@ -11,6 +11,7 @@ $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); 
 .kop .ad{font-family:Calibri,Arial,sans-serif;font-size:7.5pt;line-height:1.15;width:62mm}
 .to{border:1px solid #000;border-radius:4mm;padding:3mm 4mm;font-family:'Times New Roman',serif;font-size:9pt;min-height:20mm}
 .banner{width:100%;display:block}.boxrow{display:flex;justify-content:flex-end;margin-top:1mm}.boxrow .to{width:85mm}
+.kopsus{display:flex;align-items:center;gap:8mm}.kopsus .banner{flex:1;min-width:0}.kopsus .to{flex:none;width:74mm;text-align:center}
 .title{display:flex;align-items:baseline;margin-top:1mm;line-height:1.15}.title h1{flex:1;text-align:center;font-size:14pt;margin:0}
 table.l{width:100%;border-collapse:collapse;margin-top:1mm;font-family:'Times New Roman',serif;font-size:10pt}
 table.l th{border:1px solid #000;font-family:Cambria,serif;font-weight:400;font-size:11pt;padding:.5mm}
@@ -33,6 +34,8 @@ table.l td.c{text-align:center}table.l tr.fill td{height:<?= max(12, 52 - count(
         <td class="ad">MT. Haryono Square 3A Floor No. 2<br>Jl. MT. Haryono Kav. 10, Jakarta Timur 13330<br>Telp &nbsp;&nbsp;: (021) 29067201-3,<br>&nbsp;Fax &nbsp;&nbsp;: (021) 29067204.<br>Email &nbsp;: <u>sspm@sentral-sistem.com</u></td>
         <td><?= $box ?></td>
     </tr></table>
+<?php elseif ($kop['key'] === 'sustain') : ?>
+    <div class="kopsus"><img class="banner" src="<?= base_url($kop['logo']) ?>" alt="<?= $e($kop['nama']) ?>"><?= $box ?></div>
 <?php else : ?>
     <img class="banner" src="<?= base_url($kop['logo']) ?>" alt="<?= $e($kop['nama']) ?>">
     <div class="boxrow"><?= $box ?></div>
