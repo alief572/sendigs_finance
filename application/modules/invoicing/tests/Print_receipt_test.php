@@ -33,6 +33,8 @@ ok(strpos($tt, 'PT &lt;SCRIPT&gt;') !== false && strpos($tt, '5 November 2026') 
 $tt = render('print_tanda_terima', array('invoice' => $invoice, 'kop' => Invoice_receipt_print::kop(3), 'attn' => 'a', 'ttd' => 'b', 'tanggal' => '-', 'lampiran' => array(array('keterangan' => 'x', 'jumlah' => 1))));
 ok(strpos($tt, 'sentral_sustain.png') !== false && strpos($tt, 'PT. Sentral Sustainability Consulting') !== false, 'tanda terima Sustain: kop sendiri');
 ok(strpos($tt, '<div class="kopsus">') !== false && strpos($tt, '<div class="boxrow">') === false, 'tanda terima Sustain: kotak customer sebaris dengan logo');
+$tt = render('print_tanda_terima', array('invoice' => $invoice, 'kop' => Invoice_receipt_print::kop(4), 'attn' => 'a', 'ttd' => 'b', 'tanggal' => '-', 'lampiran' => array(array('keterangan' => 'x', 'jumlah' => 1))));
+ok(strpos($tt, 'logo_vuca.png') !== false && strpos($tt, '<div class="kopsus">') !== false && strpos($tt, 'boxrow') === false, 'tanda terima Vuca: kotak customer sebaris dengan logo');
 $amp = render('print_alamat_amplop', array('invoice' => $invoice, 'kop' => Invoice_receipt_print::kop(4), 'attn' => 'Bu <b>', 'alamat' => "Jl. A\n<x>"));
 ok(strpos($amp, 'PT VUCA STRATEGI BISNIS') !== false && strpos($amp, "Jl. A<br />") !== false && strpos($amp, '<x>') === false && strpos($amp, 'Bu <b>') === false, 'amplop Vuca: pengirim, alamat, escape');
 
