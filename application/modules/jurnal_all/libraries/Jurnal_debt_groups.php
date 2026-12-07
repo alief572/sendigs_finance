@@ -37,11 +37,11 @@ class Jurnal_debt_groups
                 foreach(['id','id_payment','no_doc'] as $field){
                     $tier=$index[$field][$token] ?? [];$candidates+=$tier;if(!$chosen&&$tier)$chosen=$tier;
                 }
-                $candidateVouchers=array_unique(array_filter(array_map('trim',array_column($candidates,'id_payment'))));
+                $candidateVouchers=array_unique(array_filter(array_map('trim',array_map('strval',array_column($candidates,'id_payment')))));
                 if(!$chosen||count($candidateVouchers)>1)$complete=false;
                 $matches+=$chosen;
             }
-            $vouchers=array_values(array_unique(array_filter(array_map('trim',array_column($matches,'id_payment')))));
+            $vouchers=array_values(array_unique(array_filter(array_map('trim',array_map('strval',array_column($matches,'id_payment'))))));
             $voucher=$complete&&count($vouchers)===1?$vouchers[0]:null;
             $bucket=$voucher ?? 'native:'.$key;
             if(!isset($buckets[$bucket]))$buckets[$bucket]=['rows'=>[],'approvals'=>[],'voucher'=>$voucher];
