@@ -37,7 +37,8 @@ class Consulting_posting
             if(count($rows)!==count($expected))throw new RuntimeException('Jurnal invoice tidak sesuai snapshot.');
             foreach($rows as $i=>$row){
                 $line=$expected[$i];
-                if(!in_array((string)$row['sts'],array('0','9'),true) || $row['coa']!==$line['coa'] || (string)$row['id_company']!==(string)$owner['id']
+                // Company baris tidak dibandingkan: bisa tertimpa pilihan kop saat cetak. Posting selalu ke pemilik snapshot.
+                if(!in_array((string)$row['sts'],array('0','9'),true) || $row['coa']!==$line['coa']
                     || Invoice_calculation::cents($row['debit'])!==$line['debit'] || Invoice_calculation::cents($row['kredit'])!==$line['credit'])throw new RuntimeException('Jurnal sudah diposting atau berbeda dari snapshot.');
             }
             $gl=$this->ledger($owner['id'],array('javh','jurnal','pastibisa_tb_cabang'));
@@ -53,7 +54,7 @@ class Consulting_posting
             $s->checked($s->db->insert('tr_kartu_piutang',array('tipe'=>'JV','nomor'=>$number,'tanggal'=>$invoice['tanggal_invoice'],'no_perkiraan'=>$snapshot['accounts']['receivable']['code'],
                 'keterangan'=>$invoice['no_invoice'].' - '.$invoice['nm_customer'],'no_reff'=>$invoice['id'],'debet'=>$invoice['total_akhir_jurnal'],'kredit'=>0,
                 'id_supplier'=>$invoice['id_customer'],'nama_supplier'=>$invoice['nm_customer'],'id_company'=>$owner['id'],'nm_company'=>$owner['nm_company'])));
-            $s->checked($s->db->update('tr_jurnal',array('sts'=>'1'),array('no_transaksi'=>$invoice['id'],'jenis_transaksi'=>'Invoicing')));
+            $s->checked($s->db->update('tr_jurnal',array('sts'=>'1','id_company'=>$owner['id'],'nm_company'=>$owner['nm_company']),array('no_transaksi'=>$invoice['id'],'jenis_transaksi'=>'Invoicing')));
             return array('accounting_numbers'=>array(array('company'=>(string)$owner['id'],'number'=>$number)));
         },'jurnal_invoicing');
         return array('save'=>$r['status'])+$r;

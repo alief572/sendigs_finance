@@ -53,4 +53,10 @@ $map=$invoiceMap->invoke($model,['INV-DEP-V3']);
 check(($map['INV-DEP-V3']['company_id'] ?? null)==='4','invoice v3 tanpa sumber company memakai pemilik snapshot sebagai fallback');
 check(($map['INV-DEP-V3']['company_name'] ?? null)==='VUCA','nama company fallback terisi');
 
+// Company baris tertimpa pilihan kop cetak (STM-Vuca): tetap bisa posting, tujuan = pemilik invoice.
+$db->insert('tr_invoicing',['id'=>'INV-KOP','no_invoice'=>'310/KOP','id_penawaran'=>'Q1','non_kons'=>'1','consulting_version'=>3,'consulting_company_id'=>'4']);
+$kop=journal('Invoicing','0','INV-KOP','1','500.00','500.00');
+$detail=$model->detail($kop,false);
+check($detail['can_post']&&$detail['header']['accounting_target']==='accounting_vuca','print company does not block posting; target follows invoice owner');
+
 echo "PASS Jurnal All invoice COA checks\n";
