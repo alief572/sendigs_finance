@@ -854,7 +854,16 @@ class Expense extends Admin_Controller
 			FROM
 				tr_kasbon a
 			WHERE
-				a.status IN ('2', '3') AND
+				(
+					a.status IN ('2', '3') OR
+					-- Alur Pengajuan baru (approval_request_payment -> pembayaran_material) tidak menaikkan
+					-- tr_kasbon.status ke 2; kasbon tetap 1 walau sudah dibayar lewat payment_approve.
+					(a.status = '1' AND EXISTS (
+						SELECT 1 FROM payment_approve pa
+						WHERE pa.no_doc = a.no_doc AND pa.tipe = 'kasbon' AND pa.status = '2'
+							AND pa.id_payment IS NOT NULL AND COALESCE(pa.deleted, 0) = 0
+					))
+				) AND
 				(a.no_kasbon_consultant IS NULL OR a.no_kasbon_consultant = '') " . $where_filter . $where_creator . " AND
 				(SELECT COUNT(aa.id) FROM tr_expense_detail aa JOIN tr_expense ab ON ab.no_doc = aa.no_doc WHERE aa.id_kasbon = a.no_doc AND ab.status IN ('0','1','2','3','4')) <= 0 AND
 				(SELECT COUNT(ab2.id) FROM tr_expense ab2 WHERE ab2.id_kasbon = a.no_doc AND ab2.status IN ('0','1','2','3','4')) <= 0
