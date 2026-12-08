@@ -48,12 +48,11 @@ class Alokasi extends Admin_Controller
                 $fileData = $this->upload->data();
                 $filePath = $fileData['full_path'];
 
-                $csvData = array_map("str_getcsv", file($filePath));
-                // $header = array_shift($csvData); // remove and store header
+                require_once dirname(__DIR__) . '/libraries/Rekening_koran_parser.php';
+                $csvData = Rekening_koran_parser::read_file($filePath);
 
                 $id_header = $this->Alokasi_model->generate_id();
 
-                require_once dirname(__DIR__) . '/libraries/Rekening_koran_parser.php';
                 $parsed = Rekening_koran_parser::parse($csvData, $post, $id_header, $this->auth->user_id());
                 $account_no = $parsed['account_no'];
                 $periode_from = $parsed['periode_from'];
