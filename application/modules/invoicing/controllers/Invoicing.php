@@ -738,15 +738,15 @@ class Invoicing extends Admin_Controller
         });
     }
 
-    /** Cetak Alamat Amplop (INV-R-27). Alamat kiriman form hanya dipakai bila data alamat kosong. */
+    /** Cetak Alamat Amplop (INV-R-27). Alamat free text dari form; dikosongkan -> alamat data customer. */
     public function print_alamat_amplop($id_invoicing = '', $id_company = '')
     {
         $this->beginAudit(__FUNCTION__);
         $this->receipt_print('Mencetak alamat amplop', 'print_alamat_amplop', $id_invoicing, $id_company, function ($invoice) {
-            $alamat = trim((string) ($invoice->address ?? ''));
+            $alamat = Invoice_receipt_print::text($this->input->post('alamat'), 'Alamat', 500, false);
             return array(
                 'attn' => Invoice_receipt_print::text($this->input->post('attn'), 'Up / Attn'),
-                'alamat' => $alamat !== '' ? $alamat : Invoice_receipt_print::text($this->input->post('alamat'), 'Alamat', 500, false),
+                'alamat' => $alamat !== '' ? $alamat : trim((string) ($invoice->address ?? '')),
             );
         });
     }
