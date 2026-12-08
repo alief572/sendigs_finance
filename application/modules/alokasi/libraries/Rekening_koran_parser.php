@@ -7,6 +7,25 @@ defined('BASEPATH') or exit('No direct script access allowed');
  */
 class Rekening_koran_parser
 {
+    /**
+     * Baca file CSV jadi array baris. Pemisah ',' (unduhan bank) atau ';' (disimpan ulang Excel locale Indonesia)
+     * dideteksi dari jumlah pemisah di luar tanda kutip, karena nominal BCA ("100,000,000.00 CR") berisi koma di dalam kutip.
+     */
+    public static function read_file($path)
+    {
+        $lines = file($path);
+        $delimiter = self::detect_delimiter(implode('', $lines));
+        return array_map(function ($line) use ($delimiter) {
+            return str_getcsv($line, $delimiter, '"', '\\');
+        }, $lines);
+    }
+
+    public static function detect_delimiter($text)
+    {
+        $unquoted = preg_replace('/"[^"]*"/', '', $text);
+        return substr_count($unquoted, ';') > substr_count($unquoted, ',') ? ';' : ',';
+    }
+
     /** @return array header fields + 'arr_detail' */
     public static function parse(array $csvData, array $post, $id_header, $userId)
     {
