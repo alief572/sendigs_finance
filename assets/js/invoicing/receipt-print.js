@@ -44,10 +44,9 @@
     });
 
     $(document).on('click', '.pilih_print_amplop', function () {
-        var button = $(this), address = button.attr('data-address') || '';
-        var field = open('#modal_print_amplop', 'print_alamat_amplop', button).find('[name="alamat"]');
-        // Alamat hanya bisa diketik bila data kosong.
-        field.val(address).prop('readonly', address !== '');
+        var button = $(this);
+        // Free text: default alamat customer, user boleh mengubahnya untuk cetakan ini (tidak disimpan).
+        open('#modal_print_amplop', 'print_alamat_amplop', button).find('[name="alamat"]').val(button.attr('data-address') || '');
     });
 
     $(document).on('click', '#tt_add', function () { addRow('', 1); });
