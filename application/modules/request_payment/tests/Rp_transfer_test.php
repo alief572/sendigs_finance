@@ -86,6 +86,7 @@ class JournalResult
     private $rows;
     public function __construct($rows) { $this->rows = $rows; }
     public function result_array() { return $this->rows; }
+    public function row() { return $this->rows ? (object) $this->rows[0] : null; }
 }
 class JournalFixtureDb
 {
@@ -203,11 +204,22 @@ foreach ([[null, false], [false, false], ['0', false], ['yes', false], [true, tr
 $originalFlag === false ? putenv('RP_TRANSFER_ENABLED') : putenv('RP_TRANSFER_ENABLED=' . $originalFlag);
 
 // RP-R-37/39: voucher BBK dan Preview Jurnal membaca jurnal tersimpan.
+// Sejak Desember 2026 nomor BBK tersimpan (tr_bbk_voucher); pembayaran yang diproses sebelumnya memakai nomor hitung lama.
 $voucherDb = new class {
     public $calls = [];
+    public $stored = ['BK--1226-0002' => '2026-STM/BBK/XII/01'];
+    public $processed = ['BK--1126-0007' => '2026-11-24 10:00:00', 'BK--1226-0002' => '2026-12-02 09:00:00', 'BK--1226-0009' => '2026-12-03 09:00:00'];
     public function query($sql, $values)
     {
         $this->calls[] = [$sql, $values];
+        if (strpos($sql, 'tr_bbk_voucher') !== false) {
+            $rows = [];
+            foreach ($values[0] as $id) { if (isset($this->stored[$id])) { $rows[] = ['id_payment' => $id, 'no_bbk' => $this->stored[$id]]; } }
+            return new JournalResult($rows);
+        }
+        if (strpos($sql, 'tr_payment_paid') !== false) {
+            return new JournalResult(isset($this->processed[$values[0]]) ? [['created_on' => $this->processed[$values[0]]]] : []);
+        }
         $rows = strpos($sql, 'tr_jurnal') !== false
             ? [['nm_company' => 'STM', 'coa' => '1101-02-09', 'nm_coa' => 'Bank', 'keterangan' => 'TRF', 'debit' => '0.00', 'kredit' => '10.00']]
             : [['id_payment' => 'BK--1126-0003'], ['id_payment' => 'BK--1126-0007'], ['id_payment' => 'BK--1126-0011']];
@@ -216,8 +228,13 @@ $voucherDb = new class {
 };
 $paidGroup = ['id_payment' => 'BK--1126-0007', 'tgl_bayar' => '2026-11-24', 'company_id' => '7', 'company_nama' => 'Stm'];
 check(Rp_transfer_record::voucherNo($voucherDb, $paidGroup) === '2026-STM/BBK/XI/02', 'Voucher number counts per company per month');
-check($voucherDb->calls[0][1] === ['7', '2026-11-01', '2026-11-01'], 'Voucher sequence scoped by company and payment month');
+$legacyCall = array_values(array_filter($voucherDb->calls, fn($call) => strpos($call[0], 'tr_rp_transfer') !== false));
+check($legacyCall[0][1] === ['7', '2026-11-01', '2026-11-01'], 'Voucher sequence scoped by company and payment month');
 check(rejected(fn() => Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1126-0099'] + $paidGroup)), 'Unknown payment has no voucher number');
+$voucherDb->calls = [];
+check(Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1226-0002', 'tgl_bayar' => '2026-11-30'] + $paidGroup) === '2026-STM/BBK/XII/01', 'Stored BBK number wins (month of processing, not payment date)');
+check(!array_filter($voucherDb->calls, fn($call) => strpos($call[0], 'tr_rp_transfer') !== false), 'Stored number skips the legacy recount');
+check(rejected(fn() => Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1226-0009', 'tgl_bayar' => '2026-12-03'] + $paidGroup)), 'Payment processed since December without stored number is rejected');
 check(Rp_transfer_record::journalRows($voucherDb, 'BK--1126-0007')[0]['keterangan'] === 'TRF' && end($voucherDb->calls)[1] === ['BK--1126-0007'], 'Preview journal reads stored rows by payment number');
 
 // Modal Export Excel Beberapa PGJ: transfer ikut x dari y, status per transfer, dibayarkan per PGJ.
