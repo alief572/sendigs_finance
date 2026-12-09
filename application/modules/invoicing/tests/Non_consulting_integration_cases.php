@@ -105,6 +105,40 @@ $bad['item']=array(array('nama'=>'Item','qty'=>array(1),'harga'=>'10'));verify(c
 $db->update('tr_invoicing',array('consulting_snapshot'=>'{}'),array('id'=>$id));
 verify(controllerCall($ci,'update_invoice_non_konsultasi',$edit)['status']===0,'Broken modern snapshot cannot fall back to legacy');
 
+// Invoice format lama (consulting_version kosong) dibuka di form v3 dan dikonversi ke v3 hanya saat disimpan.
+$legacyKey=$nonSource('LEGACY');$legacyPost=$nonRequest($legacyKey);$r=controllerCall($ci,'save_invoice_non_konsultasi',$legacyPost);verify($r['status']===1,'Legacy fixture created');
+$legacyId=$r['id'];
+$makeLegacy=function($id)use($db){return $db->update('tr_invoicing',array('consulting_version'=>null,'consulting_snapshot'=>null,'consulting_company_id'=>null,'tax_treatment'=>null),array('id'=>$id));};
+verify($makeLegacy($legacyId),'Downgrade fixture to legacy format');
+$legacyRow=$service->one('SELECT * FROM tr_invoicing WHERE id=?',array($legacyId));
+verify(Invoice_consulting::is_legacy_non_consulting($legacyRow) && !Invoice_consulting::is_snapshot_invoice($legacyRow) && $service->legacy_upgradable($legacyRow),'Draft legacy invoice is upgradable');
+$ci->edit_invoice_non_kons($legacyId);
+verify(empty($ci->template->data['error']) && !empty($ci->template->data['non_consulting']) && !empty($ci->template->data['upgrade_legacy']) && $ci->template->data['invoice']['tax_treatment']==='' && $ci->template->data['journals']===array(),'Legacy edit opens v3 form without preset tax/journals');
+verify($service->one('SELECT consulting_version FROM tr_invoicing WHERE id=?',array($legacyId))['consulting_version']===null,'Opening the form does not convert');
+$legacyEdit=$legacyPost+array('id'=>$legacyId,'invoice_fingerprint'=>$ci->template->data['invoice_fingerprint']);
+$noTax=$legacyEdit;$noTax['tax_treatment']='';verify(controllerCall($ci,'update_invoice_non_konsultasi',$noTax)['status']===0,'Legacy upgrade requires tax treatment');
+$stale=$legacyEdit;$stale['invoice_fingerprint']=str_repeat('0',64);verify(controllerCall($ci,'update_invoice_non_konsultasi',$stale)['status']===0,'Legacy upgrade rejects stale fingerprint');
+verify($service->one('SELECT consulting_version FROM tr_invoicing WHERE id=?',array($legacyId))['consulting_version']===null,'Rejected upgrade leaves invoice legacy');
+$legacyNumber=$legacyRow['no_invoice'];
+$r=controllerCall($ci,'update_invoice_non_konsultasi',$legacyEdit);verify($r['status']===1,'Legacy upgrade saved: '.($r['msg']??''));
+$upgraded=$service->one('SELECT * FROM tr_invoicing WHERE id=?',array($legacyId));
+verify(Invoice_consulting::is_non_consulting($upgraded) && $upgraded['no_invoice']===$legacyNumber && $upgraded['tax_treatment']==='PKP' && $upgraded['consulting_company_id']==='7','Upgraded to v3 keeping invoice number');
+verify(Invoice_consulting::snapshot($upgraded)['invoice_kind']==='non_consulting','Upgraded invoice has snapshot');
+$lines=$service->rows("SELECT debit,kredit FROM tr_jurnal WHERE no_transaksi=? AND jenis_transaksi='Invoicing'",array($legacyId));
+verify($lines && array_sum(array_column($lines,'debit'))===array_sum(array_column($lines,'kredit')),'Upgraded journal balanced');
+$ci->edit_invoice_non_kons($legacyId);verify(empty($ci->template->data['upgrade_legacy']),'Upgraded invoice opens as normal v3');
+// Tidak layak: jurnal terposting, ditutup, atau sudah ada penerimaan -> tetap halaman lama / ditolak.
+foreach(array('posted'=>array('tr_jurnal',array('sts'=>'1')),'closed'=>array('tr_invoicing',array('sts_close'=>'1')),'receipt'=>array('tr_invoicing',array('saldo_piutang'=>'1.00'))) as $case=>$change){
+    $makeLegacy($legacyId);$where=$change[0]==='tr_jurnal'?array('no_transaksi'=>$legacyId):array('id'=>$legacyId);
+    $db->update($change[0],$change[1],$where);
+    verify(!$service->legacy_upgradable($service->one('SELECT * FROM tr_invoicing WHERE id=?',array($legacyId))),'Legacy not upgradable: '.$case);
+    $db->update($change[0],$case==='posted'?array('sts'=>'0'):($case==='closed'?array('sts_close'=>'0'):array('saldo_piutang'=>$upgraded['saldo_piutang'])),$where);
+}
+$db->insert('tr_penerimaan_piutang_detail',array('id_inv'=>$legacyId));
+verify(!$service->legacy_upgradable($service->one('SELECT * FROM tr_invoicing WHERE id=?',array($legacyId))),'Legacy with receipt detail not upgradable');
+$db->delete('tr_penerimaan_piutang_detail',array('id_inv'=>$legacyId));
+verify(!$service->legacy_upgradable(array()) && !$service->legacy_upgradable(null),'Missing invoice never upgradable');
+
 $ncReceipt=function($id,$allocationId,$cash,$deposit='0.00',$more='0.00')use($db,$receiptService){
     verify($db->insert('tr_alokasi_detail',array('id'=>$allocationId,'tipe_bank'=>1,'tanggal_transaksi'=>'2026-11-23','nominal_debit'=>$cash,'nilai_terpakai'=>'0.00')),'Non consulting bank allocation');
     verify($db->insert('tr_alokasi_split',array('id'=>$allocationId+1,'id_alokasi_detail'=>$allocationId,'nominal'=>$cash,'nilai_terpakai'=>'0.00','jenis_alokasi'=>1)),'Non consulting allocation split');

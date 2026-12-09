@@ -23,6 +23,7 @@ if (!$totals && !$editable && isset($invoice['dpp_lain_lain_jurnal'])) { // invo
         <div class="invoice-heading-actions"><a class="btn btn-default" href="<?= base_url('invoicing') ?>">Kembali ke daftar</a></div>
     </div>
     <div class="box-body">
+        <?php if (!empty($upgrade_legacy)): ?><div class="alert alert-warning" role="alert"><strong>Invoice format lama.</strong> Menyimpan akan mengubahnya ke format baru: PPh 2% tidak lagi mengurangi piutang awal (dicatat saat penerimaan), dan jurnal diganti sesuai perlakuan PPN dan COA penjualan yang Anda pilih di bawah. Nomor invoice tidak berubah.</div><?php endif; ?>
         <form id="consulting-form" action="<?= base_url('invoicing/'.($non_consulting?($mode==='edit'?'update_invoice_non_konsultasi':'save_invoice_non_konsultasi'):($mode==='edit'?'update_invoice':'save_invoice'))) ?>" method="post">
             <?php if (isset($this->security)): ?><input type="hidden" name="<?= $escape($this->security->get_csrf_token_name()) ?>" value="<?= $escape($this->security->get_csrf_hash()) ?>"><?php endif; ?>
             <?php if ($non_consulting): ?><input type="hidden" name="id" value="<?= $escape($invoice['id']??'') ?>"><input type="hidden" name="id_penawaran" value="<?= $escape($invoice['id_penawaran']) ?>"><?php endif; ?>

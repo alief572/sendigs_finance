@@ -175,10 +175,13 @@ class Invoicing extends Admin_Controller
         require_once __DIR__.'/../libraries/Invoice_consulting_service.php';
         $s=new Invoice_consulting_service($this);
         try {
-            $s->schema(); $source=null; $fingerprint='';
+            $s->schema(); $source=null; $fingerprint=''; $legacy=false;
             if ($invoice) {
-                if (!Invoice_consulting::is_non_consulting($invoice)) throw new RuntimeException('Jenis invoice tidak sesuai.');
-                $snapshot=$s->with_other(Invoice_consulting::snapshot($invoice));
+                $legacy=$mode==='edit' && Invoice_consulting::is_legacy_non_consulting($invoice);
+                if (!$legacy && !Invoice_consulting::is_non_consulting($invoice)) throw new RuntimeException('Jenis invoice tidak sesuai.');
+                // Invoice lama belum punya snapshot: pakai mapping COA company sumber, sama seperti saat membuat invoice baru.
+                $snapshot=$legacy ? $s->with_other($s->mapping($s->non_consulting_source($invoice['id_penawaran'])['source_company_id']))
+                    : $s->with_other(Invoice_consulting::snapshot($invoice));
                 $items=$s->rows('SELECT * FROM tr_invoice_detail_non_kons WHERE id_header=? ORDER BY id',array($invoice['id']));
                 $journals=$s->rows("SELECT * FROM tr_jurnal WHERE no_transaksi=? AND jenis_transaksi='Invoicing' ORDER BY id",array($invoice['id']));
                 $fingerprint=Invoice_calculation::fingerprint(array('invoice'=>$invoice,'items'=>$items));
@@ -202,7 +205,8 @@ class Invoicing extends Admin_Controller
                 $outstanding=Invoice_calculation::decimal(Invoice_calculation::cents($quote['grand_total'])-Invoice_calculation::cents($issued['total']));
                 if (Invoice_calculation::cents($quote['grand_total'])<=Invoice_calculation::cents($issued['total']) && $mode==='add') throw new RuntimeException('Outstanding penawaran sudah habis.');
             }
-            $data=array('invoice'=>$invoice,'snapshot'=>$snapshot,'items'=>$items,'mode'=>$mode,'journals'=>$journals,'non_consulting'=>true,'outstanding'=>$outstanding,
+            if ($legacy) { $invoice['tax_treatment']=''; $journals=array(); } // user wajib memilih ulang; jurnal lama diganti saat simpan
+            $data=array('invoice'=>$invoice,'snapshot'=>$snapshot,'items'=>$items,'mode'=>$mode,'journals'=>$journals,'non_consulting'=>true,'upgrade_legacy'=>$legacy,'outstanding'=>$outstanding,
                 'source_fingerprint'=>$source?Invoice_calculation::fingerprint(array('source'=>$source,'mapping'=>$snapshot)):'','invoice_fingerprint'=>$fingerprint,'error'=>null);
         } catch (Throwable $e) {
             $data=array('mode'=>$mode,'error'=>$e instanceof RuntimeException || $e instanceof InvalidArgumentException?$e->getMessage():'Form invoice tidak dapat dimuat.');
@@ -1701,6 +1705,8 @@ class Invoicing extends Admin_Controller
         require_once __DIR__.'/../libraries/Invoice_consulting_service.php';
         $modern=$this->db->get_where('tr_invoicing',array('id'=>$id))->row_array();
         if (Invoice_consulting::is_non_consulting($modern)) return $this->non_consulting_form($modern,null,'edit');
+        // Invoice format lama yang masih aman diubah dibuka di form v3; disimpan sebagai v3 saat user menyimpan.
+        if (Invoice_consulting::is_legacy_non_consulting($modern) && (new Invoice_consulting_service($this))->legacy_upgradable($modern)) return $this->non_consulting_form($modern,null,'edit');
         $this->auditRestrict($this->managePermission);
 
         $data_invoicing = $this->Invoicing_model->get_invoice($id);
@@ -1723,7 +1729,8 @@ class Invoicing extends Admin_Controller
 
         $data = [
             'data_invoicing' => $data_invoicing,
-            'data_detail_invoice' => $data_detail_invoice
+            'data_detail_invoice' => $data_detail_invoice,
+            'upgrade_blocked' => Invoice_consulting::is_legacy_non_consulting($modern) ? (new Invoice_consulting_service($this))->legacy_block_reason($modern) : null
         ];
 
         $this->template->title('Edit Invoice Non Konsultasi');
@@ -2015,8 +2022,9 @@ class Invoicing extends Admin_Controller
         $id=$this->input->post('id');
         if (!is_scalar($id)) { echo json_encode(array('status'=>0,'msg'=>'ID invoice tidak valid.')); $this->auditFinish('Update invoice ditolak'); return; }
         $invoice=$this->db->get_where('tr_invoicing',array('id'=>$id))->row_array();
-        if (Invoice_consulting::is_non_consulting($invoice)) {
-            $result=(new Invoice_consulting_service($this))->save_non_consulting($this->input->post(),true);
+        $service=new Invoice_consulting_service($this);
+        if (Invoice_consulting::is_non_consulting($invoice) || $service->legacy_upgradable($invoice)) {
+            $result=$service->save_non_consulting($this->input->post(),true);
             echo json_encode($result); $this->auditMutation('Mengubah invoice non konsultasi',$result,'non_kons'); return;
         }
         $this->legacy_consulting_boundary('legacy_update_invoice_non_konsultasi', 'id');
