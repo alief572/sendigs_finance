@@ -886,8 +886,15 @@ class Jurnal_all_model extends BF_Model
             }
         }
         require_once dirname(__DIR__, 2).'/record_request_payment/libraries/Rp_transfer_record.php';
-        if(!class_exists('Rp_transfer')||!Rp_transfer::installed($this->db))return $this->fillMissingInfo($info,$vouchers);
-        foreach(array_chunk(array_values($vouchers),200) as $chunk){
+        // Nomor BBK tersimpan (diproses sejak Desember 2026), termasuk pembayaran jalur lama non-transfer.
+        try{ $stored=Bbk_voucher::findMany($this->db,$vouchers); }
+        catch(Throwable $error){ $stored=[]; log_message('error','Report Jurnal: nomor BBK tersimpan belum dapat dibaca.'); }
+        foreach($stored as $voucher=>$number){
+            $info[$voucher]=['tgl_bayar'=>$info[$voucher]['tgl_bayar'] ?? '','bbk'=>$number];
+        }
+        $pending=array_values(array_diff(array_map('strval',$vouchers),array_keys($stored)));
+        if(!$pending||!class_exists('Rp_transfer')||!Rp_transfer::installed($this->db))return $this->fillMissingInfo($info,$vouchers);
+        foreach(array_chunk($pending,200) as $chunk){
             try{
                 $rows=Rp_transfer::write($this->db->query(
                     "SELECT t.id_payment, h.company_id, h.company_nama, MIN(pa.tgl_bayar) AS tgl_bayar

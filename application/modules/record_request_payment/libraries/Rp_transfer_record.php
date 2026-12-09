@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__DIR__, 2).'/pembayaran_material/libraries/Rp_transfer_payment.php';
+require_once dirname(__DIR__, 2).'/pembayaran_material/libraries/Bbk_voucher.php';
 
 final class Rp_transfer_record
 {
@@ -232,12 +233,23 @@ final class Rp_transfer_record
         ))->result_array();
     }
 
-    /** No voucher BBK (RP-R-37): YYYY-COMPANY/BBK/bulan romawi/urut per company per bulan bayar, urut nomor BK. */
+    /**
+     * No voucher BBK (RP-R-37). Pembayaran yang diproses sejak Desember 2026 memakai nomor tersimpan
+     * (Bbk_voucher: urut per company per bulan waktu proses). Pembayaran sebelumnya tetap memakai nomor hitung lama:
+     * urut nomor BK per company per bulan bayar.
+     */
     public static function voucherNo($db, array $group)
     {
+        $stored = Bbk_voucher::find($db, $group['id_payment']);
+        if ($stored !== null) {
+            return $stored;
+        }
+        $processed = Bbk_voucher::processedAt($db, $group['id_payment']);
+        if ($processed !== null && Bbk_voucher::applies($processed)) {
+            throw new DomainException('Nomor BBK belum tersedia untuk pembayaran ini.');
+        }
         $date = new DateTimeImmutable($group['tgl_bayar']);
         $start = $date->format('Y-m-01');
-        // shortcut: nomor dihitung saat cetak, bergeser bila payment transfer di bulan yang sama dihapus; simpan permanen bila itu terjadi.
         $ids = array_column(Rp_transfer::write($db->query(
             "SELECT DISTINCT t.id_payment FROM tr_rp_transfer t JOIN tr_rp_pengajuan_h h ON h.id=t.id_pengajuan
              JOIN tr_rp_pengajuan_d d ON d.id_transfer=t.id AND d.decision='approved'
@@ -249,8 +261,7 @@ final class Rp_transfer_record
         if ($position === false) {
             throw new DomainException('Payment tidak ditemukan untuk nomor voucher.');
         }
-        $roman = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][(int) $date->format('n') - 1];
-        return $date->format('Y') . '-' . strtoupper($group['company_nama']) . '/BBK/' . $roman . '/' . str_pad((string) ($position + 1), 2, '0', STR_PAD_LEFT);
+        return Bbk_voucher::format($group['company_nama'], $date->format('Y-m'), $position + 1);
     }
 
     public static function exportPlan($sheet, array $groups, $title, $subtitle, $single = false)
