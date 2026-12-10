@@ -108,6 +108,33 @@ function formatDate($date)
             margin: 10px 0;
         }
 
+        .kasbon-pdf-notice {
+            margin: 10px 0;
+            font-size: 11px;
+            color: #666;
+        }
+
+        .kasbon-pdf-page {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 10px 0;
+        }
+
+        .kasbon-pdf-page canvas {
+            display: block;
+            max-width: 100%;
+        }
+
+        #kasbon-print-status:empty {
+            display: none;
+        }
+
+        @page {
+            size: A4 portrait;
+            margin: 10mm;
+        }
+
         @media print {
             .pagebreak {
                 page-break-before: always;
@@ -115,6 +142,28 @@ function formatDate($date)
 
             body {
                 padding: 10px;
+            }
+
+            .no-print,
+            .attachment-separator {
+                display: none;
+            }
+
+            /* Setiap halaman PDF lampiran tercetak di halaman A4 sendiri. Margin negatif
+               meniadakan padding body 10px agar lebar tetap 190mm. */
+            .kasbon-pdf-page {
+                break-before: page;
+                page-break-before: always;
+                break-inside: avoid;
+                page-break-inside: avoid;
+                width: 190mm;
+                height: 276mm;
+                margin: 0 -10px;
+            }
+
+            .attachment-img {
+                break-before: page;
+                page-break-before: always;
             }
         }
     </style>
@@ -246,31 +295,25 @@ function formatDate($date)
     </div>
 
     <!-- Attachments -->
-    <?php if (!empty($kasbon->doc_file)) : ?>
-        <?php $ext = strtolower(pathinfo($kasbon->doc_file, PATHINFO_EXTENSION)); ?>
+    <?php foreach ([$kasbon->doc_file ?? '', $kasbon->doc_file_2 ?? ''] as $doc_file) : ?>
+        <?php if (empty($doc_file)) continue; ?>
+        <?php $ext = strtolower(pathinfo($doc_file, PATHINFO_EXTENSION)); ?>
+        <?php $doc_url = htmlspecialchars(base_url('assets/expense/' . $doc_file), ENT_QUOTES, 'UTF-8'); ?>
         <?php if ($ext == 'pdf') : ?>
             <div class="attachment-separator"></div>
-            <iframe src="<?= base_url('assets/expense/' . $kasbon->doc_file) ?>" width="100%" height="600px" style="border: none;"></iframe>
+            <div class="kasbon-pdf-attachment" data-pdf-url="<?= $doc_url ?>">
+                <p class="kasbon-pdf-notice">Memproses lampiran PDF...</p>
+            </div>
         <?php elseif (in_array($ext, ['jpg', 'jpeg', 'png', 'gif'])) : ?>
             <div class="attachment-separator"></div>
-            <img src="<?= base_url('assets/expense/' . $kasbon->doc_file) ?>" class="attachment-img">
+            <img src="<?= $doc_url ?>" class="attachment-img">
         <?php endif; ?>
-    <?php endif; ?>
+    <?php endforeach; ?>
 
-    <?php if (!empty($kasbon->doc_file_2)) : ?>
-        <?php $ext2 = strtolower(pathinfo($kasbon->doc_file_2, PATHINFO_EXTENSION)); ?>
-        <?php if ($ext2 == 'pdf') : ?>
-            <div class="attachment-separator"></div>
-            <iframe src="<?= base_url('assets/expense/' . $kasbon->doc_file_2) ?>" width="100%" height="600px" style="border: none;"></iframe>
-        <?php elseif (in_array($ext2, ['jpg', 'jpeg', 'png', 'gif'])) : ?>
-            <div class="attachment-separator"></div>
-            <img src="<?= base_url('assets/expense/' . $kasbon->doc_file_2) ?>" class="attachment-img">
-        <?php endif; ?>
-    <?php endif; ?>
+    <p id="kasbon-print-status" class="no-print" role="status"></p>
 
-    <script>
-        window.print();
-    </script>
+    <script src="<?= base_url('assets/js/pdfjs/pdf.min.js') ?>"></script>
+    <script src="<?= base_url('assets/js/kasbon-print.js') ?>" data-worker-url="<?= base_url('assets/js/pdfjs/pdf.worker.min.js') ?>"></script>
 </body>
 
 </html>
