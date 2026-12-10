@@ -44,7 +44,7 @@ thead input {
 			$numb=0; foreach($result AS $record){ $numb++; 
 				$tgl_create 	= $record->price_ref_new_date;
 				$max_exp 		= $record->price_ref_new_expired;
-				$tgl_expired 	= date('Y-m-d', strtotime('+'.$max_exp.' month', strtotime($tgl_create)));
+				$tgl_expired 	= (!empty($tgl_create) && !empty($max_exp)) ? date('Y-m-d', strtotime('+'.$max_exp.' month', strtotime($tgl_create))) : '';
 				$date_now		= date('Y-m-d');
 
 				$status = 'Not Set';
@@ -66,7 +66,7 @@ thead input {
 					}
 				}
 				if($record->status_app == 'Y'){
-					$expired_new = date('d-M-Y',strtotime($tgl_expired));
+					$expired_new = !empty($tgl_expired) ? date('d-M-Y',strtotime($tgl_expired)) : '-';
 					$status2 = 'Waiting Approve';
 					$status2_ = 'purple';
 				}
