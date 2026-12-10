@@ -50,6 +50,7 @@ thead input {
 				$status = 'Not Set';
 				$status_ = 'yellow';
 				$status2 = '';
+				$status2_ = '';
 
 				$expired = '-';
 				$expired_new = '-';
@@ -73,18 +74,18 @@ thead input {
 			?>
 		<tr>
 		    <td><?= $numb; ?></td>
-			<td><?= strtoupper($record->id_stock) ?></td>
-			<td><?= strtoupper($record->stock_name) ?></td>
-			<td><?= strtoupper($record->spec) ?></td>
-			<td align='right'><?= number_format($record->price_ref,2) ?></td>
-			<td align='right'><?= number_format($record->price_ref_new,2) ?></td>
-			<td align='right'><?= number_format($record->price_ref_high,2) ?></td>
-			<td align='right'><?= number_format($record->price_ref_high_new,2) ?></td>
+			<td><?= strtoupper((string) $record->id_stock) ?></td>
+			<td><?= strtoupper((string) $record->stock_name) ?></td>
+			<td><?= strtoupper((string) $record->spec) ?></td>
+			<td align='right'><?= number_format((float) $record->price_ref,2) ?></td>
+			<td align='right'><?= number_format((float) $record->price_ref_new,2) ?></td>
+			<td align='right'><?= number_format((float) $record->price_ref_high,2) ?></td>
+			<td align='right'><?= number_format((float) $record->price_ref_high_new,2) ?></td>
 
 			<td align='center'><?=$expired;?></td>
 			<td align='center'><?=$expired_new;?></td>
 			<td><span class='badge bg-<?=$status_;?>'><?=$status;?></span><br><span class='badge bg-<?=$status2_;?>'><?=$status2;?></span></td>
-			<td><?= strtoupper($record->status_reject) ?></td>
+			<td><?= strtoupper((string) $record->status_reject) ?></td>
 
 
 			<td align='left'>
