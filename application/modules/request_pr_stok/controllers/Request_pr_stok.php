@@ -15,6 +15,9 @@ class Request_pr_stok extends Admin_Controller
 
   protected $id_user;
   protected $datetime;
+  private $auditFinished = false;
+  private $auditMethod;
+  private $auditContext;
 
   public function __construct()
   {
@@ -26,6 +29,11 @@ class Request_pr_stok extends Admin_Controller
 
     $this->id_user  = $this->auth->user_id();
     $this->datetime = date('Y-m-d H:i:s');
+    $this->auditMethod = $this->router->fetch_method();
+    $this->auditContext = $this->auditMetadata();
+    register_shutdown_function(function () {
+      if (!$this->auditFinished) { $this->recordAudit('Aktivitas PR Stok terhenti sebelum hasil akhir', 0, array('outcome' => 'interrupted')); }
+    });
   }
 
   public function index()
@@ -73,15 +81,16 @@ class Request_pr_stok extends Admin_Controller
       ->get()
       ->result();
 
-    history("View index request pr stok");
     $this->template->set('result', $get_data);
     $this->template->title('Purchasing Request / PR Stok');
     $this->template->render('index');
+    $this->recordAudit('View index request pr stok', 1, array(), true);
   }
 
   public function data_side_approval_pr_material()
   {
     $this->request_pr_stok_model->data_side_approval_pr_material();
+    $this->recordAudit('Mencari daftar approval PR Stok', 1, array());
   }
 
   public function add()
@@ -91,6 +100,7 @@ class Request_pr_stok extends Admin_Controller
     ];
     $this->template->title('Re-Order Point Stok');
     $this->template->render('add', $data);
+    $this->recordAudit('Membuka form PR Stok', 1, array());
   }
 
   public function add_new()
@@ -100,16 +110,19 @@ class Request_pr_stok extends Admin_Controller
     ];
     $this->template->title('Re-Order Point Stok');
     $this->template->render('add_new', $data);
+    $this->recordAudit('Membuka form PR Stok baru', 1, array());
   }
 
   public function server_side_reorder_point()
   {
     $this->request_pr_stok_model->get_data_json_reorder_point();
+    $this->recordAudit('Mencari reorder point', 1, array());
   }
 
   public function server_side_reorder_point_new()
   {
     $this->request_pr_stok_model->server_side_reorder_point_new();
+    $this->recordAudit('Mencari reorder point baru', 1, array());
   }
 
   public function clear_update_reorder($id_category)
@@ -121,6 +134,7 @@ class Request_pr_stok extends Admin_Controller
 
     $get_materials   = $this->db->get_where('accessories', array('id_category' => $id_category))->result_array();
 
+    $ArrUpdate = array();
     foreach ($get_materials as $key => $value) {
       $ArrUpdate[$key]['id'] = $value['id'];
       $ArrUpdate[$key]['request'] = 0;
@@ -129,23 +143,23 @@ class Request_pr_stok extends Admin_Controller
     }
 
     $this->db->trans_start();
-    $this->db->update_batch('accessories', $ArrUpdate, 'id');
-    $this->db->trans_complete();
+    if ($ArrUpdate) { $this->db->update_batch('accessories', $ArrUpdate, 'id'); }
+    $completed = $this->db->trans_complete();
 
-    if ($this->db->trans_status() === FALSE) {
+    if ($completed === false || $this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
       $Arr_Data  = array(
         'pesan'    => 'Save process failed. Please try again later ...',
         'status'  => 0
       );
     } else {
-      $this->db->trans_commit();
       $Arr_Data  = array(
         'pesan'    => 'Save process success. Thanks ...',
         'status'  => 1
       );
-      history('Clear all propose request material');
+
     }
+    $this->recordAudit('Clear all propose request material', $Arr_Data['status'], array(), $Arr_Data['status'] === 1);
     echo json_encode($Arr_Data);
   }
 
@@ -179,22 +193,22 @@ class Request_pr_stok extends Admin_Controller
     $this->db->trans_start();
     $this->db->where('id', $id_material);
     $this->db->update('accessories', $ArrHeader);
-    $this->db->trans_complete();
+    $completed = $this->db->trans_complete();
 
-    if ($this->db->trans_status() === FALSE) {
+    if ($completed === false || $this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
       $Arr_Data  = array(
         'pesan'    => 'Save process failed. Please try again later ...',
         'status'  => 0
       );
     } else {
-      $this->db->trans_commit();
       $Arr_Data  = array(
         'pesan'    => 'Save process success. Thanks ...',
         'status'  => 1
       );
-      history('Change propose request material ' . $id_material . ' / ' . $purchase . ' / ' . $tanggal);
+
     }
+    $this->recordAudit('Change propose request material ' . $id_material . ' / ' . $purchase . ' / ' . $tanggal, $Arr_Data['status'], array(), $Arr_Data['status'] === 1);
     echo json_encode($Arr_Data);
   }
 
@@ -206,7 +220,7 @@ class Request_pr_stok extends Admin_Controller
     $qIPP        = "SELECT MAX(so_number) as maxP FROM material_planning_base_on_produksi WHERE so_number LIKE 'P" . $Ym . "%' ";
     $resultIPP  = $this->db->query($qIPP)->result_array();
     $angkaUrut2  = $resultIPP[0]['maxP'];
-    $urutan2    = (int)substr($angkaUrut2, 5, 5);
+    $urutan2    = (int)substr((string) $angkaUrut2, 5, 5);
     $urutan2++;
     $urut2      = sprintf('%05s', $urutan2);
     $so_number      = "P" . $Ym . $urut2;
@@ -236,6 +250,11 @@ class Request_pr_stok extends Admin_Controller
       $ArrSaveDetail[$key]['price_ref'] = $price_ref;
     }
 
+    if (!$ArrSaveDetail) {
+      $this->recordAudit('Pengajuan PR Stok kosong', 0);
+      echo json_encode(array('status' => 0, 'pesan' => 'Tidak ada material untuk diajukan.'));
+      return;
+    }
     $ArrSaveHeader = array(
       'so_number'   => $so_number,
       'no_pr'   => generateNoPR(),
@@ -262,35 +281,35 @@ class Request_pr_stok extends Admin_Controller
     $insert_stok = $this->db->insert('material_planning_base_on_produksi', $ArrSaveHeader);
     if (!$insert_stok) {
       $this->db->trans_rollback();
-
-      print_r($this->db->last_query());
-      exit;
+      $this->recordAudit('Gagal menyimpan PR Stok', 0);
+      echo json_encode(array('status' => 0, 'pesan' => 'Gagal menyimpan PR Stok.'));
+      return;
     }
     if (!empty($ArrSaveDetail)) {
       $insert_pr_stok_detail = $this->db->insert_batch('material_planning_base_on_produksi_detail', $ArrSaveDetail);
       if (!$insert_pr_stok_detail) {
         $this->db->trans_rollback();
-
-        print_r($this->db->last_query());
-        exit;
+        $this->recordAudit('Gagal menyimpan PR Stok', 0);
+        echo json_encode(array('status' => 0, 'pesan' => 'Gagal menyimpan PR Stok.'));
+        return;
       }
     }
-    $this->db->trans_complete();
+    $completed = $this->db->trans_complete();
 
-    if ($this->db->trans_status() === FALSE) {
+    if ($completed === false || $this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
       $Arr_Data  = array(
         'pesan'    => 'Save process failed. Please try again later ...',
         'status'  => 0
       );
     } else {
-      $this->db->trans_commit();
       $Arr_Data  = array(
         'pesan'    => 'Save process success. Thanks ...',
         'status'  => 1
       );
-      history('Save pengajuan propose material all');
+
     }
+    $this->recordAudit('Save pengajuan propose material all', $Arr_Data['status'], array(), $Arr_Data['status'] === 1);
     echo json_encode($Arr_Data);
   }
 
@@ -302,29 +321,30 @@ class Request_pr_stok extends Admin_Controller
     $id_category     = $data['id_category'];
     $get_materials   = $this->db->get_where('accessories', array('id_category' => $id_category))->result_array();
 
+    $ArrUpdate = array();
     foreach ($get_materials as $key => $value) {
       $ArrUpdate[$key]['id'] = $value['id'];
       $ArrUpdate[$key]['tgl_dibutuhkan'] = $tanggal;
     }
 
     $this->db->trans_start();
-    $this->db->update_batch('accessories', $ArrUpdate, 'id');
-    $this->db->trans_complete();
+    if ($ArrUpdate) { $this->db->update_batch('accessories', $ArrUpdate, 'id'); }
+    $completed = $this->db->trans_complete();
 
-    if ($this->db->trans_status() === FALSE) {
+    if ($completed === false || $this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
       $Arr_Data  = array(
         'pesan'    => 'Save process failed. Please try again later ...',
         'status'  => 0
       );
     } else {
-      $this->db->trans_commit();
       $Arr_Data  = array(
         'pesan'    => 'Save process success. Thanks ...',
         'status'  => 1
       );
-      history('Change propose request material tgl dibutuhkan all ' . $tanggal);
+
     }
+    $this->recordAudit('Change propose request material tgl dibutuhkan all ' . $tanggal, $Arr_Data['status'], array(), $Arr_Data['status'] === 1);
     echo json_encode($Arr_Data);
   }
 
@@ -352,6 +372,12 @@ class Request_pr_stok extends Admin_Controller
       )
       ->result_array();
 
+    if (empty($header)) {
+      $this->recordAudit('Dokumen PR Stok tidak ditemukan', 0, array('outcome' => 'not_found'));
+      echo 'Dokumen PR Stok tidak ditemukan.';
+      return;
+    }
+
     $data = [
       'so_number' => $so_number,
       'header' => $header,
@@ -362,6 +388,7 @@ class Request_pr_stok extends Admin_Controller
 
     $this->template->title('Detail PR - ' . $so_number);
     $this->template->render('detail_planning', $data);
+    $this->recordAudit('Membaca detail PR Stok', !empty($header) ? 1 : 0, array('so_number' => $so_number));
   }
 
   public function edit_planning($so_number = null)
@@ -393,6 +420,12 @@ class Request_pr_stok extends Admin_Controller
     $this->db->where('(SELECT COUNT(aa.id) FROM material_planning_base_on_produksi_detail aa WHERE aa.so_number = "' . $so_number . '" AND aa.id_material = a.id) <', 1);
     $list_stok_non_pr = $this->db->get()->result_array();
 
+    if (empty($header)) {
+      $this->recordAudit('Dokumen PR Stok tidak ditemukan', 0, array('outcome' => 'not_found'));
+      echo 'Dokumen PR Stok tidak ditemukan.';
+      return;
+    }
+
     $data = [
       'so_number' => $so_number,
       'header' => $header,
@@ -404,6 +437,7 @@ class Request_pr_stok extends Admin_Controller
 
     $this->template->title('Edit PR - ' . $so_number);
     $this->template->render('edit_planning', $data);
+    $this->recordAudit('Membuka edit PR Stok', !empty($header) ? 1 : 0, array('so_number' => $so_number));
   }
 
   public function process_update_all()
@@ -459,9 +493,9 @@ class Request_pr_stok extends Admin_Controller
     if (!empty($ArrUpdate)) {
       $this->db->update_batch('material_planning_base_on_produksi_detail', $ArrUpdate, 'id');
     }
-    $this->db->trans_complete();
+    $completed = $this->db->trans_complete();
 
-    if ($this->db->trans_status() === FALSE) {
+    if ($completed === false || $this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
       $Arr_Data  = array(
         'pesan'    => 'Process Failed !',
@@ -469,14 +503,14 @@ class Request_pr_stok extends Admin_Controller
         'so_number'  => $so_number
       );
     } else {
-      $this->db->trans_commit();
       $Arr_Data  = array(
         'pesan'    => 'Process Success !',
         'status'  => 1,
         'so_number'  => $so_number
       );
-      history("Update qty pr material  : " . $so_number);
+
     }
+    $this->recordAudit("Update qty pr material  : " . $so_number, $Arr_Data['status'], array(), $Arr_Data['status'] === 1);
     echo json_encode($Arr_Data);
   }
 
@@ -524,22 +558,22 @@ class Request_pr_stok extends Admin_Controller
     if (!empty($ArrUpdate)) {
       $this->db->update_batch('accessories', $ArrUpdate, 'id');
     }
-    $this->db->trans_complete();
+    $completed = $this->db->trans_complete();
 
-    if ($this->db->trans_status() === FALSE) {
+    if ($completed === false || $this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
       $Arr_Data  = array(
         'pesan'    => 'Save process failed. Please try again later ...',
         'status'  => 0
       );
     } else {
-      $this->db->trans_commit();
       $Arr_Data  = array(
         'pesan'    => 'Save process success. Thanks ...',
         'status'  => 1
       );
-      history('Update auto rutin pr');
+
     }
+    $this->recordAudit('Update auto rutin pr', $Arr_Data['status'], array(), $Arr_Data['status'] === 1);
     echo json_encode($Arr_Data);
   }
 
@@ -548,12 +582,19 @@ class Request_pr_stok extends Admin_Controller
     $header = $this->request_pr_stok_model->getPRStockHeader($id_pr);
     $detail = $this->request_pr_stok_model->getPRStockDetail($id_pr);
 
+    if (empty($header)) {
+      $this->recordAudit('Dokumen PR Stok tidak ditemukan', 0, array('outcome' => 'not_found'));
+      echo 'Dokumen PR Stok tidak ditemukan.';
+      return;
+    }
+
     $data = [
       'header' => $header,
       'detail' => $detail
     ];
 
     $this->load->view('Print', $data);
+    $this->recordAudit('Menyiapkan cetak PR Stok', !empty($header) ? 1 : 0, array('so_number' => $id_pr));
   }
 
   public function edit_detail()
@@ -571,14 +612,16 @@ class Request_pr_stok extends Admin_Controller
 
     $this->db->update('material_planning_base_on_produksi_detail', $ArrUpdate, ['id' => $post['id']]);
 
-    if ($this->db->trans_status === FALSE) {
+    if ($this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
       $valid = 0;
     } else {
-      $this->db->trans_commit();
-      $valid = 1;
+      $committed = $this->db->trans_commit();
+      $valid = $committed === false ? 0 : 1;
+      if (!$valid) { $this->db->trans_rollback(); }
     }
 
+    $this->recordAudit('Memproses PR Stok: edit_detail', $valid);
     echo json_encode(['status' => $valid]);
   }
 
@@ -594,10 +637,12 @@ class Request_pr_stok extends Admin_Controller
       $this->db->trans_rollback();
       $valid = 0;
     } else {
-      $this->db->trans_commit();
-      $valid = 1;
+      $committed = $this->db->trans_commit();
+      $valid = $committed === false ? 0 : 1;
+      if (!$valid) { $this->db->trans_rollback(); }
     }
 
+    $this->recordAudit('Memproses PR Stok: del_detail', $valid);
     echo json_encode([
       'status' => $valid
     ]);
@@ -666,6 +711,7 @@ class Request_pr_stok extends Admin_Controller
     }
 
     echo $hasil;
+    $this->recordAudit('Membaca detail material PR Stok', 1, array());
   }
 
   public function add_stok()
@@ -688,8 +734,10 @@ class Request_pr_stok extends Admin_Controller
     ];
     $insert = $this->db->insert('material_planning_base_on_produksi_detail', $ArrData);
     if (!$insert) {
-      print_r($this->db->error($insert));
-      exit;
+      $this->db->trans_rollback();
+      $this->recordAudit('Gagal menambahkan material PR Stok', 0);
+      echo json_encode(array('status' => 0, 'msg' => 'Gagal menyimpan material.'));
+      return;
     }
 
     if ($this->db->trans_status() === FALSE) {
@@ -698,12 +746,14 @@ class Request_pr_stok extends Admin_Controller
       $valid = 0;
       $msg = "Sorry, please try again !";
     } else {
-      $this->db->trans_commit();
+      $committed = $this->db->trans_commit();
 
-      $valid = 1;
+      $valid = $committed === false ? 0 : 1;
+      if (!$valid) { $this->db->trans_rollback(); }
       $msg = "Success, new material has been added";
     }
 
+    $this->recordAudit('Memproses PR Stok: add_stok', $valid);
     echo json_encode([
       'status' => $valid,
       'msg' => $msg
@@ -724,6 +774,7 @@ class Request_pr_stok extends Admin_Controller
     echo json_encode([
       'jumlah_data' => $get_data
     ]);
+    $this->recordAudit('Menghitung material PR Stok', 1, array());
   }
 
   public function close_pr_modal()
@@ -732,9 +783,15 @@ class Request_pr_stok extends Admin_Controller
 
     $get_no_pr = $this->db->get_where('material_planning_base_on_produksi', ['so_number' => $so_number])->row();
 
+    if (empty($get_no_pr)) {
+      $this->recordAudit('Dokumen PR Stok tidak ditemukan', 0, array('outcome' => 'not_found'));
+      echo 'Dokumen PR Stok tidak ditemukan.';
+      return;
+    }
     $this->template->set('no_pr', $get_no_pr->no_pr);
     $this->template->set('so_number', $so_number);
     $this->template->render('close_pr_modal');
+    $this->recordAudit('Membuka form penutupan PR Stok', 1, array());
   }
 
   public function close_pr()
@@ -751,11 +808,13 @@ class Request_pr_stok extends Admin_Controller
 
       $valid = 0;
     } else {
-      $this->db->trans_commit();
+      $committed = $this->db->trans_commit();
 
-      $valid = 1;
+      $valid = $committed === false ? 0 : 1;
+      if (!$valid) { $this->db->trans_rollback(); }
     }
 
+    $this->recordAudit('Memproses PR Stok: close_pr', $valid);
     echo json_encode([
       'status' => $valid
     ]);
@@ -781,6 +840,7 @@ class Request_pr_stok extends Admin_Controller
     ];
 
     echo json_encode($response);
+    $this->recordAudit('Menghitung budget PR Stok', 1, array());
   }
 
   public function hitung_pengajuan()
@@ -805,5 +865,38 @@ class Request_pr_stok extends Admin_Controller
     ];
 
     echo json_encode($response);
+    $this->recordAudit('Menghitung pengajuan PR Stok', 1, array());
   }
+  private function auditMetadata()
+  {
+    $data = array();
+    foreach (array('id', 'id_material', 'id_category', 'category', 'so_number', 'qty', 'purchase', 'tanggal', 'tgl_dibutuhkan', 'tingkat_pr', 'nilai_budget', 'nilai_pengajuan') as $key) {
+      $value = $this->input->post($key);
+      if (is_scalar($value) || $value === null) { $data[$key] = is_string($value) ? mb_substr($value, 0, 256, 'UTF-8') : $value; }
+    }
+    $search = $this->input->post('search');
+    $data['search'] = is_array($search) ? ($search['value'] ?? '') : (is_scalar($search) ? $search : '');
+    $data['search'] = mb_substr((string) $data['search'], 0, 256, 'UTF-8');
+    $order = $this->input->post('order');
+    $data['sort'] = array('column' => isset($order[0]['column']) ? (int) $order[0]['column'] : null,
+      'direction' => isset($order[0]['dir']) && $order[0]['dir'] === 'asc' ? 'asc' : 'desc');
+    foreach (array('start', 'length', 'draw') as $key) { $data[$key] = (int) $this->input->get($key); }
+    return $data;
+  }
+
+  private function recordAudit($message, $status, $data = array(), $legacy = false)
+  {
+    if ($this->auditFinished) { return false; }
+    $this->auditFinished = true;
+    $context = array('module' => 'request_pr_stok', 'methode' => $this->auditMethod,
+      'data' => array_merge($this->auditContext, $data));
+    try {
+      if ($legacy && $status === 1) { $context['status'] = $status; history($message, $context); return true; }
+      return audit_log($message, $status, $context);
+    } catch (Throwable $error) {
+      log_message('error', 'Audit Trail: PR Stok writer unavailable.');
+      return false;
+    }
+  }
+
 }
