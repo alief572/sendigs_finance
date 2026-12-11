@@ -50,7 +50,7 @@ foreach ($perms as $perm) {
 }
 
 // C. nama tidak valid / traversal / bukan dokumen
-foreach (array('x.pdf', '0319fb823eef4ed46e824a0370fa967c.xlsx', rawurlencode('../../application/config/config.php'), rawurlencode('..\\..\\index.php'),
+foreach (array('x.pdf', '0319fb823eef4ed46e824a0370fa967c.exe', rawurlencode('../../application/config/config.php'), rawurlencode('..\\..\\index.php'),
     $name . '%00.php', strtoupper($name), '') as $bad) {
     list($event, , $ci) = dl_run($bad, array('Expense.View' => true));
     dl_check($event['status'] === 0 && $event['context']['data']['outcome'] === 'not_found', 'download_doc: rejects ' . json_encode($bad));

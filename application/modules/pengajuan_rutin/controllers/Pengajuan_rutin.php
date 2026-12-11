@@ -513,9 +513,10 @@ class Pengajuan_rutin extends Admin_Controller
 			$this->auth->restrict($this->viewPermission); // login dibutuhkan; tanpa akses, user diarahkan seperti halaman lain
 			return show_404();
 		}
-		$types = array('pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png');
+		$types = array('pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png',
+			'xls' => 'application/vnd.ms-excel', 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 		$path = './assets/bayar_rutin/' . $file;
-		$valid = (bool) preg_match('/^[a-f0-9]{32}\.(pdf|jpe?g|png)$/', $file);
+		$valid = (bool) preg_match('/^[a-f0-9]{32}\.(pdf|jpe?g|png|xlsx?)$/', $file);
 		$row = null;
 		if ($valid) {
 			$q = $this->auditObserve($this->db->get_where('tr_pengajuan_rutin_detail', array('doc_file' => $file), 1));
