@@ -297,14 +297,16 @@ class Invoice_consulting_service
             $snapshot['invoice_kind']='non_consulting'; $snapshot['sales_role']=$role;
             $fields=Invoice_consulting::fields($totals)+array('tanggal_invoice'=>$date,'no_invoice'=>$number,'no_po'=>$po,'no_faktur'=>$faktur,
                 'consulting_version'=>3,'tax_treatment'=>$type,'consulting_company_id'=>$snapshot['owner']['id'],'consulting_snapshot'=>json_encode($snapshot),
-                'consulting_top_key'=>null,'biaya_kirim'=>$shipping);
+                'consulting_top_key'=>null,'biaya_kirim'=>$shipping,
+                'nm_customer'=>$this->required($post,'nm_customer',255),
+                'address'=>isset($post['address'])&&is_scalar($post['address'])?trim((string)$post['address']):($edit?(string)($existing['address']??''):(string)($quote['address']??'')));
             if ($edit) {
                 $this->checked($this->db->delete('tr_jurnal',array('no_transaksi'=>$id,'jenis_transaksi'=>'Invoicing')));
                 $this->checked($this->db->delete('tr_invoice_detail_non_kons',array('id_header'=>$id)));
                 $this->checked($this->db->update('tr_invoicing',$fields,array('id'=>$id)));
             } else {
                 $fields+=array('id'=>$id,'id_actual_plan_tagih'=>'0','id_detail_plan_tagih'=>0,'id_spk_penawaran'=>'','id_penawaran'=>$quoteId,
-                    'id_customer'=>$quote['id_customer'],'nm_customer'=>$quote['nm_customer'],'address'=>$quote['address']??'',
+                    'id_customer'=>$quote['id_customer'],
                     'nm_project'=>$quote['keterangan_penawaran']??'','nm_sales'=>$quote['nm_pic_penawaran']??'',
                     'tipe_invoice'=>'0','non_kons'=>'1','created_by'=>$this->ci->auth->user_id(),'created_date'=>date('Y-m-d H:i:s'));
                 $this->checked($this->db->insert('tr_invoicing',$fields));

@@ -13,7 +13,7 @@ $nonSource=function($n,$limit='10000.00')use($db){
 };
 $nonRequest=function($key,$tax='PKP',$role='sales_consulting')use($service){
     $source=$service->non_consulting_source($key);$mapping=$service->mapping($source['source_company_id']);
-    return array('id_penawaran'=>$key,'tanggal_invoice'=>'2026-11-23','nomor_po'=>'PO-NC','nomor_faktur'=>'FP-NC','tax_treatment'=>$tax,'sales_role'=>$role,
+    return array('id_penawaran'=>$key,'tanggal_invoice'=>'2026-11-23','nomor_po'=>'PO-NC','nomor_faktur'=>'FP-NC','nm_customer'=>'Client Manual','address'=>'Alamat Manual','tax_treatment'=>$tax,'sales_role'=>$role,
         'source_fingerprint'=>Invoice_calculation::fingerprint(array('source'=>$source,'mapping'=>$mapping)),
         'item'=>array(array('nama'=>'Item <script>','qty'=>'1.25','harga'=>'800.00')),'biaya_kirim'=>'999999','total_akhir_jurnal'=>'1','id_customer'=>'WRONG','id_company'=>'WRONG','jurnal_invoice_no_coa'=>'9999-99-99');
 };
@@ -26,6 +26,7 @@ foreach(array('PKP','WAPU','KB','UMKM') as $tax) foreach(array_keys(Invoice_cons
     verify(Invoice_consulting::is_non_consulting($inv) && !Invoice_consulting::is_new($inv) && Invoice_consulting::is_snapshot_invoice($inv),'Kinds stay distinct');
     verify($inv['consulting_top_key']===null && $inv['id_detail_plan_tagih']==0 && $inv['id_spk_penawaran']==='','No fake TOP or SPK');
     verify($inv['id_customer']==='C1' && $inv['consulting_company_id']==='7','Customer and owner from server');
+    verify($inv['nm_customer']==='Client Manual' && $inv['address']==='Alamat Manual','Customer name and address from form');
     verify($inv['total_nominal']==='1000.55' && $inv['biaya_kirim']==='0.55' && $inv['pph_jurnal']==0,'Item cents, server shipping, no invoice PPh');
     verify($inv['saldo_piutang']===($tax==='PKP'?'1110.61':'1000.55'),'Modern initial balance '.$tax);
     $snap=Invoice_consulting::snapshot($inv);verify($snap['sales_role']===$role && $snap['invoice_kind']==='non_consulting','Non consulting snapshot');
