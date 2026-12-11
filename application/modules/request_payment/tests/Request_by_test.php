@@ -57,6 +57,12 @@ expect('Masika', 'DPM-1', 'Direct Payment', array(), $kons);
 expect('Finance', 'DPM-1', 'Direct Payment', array());
 expect('Risa', 'DPM-2', 'Cash', $cash, $kons);
 expect('Eca', 'KS-1', 'Kasbon', $kasbon);
+// Kasus KS-2026-00386: kasbon PR departemen, pembuat PR (Abdul) harus menimpa 'Finance'
+$kasbonDept = $kasbon;
+$kasbonDept['tr_kasbon']['tipe_pr'] = 'pr departemen';
+$kasbonDept['rutin_non_planning_header'] = array('nm_lengkap' => 'Abdul');
+unset($kasbonDept['material_planning_base_on_produksi']);
+expect('Abdul', 'KS-2026-00386', 'Kasbon', $kasbonDept);
 expect('Finance', 'KS-1', 'Kasbon', array_diff_key($kasbon, array('tr_pr_detail_kasbon' => 0)));
 expect('Masika', 'KS-1', 'Kasbon', array_replace($kasbon, array('tr_kasbon' => array('tipe_pr' => 'pr stok', 'id_pr' => 'PR-2', 'no_kasbon_consultant' => 'K-1'))), $kons);
 expect('Finance', 'KS-9', 'Kasbon', array());
