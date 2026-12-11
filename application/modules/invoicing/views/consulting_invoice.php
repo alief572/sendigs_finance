@@ -35,7 +35,11 @@ if (!$totals && !$editable && isset($invoice['dpp_lain_lain_jurnal'])) { // invo
                 <div class="invoice-section-heading"><h3 id="invoice-document-title">Customer &amp; dokumen</h3><p><?= $editable?'Identitas customer mengikuti dokumen sumber. Lengkapi dokumen dan perlakuan PPN untuk invoice ini.':'Identitas customer dan dokumen invoice mengikuti data yang tersimpan.' ?></p></div>
                 <div class="invoice-document-grid">
                     <div class="invoice-customer"><dl>
+                        <?php if ($non_consulting && $editable): ?>
+                        <dt><label for="consulting-customer">Kepada <span class="invoice-required" aria-hidden="true">*</span></label></dt><dd><input id="consulting-customer" class="form-control" name="nm_customer" maxlength="255" required value="<?= $escape($invoice['nm_customer']) ?>"><input type="hidden" name="address" value="<?= $escape($invoice['address']) ?>"></dd>
+                        <?php else: ?>
                         <dt>Kepada</dt><dd class="invoice-customer-name"><?= $escape($invoice['nm_customer']) ?></dd>
+                        <?php endif; ?>
                         <dt>Alamat</dt><dd><?= nl2br($escape($invoice['address'])) ?></dd>
                         <dt>Ditujukan</dt><dd>Finance Dept.</dd>
                         <dt>No. <?= $referenceLabel ?></dt><dd><?= $escape($reference) ?></dd>
