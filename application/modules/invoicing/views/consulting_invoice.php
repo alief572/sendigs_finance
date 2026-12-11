@@ -36,11 +36,15 @@ if (!$totals && !$editable && isset($invoice['dpp_lain_lain_jurnal'])) { // invo
                 <div class="invoice-document-grid">
                     <div class="invoice-customer"><dl>
                         <?php if ($non_consulting && $editable): ?>
-                        <dt><label for="consulting-customer">Kepada <span class="invoice-required" aria-hidden="true">*</span></label></dt><dd><input id="consulting-customer" class="form-control" name="nm_customer" maxlength="255" required value="<?= $escape($invoice['nm_customer']) ?>"><input type="hidden" name="address" value="<?= $escape($invoice['address']) ?>"></dd>
+                        <dt><label for="consulting-customer">Kepada <span class="invoice-required" aria-hidden="true">*</span></label></dt><dd><input id="consulting-customer" class="form-control" name="nm_customer" maxlength="255" required value="<?= $escape($invoice['nm_customer']) ?>"></dd>
                         <?php else: ?>
                         <dt>Kepada</dt><dd class="invoice-customer-name"><?= $escape($invoice['nm_customer']) ?></dd>
                         <?php endif; ?>
+                        <?php if ($non_consulting && $editable): ?>
+                        <dt><label for="consulting-address">Alamat</label></dt><dd><textarea id="consulting-address" class="form-control" name="address" rows="3"><?= $escape($invoice['address']) ?></textarea></dd>
+                        <?php else: ?>
                         <dt>Alamat</dt><dd><?= nl2br($escape($invoice['address'])) ?></dd>
+                        <?php endif; ?>
                         <dt>Ditujukan</dt><dd>Finance Dept.</dd>
                         <dt>No. <?= $referenceLabel ?></dt><dd><?= $escape($reference) ?></dd>
                     </dl></div>
