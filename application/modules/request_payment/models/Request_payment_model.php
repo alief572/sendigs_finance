@@ -2308,6 +2308,41 @@ class Request_payment_model extends BF_Model
     }
 
     /**
+     * Company Kasbon dari PR: departemen pembuat PR -> HRIS. Kosong bila kasbon bukan
+     * dari PR departemen/stok, detail kasbon kosong, atau pembuat PR tak ditemukan.
+     *
+     * @return array ['company_id' => string|null, 'company_nama' => string]
+     */
+    public function resolve_kasbon_pr_company($no_dokumen)
+    {
+        $empty  = ['company_id' => null, 'company_nama' => ''];
+        $kasbon = $this->db->get_where('tr_kasbon', ['no_doc' => $no_dokumen])->row();
+        $this->trackAuditDbError();
+        $tables = [
+            'pr departemen' => 'rutin_non_planning_header',
+            'pr stok'       => 'material_planning_base_on_produksi',
+        ];
+        if (empty($kasbon) || !isset($tables[$kasbon->tipe_pr ?? ''])) {
+            return $empty;
+        }
+        $detail = $this->db->get_where('tr_pr_detail_kasbon', ['id_kasbon' => $no_dokumen])->num_rows();
+        $this->trackAuditDbError();
+        if ($detail < 1) {
+            return $empty;
+        }
+        $maker = $this->db->select('u.department_id')
+            ->from($tables[$kasbon->tipe_pr] . ' h')
+            ->join('users u', 'u.id_user = h.created_by')
+            ->where('h.no_pr', $kasbon->id_pr)
+            ->limit(1)->get()->row();
+        $this->trackAuditDbError();
+        if (empty($maker) || empty($maker->department_id)) {
+            return $empty;
+        }
+        return $this->resolve_company_via_hris_dept($maker->department_id);
+    }
+
+    /**
      * Resolve company (id kons + nama) untuk satu baris v_request_payment,
      * mengikuti 3 jalur: HRIS langsung -> consultant (DBCNL) -> HRIS dept.
      * Baris HARUS punya properti: hris_company_id, department_id, no_dokumen, kategori.
@@ -2341,6 +2376,15 @@ class Request_payment_model extends BF_Model
         $kons = $this->resolve_consultant_company($r);
         if (!empty($kons['company_nama'])) {
             return $kons;
+        }
+
+        // Jalur 1b: Kasbon dari PR (departemen/stok) -> company mengikuti departemen PEMBUAT PR,
+        // bukan departemen pembuat dokumen kasbon (Finance). Jika PR/pembuat tak ketemu, lanjut ke jalur berikut.
+        if ((isset($r->kategori) ? $r->kategori : '') == 'Kasbon') {
+            $pr_comp = $this->resolve_kasbon_pr_company($r->no_dokumen ?? '');
+            if (!empty($pr_comp['company_nama'])) {
+                return $pr_comp;
+            }
         }
 
         // Jalur 2: dokumen Petty Cash (PHP / RPC)
@@ -2605,6 +2649,10 @@ class Request_payment_model extends BF_Model
                 if (!empty($pr_maker)) {
                     $request_by = $pr_maker;
                 }
+            }
+            // Kasbon: request by = pembuat PR asal (atau pembuat kasbon konsultan), bukan pembuat dokumen kasbon (Finance)
+            if ($r->kategori == 'Kasbon') {
+                $request_by = $this->resolve_request_by($r->no_dokumen, $r->kategori, $request_by);
             }
 
             $out[] = [
