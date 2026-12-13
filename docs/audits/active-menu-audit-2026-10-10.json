@@ -5829,27 +5829,33 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 14,
+                    "line": 38,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "get_historical_alokasi",
-                    "line": 29,
+                    "line": 60,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "get_timeline",
-                    "line": 34,
+                    "line": 73,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 }
             ],
             "endpoint_count": 3,
@@ -5863,22 +5869,32 @@
             "classification": "none",
             "rollout": {
                 "phase": 5,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "564e85cbf3991aad4b60457c9386969f9422750203e5a821010fe5b67e371c58",
+                "status": "selesai (3/3)",
+                "controller_sha256_at_checkpoint": "ABF6A5C0EBC55A0319366CDE0502C8B82EBB8863CE1DEE0FE465F1C79020D5E7",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 3,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "get_historical_alokasi",
                             "get_timeline"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "Batch3_audit_test.php PASS 73 scenarios plus exit subprocesses",
+                            "Transaction_test.php PASS 153 native checks",
+                            "Consulting_integration_test.php --non-consulting PASS 1050 MariaDB checks"
+                        ],
+                        "changed_files": [
+                            "application/modules/historical_alokasi/controllers/Historical_alokasi.php",
+                            "application/modules/historical_alokasi/models/Historical_alokasi_model.php"
+                        ],
+                        "report": "docs/audits/phase-5-penerimaan-pph-unlocated-historical-batch-3.md"
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Batch 3 verified with real controllers/recorder and CI SQLite model transactions; initial hook analysis fields remain baseline snapshots.",
+                "previous_controller_sha256": "564e85cbf3991aad4b60457c9386969f9422750203e5a821010fe5b67e371c58",
+                "verified_at_wib": "2026-11-23"
             }
         },
         {
@@ -6740,9 +6756,25 @@
                     "possible_write": true,
                     "rollout_status": "selesai",
                     "rollout_batch": 4
+                },
+                {
+                    "name": "invoiced_summary",
+                    "line": 1319,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5
+                },
+                {
+                    "name": "download_invoiced",
+                    "line": 1329,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5
                 }
             ],
-            "endpoint_count": 38,
+            "endpoint_count": 40,
             "hook_endpoint_count": 0,
             "no_hook_endpoints": [
                 "coa_settings",
@@ -6803,7 +6835,7 @@
             "classification": "none",
             "rollout": {
                 "phase": 4,
-                "status": "selesai (38/38)",
+                "status": "selesai (40/40)",
                 "controller_sha256_at_checkpoint": "789D9F48F703A66BF3CABB69E1D343B39AD0EE691B1AD5C95488F9AC77D3DA2B",
                 "batches": [
                     {
@@ -6885,6 +6917,22 @@
                         "checks": [],
                         "changed_files": [],
                         "report": "docs/audits/phase-4-invoicing-batch-1-4.md"
+                    },
+                    {
+                        "batch": 5,
+                        "status": "selesai",
+                        "endpoints": [
+                            "invoiced_summary",
+                            "download_invoiced"
+                        ],
+                        "checks": [
+                            "invoicing/tests/Batch1_audit_test.php PASS 161 skenario, 40 endpoint (invoiced_summary: rendered/denied; download_invoiced: kosong ditolak + dicatat, denied)"
+                        ],
+                        "changed_files": [
+                            "application/modules/invoicing/controllers/Invoicing.php",
+                            "application/modules/invoicing/tests/Batch1_audit_test.php"
+                        ],
+                        "report": "docs/task-progress.md"
                     }
                 ],
                 "note": "Instrumentasi Fase 4 selesai 2026-11-09; lihat docs/audits/phase-4-completion.md."
@@ -9784,35 +9832,43 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 24,
+                    "line": 49,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "add",
-                    "line": 35,
+                    "line": 67,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "save_penerimaan_pph_23",
-                    "line": 113,
+                    "line": 162,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "get_alokasi_penerimaan_pph23",
-                    "line": 198,
+                    "line": 297,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 }
             ],
             "endpoint_count": 4,
@@ -9829,23 +9885,33 @@
             "classification": "none",
             "rollout": {
                 "phase": 5,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "7ff494b148ec36ef2e8e084ef5d052125f2103ac97167038bb66a2150dc62bf1",
+                "status": "selesai (4/4)",
+                "controller_sha256_at_checkpoint": "CA018EBFC2A9BA7110F232953CA8C4EFE8BA42E75C9085BB2F723340AA96ACBA",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 3,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "add",
                             "save_penerimaan_pph_23",
                             "get_alokasi_penerimaan_pph23"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "Batch3_audit_test.php PASS 73 scenarios plus exit subprocesses",
+                            "Transaction_test.php PASS 153 native checks",
+                            "Consulting_integration_test.php --non-consulting PASS 1050 MariaDB checks"
+                        ],
+                        "changed_files": [
+                            "application/modules/penerimaan_pph_23/controllers/Penerimaan_pph_23.php",
+                            "application/modules/penerimaan_pph_23/models/Penerimaan_pph_23_model.php"
+                        ],
+                        "report": "docs/audits/phase-5-penerimaan-pph-unlocated-historical-batch-3.md"
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Batch 3 verified with real controllers/recorder and CI SQLite model transactions; initial hook analysis fields remain baseline snapshots.",
+                "previous_controller_sha256": "7ff494b148ec36ef2e8e084ef5d052125f2103ac97167038bb66a2150dc62bf1",
+                "verified_at_wib": "2026-11-23"
             }
         },
         {
@@ -9865,109 +9931,275 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 24,
+                    "line": 133,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "get_report_penerimaan",
+                    "hooks": [],
+                    "line": 155,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "export_excel",
+                    "hooks": [],
+                    "line": 225,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "add_penerimaan_uang",
-                    "line": 39,
+                    "line": 245,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "get_receipt_companies",
+                    "hooks": [],
+                    "line": 365,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "get_customer_deposit",
+                    "hooks": [],
+                    "line": 390,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "get_customer_deposit_ledger",
+                    "hooks": [],
+                    "line": 431,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "get_inv_by_cust",
-                    "line": 78,
+                    "line": 500,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "process_alokasi",
-                    "line": 122,
+                    "line": 684,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "process_kwitansi_deposit",
+                    "hooks": [],
+                    "line": 1379,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "save_kwitansi_deposit",
+                    "hooks": [],
+                    "line": 1400,
+                    "possible_write": true,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "save_penerimaan_piutang",
-                    "line": 411,
+                    "line": 1412,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "detail",
-                    "line": 686,
+                    "line": 2173,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "view",
+                    "hooks": [],
+                    "line": 2192,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "view_surat",
+                    "hooks": [],
+                    "line": 2213,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
+                },
+                {
+                    "name": "draft_rows",
+                    "hooks": [],
+                    "line": 2291,
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "get_alokasi_penerimaan",
-                    "line": 728,
+                    "line": 2317,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "rollback_penerimaan",
-                    "line": 733,
+                    "line": 2330,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 }
             ],
-            "endpoint_count": 8,
+            "endpoint_count": 18,
             "hook_endpoint_count": 0,
             "no_hook_endpoints": [
                 "index",
+                "get_report_penerimaan",
+                "export_excel",
                 "add_penerimaan_uang",
+                "get_receipt_companies",
+                "get_customer_deposit",
+                "get_customer_deposit_ledger",
                 "get_inv_by_cust",
                 "process_alokasi",
+                "process_kwitansi_deposit",
+                "save_kwitansi_deposit",
                 "save_penerimaan_piutang",
                 "detail",
+                "view",
+                "view_surat",
+                "draft_rows",
                 "get_alokasi_penerimaan",
                 "rollback_penerimaan"
             ],
             "no_hook_write_endpoints": [
+                "save_kwitansi_deposit",
                 "save_penerimaan_piutang",
                 "rollback_penerimaan"
             ],
             "classification": "none",
             "rollout": {
                 "phase": 5,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "da911c25c0976306efa970c329bfbe16d561ec9af1a6135ea2f600c6c6cf3428",
+                "status": "selesai (18/18)",
+                "controller_sha256_at_checkpoint": "4F6BC6827D9C00333B96F1E0C39B39D86C74B6675A3D898E8BB416DDF996B44E",
+                "previous_controller_sha256": "A7B586C9BDE4B6FC6743CFAF993FBF66B9C98ED68DF48F11023BCB3C326E86FC",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
+                            "get_report_penerimaan",
+                            "export_excel",
                             "add_penerimaan_uang",
+                            "get_receipt_companies",
+                            "get_customer_deposit",
+                            "get_customer_deposit_ledger",
                             "get_inv_by_cust",
                             "process_alokasi",
+                            "process_kwitansi_deposit"
+                        ],
+                        "checks": [
+                            "penerimaan_uang/tests/Batch1_audit_test.php PASS 36 skenario (RED terkonfirmasi terhadap HEAD: 0 event)",
+                            "Regresi PASS: Permission_test, legacy_vuca_preview_test, Detail_page_test, Add_template_contract_test, detail_journal_test, Invoice_list_date_test, Deposit_company_test, Consulting_receipt_tobe_test; audit_trail Auth/Controller/Legacy/Logger/Menu/Query/Recorder; Fase 4 approval_invoice_so/plan_tagih/invoicing Batch1",
+                            "Tes gagal di luar perubahan: Lookup_bootstrap_test (gagal sama \"Unscoped lookup\" pada salinan HEAD murni, sudah dijalankan); Report_penerimaan_serverside_test (path keras /var/www/html, lingkungan Docker); Xlsx_export_test (tidak memuat controller maupun library yang diubah). Dua yang terakhir tidak dijalankan terhadap HEAD, hanya dinilai dari isi tes."
+                        ],
+                        "changed_files": [
+                            "application/modules/penerimaan_uang/controllers/Penerimaan_uang.php",
+                            "application/modules/penerimaan_uang/tests/Batch1_audit_test.php"
+                        ],
+                        "report": "docs/audits/phase-5-penerimaan-uang-batch-1.md"
+                    },
+                    {
+                        "batch": 2,
+                        "status": "selesai",
+                        "endpoints": [
+                            "save_kwitansi_deposit",
                             "save_penerimaan_piutang",
                             "detail",
+                            "view",
+                            "view_surat",
+                            "draft_rows",
                             "get_alokasi_penerimaan",
                             "rollback_penerimaan"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "penerimaan_uang/tests/Batch2_audit_test.php PASS 61 skenario (RED terkonfirmasi: save_penerimaan_piutang 0 event sebelum instrumentasi)",
+                            "Batch1_audit_test.php tetap PASS 36 skenario; fixture dipakai ulang lewat AUDIT_FIXTURE_ONLY",
+                            "Regresi PASS: Permission_test, legacy_vuca_preview_test, Detail_page_test, Add_template_contract_test, detail_journal_test, Invoice_list_date_test, Deposit_company_test, Deposit_fifo_test, Consulting_receipt_tobe_test; audit_trail Auth/Controller/Legacy/Logger/Menu/Query/Recorder; Fase 4 approval_invoice_so/plan_tagih/invoicing Batch1",
+                            "save_penerimaan_piutang (invoice lama) dan rollback legacy: sukses kini mengikuti nilai balik trans_commit",
+                            "Jalur sukses Consulting_receipt::save/rollback (konsultasi v3) tidak dijalankan penuh; butuh MariaDB"
+                        ],
+                        "changed_files": [
+                            "application/modules/penerimaan_uang/controllers/Penerimaan_uang.php",
+                            "application/modules/penerimaan_uang/tests/Batch2_audit_test.php",
+                            "application/modules/penerimaan_uang/tests/Batch1_audit_test.php"
+                        ],
+                        "report": "docs/audits/phase-5-penerimaan-uang-batch-2.md"
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Rebaseline 2026-11-10: controller punya 18 endpoint publik (baseline 10 Okt: 8). Batch 1 dan 2 selesai; modul penerimaan_uang 18/18.",
+                "verified_at_wib": "2026-11-23"
             }
         },
         {
@@ -16097,27 +16329,33 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 18,
+                    "line": 42,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "get_unlocated_penerimaan",
-                    "line": 33,
+                    "line": 64,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 },
                 {
                     "name": "rollback",
-                    "line": 38,
+                    "line": 77,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-11-23"
                 }
             ],
             "endpoint_count": 3,
@@ -16133,22 +16371,32 @@
             "classification": "none",
             "rollout": {
                 "phase": 5,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "923500fd92d5ba255c150992df85c8a9049beabd1ad2dde5b3af9d2e64a96939",
+                "status": "selesai (3/3)",
+                "controller_sha256_at_checkpoint": "E361C7B2BDF836FA39EE62B10FA87D4A52793EF78EBA83E90DB97E7A305D8ACE",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 3,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "get_unlocated_penerimaan",
                             "rollback"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "Batch3_audit_test.php PASS 73 scenarios plus exit subprocesses",
+                            "Transaction_test.php PASS 153 native checks",
+                            "Consulting_integration_test.php --non-consulting PASS 1050 MariaDB checks"
+                        ],
+                        "changed_files": [
+                            "application/modules/unlocated_penerimaan/controllers/Unlocated_penerimaan.php",
+                            "application/modules/unlocated_penerimaan/models/Unlocated_penerimaan_model.php"
+                        ],
+                        "report": "docs/audits/phase-5-penerimaan-pph-unlocated-historical-batch-3.md"
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Batch 3 verified with real controllers/recorder and CI SQLite model transactions; initial hook analysis fields remain baseline snapshots.",
+                "previous_controller_sha256": "923500fd92d5ba255c150992df85c8a9049beabd1ad2dde5b3af9d2e64a96939",
+                "verified_at_wib": "2026-11-23"
             }
         },
         {
@@ -16290,11 +16538,11 @@
     ],
     "rollout": {
         "schema_version": 1,
-        "updated_at_wib": "2026-11-09",
+        "updated_at_wib": "2026-11-23",
         "current_phase": 5,
-        "phase_status": "belum dikerjakan",
-        "next_phase": 5,
-        "next_module": "penerimaan_uang",
+        "phase_status": "selesai",
+        "next_phase": 6,
+        "next_module": "alokasi",
         "next_batch": 1,
         "maximum_endpoints_per_batch": 10,
         "phases": [
@@ -16373,13 +16621,16 @@
             {
                 "phase": 5,
                 "title": "Penerimaan dan riwayat",
-                "status": "belum dikerjakan",
+                "status": "selesai",
                 "modules": [
                     "penerimaan_uang",
                     "penerimaan_pph_23",
                     "unlocated_penerimaan",
                     "historical_alokasi"
-                ]
+                ],
+                "completed_endpoints": 28,
+                "total_endpoints": 28,
+                "remaining_endpoints": 0
             },
             {
                 "phase": 6,
@@ -16664,7 +16915,7 @@
                 "Token-based drift check: only 10 batch-2 endpoints and one private failure helper changed",
                 "Read-only local menu SELECT; accounting schema db_sendigs_gl_ss absent; no business DB writes/browser tests"
             ],
-            "next_step": "request_payment batch 3; batches 3\u20135 and other Phase 1 controllers remain pending"
+            "next_step": "request_payment batch 3; batches 3–5 and other Phase 1 controllers remain pending"
         },
         "batch_3_verification": {
             "updated_at_wib": "2026-10-11T00:48:44+07:00",
@@ -16824,7 +17075,7 @@
                 "All 51/51 Phase 2 endpoint scopes active and verified",
                 "No live business DB writes, migrations or browser tests"
             ],
-            "next_step": "Phase 3 (expense, expense_petty_cash, petty_cash_vuca_sustain, petty_cash_master \u2014 121 baseline endpoints); requires grounding and user authorization"
+            "next_step": "Phase 3 (expense, expense_petty_cash, petty_cash_vuca_sustain, petty_cash_master — 121 baseline endpoints); requires grounding and user authorization"
         },
         "phase_3_expense_batch_1_verification": {
             "date_wib": "2026-10-14",
@@ -16943,7 +17194,7 @@
                 "plan_tagih": "8/8",
                 "actual_plan_tagih": "11/11",
                 "approval_invoice_so": "3/3",
-                "invoicing": "38/38"
+                "invoicing": "40/40"
             },
             "drift_check": "Skrip drift terhadap kode: method publik empat controller == manifest (8/11/3/38) dan seluruh 60 endpoint memiliki beginAudit dan completeAudit/helper setara; save_invoice_vuca dan update_invoice_vuca lewat write_vuca() yang memanggil beginAudit.",
             "suites_pass": "Fase 4 (plan_tagih 41, actual_plan_tagih 66, approval_invoice_so 21, invoicing 155 skenario); regresi Fase 0 audit_trail (7), PR Stok, Fase 1 (Request Payment Audit + Batch2-5, Approval, Record), Fase 2 (pembayaran_material Batch1-2, request_mutasi Batch1-3, pengajuan_rutin Batch1-2), Fase 3 (Expense Batch1-10, expense_petty_cash Batch1-3, petty_cash_master, petty_cash_vuca_sustain); tes invoicing Print_invoice, Vuca_accounts, Vuca_render, Ui_render, calculation, Consulting_calculation (PHP) dan Action_menu, Consulting_calculation, Save_feedback_client, Ui_client, Vuca_client, calculation (Node)",
@@ -16967,6 +17218,39 @@
                 "Jalur sukses save_invoice, save_coa_mapping dan write_vuca tidak diuji end-to-end; yang diuji adalah penolakan, hasil status, dan pencatatan"
             ],
             "report": "docs/audits/phase-4-completion.md"
+        },
+        "phase_5_completion_verification": {
+            "date_wib": "2026-11-23",
+            "completed_phase_endpoints": 28,
+            "total_phase_endpoints": 28,
+            "pending_phase_endpoints": 0,
+            "modules": {
+                "penerimaan_uang": "18/18",
+                "penerimaan_pph_23": "4/4",
+                "unlocated_penerimaan": "3/3",
+                "historical_alokasi": "3/3"
+            },
+            "sha256": {
+                "historical_alokasi": "ABF6A5C0EBC55A0319366CDE0502C8B82EBB8863CE1DEE0FE465F1C79020D5E7",
+                "penerimaan_pph_23": "CA018EBFC2A9BA7110F232953CA8C4EFE8BA42E75C9085BB2F723340AA96ACBA",
+                "penerimaan_uang": "4F6BC6827D9C00333B96F1E0C39B39D86C74B6675A3D898E8BB416DDF996B44E",
+                "unlocated_penerimaan": "E361C7B2BDF836FA39EE62B10FA87D4A52793EF78EBA83E90DB97E7A305D8ACE"
+            },
+            "drift_check": "28 public methods match manifest, beginAudit present in every endpoint",
+            "checks": [
+                "Phase 5 audit suites PASS: 36/61/73 scenarios and 153 native transaction checks",
+                "Audit regression 43/45 PASS, legacy Approval/Record fixtures fail on missing jenis_pr",
+                "Audit MariaDB Integration_test --isolated-local-db PASS",
+                "Invoice/receipt MariaDB --non-consulting PASS 1050 checks",
+                "Additional receipt suites 22/28 PASS; historical failures and one container-only test excluded with reasons in report"
+            ],
+            "limits": [
+                "No browser, application migration, business DB writes, commit or push",
+                "Legacy PPh uses two transactions; partial journal failure requires manual investigation",
+                "Unlocated rollback keeps all-sibling behavior",
+                "Earlier-phase manifest drift and fixture failures remain outside batch 3"
+            ],
+            "report": "docs/audits/phase-5-completion.md"
         }
     }
 }

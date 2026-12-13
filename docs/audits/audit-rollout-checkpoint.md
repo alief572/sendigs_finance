@@ -1,5 +1,29 @@
 # Checkpoint rollout Audit Trail
 
+## Terbaru — Fase 5 SELESAI (28/28 endpoint), 23 November 2026
+
+Penerimaan_uang 18/18 dipertahankan; batch 3 menutup penerimaan_pph_23 4/4, unlocated_penerimaan 3/3 dan historical_alokasi 3/3. Seluruh scope audit cocok dengan 28 method publik; posisi dan hash controller diperbarui pada manifest. Fase 6 belum dimulai.
+
+PASS: audit Fase 5 36/61/73 skenario + 153 native checks; integrasi invoice/receipt MariaDB 1.050 checks; fondasi audit MariaDB terisolasi; delapan lint PHP dan whitespace scoped. Regresi audit gabungan 43/45 PASS (dua fixture fase 1 tanpa jenis_pr). Regresi penerimaan tambahan 22/28 PASS; kegagalan historis dan satu tes khusus container dicatat terbuka, bukan dianggap lulus. Recorder/logger bersama tidak berubah.
+
+PPh dua transaksi dapat menghasilkan partial dan kini dilaporkan akurat; rollback unlocated mempertahankan pembatalan seluruh sibling satu parent. Tanpa browser, DB bisnis, migrasi aplikasi, commit/push atau deployment. [Laporan penutupan](phase-5-completion.md), [batch 3](phase-5-penerimaan-pph-unlocated-historical-batch-3.md). Checkpoint di bawah bersifat historis; acuan utama docs/task-progress.md.
+
+## Terbaru — Fase 5 batch 2 `penerimaan_uang` SELESAI (18/28 endpoint), 10 November 2026
+
+Fase 0-4 selesai. Fase 5 sedang dikerjakan: `penerimaan_uang` 18/18 (batch 1 dan 2), sisa batch 3 (`penerimaan_pph_23`, `unlocated_penerimaan`, `historical_alokasi`, 10 endpoint) hanya jika diminta.
+
+Verifikasi: `Batch2_audit_test.php` 61 skenario (RED 0 event, lalu GREEN); `Batch1_audit_test.php` 36; regresi `penerimaan_uang`, `audit_trail`, dan Fase 4 PASS. Menu/DB live dan browser tidak diperiksa. Tidak ada commit.
+
+[Laporan batch 2](C:/web_dev/sendigs_finance/docs/audits/phase-5-penerimaan-uang-batch-2.md). Checkpoint di bawah bersifat historis; acuan utama `docs/task-progress.md`.
+
+## Terbaru — Fase 5 batch 1 `penerimaan_uang` SELESAI (10/28 endpoint), 10 November 2026
+
+Fase 0-4 selesai. Fase 5 sedang dikerjakan: `penerimaan_uang` batch 1 (10 endpoint baca/preview) selesai; `penerimaan_uang` kini 18 endpoint (baseline 8) sehingga Fase 5 = 28 endpoint. Berikutnya batch 2 (8 endpoint, jalur tulis) hanya jika diminta.
+
+Verifikasi: `Batch1_audit_test.php` 36 skenario (RED 0 event, lalu GREEN); regresi `penerimaan_uang`, `audit_trail`, dan Fase 4 PASS; empat tes gagal di luar perubahan dicatat di laporan. Menu/DB live dan browser tidak diperiksa. Tidak ada commit.
+
+[Laporan batch 1](C:/web_dev/sendigs_finance/docs/audits/phase-5-penerimaan-uang-batch-1.md). Checkpoint di bawah bersifat historis; acuan utama `docs/task-progress.md`.
+
 ## Terbaru — Fase 4 SELESAI (60/60 endpoint), 9 November 2026
 
 Fase 0–4 selesai. Fase 4: `plan_tagih` 8/8, `actual_plan_tagih` 11/11, `approval_invoice_so` 3/3, `invoicing` 38/38 (baseline 58; `invoicing` +2). Berikutnya Fase 5 (`penerimaan_uang` batch 1) hanya jika diminta.
