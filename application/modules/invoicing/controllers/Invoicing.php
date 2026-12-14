@@ -1639,7 +1639,7 @@ class Invoicing extends Admin_Controller
         $count_filtered = $this->db->count_all_results();
 
         // Query data
-        $this->db->select('a.*, c.id AS id_company, c.nm_company, b.keterangan_penawaran as penjualan, b.pic as pic');
+        $this->db->select('a.*, a.address AS invoice_address, b.address AS spk_address, a.tanggal_invoice AS tgl_invoice_final, c.id AS id_company, c.nm_company, b.keterangan_penawaran as penjualan, b.pic as pic');
         $this->db->from('tr_invoicing a');
         $this->db->join(DBCNL . '.kons_tr_penawaran_non_konsultasi b', 'b.id_penawaran = a.id_penawaran', 'left');
         $this->db->join(DBCNL . '.kons_tr_company c', "c.id = CASE WHEN a.consulting_version=3 THEN a.consulting_company_id ELSE b.id_company END", 'left', false);
@@ -1667,6 +1667,7 @@ class Invoicing extends Admin_Controller
             $status = $this->_render_status_invoice_non_kons($item->id);
 
             $action = $this->_render_action_invoice_non_kons($item->id);
+            $action .= $this->Invoicing_model->receipt_buttons($item->id, $item);
 
             $hasil[] = [
                 'no' => $no,

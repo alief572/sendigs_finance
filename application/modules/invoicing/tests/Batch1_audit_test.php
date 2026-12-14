@@ -146,6 +146,7 @@ class IvModel {
     public function money_for($item) { return Invoicing_model::money_for($item); }
     public function tax_label_for($code) { return Invoicing_model::tax_label_for($code); }
     public function company_ids($c) { return Invoicing_model::company_ids($c); }
+    public function receipt_buttons($id, $item) { return (new ReflectionClass('Invoicing_model'))->newInstanceWithoutConstructor()->receipt_buttons($id, $item); }
 }
 
 require dirname(__DIR__) . '/controllers/Invoicing.php';
@@ -415,6 +416,8 @@ check($stopped && iv_data($e)['outcome'] === 'denied', 'download_invoiced: denie
 
 list($e, $out) = iv_run('get_data_quotation_non_konsultasi');
 check($e['status'] === 1 && iv_data($e)['outcome'] === 'rendered' && iv_data($e)['invoice_type'] === 'non_kons' && is_array(iv_json($out)), 'get_data_quotation_non_konsultasi: rendered');
+$action = iv_json($out)['data'][0]['action'];
+check(strpos($action, 'pilih_print_tt') !== false && strpos($action, 'pilih_print_amplop') !== false, 'get_data_quotation_non_konsultasi: tombol tanda terima dan amplop');
 
 list($e, $out) = iv_run('create_invoice_non_konsultasi', array(), array(), array('PN1'));
 check($e['status'] === 0 && iv_data($e)['outcome'] === 'error' && strpos($out, 'rendered consulting_invoice') !== false, 'create_invoice_non_konsultasi: unavailable modern schema renders error');
