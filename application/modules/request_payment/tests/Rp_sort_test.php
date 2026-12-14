@@ -51,4 +51,18 @@ foreach (array_merge(array_column($docs, 0), ['petty_cash_hutang', 'direct_payme
     check((int) $query->fetchColumn() === Rp_sort::rank($kategori), "rank SQL $kategori");
 }
 
+// Sort dari header tabel; $list sudah dalam urutan default.
+$list = [
+    ['no_dokumen' => 'A', 'request_by' => 'budi', 'dpp' => 900.0],
+    ['no_dokumen' => 'B', 'request_by' => 'Andi', 'dpp' => 1000.0],
+    ['no_dokumen' => 'C', 'request_by' => 'andi', 'dpp' => 50.0],
+];
+$order = static function ($field, $dir) use ($list) {
+    return implode('', array_column(Rp_sort::byColumn($list, $field, $dir), 'no_dokumen'));
+};
+check($order('dpp', 'asc') === 'CAB' && $order('dpp', 'desc') === 'BAC', 'DPP diurutkan sebagai angka');
+check($order('request_by', 'asc') === 'BCA', 'teks tanpa beda huruf besar, nilai sama ikut urutan default');
+check($order('request_by', 'desc') === 'ABC', 'descending tetap menjaga urutan default untuk nilai sama');
+check($order(null, 'asc') === 'ABC' && $order(null, 'desc') === 'CBA', 'kolom No. Dokumen');
+
 echo "PASS urutan Request Payment: $checks checks\n";

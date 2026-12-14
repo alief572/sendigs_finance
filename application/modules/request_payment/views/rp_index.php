@@ -726,7 +726,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 		rpTable = $('#table_rp').DataTable({
 			processing: true,
 			serverSide: true,
-			ordering: false, // urutan ditentukan server: jenis transaksi lalu nomor dokumen
+			order: [], // awal: urutan server (jenis transaksi lalu nomor dokumen); klik header diurutkan di server
 			ajax: {
 				url: '<?= site_url("request_payment/get_data_request"); ?>',
 				type: 'POST',
