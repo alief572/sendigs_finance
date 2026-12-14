@@ -2,6 +2,7 @@
 
 require_once dirname(__DIR__, 2).'/pembayaran_material/libraries/Rp_transfer_payment.php';
 require_once dirname(__DIR__, 2).'/pembayaran_material/libraries/Bbk_voucher.php';
+require_once dirname(__DIR__, 2).'/request_payment/libraries/Rp_sort.php';
 
 final class Rp_transfer_record
 {
@@ -78,6 +79,10 @@ final class Rp_transfer_record
                 return false;
             });
         }
+        foreach ($groups as &$group) {
+            $group['docs'] = Rp_sort::sort($group['docs']);
+        }
+        unset($group);
         return $groups;
     }
 
@@ -87,8 +92,9 @@ final class Rp_transfer_record
         $groups = array_merge(array_values(self::groups($db, null, $filter)), self::documentGroups($db, $filter));
         $order = array_flip(array_keys(self::COMPANIES));
         $key = static function ($group) use ($order) {
-            // Dalam satu PGJ: transfer menurut urutan, lalu dokumen tanpa transfer.
-            return [$order[(string) $group['company_id']] ?? count($order), (string) $group['no_pengajuan'], $group['urutan'] ?? PHP_INT_MAX, (int) $group['id']];
+            // Dalam satu PGJ: transfer menurut urutan, lalu dokumen tanpa transfer menurut jenis dan nomor.
+            return [$order[(string) $group['company_id']] ?? count($order), (string) $group['no_pengajuan'], $group['urutan'] ?? PHP_INT_MAX,
+                empty($group['legacy']) ? (int) $group['id'] : Rp_sort::key($group['kategori'], $group['no_dokumen'])];
         };
         usort($groups, static function ($a, $b) use ($key) {
             return $key($a) <=> $key($b);

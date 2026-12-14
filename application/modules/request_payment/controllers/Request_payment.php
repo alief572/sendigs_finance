@@ -1,6 +1,7 @@
 <?php if (!defined('BASEPATH')) exit('No direct script access allowed');
 require_once dirname(__DIR__, 2).'/monitoring_piutang/libraries/Piutang_aging.php';
 require_once dirname(__DIR__).'/libraries/Rp_transfer.php';
+require_once dirname(__DIR__).'/libraries/Rp_sort.php';
 
 /*
  * @author Harboens
@@ -376,6 +377,7 @@ class Request_payment extends Admin_Controller
 			}
 			$total_dibayarkan += $calc['dibayarkan'];
 		}
+		$detail_rows = Rp_sort::sort($detail_rows);
 
 		// Insert header
 		$header_saved = $this->db->insert('tr_rp_pengajuan_h', [
