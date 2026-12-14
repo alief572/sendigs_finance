@@ -51,7 +51,8 @@ class Invoice_calculation
         }
         $other = self::ratio($dpp, 11, 12);
         $ppn = self::ratio($other, (int) $rate, 100);
-        $pph = self::ratio($dpp, $vuca ? 5 : 20, 1000);
+        // Invoice Vuca tidak memotong PPh; PPh Final dicatat saat penerimaan.
+        $pph = $vuca ? 0 : self::ratio($dpp, 20, 1000);
         return array('dpp'=>$dpp,'other'=>$other,'ppn'=>$ppn,'pph'=>$pph,'gross'=>$dpp+$ppn,'net'=>$dpp+$ppn-$pph,'rate'=>(int)$rate);
     }
     public static function items($items, $shipping)
