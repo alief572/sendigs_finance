@@ -49,6 +49,24 @@ class Rp_sort
         return $rows;
     }
 
+    /**
+     * Sort dari klik header tabel. $rows harus sudah berurutan default: nilai yang sama tetap dalam urutan itu.
+     * $field null = kolom No. Dokumen, yang urutannya adalah urutan default itu sendiri (atau kebalikannya).
+     */
+    public static function byColumn(array $rows, $field, $direction)
+    {
+        $sign = strtolower((string) $direction) === 'desc' ? -1 : 1;
+        if ($field === null) {
+            return $sign < 0 ? array_reverse($rows) : $rows;
+        }
+        usort($rows, static function ($a, $b) use ($field, $sign) {
+            $left = $a[$field] ?? '';
+            $right = $b[$field] ?? '';
+            return $sign * (is_float($left) ? $left <=> $right : strcasecmp((string) $left, (string) $right));
+        });
+        return $rows;
+    }
+
     /** Ekspresi ORDER BY untuk peringkat jenis, dipakai pada daftar yang dipaginasi di SQL. */
     public static function sql($column)
     {

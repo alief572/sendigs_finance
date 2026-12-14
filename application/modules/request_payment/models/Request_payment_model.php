@@ -2747,6 +2747,13 @@ class Request_payment_model extends BF_Model
         $all = $this->fetch_request_rows($post);
         $total = count($all);
 
+        // Sort dari header: indeks kolom DataTables => field baris. Tanpa klik header, pakai urutan default.
+        $sortable = [2 => null, 3 => 'request_by', 4 => 'tanggal_raw', 5 => 'keperluan', 6 => 'dpp'];
+        $column = isset($post['order'][0]['column']) ? (int) $post['order'][0]['column'] : -1;
+        if (array_key_exists($column, $sortable)) {
+            $all = Rp_sort::byColumn($all, $sortable[$column], $post['order'][0]['dir'] ?? 'asc');
+        }
+
         // Paginasi di PHP
         if ($length < 0) {
             $page = $all; // DataTables kirim -1 untuk "semua"
