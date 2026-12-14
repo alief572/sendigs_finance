@@ -35,16 +35,16 @@ class Invoice_writer
             if (!$engine || strtoupper($engine['ENGINE'])!=='INNODB') { throw new RuntimeException('Tabel penawaran harus mendukung locking InnoDB.'); }
         }
     }
-    private function journals($id, $company, $t, $vuca, $revenue, $date)
+    private function journals($id, $company, $t, $vuca, $revenue, $date, $number, $spk)
     {
         if (!preg_match($vuca?'/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D':'/^4101-01-\d{2}$/', $revenue)) { throw new InvalidArgumentException('COA pendapatan tidak valid.'); }
         $taxCoa=$vuca?'1106-01-05':'1106-01-02';
-        $codes=array('1102-01-01',$taxCoa,'2104-01-07',$revenue);
+        $codes=$vuca?array('1102-01-01','2104-01-07',$revenue):array('1102-01-01',$taxCoa,'2104-01-07',$revenue);
         $this->accounting->select('no_perkiraan, nama AS nm_coa');
         $this->accounting->from('coa_master'); $this->accounting->where_in('no_perkiraan',$codes);
         $master=$this->accounting->get()->result_array(); $map=array();
         foreach ($master as $row) { $map[$row['no_perkiraan']]=$row['nm_coa']; }
-        if (count($master)!==4 || count($map)!==4 || array_diff($codes,array_keys($map))) { throw new RuntimeException('Master COA invoice tidak lengkap.'); }
+        if (count($master)!==count($codes) || count($map)!==count($codes) || array_diff($codes,array_keys($map))) { throw new RuntimeException('Master COA invoice tidak lengkap.'); }
         $rows=array(); $debitTotal=0; $creditTotal=0;
         foreach ($codes as $n=>$code) {
             $debit=$code==='1102-01-01'?$t['net']:($code===$taxCoa?$t['pph']:0);
@@ -53,7 +53,7 @@ class Invoice_writer
             $rows[]=array('no_jurnal'=>$this->model->generate_id_invoice_jurnal($n+1),'tgl_jurnal'=>$date,'coa'=>$code,
                 'id_company'=>$company['id'],'nm_company'=>$company['nm_company'],'nm_coa'=>$map[$code],
                 'debit'=>Invoice_calculation::decimal($debit),'kredit'=>Invoice_calculation::decimal($credit),
-                'keterangan'=>$map[$code].' - '.$id,'sts'=>'0','no_transaksi'=>$id,'jenis_transaksi'=>'Invoicing',
+                'keterangan'=>$vuca?Invoice_vuca::description($map[$code],$number,$spk):$map[$code].' - '.$id,'sts'=>'0','no_transaksi'=>$id,'jenis_transaksi'=>'Invoicing',
                 'created_by'=>$this->auth->user_id(),'created_date'=>date('Y-m-d H:i:s'));
         }
         if ($debitTotal!==$creditTotal) { throw new RuntimeException('Jurnal invoice tidak seimbang.'); }
@@ -160,7 +160,8 @@ class Invoice_writer
                     $revenue=$oldRevenue[0]['coa'];
                 }
             }
-            $journals=$this->journals($id,$company,$t,$vuca,$revenue,$date);
+            $spkNo=$vuca?($edit?$existing['id_spk_penawaran']:$actual['id_spk_penawaran']):'';
+            $journals=$this->journals($id,$company,$t,$vuca,$revenue,$date,$number,$spkNo);
             $fields=array_merge($fields,Invoice_calculation::fields($t),array('tanggal_invoice'=>$date,'no_invoice'=>$number,
                 'no_po'=>$post[$edit && !$non?'no_po':'nomor_po']??'','no_faktur'=>$post['nomor_faktur']??''));
             if ($vuca) $fields['pph_jurnal']=Invoice_calculation::decimal($t['pph']);

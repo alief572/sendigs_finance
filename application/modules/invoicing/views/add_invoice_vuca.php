@@ -8,11 +8,10 @@ $total_nominal=(float)$data_actual->nominal_payment;
 $dpp_nilai_lain=$total_nominal*11/12;
 $pajak=$dpp_nilai_lain*12/100;
 $total_akhir=$total_nominal+$pajak;
-$pph=$total_nominal*0.5/100;
-$total_akhir_jurnal=$total_nominal-$pph;
+$total_akhir_jurnal=$total_nominal;
 $legacyFields=array('id'=>$data_actual->id,'total_nominal'=>$total_nominal,'dpp_nilai_lain'=>$dpp_nilai_lain,
     'pajak'=>$pajak,'total_akhir'=>$total_akhir,'total_nominal_jurnal'=>$total_nominal,'dpp_lain_lain'=>$dpp_nilai_lain,
-    'pph_jurnal'=>$pph,'total_akhir_jurnal'=>$total_akhir_jurnal);
+    'pph_jurnal'=>0,'total_akhir_jurnal'=>$total_akhir_jurnal);
 ?>
 <link rel="stylesheet" href="<?= base_url('assets/css/invoicing.css?v='.filemtime(FCPATH.'assets/css/invoicing.css')) ?>">
 <div class="box invoice-workspace consulting-invoice vuca-invoice">
@@ -59,7 +58,7 @@ $legacyFields=array('id'=>$data_actual->id,'total_nominal'=>$total_nominal,'dpp_
                             <?php foreach($accounts as $role=>$account): ?><option value="<?= $escape($role) ?>"><?= $escape($account['code'].' - '.$account['label']) ?></option><?php endforeach; ?>
                         </select>
                     </div>
-                    <p id="vuca-sales-help" class="invoice-help">Invoice Vuca tanpa PPN. PPh Final 0,5% mengurangi piutang awal invoice.</p>
+                    <p id="vuca-sales-help" class="invoice-help">Invoice Vuca tanpa PPN dan tanpa potongan PPh pada jurnal invoice.</p>
                 </section>
                 </div>
                 <section class="invoice-summary" aria-labelledby="vuca-summary-title">
@@ -67,8 +66,7 @@ $legacyFields=array('id'=>$data_actual->id,'total_nominal'=>$total_nominal,'dpp_
                     <table><tbody>
                         <tr><th scope="row">DPP<small>Nominal TOP</small></th><td class="text-right" data-total="sales"><?= number_format($total_nominal,2) ?></td></tr>
                         <tr><th scope="row">DPP lain-lain<small>DPP × 11/12</small></th><td class="text-right" data-total="other"><?= number_format($dpp_nilai_lain,2) ?></td></tr>
-                        <tr><th scope="row">PPh Final Disetor<small>DPP × 0,5%</small></th><td class="text-right" data-total="pph">- <?= number_format($pph,2) ?></td></tr>
-                        <tr class="invoice-grand-total"><th scope="row">Total akhir<small>DPP dikurangi PPh Final</small></th><td class="text-right" data-total="net"><?= number_format($total_akhir_jurnal,2) ?></td></tr>
+                        <tr class="invoice-grand-total"><th scope="row">Total akhir<small>Sama dengan DPP</small></th><td class="text-right" data-total="net"><?= number_format($total_akhir_jurnal,2) ?></td></tr>
                     </tbody></table>
                     <div class="invoice-receivable"><span>Piutang awal</span><strong><?= number_format($total_akhir_jurnal,2) ?></strong></div>
                 </section>
@@ -76,10 +74,10 @@ $legacyFields=array('id'=>$data_actual->id,'total_nominal'=>$total_nominal,'dpp_
             <section class="invoice-section" aria-labelledby="vuca-journal-title">
                 <div class="invoice-section-heading"><h3 id="vuca-journal-title">Jurnal invoice</h3><p>Periksa akun dan keseimbangan debit/kredit. Jurnal disimpan sebagai draf untuk diposting melalui modul Jurnal.</p></div>
                 <div class="invoice-table-scroll" role="region" aria-label="Jurnal invoice, geser untuk melihat seluruh kolom" tabindex="0"><table class="table table-striped invoice-journal-table">
-                    <thead><tr><th scope="col">Tanggal jurnal</th><th scope="col">COA</th><th scope="col">Company</th><th scope="col">Nama COA</th><th scope="col" class="text-right">Debit (Rp)</th><th scope="col" class="text-right">Kredit (Rp)</th></tr></thead>
-                    <tbody id="vuca-journal-empty"><tr><td colspan="6" class="invoice-empty">Pilih COA penjualan untuk menampilkan jurnal.</td></tr></tbody>
+                    <thead><tr><th scope="col">Tanggal jurnal</th><th scope="col">COA</th><th scope="col">Company</th><th scope="col">Nama COA</th><th scope="col">Deskripsi</th><th scope="col" class="text-right">Debit (Rp)</th><th scope="col" class="text-right">Kredit (Rp)</th></tr></thead>
+                    <tbody id="vuca-journal-empty"><tr><td colspan="7" class="invoice-empty">Pilih COA penjualan untuk menampilkan jurnal.</td></tr></tbody>
                     <tbody id="vuca-journals" hidden><?php include __DIR__.'/vuca_journal_rows.php'; ?></tbody>
-                    <tfoot><tr><th colspan="4" scope="row">Total debit / kredit</th><th id="vuca-debit" class="text-right">0.00</th><th id="vuca-credit" class="text-right">0.00</th></tr></tfoot>
+                    <tfoot><tr><th colspan="5" scope="row">Total debit / kredit</th><th id="vuca-debit" class="text-right">0.00</th><th id="vuca-credit" class="text-right">0.00</th></tr></tfoot>
                 </table></div>
             </section>
             <p id="vuca-message" class="invoice-feedback" role="status" aria-live="polite"></p>
@@ -93,5 +91,5 @@ $legacyFields=array('id'=>$data_actual->id,'total_nominal'=>$total_nominal,'dpp_
 <script src="<?= base_url('assets/js/invoicing/save-feedback.js?v='.filemtime(FCPATH.'assets/js/invoicing/save-feedback.js')) ?>"></script>
 <script src="<?= base_url('assets/js/invoicing/vuca-form.js?v='.filemtime(FCPATH.'assets/js/invoicing/vuca-form.js')) ?>"></script>
 <script>
-VucaInvoiceForm.mount(document.getElementById('vuca-form'), <?= json_encode(array('accounts'=>$accounts,'total'=>number_format($total_nominal,2),'redirect'=>base_url('invoicing')),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>);
+VucaInvoiceForm.mount(document.getElementById('vuca-form'), <?= json_encode(array('accounts'=>$accounts,'total'=>number_format($total_nominal,2),'reference'=>$preview_no_invoice.' - '.$data_actual->id_spk_penawaran,'redirect'=>base_url('invoicing')),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>);
 </script>

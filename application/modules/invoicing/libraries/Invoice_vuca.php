@@ -43,19 +43,40 @@ class Invoice_vuca
         return $revenues[0];
     }
 
-    public static function preview($accounting, $amount, $company, $date)
+    /** Preview edit jurnal draf lama: baris PPh Final dilebur kembali ke piutang, sama dengan hasil simpan. */
+    public static function without_pph($journals)
+    {
+        $pph=0;
+        foreach ($journals as $line) if ($line['coa']==='1106-01-05') $pph+=(float)$line['debit'];
+        $lines=array();
+        foreach ($journals as $line) {
+            if ($line['coa']==='1106-01-05') continue;
+            if ($line['coa']==='1102-01-01') $line['debit']=(float)$line['debit']+$pph;
+            $lines[]=$line;
+        }
+        return $lines;
+    }
+
+    /** Deskripsi jurnal, format sama dengan invoice non-Vuca (Invoice_consulting::journal). */
+    public static function description($name, $number, $spk)
+    {
+        return $name.' - '.$number.' - '.$spk;
+    }
+
+    public static function preview($accounting, $amount, $company, $date, $number, $spk)
     {
         $result=$accounting->query('SELECT no_perkiraan,nama FROM coa_master ORDER BY no_perkiraan');
         if (!$result) throw new RuntimeException('Master COA Vuca tidak dapat dibaca.');
         $master=array();
         foreach ($result->result_array() as $row) $master[$row['no_perkiraan']][]=$row['nama'];
         $lines=array();
-        foreach (array_merge(self::fixed_codes(),array('')) as $code) {
+        foreach (array('1102-01-01','2104-01-07','') as $code) {
             if ($code!=='' && (!isset($master[$code]) || count($master[$code])!==1 || trim($master[$code][0])==='')) throw new RuntimeException('Master COA jurnal Vuca tidak lengkap.');
-            $pph=$amount*0.5/100;
             $lines[]=array('coa'=>$code,'nm_coa'=>$code===''?'Pilih COA penjualan':$master[$code][0],
                 'id_company'=>$company['id'],'nm_company'=>$company['nm_company'],'tgl_jurnal'=>$date,
-                'debit'=>$code==='1102-01-01'?$amount-$pph:($code==='1106-01-05'?$pph:0),
+                'debit'=>$code==='1102-01-01'?$amount:0,
+                // Baris penjualan diisi di browser setelah COA dipilih.
+                'keterangan'=>$code===''?'':self::description($master[$code][0],$number,$spk),
                 'kredit'=>$code===''?$amount:0);
         }
         return $lines;

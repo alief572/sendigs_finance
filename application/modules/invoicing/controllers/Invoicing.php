@@ -357,7 +357,8 @@ class Invoicing extends Admin_Controller
 
             $accounts=Invoice_vuca::sales_accounts($this->db,$this->accounting_vuca,$id_company_vuca);
             $journals=Invoice_vuca::preview($this->accounting_vuca,(float)$get_actual_plan_tagih->nominal_payment,
-                array('id'=>$get_actual_plan_tagih->id_company,'nm_company'=>$get_actual_plan_tagih->nm_company),date('Y-m-d'));
+                array('id'=>$get_actual_plan_tagih->id_company,'nm_company'=>$get_actual_plan_tagih->nm_company),date('Y-m-d'),
+                $preview_no_invoice,$get_actual_plan_tagih->id_spk_penawaran);
             $data=array('data_actual'=>$get_actual_plan_tagih,'accounts'=>$accounts,'journals'=>$journals,
                 'preview_no_invoice'=>$preview_no_invoice,'error'=>null);
         } catch (Throwable $error) {
@@ -708,6 +709,13 @@ class Invoicing extends Admin_Controller
 
         require_once __DIR__.'/../libraries/Invoice_vuca.php';
         $journals=$this->db->query("SELECT * FROM tr_jurnal WHERE no_transaksi=? AND jenis_transaksi='Invoicing' ORDER BY id",array($id_invoicing))->result_array();
+        // Jurnal yang belum posted akan ditulis ulang tanpa PPh saat disimpan; tampilkan hasil itu.
+        $draft=!in_array('1',array_map('strval',array_column($journals,'sts')),true);
+        if ($draft) {
+            $journals=Invoice_vuca::without_pph($journals);
+            foreach ($journals as &$line) $line['keterangan']=Invoice_vuca::description($line['nm_coa'],$get_invoicing->no_invoice,$get_invoicing->id_spk_penawaran);
+            unset($line);
+        }
         $hasil_jurnal=$this->load->view('vuca_journal_rows',array('journals'=>$journals),true);
         $total_debit=array_sum(array_column($journals,'debit'));
         $total_kredit=array_sum(array_column($journals,'kredit'));
@@ -715,6 +723,7 @@ class Invoicing extends Admin_Controller
         $data = [
             'id_invoicing' => $id_invoicing,
             'data_invoice' => $get_invoicing,
+            'pph_removed' => $draft,
             'data_actual_plan_tagih' => $get_actual_plan_tagih,
             'hasil_jurnal' => $hasil_jurnal,
             'total_debit' => $total_debit,
