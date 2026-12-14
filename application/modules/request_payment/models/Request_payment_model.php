@@ -1,6 +1,7 @@
 <?php if (!defined('BASEPATH')) exit('No direct script access allowed');
 require_once dirname(__DIR__, 2).'/monitoring_piutang/libraries/Piutang_aging.php';
 require_once dirname(__DIR__, 3).'/helpers/company_override_helper.php';
+require_once dirname(__DIR__).'/libraries/Rp_sort.php';
 
 // Define cross-database constants if not already defined
 if (!defined('DBCNL')) define('DBCNL', 'db_consultant_new');
@@ -2605,7 +2606,6 @@ class Request_payment_model extends BF_Model
             $this->db->or_like('a.kategori', $search, 'both');
             $this->db->group_end();
         }
-        $this->db->order_by('a.tanggal', 'desc');
         $rows = $this->db->get()->result();
 
         $out = [];
@@ -2655,7 +2655,7 @@ class Request_payment_model extends BF_Model
                 '_r'           => $r, // untuk build_print_url
             ];
         }
-        return $out;
+        return Rp_sort::sort($out);
     }
 
     /**
@@ -2748,6 +2748,7 @@ class Request_payment_model extends BF_Model
                 'id'            => $row['id'],
                 'no_dokumen'    => $row['no_dokumen'],
                 'kategori'      => $row['kategori'],
+                'urut_jenis'    => Rp_sort::rank($row['kategori']),
                 'request_by'    => $row['request_by'],
                 'company_id'    => $row['company_id'],
                 'company_nama'  => $row['company_nama'],
