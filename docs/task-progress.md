@@ -1,3 +1,12 @@
+# Nomor BBK mengikuti bulan tanggal bayar (15 Desember 2026)
+
+- **Keputusan user**: bulan/tahun BBK = `tgl_bayar`; urutan dalam bulan = urutan diproses. Menggantikan aturan "bulan = waktu proses".
+- **Status**: kode + tes selesai, dipublikasikan ke `development` dan `upgrade/php-8.5` atas permintaan user; deploy belum.
+- **Data (atas izin user)**: 17 baris `tr_bbk_voucher` di `db_sendigs_ss` dinomori ulang. Backup: tabel `bak_tr_bbk_voucher_renumber_20261215`. Rollback (tanpa pembayaran berjalan, hanya bila belum ada nomor baru): `START TRANSACTION; DELETE FROM tr_bbk_voucher; INSERT INTO tr_bbk_voucher SELECT * FROM bak_tr_bbk_voucher_renumber_20261215; COMMIT;`
+- **Langkah berikutnya**: deploy kode; voucher bernomor lama perlu dicetak ulang. Selama kode lama terpasang, pembayaran baru masih dinomori menurut bulan proses.
+
+---
+
 # Invoicing: edit invoice non konsultasi lama memakai form v3 (9 Desember 2026)
 
 - **Status**: selesai dan tervalidasi di disposable MariaDB; belum diuji di data remote; tidak ada commit.

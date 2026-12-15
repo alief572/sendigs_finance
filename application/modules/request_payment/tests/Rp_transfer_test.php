@@ -217,7 +217,7 @@ $voucherDb = new class {
             foreach ($values[0] as $id) { if (isset($this->stored[$id])) { $rows[] = ['id_payment' => $id, 'no_bbk' => $this->stored[$id]]; } }
             return new JournalResult($rows);
         }
-        if (strpos($sql, 'tr_payment_paid') !== false) {
+        if (strpos($sql, 'tr_payment_paid') !== false && strpos($sql, 'tr_rp_transfer') === false) {
             return new JournalResult(isset($this->processed[$values[0]]) ? [['created_on' => $this->processed[$values[0]]]] : []);
         }
         $rows = strpos($sql, 'tr_jurnal') !== false
@@ -229,10 +229,10 @@ $voucherDb = new class {
 $paidGroup = ['id_payment' => 'BK--1126-0007', 'tgl_bayar' => '2026-11-24', 'company_id' => '7', 'company_nama' => 'Stm'];
 check(Rp_transfer_record::voucherNo($voucherDb, $paidGroup) === '2026-STM/BBK/XI/02', 'Voucher number counts per company per month');
 $legacyCall = array_values(array_filter($voucherDb->calls, fn($call) => strpos($call[0], 'tr_rp_transfer') !== false));
-check($legacyCall[0][1] === ['7', '2026-11-01', '2026-11-01'], 'Voucher sequence scoped by company and payment month');
+check($legacyCall[0][1] === ['7', '2026-11-01', '2026-11-01', Bbk_voucher::START], 'Voucher sequence scoped by company and payment month');
 check(rejected(fn() => Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1126-0099'] + $paidGroup)), 'Unknown payment has no voucher number');
 $voucherDb->calls = [];
-check(Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1226-0002', 'tgl_bayar' => '2026-11-30'] + $paidGroup) === '2026-STM/BBK/XII/01', 'Stored BBK number wins (month of processing, not payment date)');
+check(Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1226-0002', 'tgl_bayar' => '2026-11-30'] + $paidGroup) === '2026-STM/BBK/XII/01', 'Stored BBK number wins over the legacy recount');
 check(!array_filter($voucherDb->calls, fn($call) => strpos($call[0], 'tr_rp_transfer') !== false), 'Stored number skips the legacy recount');
 check(rejected(fn() => Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1226-0009', 'tgl_bayar' => '2026-12-03'] + $paidGroup)), 'Payment processed since December without stored number is rejected');
 check(Rp_transfer_record::journalRows($voucherDb, 'BK--1126-0007')[0]['keterangan'] === 'TRF' && end($voucherDb->calls)[1] === ['BK--1126-0007'], 'Preview journal reads stored rows by payment number');

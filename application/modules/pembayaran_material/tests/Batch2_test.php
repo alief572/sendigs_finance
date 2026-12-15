@@ -45,7 +45,7 @@ list($event, $output, $canonicalController) = material_run('save_payment');
 $bbkWrites = array_values(array_filter($canonicalController->db->writes, function ($write) { return $write[0] === 'insert' && $write[1][0] === 'tr_bbk_voucher'; }));
 check(count($bbkWrites) === 1 && $bbkWrites[0][1][1]['id_payment'] === $event['context']['data']['payment_number']
     && $bbkWrites[0][1][1]['company_id'] === '7' && $bbkWrites[0][1][1]['urut'] === 1
-    && $bbkWrites[0][1][1]['no_bbk'] === Bbk_voucher::format('STM', date('Y-m'), 1), 'Legacy payment gets stored BBK number from bank credit company');
+    && $bbkWrites[0][1][1]['no_bbk'] === Bbk_voucher::format('STM', '2026-10', 1), 'Legacy payment gets stored BBK number from bank credit company');
 foreach ($canonicalController->db->writes as $write) {
     if ($write[0] === 'insert_batch' && $write[1][0] === 'tr_jurnal') foreach ($write[1][1] as $line) {
         if ($line['jenis_transaksi'] === 'Payment') check($line['no_transaksi'] === $event['context']['data']['payment_number'], 'New Payment staging uses server-generated actual voucher');

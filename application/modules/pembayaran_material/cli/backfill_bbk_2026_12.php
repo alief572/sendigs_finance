@@ -1,7 +1,8 @@
 <?php
 // Backfill nomor BBK tersimpan untuk pembayaran yang diproses sejak 1 Desember 2026.
-// Urutan = waktu proses (tr_payment_paid.created_on), per company per bulan proses.
-// Default dry-run (transaksi READ ONLY, tidak menulis). Menulis hanya dengan --apply.
+// Bulan = tanggal bayar; urutan = waktu proses (tr_payment_paid.created_on), per company.
+// Default dry-run (transaksi READ ONLY, tidak menulis); bila sudah ada nomor tersimpan, dry-run
+// menampilkan nomor lama di samping nomor baru. Menulis hanya dengan --apply pada tabel yang masih kosong.
 // Usage: php backfill_bbk_2026_12.php [--apply] [--host=HOST] [--port=PORT] [--database=NAME] [--user=USER]
 //        Tanpa opsi, koneksi memakai group 'default' di application/config/development/database.php.
 //        Dengan --user, password dibaca dari env BBK_DB_PASSWORD (kosong bila tidak diisi).
@@ -55,9 +56,9 @@ try {
     if (!$tableExists(Bbk_voucher::TABLE)) {
         throw new DomainException('Tabel ' . Bbk_voucher::TABLE . ' belum ada. Jalankan migrations/002_create_tr_bbk_voucher.sql dulu.');
     }
-    $existing = (int) $read('SELECT COUNT(*) AS n FROM ' . Bbk_voucher::TABLE . ' WHERE periode >= ?', [substr(Bbk_voucher::START, 0, 7)])[0]['n'];
-    if ($existing > 0) {
-        throw new DomainException('Sudah ada ' . $existing . ' nomor BBK sejak ' . substr(Bbk_voucher::START, 0, 7) . '; backfill ditolak agar tidak tercampur.');
+    $stored = array_column($read('SELECT id_payment, no_bbk FROM ' . Bbk_voucher::TABLE), 'no_bbk', 'id_payment');
+    if ($options['apply'] && $stored) {
+        throw new DomainException('Sudah ada ' . count($stored) . ' nomor BBK tersimpan; backfill ditolak agar tidak tercampur.');
     }
 
     $paid = $read('SELECT id, created_on FROM tr_payment_paid WHERE created_on >= ? ORDER BY created_on, id', [Bbk_voucher::START]);
@@ -103,23 +104,33 @@ try {
             }
         }
     }
-    $plan = Bbk_voucher::plan(array_map(function ($row) use ($companies) {
-        return ['id_payment' => $row['id'], 'processed_at' => $row['created_on'], 'company_id' => $companies[$row['id']] ?? null];
-    }, $paid));
+    $payments = [];
+    $offsets = [];
+    foreach ($paid as $row) {
+        $dates = array_filter(array_column($approvals[$row['id']] ?? [], 'tgl_bayar'));
+        $date = $dates ? substr((string) min($dates), 0, 10) : '';
+        $company = $companies[$row['id']] ?? null;
+        $periode = Bbk_voucher::periode($date);
+        if ($company !== null && $periode !== null && !isset($offsets[$company . '|' . $periode]) && $tableExists('tr_rp_transfer')) {
+            $offsets[$company . '|' . $periode] = count($read(Bbk_voucher::LEGACY_SQL, [$company, $periode . '-01', $periode . '-01', Bbk_voucher::START]));
+        }
+        $payments[] = ['id_payment' => $row['id'], 'processed_at' => $row['created_on'], 'paid_date' => $date, 'company_id' => $company];
+    }
+    $plan = Bbk_voucher::plan($payments, $offsets);
 
-    echo str_pad('NO BBK', 26) . str_pad('NO BK', 22) . str_pad('DIPROSES', 21) . str_pad('TGL BAYAR', 12) . 'SUMBER' . PHP_EOL;
+    echo str_pad('NO BBK LAMA', 26) . str_pad('NO BBK', 26) . str_pad('NO BK', 22) . str_pad('DIPROSES', 21) . str_pad('TGL BAYAR', 12) . 'SUMBER' . PHP_EOL;
     $byCompany = [];
     foreach ($plan['rows'] as $row) { $byCompany[$row['company_kode']][] = $row; }
     foreach ($byCompany as $company => $rows) {
         echo '-- ' . $company . ' (' . count($rows) . ')' . PHP_EOL;
         foreach ($rows as $row) {
-            echo str_pad($row['no_bbk'], 26) . str_pad($row['id_payment'], 22) . str_pad($row['processed_at'], 21)
+            echo str_pad($stored[$row['id_payment']] ?? '-', 26) . str_pad($row['no_bbk'], 26) . str_pad($row['id_payment'], 22) . str_pad($row['processed_at'], 21)
                 . str_pad((string) ($approvals[$row['id_payment']][0]['tgl_bayar'] ?? '-'), 12) . ($sources[$row['id_payment']] ?? '-') . PHP_EOL;
         }
     }
     echo 'Total: ' . count($plan['rows']) . ' nomor dari ' . count($paid) . ' pembayaran.' . PHP_EOL;
     if ($plan['unresolved']) {
-        throw new DomainException('Company tidak dapat ditentukan untuk: ' . implode(', ', $plan['unresolved']) . '. Tidak ada yang ditulis.');
+        throw new DomainException('Company atau tanggal bayar tidak dapat ditentukan untuk: ' . implode(', ', $plan['unresolved']) . '. Tidak ada yang ditulis.');
     }
     if ($plan['overflow']) {
         throw new DomainException('Lebih dari ' . Bbk_voucher::MAX_URUT . ' nomor untuk: ' . implode(', ', $plan['overflow']) . '. Tidak ada yang ditulis.');
