@@ -67,7 +67,7 @@ class Piutang_aging
         return self::is_date($tgl) && ($tgl >= self::tanggal_mulai() || self::is_follow_up_target($r));
     }
     const TABS = ['all', '1', '2', '3', '4', 'late', 'bermasalah', 'close'];
-    const FU_FILTERS = ['', 'none', '1', '2', '3', '4', 'tambahan', 'selesai', 'bermasalah'];
+    const FU_FILTERS = ['', 'today', 'none', '1', '2', '3', '4', 'tambahan', 'selesai', 'bermasalah'];
     // Filter company grup: id kons_tr_company (STM 7, STM-Sustain 6, STM-Vuca 1, Vuca 4, Sustain 3; sama dengan modul Request Payment/Jurnal).
     const COMPANY_GROUPS = ['STM' => ['7', '6', '1'], 'VUCA' => ['4'], 'SUSTAIN' => ['3']];
     const CARI_MAKS = 100;
@@ -936,11 +936,16 @@ class Piutang_aging
                 continue;
             }
             // Periode tanggal invoice (Follow Up Piutang): berlaku di semua tab (MP-FR-21).
-            if ($tab !== 'close' && !self::in_period($r['tgl_invoice'] ?? '', $inv)) {
+            // Kecuali "jadwal hari ini": FU ke-2 dst. umumnya milik invoice bulan lama, jadi periode tidak dipakai.
+            if ($tab !== 'close' && $fu !== 'today' && !self::in_period($r['tgl_invoice'] ?? '', $inv)) {
                 continue;
             }
             // 'none' = Belum ada FU (belum diterima), sama dengan mockup (fuTahap kosong).
-            if ($fu !== '' && self::fu_stage($r) !== ($fu === 'none' ? '' : $fu)) {
+            if ($fu === 'today') {
+                if (!($status === 'diterima' && self::fu_next_plan($r) === $today)) {
+                    continue;
+                }
+            } elseif ($fu !== '' && self::fu_stage($r) !== ($fu === 'none' ? '' : $fu)) {
                 continue;
             }
             if ($tab === '4') {
@@ -979,7 +984,7 @@ class Piutang_aging
     {
         $base = array_merge($f, ['fu' => '', 'plan_bulan' => '', 'plan_tahun' => '']);
         $period = ['tahun' => $f['inv_tahun'] ?? '', 'bulan' => $f['inv_bulan'] ?? '', 'dari' => $f['inv_dari'] ?? '', 'sampai' => $f['inv_sampai'] ?? ''];
-        $def = ['belum_kirim' => ['1', ''], 'belum_diterima' => ['2', ''], 'belum_fu' => ['3', '1'], 'tunggu_bayar' => ['4', ''],
+        $def = ['belum_kirim' => ['1', ''], 'belum_diterima' => ['2', ''], 'belum_fu' => ['3', 'today'], 'tunggu_bayar' => ['4', ''],
             'terlambat' => ['late', ''], 'bermasalah' => ['bermasalah', ''], 'closed' => ['close', '']];
         $out = [];
         foreach ($def as $k => $d) {

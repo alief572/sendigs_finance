@@ -198,7 +198,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         <label class="fl" id="f-inv-sampai-wrap">sampai<input type="date" id="f-inv-sampai"></label>
         <label class="fl" id="f-fu-wrap">Follow Up
             <select id="f-fu">
-                <option value="">Semua</option><option value="none">Belum ada FU (belum diterima)</option>
+                <option value="">Semua</option><option value="today">Jadwal FU hari ini</option><option value="none">Belum ada FU (belum diterima)</option>
                 <option value="1">FU 1 berjalan</option><option value="2">FU 2 berjalan</option><option value="3">FU 3 berjalan</option>
                 <option value="4">FU 4 berjalan</option><option value="tambahan">FU tambahan berjalan (FU 5 dst.)</option><option value="selesai">Semua FU selesai</option>
             </select>
@@ -290,7 +290,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     // [kunci, judul, tab, filter FU, warna, keterangan] — teks keterangan dari mockup fuCardsData.
     var CARDS = {
         proses: [['belum_kirim', 'Belum dikirim', '1', '', 'new', 'invoice belum dikirim ke customer'], ['belum_diterima', 'Belum diterima', '2', '', '', 'sudah dikirim, belum ada tanggal terima'],
-            ['belum_fu', 'Belum di-follow up', '3', '1', 'ora', 'sudah diterima, FU 1 belum dilakukan'], ['tunggu_bayar', 'Tunggu bayar', '4', '', 'grn', 'ada plan bayar, menunggu pembayaran / close']],
+            ['belum_fu', 'Belum di-follow up', '3', 'today', 'ora', 'jadwal FU hari ini, belum dilakukan'], ['tunggu_bayar', 'Tunggu bayar', '4', '', 'grn', 'ada plan bayar, menunggu pembayaran / close']],
         perhatian: [['terlambat', 'FU terlambat', 'late', '', 'red', 'jadwal FU sudah lewat, belum ada plan bayar'], ['bermasalah', 'Invoice bermasalah', 'bermasalah', '', 'red', 'follow up berhenti, lihat keterangan'],
             ['closed', 'Closed', 'close', '', 'grey', 'di-close pada periode filter']]
     };
@@ -364,7 +364,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     // Kolom dan filter mengikuti tab: kolom berbeda per tab (MP-R-28), tab Semua lebar dengan dua kolom pertama tetap terlihat.
     function applyTab() {
         var t = f.tab, t4 = t === '4', cl = t === 'close';
-        $('#fu-hint span').text(HINTS[t] || '');
+        $('#fu-hint span').text(f.fu === 'today' ? 'Invoice yang jadwal follow up-nya hari ini dan belum dilakukan (semua urutan FU). Periode invoice tidak dipakai untuk daftar ini.' : (HINTS[t] || ''));
         $('#f-fu-wrap').toggle(!t4 && !cl); // mockup: juga tampil di tab Invoice Bermasalah
         $('#f-plan-bulan-wrap, #f-plan-tahun-wrap').toggle(t4);
         $('#f-close-wrap').toggle(cl);

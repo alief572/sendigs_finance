@@ -154,7 +154,23 @@ same($ids2($A::filter_ar_rows([$bmRow, $okRow], ['tab' => '3'], $today)), 'OK', 
 same($ids2($A::filter_ar_rows([$bmRow, $okRow], ['tab' => 'all'], $today)), 'BM,OK', 'tab Semua tetap memuat bermasalah');
 $cards = $A::ar_cards([$bmRow, $okRow, row(['id' => 'K1', 'saldo' => 100, 'nilai' => 100])], [], $today);
 same([$cards['bermasalah']['count'], $cards['bermasalah']['cents']], [1, 50000], 'card bermasalah');
-same([$cards['belum_fu']['count'], $cards['belum_fu']['cents']], [1, 30000], 'card belum di-follow up (FU1 berjalan)');
+same([$cards['belum_fu']['count'], $cards['belum_fu']['cents']], [0, 0], 'card belum di-follow up: jadwal bukan hari ini tidak masuk');
+// card "Belum di-follow up" = jadwal FU berjalan hari ini, urutan FU tidak dilihat, periode invoice diabaikan
+$done = function ($ke) { $x = []; for ($i = 1; $i <= $ke; $i++) { $x += ["fu{$i}_aktual" => '2026-10-05', "fu{$i}_ket" => 'ok', "fu{$i}_status" => 'SUDAH DI TERIMA DI KEUANGAN']; } return $x; };
+$mk = function ($id, $extra) use ($base) { return array_merge($base, ['id' => $id, 'saldo' => 100, 'nilai' => 100], $extra); };
+$todayRows = [
+    $mk('F1', ['fu1_plan' => $today]),
+    $mk('F2', $done(1) + ['fu2_plan' => $today]),
+    $mk('X5', $done(4) + ['extra_fu' => [['ke' => 5, 'plan' => $today]]]),
+    $mk('LAMA', ['fu1_plan' => date('Y-m-d', strtotime($today . ' -1 day'))]),
+    $mk('BESOK', ['fu1_plan' => date('Y-m-d', strtotime($today . ' +1 day'))]),
+    $mk('SUDAH', $done(1) + ['fu2_plan' => date('Y-m-d', strtotime($today . ' +7 day'))]),
+    $mk('PLAN', ['fu1_plan' => $today, 'plan_bayar' => '2026-12-01']),
+    $mk('BM2', array_merge($bm, ['id' => 'BM2', 'fu3_plan' => $today])),
+];
+same($ids2($A::filter_ar_rows($todayRows, ['tab' => '3', 'fu' => 'today'], $today)), 'F1,F2,X5', 'filter jadwal hari ini');
+same($ids2($A::filter_ar_rows($todayRows, ['tab' => '3', 'fu' => 'today', 'inv_tahun' => '2000', 'inv_bulan' => '1'], $today)), 'F1,F2,X5', 'periode invoice diabaikan');
+same($A::ar_cards($todayRows, ['inv_tahun' => '2000'], $today)['belum_fu']['count'], 3, 'card jadwal hari ini');
 same([$cards['belum_kirim']['count'], $cards['belum_kirim']['cents']], [1, 10000], 'card belum dikirim');
 $cl = array_merge($okRow, ['id' => 'CL', 'sts_close' => '1', 'close_date' => date('Y') . '-01-05', 'nilai' => 800, 'saldo' => 0]);
 same($A::ar_cards([$cl], ['close_tahun' => date('Y')], $today)['closed']['cents'], 80000, 'card closed = nilai invoice');
