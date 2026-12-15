@@ -313,6 +313,19 @@ $base = $A::monitoring_base($mon, [], $today);
 same($ids($base), 'a,b,c,d,e', 'basis: lunas belum close ikut (jumlah card = Follow Up), close keluar');
 same($ids($A::aged_list($base, 'all', $today)), 'c,b,a', 'aged terlama dulu, belum diterima keluar');
 same($ids($A::aged_list($base, 'potensi', $today)), 'b', 'kategori potensi');
+
+// Urutan bawaan tab list: tanggal invoice, PT (STM lalu Sustain), nomor urut.
+$inv = static function ($id, $no, $tgl, $company) { return ['id' => $id, 'no_invoice' => $no, 'tgl_invoice' => $tgl, 'company' => $company]; };
+same($ids($A::sort_invoice([
+    $inv('f', '001/SSC/2026', '2026-12-10', '3'),
+    $inv('d', '-', '2026-12-09', '7'),
+    $inv('h', '001/VUCA/2026', '2026-12-10', 4),
+    $inv('b', '010/STM/2026', '2026-12-09', '7'),
+    $inv('g', '001/STM/2026', '', '7'),
+    $inv('e', '003/STM/2026', '2026-12-10', '7'),
+    $inv('a', '002/STM/2026', '2026-12-09 00:00:00', 7),
+    $inv('c', '099/SSC/2026', '2026-12-09', '3'),
+])), 'a,b,d,c,e,f,h,g', 'urut tanggal invoice, PT, nomor');
 same($A::summary($base, $today)['grand_cents'], 65000, 'summary dari basis = total keseluruhan');
 $by = $A::monitoring_base($mon, ['company' => '3'], $today); same($ids($by), 'c,d,e', 'filter company (lunas belum close ikut)');
 same($A::summary($by, $today)['belum']['cents'], 5000, 'card belum diterima ikut filter');

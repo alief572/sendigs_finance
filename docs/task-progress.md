@@ -1,3 +1,11 @@
+# Urutan bawaan daftar Monitoring Piutang (15 Desember 2026)
+
+- **Status**: kode + tes selesai, dipublikasikan ke `development` dan `upgrade/php-8.5`; deploy belum. Tidak ada perubahan database.
+- **Keputusan**: daftar (tabel dan export Excel) diurutkan tanggal invoice terlama, lalu STM, Sustain, PT lain, lalu nomor urut No Invoice (`Piutang_aging::sort_invoice`). Menggantikan urutan umur terlama.
+- **Validasi**: 5 tes PHP `monitoring_piutang/tests` lulus; tidak diuji di browser.
+
+---
+
 # Nomor BBK mengikuti bulan tanggal bayar (15 Desember 2026)
 
 - **Keputusan user**: bulan/tahun BBK = `tgl_bayar`; urutan dalam bulan = urutan diproses. Menggantikan aturan "bulan = waktu proses".

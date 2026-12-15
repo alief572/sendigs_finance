@@ -63,7 +63,7 @@ class Monitoring_piutang extends Admin_Controller
             $d['fu_text'] = !empty($r['plan_bayar']) ? 'Plan bayar ' . Piutang_export::date_dmy($r['plan_bayar'])
                 : ($d['fu_next_plan'] ? 'FU ' . Piutang_export::date_dmy($d['fu_next_plan']) : '');
             return $d;
-        }, Piutang_aging::aged_list($base, $kategori, $today));
+        }, Piutang_aging::sort_invoice(Piutang_aging::aged_list($base, $kategori, $today)));
     }
 
     public function data()

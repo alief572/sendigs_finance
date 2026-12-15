@@ -1,3 +1,8 @@
+## Urutan daftar Monitoring Piutang (15 Desember 2026)
+
+1. `Piutang_aging::sort_invoice`: tanggal invoice, PT (STM, Sustain, lainnya), nomor urut.
+2. Dipakai di `list_rows` (tabel dan export). Rekap, Follow Up, dashboard tidak diubah.
+
 ## Print lampiran PDF Periodik Full Halaman (A4) — 30 Oktober 2026
 
 Tujuan: Di modul expense/periodik_print, jika attachment berupa PDF, tampilkan berkas PDF tersebut menjadi 1 halaman penuh (A4 utuh, proporsional, per halaman tanpa container iframe terpotong). Pola mengikuti arsitektur yang sudah terbukti pada transport_req_print.php dan assets/js/transport-print.js.
