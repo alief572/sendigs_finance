@@ -288,7 +288,13 @@ class Penerimaan_uang extends Admin_Controller
         // Get customers filtered by receipt kind
         // Invoice non-konsultasi tidak punya id_customer: dikelompokkan per nama dengan nilai 'nm:<nama>'.
         $custKey = "COALESCE(NULLIF(a.id_customer,''), CONCAT('nm:', a.nm_customer))";
-        $this->db->select($custKey . ' AS id_customer, MAX(a.nm_customer) AS nm_customer', false);
+        // ID umum "Lihat Lampiran SPK ..." dipakai banyak peserta: dipecah per nama invoice. Customer lain tetap satu per ID.
+        $splitName = "''";
+        $placeholders = array_column($this->consultant->select('id_customer')->like('nm_customer', 'Lihat Lampiran', 'after')->get('customer')->result_array(), 'id_customer');
+        if ($placeholders) {
+            $splitName = 'CASE WHEN a.id_customer IN (' . implode(',', array_map(array($this->db, 'escape'), $placeholders)) . ") THEN a.nm_customer ELSE '' END";
+        }
+        $this->db->select($custKey . ' AS id_customer, MAX(a.nm_customer) AS nm_customer, ' . $splitName . ' AS split_name', false);
         $this->db->from('tr_invoicing a');
         $this->db->where('a.nm_customer !=', '');
         $this->db->where('a.nm_customer IS NOT NULL', null, false);
@@ -299,15 +305,16 @@ class Penerimaan_uang extends Admin_Controller
             $this->db->where('(a.tax_treatment IS NULL OR a.tax_treatment <> "DEP")', null, false);
         }
         $this->db->group_by($custKey, false);
+        if ($placeholders) $this->db->group_by($splitName, false);
         $this->db->order_by('nm_customer', 'ASC');
         $get_customer = $this->db->get()->result_array();
 
         // Saran kwitansi dari pilihan di Alokasi (opsional): preselect customer dan kwitansi di form
         $kwitansiHint = null;
         if ($receiptKind === 'deposit' && !empty($result['no_kwitansi'])) {
-            $hintInvoice = $this->db->select('id, id_customer')->get_where('tr_invoicing', ['no_invoice' => $result['no_kwitansi'], 'tax_treatment' => 'DEP', 'saldo_piutang >' => 0])->row_array();
+            $hintInvoice = $this->db->select('id, id_customer, nm_customer')->get_where('tr_invoicing', ['no_invoice' => $result['no_kwitansi'], 'tax_treatment' => 'DEP', 'saldo_piutang >' => 0])->row_array();
             if ($hintInvoice) {
-                $kwitansiHint = ['no_kwitansi' => $result['no_kwitansi'], 'id_customer' => (string)$hintInvoice['id_customer'], 'invoice_id' => (string)$hintInvoice['id']];
+                $kwitansiHint = ['no_kwitansi' => $result['no_kwitansi'], 'id_customer' => (string)$hintInvoice['id_customer'], 'nm_customer' => (string)$hintInvoice['nm_customer'], 'invoice_id' => (string)$hintInvoice['id']];
             }
         }
 
@@ -525,6 +532,8 @@ class Penerimaan_uang extends Admin_Controller
             $this->db->where("(a.id_customer IS NULL OR a.id_customer = '')", null, false);
         } elseif (is_scalar($customerId) && trim((string)$customerId) !== '') {
             $this->db->where('a.id_customer', $customerId);
+            // Pilihan dari ID umum ikut mengirim nama agar hanya invoice peserta itu yang tampil.
+            if (is_string($nm_customer) && $nm_customer !== '') $this->db->where('a.nm_customer', $nm_customer);
         } else {
             $this->db->where('a.nm_customer', is_scalar($nm_customer) ? $nm_customer : '');
             $this->db->where('(a.consulting_version IS NULL OR a.consulting_version <> 3)', null, false);
