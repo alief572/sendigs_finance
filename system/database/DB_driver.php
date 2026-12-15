@@ -1154,6 +1154,12 @@ abstract class CI_DB_driver {
 			return $str;
 		}
 
+		// PHP 8.1+: NULL ke fungsi string deprecated; hasilnya sama dengan string kosong.
+		if ($str === NULL)
+		{
+			$str = '';
+		}
+
 		$str = $this->_escape_str($str);
 
 		// escape LIKE condition wildcards
