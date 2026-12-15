@@ -281,7 +281,7 @@ final class Rp_transfer_record
 
     /**
      * No voucher BBK (RP-R-37). Pembayaran yang diproses sejak Desember 2026 memakai nomor tersimpan
-     * (Bbk_voucher: urut per company per bulan waktu proses). Pembayaran sebelumnya tetap memakai nomor hitung lama:
+     * (Bbk_voucher: bulan bayar, urut sesuai proses per company). Pembayaran sebelumnya tetap memakai nomor hitung lama:
      * urut nomor BK per company per bulan bayar.
      */
     public static function voucherNo($db, array $group)
@@ -295,14 +295,7 @@ final class Rp_transfer_record
             throw new DomainException('Nomor BBK belum tersedia untuk pembayaran ini.');
         }
         $date = new DateTimeImmutable($group['tgl_bayar']);
-        $start = $date->format('Y-m-01');
-        $ids = array_column(Rp_transfer::write($db->query(
-            "SELECT DISTINCT t.id_payment FROM tr_rp_transfer t JOIN tr_rp_pengajuan_h h ON h.id=t.id_pengajuan
-             JOIN tr_rp_pengajuan_d d ON d.id_transfer=t.id AND d.decision='approved'
-             JOIN payment_approve pa ON BINARY pa.id=BINARY d.payment_approval_id
-             WHERE t.status='paid' AND h.deleted=0 AND h.company_id=? AND pa.tgl_bayar>=? AND pa.tgl_bayar<DATE_ADD(?, INTERVAL 1 MONTH)
-             ORDER BY t.id_payment", [(string) $group['company_id'], $start, $start]
-        ))->result_array(), 'id_payment');
+        $ids = Bbk_voucher::legacyIds($db, $group['company_id'], $date->format('Y-m'));
         $position = array_search($group['id_payment'], $ids, true);
         if ($position === false) {
             throw new DomainException('Payment tidak ditemukan untuk nomor voucher.');

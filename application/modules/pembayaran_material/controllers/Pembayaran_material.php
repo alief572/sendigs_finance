@@ -1710,8 +1710,8 @@ class Pembayaran_material extends Admin_Controller
 				'admin_charge_bearer' => $actual['mode'] === 'recipient' ? 'recipient' : 'company',
 				'created_by' => $user, 'created_on' => $processedAt,
 			]));
-			// Nomor BBK diberi di transaksi yang sama: urut per company per bulan waktu proses.
-			Bbk_voucher::assign($this->db, $voucher, $transfer['company_id'], $processedAt);
+			// Nomor BBK diberi di transaksi yang sama: bulan dari tanggal bayar, urut sesuai proses.
+			Bbk_voucher::assign($this->db, $voucher, $transfer['company_id'], $processedAt, $date);
 			Rp_transfer::write($this->db->where_in('id', $ids)->where('status', 1)->update('payment_approve', [
 				'id_payment' => $voucher, 'tgl_bayar' => $date, 'keterangan_pembayaran' => $actual['note'],
 				'coa_bank' => $bank['coa_bank'], 'nm_coa_bank' => $bank['nama_bank'],
@@ -2269,9 +2269,9 @@ class Pembayaran_material extends Admin_Controller
 					throw new Exception('Data jurnal gagal dibuat !');
 				}
 			}
-			// Nomor BBK diberi di transaksi yang sama: urut per company per bulan waktu proses.
+			// Nomor BBK diberi di transaksi yang sama: bulan dari tanggal bayar, urut sesuai proses.
 			if (Bbk_voucher::applies($processedAt)) {
-				Bbk_voucher::assign($this->db, $id_payment_paid, $this->bbkCompany($hutang_company, $arr_jurnal, $post['bank'], $payments), $processedAt);
+				Bbk_voucher::assign($this->db, $id_payment_paid, $this->bbkCompany($hutang_company, $arr_jurnal, $post['bank'], $payments), $processedAt, $post['tgl_bayar']);
 			}
 
 			$no_payment = $post['id_payment'];

@@ -41,6 +41,8 @@ class MaterialDb extends FixtureDb {
             if ($name === 'get_where' && $sql === 'tr_jurnal' && isset($args[1]['no_transaksi'])) {
                 return $this->queryError ? false : new MaterialReferenceResult(false);
             }
+            // Fixture tidak punya pembayaran transfer bernomor BBK hitung lama.
+            if ($name === 'query' && strpos($args[0], 'FROM tr_rp_transfer t') !== false) { return $this->queryError ? false : new MaterialReferenceResult(false); }
             if ($name === 'count_all_results') { return !empty($scenario['all_petty']) || !empty($scenario['empty']) ? 0 : 1; }
             if ($this->queryError && !empty($scenario['query_returns_false'])) { return false; }
             return new MaterialResult($sql);
