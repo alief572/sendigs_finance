@@ -26,7 +26,8 @@ $isDeposit = (($results['receipt_kind'] ?? 'invoice') === 'deposit');
                     <select name="id_customer" id="customer">
                         <option value="">- Pilih Customer -</option>
                         <?php foreach ($results['list_customer'] as $item) {
-                            echo '<option value="' . htmlspecialchars($item['id_customer'], ENT_QUOTES) . '">' . htmlspecialchars($item['nm_customer']) . '</option>';
+                            $split = (string)($item['split_name'] ?? '');
+                            echo '<option value="' . htmlspecialchars($item['id_customer'], ENT_QUOTES) . '"' . ($split !== '' ? ' data-split="' . htmlspecialchars($split, ENT_QUOTES) . '"' : '') . '>' . htmlspecialchars($item['nm_customer']) . '</option>';
                         } ?>
                     </select>
                     <?php if ($isDeposit): ?><span class="hint">Hanya customer yang punya Kwitansi Deposit belum lunas.</span><?php endif; ?>
@@ -172,8 +173,15 @@ $isDeposit = (($results['receipt_kind'] ?? 'invoice') === 'deposit');
     }
 
     $(document).ready(function() {
-        if (kwitansiHint && $('#customer option[value="' + kwitansiHint.id_customer + '"]').length) {
-            $('#customer').val(kwitansiHint.id_customer).trigger('change');
+        if (kwitansiHint) {
+            var $hint = $('#customer option').filter(function() {
+                var split = $(this).attr('data-split');
+                return this.value === kwitansiHint.id_customer && (!split || split === kwitansiHint.nm_customer);
+            }).first();
+            if ($hint.length) {
+                $hint.prop('selected', true);
+                $('#customer').trigger('change');
+            }
         }
 
         if (!isDepositKind) {
@@ -222,6 +230,8 @@ $isDeposit = (($results['receipt_kind'] ?? 'invoice') === 'deposit');
         if (!customer) return;
         // Company tidak dipilih di form: ditentukan dari invoice yang dicentang (satu penerimaan = satu company).
         var context = {id_customer:customer, receipt_kind:isDepositKind ? 'deposit' : 'invoice', pph23_dipotong:$('#pph23_dipotong').val() || 'N'};
+        var splitName = $('#customer option:selected').attr('data-split');
+        if (splitName) context.nm_customer = splitName;
         $.ajax({type:'post', url:siteurl+active_controller+'get_inv_by_cust', data:context,
             success:function(html) {
                 if (version !== depositRequestVersion) return;
