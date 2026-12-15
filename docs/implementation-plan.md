@@ -1,3 +1,8 @@
+## Urutan daftar Monitoring Piutang (15 Desember 2026)
+
+1. `Piutang_aging::sort_invoice`: tanggal invoice, PT (STM, Sustain, lainnya), nomor urut.
+2. Dipakai di `list_rows` (tabel dan export). Rekap, Follow Up, dashboard tidak diubah.
+
 ## Upgrade development ke PHP 8.5.12, pendekatan patch (3 Desember 2026)
 
 Rencana lengkap: `C:\Users\Febry\.claude\plans\lanjut-pakai-pendekatan-patch-snuggly-lightning.md`. Keputusan: patch per file dari `upgrade/php-8.5` (bukan merge), `vendor/` tetap dilacak, image `php:8.5.12-apache-trixie`.

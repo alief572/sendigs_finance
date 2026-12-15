@@ -1060,6 +1060,25 @@ class Piutang_aging
         return $out;
     }
 
+    /**
+     * Urutan bawaan tab list: tanggal invoice terlama, lalu PT (STM, Sustain, lainnya), lalu nomor urut No Invoice.
+     * No Invoice tanpa awalan angka, atau tanpa tanggal, ditaruh paling bawah pada kelompoknya.
+     */
+    public static function sort_invoice(array $rows)
+    {
+        $key = static function ($r) {
+            $company = (string) ($r['company'] ?? '');
+            $no = trim((string) ($r['no_invoice'] ?? ''));
+            $date = substr((string) ($r['tgl_invoice'] ?? ''), 0, 10);
+            return [$date === '' ? '9999-99-99' : $date, ['7' => 0, '3' => 1][$company] ?? 2, $company,
+                preg_match('/^\d+/', $no, $m) ? (int) $m[0] : PHP_INT_MAX];
+        };
+        usort($rows, static function ($a, $b) use ($key) {
+            return $key($a) <=> $key($b) ?: strnatcasecmp((string) ($a['no_invoice'] ?? ''), (string) ($b['no_invoice'] ?? ''));
+        });
+        return $rows;
+    }
+
     const PAGE_SORT_KEYS = ['no_invoice', 'customer', 'nilai', 'terbayar', 'saldo', 'umur'];
     const REKAP_SORT_KEYS = ['customer', 'count', 'lancar', 'potensi', 'macet', 'total', 'oldest'];
 
