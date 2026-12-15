@@ -168,13 +168,18 @@ class Request_pr_stok extends Admin_Controller
     $data = $this->input->post();
 
     $id_material  = $data['id_material'];
-    $purchase     = str_replace(',', '', $data['purchase']);
+    $purchase     = str_replace(',', '', (string) ($data['purchase'] ?? ''));
+    // Kolom dikosongkan = 0 (PHP 8: '' / angka melempar TypeError sehingga update tidak tersimpan).
+    if ($purchase === '' || !is_numeric($purchase)) {
+      $purchase = 0;
+    }
     // $purchase_pack     = str_replace(',', '', $data['purchase_pack']);
     $tanggal      = $data['tanggal'];
     $info         = $data['info'];
 
     $get_accessories = $this->db->get_where('accessories', ['id' => $id_material])->row();
-    $purchase_pack = ($purchase / $get_accessories->konversi);
+    $konversi_acc = (!empty($get_accessories) && $get_accessories->konversi > 0) ? $get_accessories->konversi : 1;
+    $purchase_pack = ($purchase / $konversi_acc);
 
     $get_price_ref = $this->db->select('price_reference')->get_where('budget_rutin_detail', ['id_barang' => $id_material])->row();
 

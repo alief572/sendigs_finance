@@ -299,6 +299,9 @@
 		var id_material = $(this).data('id');
 		// var input_pack = $('#purchase_pack_' + nomor).val().split(",").join("");
 		var purchase = $('#purchase_' + nomor).val().split(",").join("");
+		if (purchase === '' || isNaN(purchase)) {
+			purchase = 0; // kolom dikosongkan dihitung sebagai 0
+		}
 		if (purchase > max_propose) {
 			swal({
 				type: 'warning',
@@ -336,11 +339,25 @@
 			cache: false,
 			dataType: 'json',
 			success: function(data) {
+				if (data && data.status == 0) {
+					swal({
+						type: 'error',
+						title: 'Gagal !',
+						text: data.pesan || 'Perubahan propose gagal disimpan.'
+					});
+				}
 				DataTables(inventory);
 				hitungPengajuan();
 			},
 			error: function() {
-				console.log('error connection serve !')
+				console.log('error connection serve !');
+				swal({
+					type: 'error',
+					title: 'Gagal !',
+					text: 'Perubahan propose gagal disimpan. Muat ulang tabel lalu coba lagi.'
+				});
+				DataTables(inventory);
+				hitungPengajuan();
 			}
 		});
 	});
