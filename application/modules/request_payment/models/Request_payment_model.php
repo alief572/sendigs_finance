@@ -762,6 +762,25 @@ class Request_payment_model extends BF_Model
         $this->db->where($cond, null, false);
     }
 
+    /** Keterangan dokumen periodik sebagai daftar bernomor; $fallback dipakai bila detail tidak ditemukan. */
+    public function periodik_keperluan_html(array $details, $isItem, $fallback)
+    {
+        if (!$details) {
+            return $fallback;
+        }
+        $esc = function ($s) {
+            return htmlspecialchars(trim((string) $s), ENT_QUOTES, 'UTF-8');
+        };
+        $html = '<ol class="rp-periodik-items">';
+        foreach ($details as $d) {
+            $ket = $esc($d->keterangan);
+            $html .= '<li>' . $esc($d->nama) . ($ket !== '' ? '<small>' . nl2br($ket) . '</small>' : '') . '</li>';
+        }
+        $html .= '</ol>';
+        // Dokumen per item (PI-...) tetap menyebut batch asalnya.
+        return $isItem ? $html . '<small>Batch ' . $esc($details[0]->no_doc) . '</small>' : $html;
+    }
+
     /**
      * Get data for DataTables server-side processing with filters, tab logic, and company derivation.
      *
@@ -1064,6 +1083,14 @@ class Request_payment_model extends BF_Model
                         $keperluan = (!empty($get_pr_asset)) ? 'PR Asset - ' . $get_pr_non_po->no_pr . ' - ' . $get_pr_asset->nm_barang : '';
                     }
                 }
+            }
+            if ($item->kategori == 'Periodik') {
+                // Daftar bernomor seperti index pengajuan_rutin: nama item + keterangan yang diinput user.
+                $key = periodik_doc_key($item->no_dokumen);
+                $dtl = $this->db->select('no_doc, nama, keterangan')->order_by('id', 'asc')
+                    ->get_where('tr_pengajuan_rutin_detail', [$key['col'] => $key['val']]);
+                $this->trackAuditDbError();
+                $keperluan = $this->periodik_keperluan_html($dtl ? $dtl->result() : [], $key['col'] === 'no_item', $keperluan);
             }
 
             // Format tanggal
@@ -2276,6 +2303,41 @@ class Request_payment_model extends BF_Model
     }
 
     /**
+     * Company Kasbon dari PR: departemen pembuat PR -> HRIS. Kosong bila kasbon bukan
+     * dari PR departemen/stok, detail kasbon kosong, atau pembuat PR tak ditemukan.
+     *
+     * @return array ['company_id' => string|null, 'company_nama' => string]
+     */
+    public function resolve_kasbon_pr_company($no_dokumen)
+    {
+        $empty  = ['company_id' => null, 'company_nama' => ''];
+        $kasbon = $this->db->get_where('tr_kasbon', ['no_doc' => $no_dokumen])->row();
+        $this->trackAuditDbError();
+        $tables = [
+            'pr departemen' => 'rutin_non_planning_header',
+            'pr stok'       => 'material_planning_base_on_produksi',
+        ];
+        if (empty($kasbon) || !isset($tables[$kasbon->tipe_pr ?? ''])) {
+            return $empty;
+        }
+        $detail = $this->db->get_where('tr_pr_detail_kasbon', ['id_kasbon' => $no_dokumen])->num_rows();
+        $this->trackAuditDbError();
+        if ($detail < 1) {
+            return $empty;
+        }
+        $maker = $this->db->select('u.department_id')
+            ->from($tables[$kasbon->tipe_pr] . ' h')
+            ->join('users u', 'u.id_user = h.created_by')
+            ->where('h.no_pr', $kasbon->id_pr)
+            ->limit(1)->get()->row();
+        $this->trackAuditDbError();
+        if (empty($maker) || empty($maker->department_id)) {
+            return $empty;
+        }
+        return $this->resolve_company_via_hris_dept($maker->department_id);
+    }
+
+    /**
      * Resolve company (id kons + nama) untuk satu baris v_request_payment,
      * mengikuti 3 jalur: HRIS langsung -> consultant (DBCNL) -> HRIS dept.
      * Baris HARUS punya properti: hris_company_id, department_id, no_dokumen, kategori.
@@ -2300,6 +2362,15 @@ class Request_payment_model extends BF_Model
         $kons = $this->resolve_consultant_company($r);
         if (!empty($kons['company_nama'])) {
             return $kons;
+        }
+
+        // Jalur 1b: Kasbon dari PR (departemen/stok) -> company mengikuti departemen PEMBUAT PR,
+        // bukan departemen pembuat dokumen kasbon (Finance). Jika PR/pembuat tak ketemu, lanjut ke jalur berikut.
+        if ((isset($r->kategori) ? $r->kategori : '') == 'Kasbon') {
+            $pr_comp = $this->resolve_kasbon_pr_company($r->no_dokumen ?? '');
+            if (!empty($pr_comp['company_nama'])) {
+                return $pr_comp;
+            }
         }
 
         // Jalur 2: dokumen Petty Cash (PHP / RPC)
@@ -2534,7 +2605,6 @@ class Request_payment_model extends BF_Model
             $this->db->or_like('a.kategori', $search, 'both');
             $this->db->group_end();
         }
-        $this->db->order_by('a.tanggal', 'desc');
         $rows = $this->db->get()->result();
 
         $out = [];
@@ -2580,7 +2650,7 @@ class Request_payment_model extends BF_Model
                 '_r'           => $r, // untuk build_print_url
             ];
         }
-        return $out;
+        return Rp_sort::sort($out);
     }
 
     /**
@@ -2657,6 +2727,13 @@ class Request_payment_model extends BF_Model
         $all = $this->fetch_request_rows($post);
         $total = count($all);
 
+        // Sort dari header: indeks kolom DataTables => field baris. Tanpa klik header, pakai urutan default.
+        $sortable = [2 => null, 3 => 'request_by', 4 => 'tanggal_raw', 5 => 'keperluan', 6 => 'dpp'];
+        $column = isset($post['order'][0]['column']) ? (int) $post['order'][0]['column'] : -1;
+        if (array_key_exists($column, $sortable)) {
+            $all = Rp_sort::byColumn($all, $sortable[$column], $post['order'][0]['dir'] ?? 'asc');
+        }
+
         // Paginasi di PHP
         if ($length < 0) {
             $page = $all; // DataTables kirim -1 untuk "semua"
@@ -2673,6 +2750,7 @@ class Request_payment_model extends BF_Model
                 'id'            => $row['id'],
                 'no_dokumen'    => $row['no_dokumen'],
                 'kategori'      => $row['kategori'],
+                'urut_jenis'    => Rp_sort::rank($row['kategori']),
                 'request_by'    => $row['request_by'],
                 'company_id'    => $row['company_id'],
                 'company_nama'  => $row['company_nama'],
@@ -2706,6 +2784,15 @@ class Request_payment_model extends BF_Model
 
         // Periodik
         if ($kategori == 'Periodik' || strpos($no_dok, 'PERIODIK-') === 0) {
+            // Nomor item (PI-): cetak item itu saja. Tanpa fallback ke $id karena $id di sini ID detail, bukan header.
+            if (periodik_is_item_no($no_dok)) {
+                $item = $this->db->select('h.id, d.id as detail_id')
+                    ->from('tr_pengajuan_rutin_detail d')
+                    ->join('tr_pengajuan_rutin h', 'h.no_doc = d.no_doc')
+                    ->where('d.no_item', $no_dok)
+                    ->get()->row();
+                return $item ? base_url('expense/periodik_print/' . $item->id . '/' . $item->detail_id) : '';
+            }
             if ($no_dok !== '') {
                 $get_periodik = $this->db->select('id')->get_where('tr_pengajuan_rutin', ['no_doc' => $no_dok])->row();
                 if (!empty($get_periodik)) {

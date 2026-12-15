@@ -193,7 +193,7 @@
 				$no++;
 				echo '<tr>';
 				echo '<td style="text-align: center;">' . $no . '</td>';
-				echo '<td style="text-align: left;">' . $row->stock_name . ' - <b>(' . $row->no_coa . ' - ' . strtoupper($row->nm_coa) . ')</b></td>';
+				echo '<td style="text-align: left;">' . $row->stock_name . ' - <b>(' . $row->no_coa . ' - ' . strtoupper((string) $row->nm_coa) . ')</b></td>';
 				echo '<td style="text-align: left;">' . $row->spec . '</td>';
 				echo '<td style="text-align: left;">' . $row->nm_category . '</td>';
 				echo '<td style="text-align: right;">' . number_format(($row->qty_stock / $row->konversi)) . '</td>';

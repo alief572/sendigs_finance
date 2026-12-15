@@ -6,7 +6,7 @@ $cases=array();
 foreach(array(1,5,55,100055,1500000000,999999999999,999999999999999) as $dpp) foreach(array('0','12') as $rate) $cases[]=Invoice_calculation::totals($dpp,$rate);
 $cases[]=Invoice_calculation::totals(1500000000,'0',true);
 if (($argv[1]??'')==='--json') { echo json_encode($cases); exit; }
-check($cases[count($cases)-1]['net']===1492500000,'Vuca net');
+check($cases[count($cases)-1]['net']===1500000000 && $cases[count($cases)-1]['pph']===0,'Vuca net tanpa PPh');
 check(Invoice_calculation::items(array(array('nama'=>'Item','qty'=>'1.5','harga'=>'100.25')),'2.00')['dpp']===15238,'Half up item/shipping');
 check(Invoice_calculation::cents('1,234.50',true)===123450,'Explicit US grouping');
 foreach(array('-1','1.234,50','1,23','1.005',array(),null) as $bad) {

@@ -11,305 +11,202 @@
 // $total_akhir_jurnal = ($total_nominal_jurnal + $ppn - $pph);
 ?>
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<div class="box">
-    <form action="" method="post" id="frm-data">
-        <input type="hidden" name="id" value="<?= htmlspecialchars($data_invoicing->id, ENT_QUOTES, 'UTF-8') ?>">
-        <input type="hidden" name="id_penawaran" value="<?= htmlspecialchars($data_invoicing->id_penawaran, ENT_QUOTES, 'UTF-8') ?>">
-        <div class="box-body">
-            <div class="col-6">
-                <table width="100%" border="0">
-                    <tr>
-                        <th width="13%">Kepada</th>
-                        <td width="12%">
-                            <input type="text" name="nm_customer" id="" class="form-control form-control-sm" value="<?= htmlspecialchars($data_invoicing->nm_customer, ENT_QUOTES, 'UTF-8') ?>">
-                        </td>
-                        <th width="13%">Tanggal Invoice</th>
-                        <td width="12%">
-                            <input type="date" name="tanggal_invoice" id="" class="form-control form-control-sm" placeholder="Tanggal Invoice" onchange="hitung_all();" value="<?= htmlspecialchars($data_invoicing->tanggal_invoice, ENT_QUOTES, 'UTF-8') ?>">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th width="13%">Alamat</th>
-                        <td width="12%">
-                            <textarea name="address" id="" class="form-control form-control-sm" rows="3"><?= htmlspecialchars($data_invoicing->address, ENT_QUOTES, 'UTF-8') ?></textarea>
-                        </td>
-                        <th width="13%">Nomor Invoice</th>
-                        <td width="12%">
-                            <input type="text" name="nomor_invoice" id="" class="form-control form-control-sm" placeholder="Nomor Invoice" value="<?= htmlspecialchars($data_invoicing->no_invoice, ENT_QUOTES, 'UTF-8') ?>">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th width="13%">Ditujukan</th>
-                        <td width="12%">Finance Dept.</td>
-                        <th width="13%">Nomor PO</th>
-                        <td width="12%">
-                            <input type="text" name="nomor_po" id="" class="form-control form-control-sm" value="<?= htmlspecialchars($data_invoicing->no_po, ENT_QUOTES, 'UTF-8') ?>">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th width="13%">PPN</th>
-                        <td width="12%">
-                            <select name="ppn_persen" id="ppn_persen" class="form-control form-control-sm" onchange="hitung_all();">
+<link rel="stylesheet" href="<?= base_url('assets/css/invoicing.css?v=' . filemtime(FCPATH . 'assets/css/invoicing.css')) ?>">
+<div class="box invoice-workspace consulting-invoice">
+    <div class="invoice-heading">
+        <div>
+            <h2>Edit invoice non konsultasi</h2>
+            <p><?= htmlspecialchars($data_invoicing->no_invoice, ENT_QUOTES, 'UTF-8') ?> · Penawaran <?= htmlspecialchars($data_invoicing->id_penawaran, ENT_QUOTES, 'UTF-8') ?></p>
+        </div>
+        <div class="invoice-heading-actions"><a class="btn btn-default" href="<?= base_url('invoicing') ?>">Kembali ke daftar</a></div>
+    </div>
+    <div class="box-body">
+        <?php if (!empty($upgrade_blocked)): ?><div class="alert alert-info" role="alert">Invoice format lama ini tidak dapat dibuka di form baru: <?= htmlspecialchars($upgrade_blocked, ENT_QUOTES, 'UTF-8') ?> Perubahan tetap bisa dilakukan di form lama ini.</div><?php endif; ?>
+        <form action="" method="post" id="frm-data">
+            <input type="hidden" name="id" value="<?= htmlspecialchars($data_invoicing->id, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="id_penawaran" value="<?= htmlspecialchars($data_invoicing->id_penawaran, ENT_QUOTES, 'UTF-8') ?>">
+
+            <section class="invoice-section" aria-labelledby="invoice-document-title">
+                <div class="invoice-section-heading">
+                    <h3 id="invoice-document-title">Customer &amp; dokumen</h3>
+                    <p>Lengkapi identitas customer, dokumen, dan PPN untuk invoice ini.</p>
+                </div>
+                <div class="invoice-document-grid">
+                    <div class="invoice-fields">
+                        <div class="form-group invoice-field-wide">
+                            <label for="inv-customer">Kepada</label>
+                            <input type="text" name="nm_customer" id="inv-customer" class="form-control" value="<?= htmlspecialchars($data_invoicing->nm_customer, ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="form-group invoice-field-wide">
+                            <label for="inv-address">Alamat</label>
+                            <textarea name="address" id="inv-address" class="form-control" rows="3"><?= htmlspecialchars($data_invoicing->address, ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+                        <div class="form-group invoice-field-wide">
+                            <label>Ditujukan</label>
+                            <div class="invoice-customer"><dl><dd>Finance Dept.</dd></dl></div>
+                        </div>
+                    </div>
+                    <div class="invoice-fields">
+                        <div class="form-group">
+                            <label for="inv-date">Tanggal invoice</label>
+                            <input type="date" name="tanggal_invoice" id="inv-date" class="form-control" placeholder="Tanggal Invoice" onchange="hitung_all();" value="<?= htmlspecialchars($data_invoicing->tanggal_invoice, ENT_QUOTES, 'UTF-8') ?>">
+                            <p class="invoice-help">Tanggal jurnal mengikuti tanggal invoice.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="inv-number">Nomor invoice</label>
+                            <input type="text" name="nomor_invoice" id="inv-number" class="form-control" placeholder="Nomor Invoice" value="<?= htmlspecialchars($data_invoicing->no_invoice, ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="form-group">
+                            <label for="inv-po">Nomor PO</label>
+                            <input type="text" name="nomor_po" id="inv-po" class="form-control" placeholder="Masukkan nomor PO" value="<?= htmlspecialchars($data_invoicing->no_po, ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="form-group">
+                            <label for="inv-faktur">Nomor faktur</label>
+                            <input type="text" name="nomor_faktur" id="inv-faktur" class="form-control" placeholder="Masukkan nomor faktur" value="<?= htmlspecialchars($data_invoicing->no_faktur, ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="form-group invoice-field-wide">
+                            <label for="ppn_persen">PPN</label>
+                            <select name="ppn_persen" id="ppn_persen" class="form-control" onchange="hitung_all();">
                                 <option value="12" <?= (isset($data_invoicing->ppn_persen) && $data_invoicing->ppn_persen == 12) ? 'selected' : '' ?>>12%</option>
                                 <option value="0" <?= (isset($data_invoicing->ppn_persen) && $data_invoicing->ppn_persen == 0) ? 'selected' : '' ?>>0%</option>
                             </select>
-                        </td>
-                        <th width="13%">Nomor Faktur</th>
-                        <td width="12%">
-                            <br>
-                            <input type="text" class="form-control form-control-sm" name="nomor_faktur" placeholder="Nomor Faktur" value="<?= htmlspecialchars($data_invoicing->no_faktur, ENT_QUOTES, 'UTF-8') ?>">
-                        </td>
-                    </tr>
-                </table>
-            </div>
-        </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
-        <div class="box-body">
-            <button type="button" class="btn btn-sm btn-success add_item"><i class="fa fa-plus"></i> Tambah Item</button> <br>
-            <table class="table table-striped table-bordered">
-                <thead class="bg-primary">
-                    <tr>
-                        <th class="text-center" width="5%">No.</th>
-                        <th class="text-center" width="15%">Item</th>
-                        <th class="text-center" width="15%">Qty</th>
-                        <th class="text-center" width="15%">Harga</th>
-                        <th class="text-center" width="15%">Total</th>
-                        <th class="text-center" width="5%">Action</th>
-                    </tr>
-                </thead>
-                <tbody class="list_item">
-                    <?php
-                    $no_item = 0;
-                    foreach ($data_detail_invoice as $item) {
-                        $no_item++;
-
-                        echo '
-                                <tr class="tr_item_' . $no_item . '">
-                                    <td class="text-center">' . $no_item . '</td>
-                                    <td><textarea name="item[' . $no_item . '][nama]" class="form-control form-control-sm">' . htmlspecialchars($item->nm_item, ENT_QUOTES, 'UTF-8') . '</textarea></td>
-                                    <td><input type="number" name="item[' . $no_item . '][qty]" id="" class="form-control form-control-sm" min="1" value="' . htmlspecialchars(round($item->qty), ENT_QUOTES, 'UTF-8') . '" onchange="hitung_all();"></td>
-                                    <td><input type="text" name="item[' . $no_item . '][harga]" id="" class="form-control form-control-sm text-right auto_num" value="' . htmlspecialchars($item->harga, ENT_QUOTES, 'UTF-8') . '" onchange="hitung_all();"></td>
-                                    <td><input type="text" name="item[' . $no_item . '][total]" id="" class="form-control form-control-sm text-right auto_num" value="' . htmlspecialchars($item->total, ENT_QUOTES, 'UTF-8') . '"></td>
-                                    <td><button type="button" class="btn btn-sm btn-danger remove_item" data-no="' . $no_item . '"><i class="fa fa-trash"></i></button></td>
-                                </tr>
-                            ';
-                    }
-                    // foreach ($data_penawaran_detail as $item) {
-                    //     $no_item++;
-
-                    //     echo '
-                    //             <tr class="tr_item_'.$no_item.'">
-                    //                 <td class="text-center">' . $no_item . '</td>
-                    //                 <td><textarea name="item['.$no_item.'][nama]" class="form-control form-control-sm">'.$item->nm_item.'</textarea></td>
-                    //                 <td><input type="number" name="item[' . $no_item . '][qty]" id="" class="form-control form-control-sm" min="1" value="' . round($item->qty) . '" onchange="hitung_all();"></td>
-                    //                 <td><input type="text" name="item[' . $no_item . '][harga]" id="" class="form-control form-control-sm text-right auto_num" value="' . $item->harga . '" onchange="hitung_all();"></td>
-                    //                 <td><input type="text" name="item[' . $no_item . '][total]" id="" class="form-control form-control-sm text-right auto_num" value="' . $item->total . '"></td>
-                    //                 <td><button type="button" class="btn btn-sm btn-danger remove_item" data-no="' . $no_item . '"><i class="fa fa-trash"></i></button></td>
-                    //             </tr>
-                    //         ';
-                    // }
-                    ?>
-                </tbody>
-                <tfoot class="footer_item bg-gray">
-                    <tr>
-                        <th colspan="4" class="text-center">Biaya Kirim</th>
-                        <th>
-                            <input type="text" name="biaya_kirim" id="" class="form-control form-control-sm text-right auto_num" value="<?= htmlspecialchars($data_invoicing->biaya_kirim, ENT_QUOTES, 'UTF-8') ?>" onchange="hitung_all();" readonly>
-                        </th>
-                        <th></th>
-                    </tr>
-                    <tr>
-                        <th colspan="4" class="text-center">Total</th>
-                        <th>
-                            <input type="text" name="total" id="total" class="form-control form-control-sm text-right auto_num" value="0" readonly>
-                        </th>
-                        <th></th>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-
-        <div class="box-body">
-            <div class="row">
-                <div class="col-md-6"></div>
-                <div class="col-md-6">
-                    <table class="table table-bordered table-striped">
-                        <thead class="bg-primary">
+            <section class="invoice-section" aria-labelledby="invoice-items-title">
+                <div class="invoice-section-heading">
+                    <h3 id="invoice-items-title">Rincian item</h3>
+                    <p>Total dihitung otomatis dari qty dan harga. Biaya kirim mengikuti penawaran.</p>
+                </div>
+                <button type="button" class="btn btn-default add_item"><i class="fa fa-plus"></i> Tambah item</button>
+                <div class="invoice-table-scroll" role="region" aria-label="Rincian item invoice" tabindex="0">
+                    <table class="table table-bordered invoice-top-table">
+                        <thead>
                             <tr>
-                                <th class="text-center">Keterangan</th>
-                                <th class="text-center">Nilai</th>
+                                <th scope="col" class="text-center" width="5%">No.</th>
+                                <th scope="col">Item</th>
+                                <th scope="col" width="12%">Qty</th>
+                                <th scope="col" width="18%">Harga (Rp)</th>
+                                <th scope="col" width="18%">Total (Rp)</th>
+                                <th scope="col" class="text-center" width="8%">Aksi</th>
                             </tr>
                         </thead>
+                        <tbody class="list_item">
+                            <?php
+                            $no_item = 0;
+                            foreach ($data_detail_invoice as $item) {
+                                $no_item++;
+
+                                echo '
+                                <tr class="tr_item_' . $no_item . '">
+                                    <td class="text-center">' . $no_item . '</td>
+                                    <td><textarea name="item[' . $no_item . '][nama]" class="form-control" aria-label="Deskripsi item ' . $no_item . '">' . htmlspecialchars($item->nm_item, ENT_QUOTES, 'UTF-8') . '</textarea></td>
+                                    <td><input type="number" name="item[' . $no_item . '][qty]" class="form-control" min="1" value="' . htmlspecialchars(round($item->qty), ENT_QUOTES, 'UTF-8') . '" onchange="hitung_all();" aria-label="Qty item ' . $no_item . '"></td>
+                                    <td><input type="text" name="item[' . $no_item . '][harga]" class="form-control text-right auto_num" value="' . htmlspecialchars($item->harga, ENT_QUOTES, 'UTF-8') . '" onchange="hitung_all();" aria-label="Harga item ' . $no_item . '"></td>
+                                    <td><input type="text" name="item[' . $no_item . '][total]" class="form-control text-right auto_num" value="' . htmlspecialchars($item->total, ENT_QUOTES, 'UTF-8') . '" aria-label="Total item ' . $no_item . '"></td>
+                                    <td class="text-center"><button type="button" class="btn btn-default remove_item" data-no="' . $no_item . '" aria-label="Hapus item ' . $no_item . '">Hapus</button></td>
+                                </tr>
+                            ';
+                            }
+                            ?>
+                        </tbody>
+                        <tfoot class="footer_item">
+                            <tr>
+                                <th colspan="4" class="text-right" scope="row">Biaya kirim</th>
+                                <th>
+                                    <input type="text" name="biaya_kirim" id="biaya_kirim" class="form-control text-right auto_num" value="<?= htmlspecialchars($data_invoicing->biaya_kirim, ENT_QUOTES, 'UTF-8') ?>" onchange="hitung_all();" readonly aria-label="Biaya kirim">
+                                </th>
+                                <th></th>
+                            </tr>
+                            <tr>
+                                <th colspan="4" class="text-right" scope="row">Total</th>
+                                <th>
+                                    <input type="text" name="total" id="total" class="form-control text-right auto_num" value="0" readonly aria-label="Total">
+                                </th>
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+
+            <div class="invoice-financial-grid">
+                <section aria-labelledby="invoice-calc-title">
+                    <div class="invoice-section-heading">
+                        <h3 id="invoice-calc-title">Perhitungan format lama</h3>
+                        <p>Invoice ini memakai perhitungan lama: PPh 23 sebesar 2% dari DPP dikurangkan dari piutang awal, dan jurnal memakai akun tetap.</p>
+                    </div>
+                </section>
+                <section class="invoice-summary" aria-labelledby="invoice-summary-title">
+                    <h3 id="invoice-summary-title">Ringkasan tagihan <span class="invoice-help">(Rp)</span></h3>
+                    <table>
                         <tbody>
                             <tr>
-                                <td>DPP</td>
-                                <td>
-                                    <input type="text" name="dpp" id="dpp" class="form-control form-control-sm text-right auto_num" value="0" readonly>
-                                </td>
+                                <th scope="row">DPP</th>
+                                <td><input type="text" name="dpp" id="dpp" class="form-control text-right auto_num" value="0" readonly aria-label="DPP"></td>
                             </tr>
                             <tr>
-                                <td>DPP Lain-lain</td>
-                                <td>
-                                    <input type="text" name="dpp_lain_lain" id="dpp_lain_lain" class="form-control form-control-sm text-right auto_num" value="0" readonly>
-                                </td>
+                                <th scope="row">DPP Lain-lain<small>DPP × 11/12</small></th>
+                                <td><input type="text" name="dpp_lain_lain" id="dpp_lain_lain" class="form-control text-right auto_num" value="0" readonly aria-label="DPP Lain-lain"></td>
                             </tr>
                             <tr>
-                                <td>PPN <span id="label_ppn_persen"><?= isset($data_invoicing->ppn_persen) ? $data_invoicing->ppn_persen : 12 ?>%</span> dari DPP lain</td>
-                                <td>
-                                    <input type="text" name="ppn" id="ppn" class="form-control form-control-sm text-right auto_num" value="0" readonly>
-                                </td>
+                                <th scope="row">PPN <span id="label_ppn_persen"><?= isset($data_invoicing->ppn_persen) ? $data_invoicing->ppn_persen : 12 ?>%</span> dari DPP lain</th>
+                                <td><input type="text" name="ppn" id="ppn" class="form-control text-right auto_num" value="0" readonly aria-label="PPN"></td>
                             </tr>
                             <tr>
-                                <td>Total Tagihan + PPN <span id="label_total_tagihan_ppn_persen"><?= isset($data_invoicing->ppn_persen) ? $data_invoicing->ppn_persen : 12 ?>%</span></td>
-                                <td>
-                                    <input type="text" name="total_tagihan_ppn" id="total_tagihan_ppn" class="form-control form-control-sm text-right auto_num" value="0" readonly>
-                                </td>
+                                <th scope="row">Total Tagihan + PPN <span id="label_total_tagihan_ppn_persen"><?= isset($data_invoicing->ppn_persen) ? $data_invoicing->ppn_persen : 12 ?>%</span></th>
+                                <td><input type="text" name="total_tagihan_ppn" id="total_tagihan_ppn" class="form-control text-right auto_num" value="0" readonly aria-label="Total tagihan plus PPN"></td>
                             </tr>
                             <tr>
-                                <td>Pph 23</td>
-                                <td>
-                                    <input type="text" name="pph" id="pph" class="form-control form-control-sm text-right auto_num" value="0" readonly>
-                                </td>
+                                <th scope="row">PPh 23<small>DPP × 2%</small></th>
+                                <td><input type="text" name="pph" id="pph" class="form-control text-right auto_num" value="0" readonly aria-label="PPh 23"></td>
                             </tr>
-                            <tr class="bg-gray text-bold">
-                                <td>Total Tagihan + PPn - Pph</td>
-                                <td>
-                                    <input type="text" name="total_tagihan_all" id="total_tagihan_all" class="form-control form-control-sm text-right auto_num" value="0" readonly>
-                                </td>
+                            <tr class="invoice-grand-total">
+                                <th scope="row">Total Tagihan + PPN − PPh</th>
+                                <td><input type="text" name="total_tagihan_all" id="total_tagihan_all" class="form-control text-right auto_num" value="0" readonly aria-label="Total tagihan plus PPN dikurangi PPh"></td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </section>
             </div>
-        </div>
 
-        <div class="box-body" style="display: none;">
-            <h4>Detail Penawaran</h4>
-            <table class="table table-striped table-bordered">
-                <thead class="bg-primary">
-                    <tr>
-                        <th class="text-center">No.</th>
-                        <th class="text-center">Item</th>
-                        <th class="text-center">Qty</th>
-                        <th class="text-center">Harga</th>
-                        <th class="text-center">Total</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php
-                    $no = 0;
-                    $ttl_grand = 0;
-                    if (!empty($data_penawaran_detail)) :
-                        foreach ($data_penawaran_detail as $item) :
-                            $no++;
-                    ?>
+            <section class="invoice-section" aria-labelledby="invoice-journal-title">
+                <div class="invoice-section-heading">
+                    <h3 id="invoice-journal-title">Jurnal invoice</h3>
+                    <p>Periksa akun dan keseimbangan debit/kredit. Jurnal dihitung ulang otomatis saat nilai berubah.</p>
+                </div>
+                <div class="invoice-table-scroll" role="region" aria-label="Jurnal invoice, geser untuk melihat seluruh kolom" tabindex="0">
+                    <table class="table table-striped invoice-journal-table">
+                        <thead>
                             <tr>
-                                <td class="text-center"><?= $no ?></td>
-                                <td><?= $item->nm_item ?></td>
-                                <td class="text-center"><?= round($item->qty) ?></td>
-                                <td class="text-right"><?= number_format($item->harga, 2) ?></td>
-                                <td class="text-right"><?= number_format($item->total, 2) ?></td>
+                                <th scope="col" width="10%">Tanggal jurnal</th>
+                                <th scope="col" width="35%">COA</th>
+                                <th scope="col" width="15%">Nama company</th>
+                                <th scope="col" width="15%">Nama account</th>
+                                <th scope="col" class="text-right" width="15%">Debit (Rp)</th>
+                                <th scope="col" class="text-right" width="15%">Kredit (Rp)</th>
                             </tr>
-                        <?php
+                        </thead>
+                        <tbody class="list_jurnal"></tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="4" scope="row">Total debit / kredit</th>
+                                <th class="text-right th_total_debit"><?= number_format(0) ?></th>
+                                <th class="text-right th_total_kredit"><?= number_format(0) ?></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
 
-                            $ttl_grand += ($item->total);
-                        endforeach;
-                    else :
-                        ?>
-                        <tr>
-                            <td colspan="5" class="text-center">Data tidak ditemukan</td>
-                        </tr>
-                    <?php
-                    endif;
-
-                    $total_nominal = $ttl_grand;
-                    $dpp_nilai_lain = ($total_nominal * 11 / 12);
-                    $pajak = ($dpp_nilai_lain * 12 / 100);
-                    $total_akhir = ($total_nominal + $pajak);
-                    $dpp_lain_lain = ($total_nominal * 11 / 12);
-
-                    $total_nominal_jurnal = $ttl_grand;
-                    $ppn = ($dpp_lain_lain * 12 / 100);
-                    $pph = ($total_nominal * 2 / 100);
-                    $total_akhir_jurnal = ($total_nominal_jurnal + $ppn - $pph);
-                    ?>
-                </tbody>
-                <tfoot class="bg-gray">
-                    <tr>
-                        <th colspan="4" class="text-right">DPP</th>
-                        <th class="text-right"><?= number_format($total_nominal, 2) ?></th>
-                    </tr>
-                    <tr>
-                        <th colspan="4" class="text-right">DPP Lain-lain</th>
-                        <th class="text-right"><?= number_format($dpp_lain_lain, 2) ?></th>
-                    </tr>
-                    <tr>
-                        <th colspan="4" class="text-right">PPn 12% dari DPP Lain</th>
-                        <th class="text-right"><?= number_format($ppn, 2) ?></th>
-                    </tr>
-                    <tr>
-                        <th colspan="4" class="text-right">Total Tagihan + PPN</th>
-                        <th class="text-right"><?= number_format(($total_nominal + $ppn), 2) ?></th>
-                    </tr>
-                    <tr>
-                        <th colspan="4" class="text-right">PPh 23</th>
-                        <th class="text-right"><?= number_format($pph, 2) ?></th>
-                    </tr>
-                    <tr>
-                        <th colspan="4" class="text-right">Total Akhir</th>
-                        <th class="text-right"><?= number_format(($total_nominal + $ppn) - $pph, 2) ?></th>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-
-
-        <!-- <input type="hidden" name="total_nominal" value="<?= $ttl_grand ?>">
-        <input type="hidden" name="dpp_nilai_lain" value="<?= $dpp_nilai_lain ?>">
-        <input type="hidden" name="pajak" value="<?= $pajak ?>">
-        <input type="hidden" name="total_akhir" value="<?= $total_akhir ?>">
-        <input type="hidden" name="total_nominal_jurnal" value="<?= $total_nominal ?>">
-        <input type="hidden" name="dpp_lain_lain" value="<?= $dpp_lain_lain ?>">
-        <input type="hidden" name="ppn_jurnal" value="<?= $ppn ?>">
-        <input type="hidden" name="total_tagihan_ppn" value="<?= ($total_nominal + $ppn) ?>">
-        <input type="hidden" name="pph_jurnal" value="<?= $pph ?>">
-        <input type="hidden" name="total_akhir_jurnal" value="<?= ($total_nominal + $ppn) - $pph ?>"> -->
-
-        <div class="box-body">
-            <h4>Jurnal Invoice</h4>
-            <table class="table table-bordered table-striped">
-                <thead class="bg-primary">
-                    <tr>
-                        <th class="text-center" width="10%">Tanggal Jurnal</th>
-                        <th class="text-center" width="35%">COA</th>
-                        <th class="text-center" width="15%">Nama Company</th>
-                        <th class="text-center" width="15%">Nama Account</th>
-                        <th class="text-center" width="15%">Debit</th>
-                        <th class="text-center" width="15%">Credit</th>
-                    </tr>
-                </thead>
-                <tbody class="list_jurnal">
-
-                </tbody>
-                <tfoot class="bg-gray">
-                    <tr>
-                        <th colspan="4" class="text-center">Balancing</th>
-                        <th class="text-right th_total_debit">
-                            <?= number_format(0) ?>
-                        </th>
-                        <th class="text-right th_total_kredit">
-                            <?= number_format(0) ?>
-                        </th>
-                    </tr>
-                </tfoot>
-            </table>
-
-            <br><br>
-
-            <button type="submit" class="btn btn-success"><i class="fa fa-save"></i> Save</button>
-            <a href="<?= base_url('invoicing') ?>" class="btn btn-danger"><i class="fa fa-arrow-left"></i> Back</a>
-        </div>
-    </form>
+            <div class="invoice-actions consulting-actions">
+                <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan invoice</button>
+                <a href="<?= base_url('invoicing') ?>" class="btn btn-default">Kembali ke daftar</a>
+            </div>
+        </form>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -331,11 +228,11 @@
 
         var html = '<tr class="tr_item_' + no + '">';
         html += '<td class="text-center">' + no + '</td>';
-        html += '<td><textarea name="item[' + no + '][nama]" class="form-control form-control-sm"></textarea></td>';
-        html += '<td><input type="number" name="item[' + no + '][qty]" id="" class="form-control form-control-sm" min="1" onchange="hitung_all();"></td>';
-        html += '<td><input type="text" name="item[' + no + '][harga]" id="" class="form-control form-control-sm text-right auto_num" onchange="hitung_all();"></td>';
-        html += '<td><input type="text" name="item[' + no + '][total]" id="" class="form-control form-control-sm text-right auto_num"></td>';
-        html += '<td><button type="button" class="btn btn-sm btn-danger remove_item" data-no="' + no + '"><i class="fa fa-trash"></i></button></td>';
+        html += '<td><textarea name="item[' + no + '][nama]" class="form-control" aria-label="Deskripsi item ' + no + '"></textarea></td>';
+        html += '<td><input type="number" name="item[' + no + '][qty]" class="form-control" min="1" onchange="hitung_all();" aria-label="Qty item ' + no + '"></td>';
+        html += '<td><input type="text" name="item[' + no + '][harga]" class="form-control text-right auto_num" onchange="hitung_all();" aria-label="Harga item ' + no + '"></td>';
+        html += '<td><input type="text" name="item[' + no + '][total]" class="form-control text-right auto_num" aria-label="Total item ' + no + '"></td>';
+        html += '<td class="text-center"><button type="button" class="btn btn-default remove_item" data-no="' + no + '" aria-label="Hapus item ' + no + '">Hapus</button></td>';
         html += '</tr>';
         $('.list_item').append(html);
 

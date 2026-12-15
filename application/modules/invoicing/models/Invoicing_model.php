@@ -176,8 +176,6 @@ class Invoicing_model extends BF_Model
         // Filter status berdasarkan sts_invoice di kons_tr_plan_tagih_detail
         if ($filter_status == 'uninvoiced') {
             $this->db->where('a.sts_invoice !=', '1');
-        } elseif ($filter_status == 'invoiced') {
-            $this->db->where('a.sts_invoice', '1');
         }
 
         // Filter tab Invoiced (INV-FR-02): bulan tanggal invoice dan company; nilai tidak valid diabaikan.
@@ -215,13 +213,21 @@ class Invoicing_model extends BF_Model
         $this->db->order_by('a.id', 'desc');
         $this->db->limit($length, $start);
 
-        $get_data = $this->db->get();
+        $this->spk_response($draw, $count_all, $this->db->get()->result(), (int)$start, false);
+    }
 
+    private function spk_response($draw, $count_all, array $items, $start, $invoiced)
+    {
         $hasil = [];
-        $no = (0 + $start);
+        $no = $start;
 
-        foreach ($get_data->result() as $item) {
+        foreach ($items as $item) {
             $no++;
+
+            if (($item->jenis ?? '') === 'non_kons') {
+                $hasil[] = $this->non_kons_invoiced_row($item, $no);
+                continue;
+            }
 
             $status = '<span class="badge bg-yellow">Uninvoiced</span>';
             $status2 = '';
@@ -289,6 +295,10 @@ class Invoicing_model extends BF_Model
 
 
 
+                if ($invoiced && !empty($get_invoicing)) {
+                    $option .= $this->receipt_buttons($get_invoicing->id, $item);
+                }
+
                 // $option .= ' <a href="' . base_url('invoicing/print_invoicing/' . $get_invoicing->id) . '" class="btn btn-sm btn-info" title="Print Invoice" target="_blank"><i class="fa fa-print"></i></a>';
             }
 
@@ -320,6 +330,63 @@ class Invoicing_model extends BF_Model
             'recordsFiltered' => $count_all,
             'data' => $hasil
         ]);
+    }
+
+    /** Customer dan alamat cetakan: isi invoice didahulukan, kosong -> data SPK (sama dengan cetak invoice). */
+    public static function receipt_party($item)
+    {
+        $pick = function ($a, $b) { $a = trim((string)$a); return $a !== '' ? $a : trim((string)$b); };
+        return ['customer' => $pick($item->invoice_customer ?? '', $item->nm_customer ?? ''),
+            'address' => $pick($item->invoice_address ?? '', $item->spk_address ?? '')];
+    }
+
+    private static function invoiced_date($value)
+    {
+        return (!empty($value) && strpos((string)$value, '0000-00-00') !== 0) ? date('d/m/Y', strtotime($value)) : '-';
+    }
+
+    /** Aksi Cetak tanda terima dan Cetak alamat amplop (INV-R-27). data-* hanya mengisi modal; cetakan membaca ulang di server. */
+    public function receipt_buttons($id_invoicing, $item)
+    {
+        $esc = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
+        $party = self::receipt_party($item);
+        $data = ' data-id_inv="' . $esc($id_invoicing) . '" data-company="' . $esc($item->id_company ?? '') . '" data-no="' . $esc($item->no_invoice ?? '')
+            . '" data-date="' . $esc(self::invoiced_date($item->tgl_invoice_final ?? '')) . '" data-customer="' . $esc($party['customer']) . '" data-address="' . $esc($party['address']) . '"';
+        return ' <a href="javascript:void(0);" class="btn btn-sm btn-default pilih_print_tt" title="Print Tanda Terima"' . $data . '><i class="fa fa-file-text-o"></i></a>'
+            . ' <a href="javascript:void(0);" class="btn btn-sm btn-default pilih_print_amplop" title="Print Alamat Amplop"' . $data . '><i class="fa fa-envelope-o"></i></a>';
+    }
+
+    /** Baris non konsultasi di tab Invoiced: aksi tab Non Konsultasi tanpa Edit; Closed tanpa Lihat. */
+    private function non_kons_invoiced_row($item, $no)
+    {
+        $id = htmlspecialchars((string)$item->id, ENT_QUOTES, 'UTF-8');
+        $closed = (string)($item->sts_close ?? '') === '1';
+        $option = '';
+        if (!$closed && has_permission($this->viewPermission)) {
+            $option = '<a href="' . base_url('invoicing/view_invoice_non_kons/' . $item->id) . '" class="btn btn-sm btn-info" title="View Invoice Non Konsultasi"><i class="fa fa-eye"></i></a>';
+        }
+        $option .= ' <a href="javascript:void(0);" class="btn btn-sm btn-primary pilih_print_inv_non_kons" title="Print Invoice Non Konsultasi" data-toggle="modal" data-target="#modal_print_non_kons" data-id_inv="' . $id . '"><i class="fa fa-print"></i></a>';
+        $option .= ' <a href="javascript:void(0);" class="btn btn-sm btn-default pilih_print_kwitansi" title="Print Kwitansi" data-toggle="modal" data-target="#modal_print_kwitansi" data-id_inv="' . $id . '"><i class="fa fa-file-pdf-o"></i></a>';
+        $option .= $this->receipt_buttons($item->id, $item);
+
+        return [
+            'no' => $no,
+            'jenis' => 'non_kons',
+            'no_invoice' => $item->no_invoice,
+            'tanggal_invoice' => self::invoiced_date($item->tgl_invoice_final ?? ''),
+            'company' => $item->company_name,
+            'no_spk' => $item->id_spk_penawaran,
+            'customer' => $item->nm_customer,
+            'project' => $item->nm_project,
+            'project_leader' => '',
+            'sales' => '',
+            'pic' => $item->nm_sales,
+            'status' => '<span class="badge bg-green">Invoiced</span>' . ($closed ? ' <span class="badge bg-gray">Close</span>' : ''),
+            'option' => $option,
+            'fu_url' => '',
+            'tax_label' => self::tax_label_for($item->tax_treatment ?? ''),
+            'nilai' => self::money_for($item),
+        ];
     }
 
     public function get_penawaran_non_konsultasi($id_penawaran)

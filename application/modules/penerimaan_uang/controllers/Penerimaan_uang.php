@@ -65,7 +65,8 @@ class Penerimaan_uang extends Admin_Controller
 
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->beginAudit(__FUNCTION__, array(), array('outcome'));
+        $this->auditRestrict($this->viewPermission);
 
         $list_bank = $this->Penerimaan_uang_model->getListBank();
         $list_years = $this->Penerimaan_uang_model->getDistinctYears();
@@ -81,6 +82,7 @@ class Penerimaan_uang extends Admin_Controller
         $this->template->set($data);
         $this->template->title('Penerimaan Piutang');
         $this->template->render('index');
+        $this->completeAudit('Membuka daftar penerimaan piutang', 1, array('outcome' => 'rendered'));
     }
 
     public function get_report_penerimaan()
@@ -246,6 +248,179 @@ class Penerimaan_uang extends Admin_Controller
         $this->template->set('results', $data);
         $this->template->title($receiptKind === 'deposit' ? 'Penerimaan Piutang Kwitansi Deposit' : 'Penerimaan Piutang Invoice');
         $this->template->render('add');
+        $this->completeAudit('Membuka form penerimaan piutang', 1, array('id_alokasi' => $result['id'], 'receipt_kind' => $receiptKind, 'outcome' => 'rendered'));
+    }
+
+    /** True bila request hanya membawa customer (tanpa company/invoice): saldo & kartu dilihat per customer. */
+    private function customer_only_context()
+    {
+        $customer = $this->input->post('id_customer'); $company = $this->input->post('id_company'); $id = $this->input->post('id_invoice');
+        foreach (array($customer, $company, $id) as $value) if ($value !== null && !is_scalar($value)) throw new InvalidArgumentException('Identitas deposit tidak valid.');
+        return trim((string)$customer) !== '' && trim((string)$company) === '' && trim((string)$id) === '';
+    }
+
+    /** "31-Dec-2025 · Bank BCA" untuk kolom readonly Tanggal & Bank pada form Kwitansi Deposit (mockup). */
+    private function bank_label($alokasi)
+    {
+        $tgl = !empty($alokasi['tanggal_transaksi']) ? date('d-M-Y', strtotime($alokasi['tanggal_transaksi'])) : '-';
+        $bank = !empty($alokasi['tipe_bank']) ? $this->db->get_where('ms_bank', ['id' => $alokasi['tipe_bank']])->row_array() : null;
+        $listBank = !empty($alokasi['jenis_bank']) ? $this->db->get_where('list_bank', ['id' => $alokasi['jenis_bank']])->row_array() : null;
+        $nama = trim((string)($listBank['nama_bank'] ?? '') . ' ' . (string)($bank['nama'] ?? ''));
+        return $nama !== '' ? $tgl . ' · ' . $nama : $tgl;
+    }
+
+    private function deposit_context()
+    {
+        require_once __DIR__.'/../libraries/Consulting_receipt.php';
+        $customer = $this->input->post('id_customer'); $company = $this->input->post('id_company');
+        $id = $this->input->post('id_invoice');
+        foreach (array($customer, $company, $id) as $value) if ($value !== null && !is_scalar($value)) throw new InvalidArgumentException('Identitas deposit tidak valid.');
+        if ($id !== null && $id !== '') {
+            $invoice = $this->db->get_where('tr_invoicing', array('id'=>$id))->row_array();
+            if (!$invoice || !Invoice_consulting::is_snapshot_invoice($invoice)) throw new InvalidArgumentException('Invoice Consultant baru tidak ditemukan.');
+            $snapshot = Invoice_consulting::snapshot($invoice);
+            if (($customer !== null && $customer !== '' && (string)$customer !== (string)$invoice['id_customer'])
+                || ($company !== null && $company !== '' && (string)$company !== (string)$snapshot['owner']['id'])) throw new InvalidArgumentException('Customer/company tidak sesuai invoice.');
+            $customer = $invoice['id_customer']; $company = $snapshot['owner']['id'];
+        }
+        if (trim((string)$customer) === '' || trim((string)$company) === '') throw new InvalidArgumentException('Pilih customer dan company deposit.');
+        if (!Invoice_consulting_service::is_journal_owner($company)) throw new InvalidArgumentException('Company deposit tidak valid.');
+        return array((string)$customer, (string)$company, $id);
+    }
+
+    public function get_receipt_companies()
+    {
+        $this->beginAudit(__FUNCTION__, array(), array('row_count', 'receipt_kind', 'outcome'));
+        $this->auditRestrict($this->viewPermission);
+        $auditReason = null;
+        try {
+            $customer = $this->input->post('id_customer');
+            if (!is_scalar($customer) || trim((string)$customer) === '') { $auditReason = 'invalid_customer'; throw new InvalidArgumentException('Pilih customer.'); }
+            $invoices = $this->db->get_where('tr_invoicing', array('id_customer'=>$customer, 'saldo_piutang >'=>0))->result_array();
+            $companies = array(); $deposit = $this->input->post('receipt_kind') === 'deposit';
+            foreach ($invoices as $invoice) {
+                if ((($invoice['tax_treatment'] ?? '') === 'DEP') !== $deposit) continue;
+                if (Invoice_consulting::is_snapshot_invoice($invoice)) {
+                    $snapshot = Invoice_consulting::snapshot($invoice);
+                    $companies[(string)$snapshot['owner']['id']] = array('id'=>(string)$snapshot['owner']['id'], 'name'=>$snapshot['owner']['nm_company']);
+                } elseif (!$deposit) $companies['legacy'] = array('id'=>'legacy', 'name'=>'Invoice lama / Vuca (alur existing)');
+            }
+            $result = array('status'=>1, 'companies'=>array_values($companies));
+        } catch (Throwable $e) { $result = array('status'=>0, 'message'=>$e instanceof RuntimeException || $e instanceof InvalidArgumentException ? $e->getMessage() : 'Company tidak dapat dimuat.', 'companies'=>array()); }
+        echo json_encode($result);
+        $this->completeAudit('Memuat company penerimaan piutang', $result['status'] ? 1 : 0, array(
+            'row_count' => count($result['companies']), 'receipt_kind' => $this->input->post('receipt_kind') === 'deposit' ? 'deposit' : 'invoice',
+            'reason' => $result['status'] ? null : ($auditReason ?: 'load_failed'), 'outcome' => $result['status'] ? 'listed' : 'failed'));
+    }
+
+    public function get_customer_deposit()
+    {
+        $this->beginAudit(__FUNCTION__, array(), array('scope', 'id_customer', 'id_company', 'outcome'));
+        $this->auditRestrict($this->viewPermission);
+        $result = array('status'=>0, 'saldo'=>null, 'formatted'=>'Belum tersedia', 'id_customer'=>null, 'id_company'=>null, 'id_invoice'=>null);
+        $auditScope = 'company';
+        try {
+            if ($this->customer_only_context()) {
+                $auditScope = 'customer';
+                // Form tidak memilih company: saldo ditampilkan per customer, dengan rincian per company
+                // supaya jelas berapa yang bisa dipakai untuk invoice dari company tertentu.
+                require_once __DIR__.'/../libraries/Consulting_receipt.php';
+                $customer = (string)$this->input->post('id_customer');
+                $consultingReceipt = new Consulting_receipt($this);
+                if (strpos($customer, 'nm:') === 0) { // customer non-kons tanpa id_customer: tidak punya deposit
+                    $summary = array('total'=>0, 'by_company'=>array());
+                } else {
+                    $summary = $consultingReceipt->get_customer_active_deposit_by_company($customer);
+                    $summary['total'] = $consultingReceipt->get_customer_active_deposit($customer); // saldo pakai = per customer (mockup)
+                }
+                $result = array('status'=>1, 'saldo'=>Penerimaan_calculation::decimal($summary['total']), 'formatted'=>'Rp '.number_format($summary['total']/100,2,',','.'),
+                    'id_customer'=>$customer, 'id_company'=>null, 'id_invoice'=>null, 'error'=>null, 'by_company'=>array());
+                foreach ($summary['by_company'] as $row) {
+                    $result['by_company'][] = array('id'=>$row['id'], 'name'=>$row['name'], 'saldo'=>Penerimaan_calculation::decimal($row['saldo']), 'formatted'=>'Rp '.number_format($row['saldo']/100,2,',','.'));
+                }
+                header('Content-Type: application/json'); echo json_encode($result);
+                $this->completeAudit('Memuat saldo deposit customer', 1, array('scope' => 'customer', 'id_customer' => $customer, 'outcome' => 'loaded'));
+                return;
+            }
+            list($customer, $company, $invoiceId) = $this->deposit_context();
+            require_once __DIR__.'/../libraries/Consulting_receipt.php';
+            $cents = (new Consulting_receipt($this))->get_customer_active_deposit($customer);
+            $result = array('status'=>1, 'saldo'=>Penerimaan_calculation::decimal($cents), 'formatted'=>'Rp '.number_format($cents/100,2,',','.'),
+                'id_customer'=>$customer, 'id_company'=>$company, 'id_invoice'=>$invoiceId, 'error'=>null);
+        } catch (Throwable $e) { $result['error'] = $e instanceof RuntimeException || $e instanceof InvalidArgumentException ? $e->getMessage() : 'Saldo deposit tidak dapat dimuat.'; $result['message'] = $result['error']; }
+        header('Content-Type: application/json'); echo json_encode($result);
+        $this->completeAudit('Memuat saldo deposit customer', $result['status'] ? 1 : 0, array(
+            'scope' => $auditScope, 'id_customer' => $result['id_customer'], 'id_company' => $result['id_company'],
+            'reason' => $result['status'] ? null : 'deposit_unavailable', 'outcome' => $result['status'] ? 'loaded' : 'failed'));
+    }
+
+    public function get_customer_deposit_ledger()
+    {
+        $this->beginAudit(__FUNCTION__, array(), array('scope', 'row_count', 'id_customer', 'id_company', 'outcome'));
+        $this->auditRestrict($this->viewPermission);
+        $customerOnly = false;
+        try {
+            $customerOnly = $this->customer_only_context();
+            if ($customerOnly) { $customerId = (string)$this->input->post('id_customer'); $companyId = null; }
+            else list($customerId, $companyId) = $this->deposit_context();
+        }
+        catch (Throwable $e) {
+            echo json_encode(array('status'=>0, 'message'=>$e instanceof InvalidArgumentException ? $e->getMessage() : 'Konteks deposit tidak valid.'));
+            $this->completeAudit('Memuat kartu deposit customer gagal', 0, array('reason' => 'invalid_context', 'outcome' => 'failed'));
+            return;
+        }
+        $this->load->model('deposit_customer/Deposit_customer_model');
+        require_once __DIR__.'/../libraries/Consulting_receipt.php';
+        $depositError = null;
+        if ($customerOnly) {
+            $ledger = $this->Deposit_customer_model->get_customer_mutasi_ledger_all($customerId);
+            try { $available = (new Consulting_receipt($this))->get_customer_active_deposit($customerId); }
+            catch (RuntimeException $e) { $available = null; $depositError = $e->getMessage(); }
+        } else {
+            $ledger = $this->Deposit_customer_model->get_customer_mutasi_ledger($customerId, $companyId);
+            try { $available = (new Consulting_receipt($this))->get_customer_active_deposit($customerId); }
+            catch (RuntimeException $e) { $available = null; $depositError = $e->getMessage(); }
+        }
+
+        $totMasuk = 0;
+        $totKeluar = 0;
+        $running = 0;
+        $rows = array();
+        foreach ($ledger as $m) {
+            $in = ($m['jenis_mutasi'] === 'IN') ? Penerimaan_calculation::cents($m['nominal']) : 0;
+            $out = ($m['jenis_mutasi'] === 'OUT') ? Penerimaan_calculation::cents($m['nominal']) : 0;
+            $totMasuk += $in;
+            $totKeluar += $out;
+            $running += ($in - $out);
+
+            $rows[] = array(
+                // Kartu deposit mockup (depTable): Tanggal full month, Referensi, Keterangan, Masuk, Keluar, Saldo (en()).
+                'tanggal' => mk_fdate($m['tanggal']),
+                'tipe' => $m['jenis_mutasi'],
+                'sumber' => $m['tipe_sumber'] ?? $m['jenis_mutasi'],
+                'no_dokumen' => $m['no_deposit'] ?? '-',
+                'no_transaksi' => $m['no_transaksi'] ?? '-',
+                'referensi' => $m['no_transaksi'] ?? '-',
+                'company' => $m['id_company'] ?? '-',
+                'keterangan' => $m['keterangan'] ?? '-',
+                'masuk' => mk_en($in/100),
+                'keluar' => mk_en($out/100),
+                'saldo' => mk_en($running/100)
+            );
+        }
+
+        header('Content-Type: application/json');
+        echo json_encode(array(
+            'status' => 1,
+            'total_masuk' => 'Rp ' . number_format($totMasuk/100, 2, ',', '.'),
+            'total_keluar' => 'Rp ' . number_format($totKeluar/100, 2, ',', '.'),
+            'saldo_aktif' => $available === null ? 'Perlu rekonsiliasi' : 'Rp ' . number_format($available/100, 2, ',', '.'),
+            'error' => $depositError, 'id_customer'=>$customerId, 'id_company'=>$companyId,
+            'ledger' => $rows
+        ));
+        // Saldo yang gagal dibaca tetap menjawab status 1 dengan daftar mutasi (perilaku lama), jadi dicatat berhasil.
+        $this->completeAudit('Memuat kartu deposit customer', 1, array(
+            'scope' => $customerOnly ? 'customer' : 'company', 'row_count' => count($rows), 'id_customer' => $customerId, 'id_company' => $companyId, 'outcome' => 'listed'));
     }
 
     /** True bila request hanya membawa customer (tanpa company/invoice): saldo & kartu dilihat per customer. */
@@ -634,6 +809,23 @@ class Penerimaan_uang extends Admin_Controller
 
 
         $uang_masuk = $split['nominal'];
+
+        // Draft dari Unlocated (AP-R-40, AP-R-42): kas sudah dijurnal saat Proses Unlocated, jadi baris kas mendebit Penerimaan Belum Teridentifikasi.
+        require_once dirname(__DIR__, 2) . '/unlocated_penerimaan/libraries/Unlocated_journal.php';
+        $unlocated = Unlocated_journal::source($this->db, $split['id'] ?? null);
+        if ($unlocated) {
+            // COA tersimpan, atau dari config bila Unlocated diproses sebelum COA ditetapkan; kosong keduanya -> ditolak.
+            try {
+                $unlocated['coa_unlocated'] = Unlocated_journal::resolve_coa($this, $unlocated);
+            } catch (RuntimeException $e) {
+                $this->legacy_fail($e->getMessage());
+                return;
+            }
+        }
+
+
+
+
 
 
 
@@ -1958,6 +2150,7 @@ class Penerimaan_uang extends Admin_Controller
                 $this->legacy_fail('Voucher deposit lebih bayar gagal dibuat; penerimaan dibatalkan.');
                 return;
             }
+
         }
         if ($this->db->trans_status() === false) {
 
@@ -2011,6 +2204,133 @@ class Penerimaan_uang extends Admin_Controller
         }
         $this->template->set($data);
         $this->template->render('detail');
+        $this->completeAudit('Melihat detail penerimaan', 1, array('id_penerimaan' => $id, 'outcome' => 'rendered'));
+    }
+
+    /** Halaman detail penerimaan (mockup: halaman penuh, bukan modal). */
+    public function view($id = '')
+    {
+        $this->beginAudit(__FUNCTION__, array(), array('id_penerimaan', 'outcome'));
+        $this->auditRestrict($this->viewPermission);
+        $data = $this->build_detail_data(is_scalar($id) ? $id : '');
+        if ($data === null) {
+            $this->session->set_flashdata('error', 'Penerimaan tidak ditemukan.');
+            $this->completeAudit('Halaman penerimaan tidak ditemukan', 0, array('id_penerimaan' => $id, 'reason' => 'not_found', 'outcome' => 'not_found'));
+            redirect('penerimaan_uang');
+            return;
+        }
+        $customerId = (string)($data['header']['id_customer'] ?? ($data['detail'][0]['id_customer'] ?? ''));
+        $this->load->model('deposit_customer/Deposit_customer_model');
+        $data['kartu_ledger'] = $customerId !== '' ? $this->Deposit_customer_model->get_customer_mutasi_ledger_all($customerId) : array();
+        $this->template->set($data);
+        $this->template->title('Penerimaan Piutang');
+        $this->template->render('detail_page');
+        $this->completeAudit('Melihat halaman penerimaan', 1, array('id_penerimaan' => $id, 'outcome' => 'rendered'));
+    }
+
+    /** Tautan dari modul lain (nomor surat mengandung '/'): cari id penerimaan lalu buka halaman detail. */
+    public function view_surat()
+    {
+        $this->beginAudit(__FUNCTION__, array(), array('outcome'));
+        $this->auditRestrict($this->viewPermission);
+        $no = $this->input->get('no');
+        $row = is_scalar($no) && trim((string)$no) !== '' ? $this->db->select('id')->get_where('tr_penerimaan_piutang', ['no_surat' => $no])->row_array() : null;
+        // Nomor surat tidak dicatat; dicatat sebelum redirect.
+        $this->completeAudit($row ? 'Membuka penerimaan dari nomor surat' : 'Nomor surat penerimaan tidak ditemukan', $row ? 1 : 0, array('reason' => $row ? null : 'not_found', 'outcome' => $row ? 'redirected' : 'not_found'));
+        redirect($row ? 'penerimaan_uang/view/' . (int)$row['id'] : 'penerimaan_uang#tab_report');
+    }
+
+    private function build_detail_data($id)
+    {
+        $get_penerimaan = $this->db->get_where('tr_penerimaan_piutang', ['id' => $id])->row_array();
+        if (empty($get_penerimaan)) {
+            return null;
+        }
+
+
+
+        $this->db->select('a.*, b.no_invoice, b.tax_treatment, b.total_nominal_jurnal, b.dpp_lain_lain_jurnal, b.ppn_jurnal, b.tagihan_ppn_jurnal, b.pph_jurnal, b.total_akhir_jurnal, b.saldo_piutang, b.id_spk_penawaran, c.no_surat');
+
+        $this->db->from('tr_penerimaan_piutang_detail a');
+
+        $this->db->join('tr_invoicing b', 'b.id = a.id_inv', 'left');
+
+        $this->db->join('tr_penerimaan_piutang c', 'c.no_surat = a.id_header');
+
+        $this->db->where('a.id_header', $get_penerimaan['no_surat']);
+
+        $get_penerimaan_detail = array_map(array('Penerimaan_calculation', 'receipt_detail'), $this->db->get()->result_array());
+
+
+
+        $resolved = $this->Penerimaan_uang_model->resolve_alokasi($get_penerimaan['id_alokasi']);
+
+        $get_alokasi = (!empty($resolved)) ? $resolved['detail'] : [];
+
+        if (!empty($get_alokasi) && !empty($get_alokasi['bank'])) {
+            $bank_acc = $this->db->select('b.nama as nama_bank_acc, b.rekening, c.nama_bank as nm_bank')
+                ->from('tr_bank_account b')
+                ->join('tr_bank c', 'c.id = b.bank', 'left')
+                ->where('b.id', $get_alokasi['bank'])
+                ->get()->row_array();
+            if ($bank_acc) {
+                $get_alokasi = array_merge($get_alokasi, $bank_acc);
+            }
+        }
+
+
+
+        // Receipt journals are keyed by no_surat, including posted journals.
+
+        $get_jurnal = $this->db->get_where('tr_jurnal', [
+
+            'no_transaksi' => $get_penerimaan['no_surat'],
+
+            'jenis_transaksi' => 'Penerimaan Piutang'
+
+        ])->result_array();
+
+
+
+        $data = [
+
+            'header' => $get_penerimaan,
+
+            'detail' => $get_penerimaan_detail,
+
+            'alokasi' => $get_alokasi,
+
+            'list_jurnal' => $get_jurnal
+
+        ];
+        return $data;
+    }
+
+    /** JSON daftar draft untuk tab Invoice / Kwitansi Deposit (render di browser seperti mockup). */
+    public function draft_rows()
+    {
+        $this->beginAudit(__FUNCTION__, array(), array('row_count', 'receipt_kind', 'outcome'));
+        if ($this->deny_without($this->viewPermission)) return;
+        $kind = $this->input->post('receipt_kind') === 'deposit' ? 'deposit' : 'invoice';
+        $search = $this->input->post('search');
+        $order = $this->input->post('order');
+        $start = max(0, (int)$this->input->post('start'));
+        $length = (int)$this->input->post('length');
+        if ($length <= 0 || $length > 500) $length = 25;
+        $result = $this->Penerimaan_uang_model->get_draft_serverside(
+            $kind, (string)$this->input->post('bank'), is_array($search) ? trim((string)($search['value'] ?? '')) : '',
+            $start, $length, (int)($order[0]['column'] ?? 1), (string)($order[0]['dir'] ?? 'asc')
+        );
+        foreach ($result['rows'] as $i => $row) $result['rows'][$i]['no'] = $start + $i + 1;
+        if (!headers_sent()) header('Content-Type: application/json');
+        echo json_encode(array(
+            'draw' => (int)$this->input->post('draw'),
+            'recordsTotal' => $result['recordsTotal'],
+            'recordsFiltered' => $result['recordsFiltered'],
+            'data' => $result['rows'],
+            'counts' => $this->Penerimaan_uang_model->get_tab_counts()
+        ));
+        $this->completeAudit('Memuat draft penerimaan', 1, array('row_count' => count($result['rows']), 'receipt_kind' => $kind, 'outcome' => 'listed'));
     }
 
     /** Halaman detail penerimaan (mockup: halaman penuh, bukan modal). */

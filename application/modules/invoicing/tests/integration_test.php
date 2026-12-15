@@ -55,7 +55,7 @@ try {
     expect(callInvoice($c,'save_invoice_vuca',invoicePost('A1'))['status']===1,'Vuca create');
     $vuca=value($db,"SELECT id FROM tr_invoicing WHERE id_actual_plan_tagih='A1'");
     expect(value($db,"SELECT tagihan_ppn_jurnal FROM tr_invoicing WHERE id='$vuca'")==='15000000.00','Vuca database DPP');
-    expect(value($db,"SELECT saldo_piutang FROM tr_invoicing WHERE id='$vuca'")==='14925000.00','Vuca net');
+    expect(value($db,"SELECT saldo_piutang FROM tr_invoicing WHERE id='$vuca'")==='15000000.00','Vuca net');
     expect(callInvoice($c,'save_invoice_vuca',invoicePost('A1'))['status']===0,'Double plan blocked');
     expect(callInvoice($c,'update_invoice_vuca',editPost($db,$vuca))['status']===1,'Vuca edit');
     $db->failInsertTable='tr_jurnal';

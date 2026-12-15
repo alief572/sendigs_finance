@@ -215,7 +215,7 @@ class Record_request_payment_model extends BF_Model
 			}
 		}
 
-		return $records;
+		return Rp_sort::sort($records);
 	}
 
 	/**
@@ -473,8 +473,9 @@ class Record_request_payment_model extends BF_Model
 		$this->trackAuditDbError($this->db);
 
 		$this->db->select('pa.id, pa.no_doc, pa.nama, pa.tgl_doc, pa.keperluan, pa.tipe, pa.jumlah, pa.status, pa.tanggal, pa.tgl_bayar, pa.ids, pa.doc_file, pa.doc_file_2, pa.link_doc');
-		$this->db->order_by('pa.tgl_doc', 'desc');
-		$this->db->order_by('pa.id', 'desc');
+		$this->db->order_by(Rp_sort::sql('pa.tipe'), '', false);
+		$this->db->order_by('pa.no_doc', 'asc');
+		$this->db->order_by('pa.id', 'asc');
 		$this->db->limit($length, $start);
 		$rows = $this->queryResult($this->db, $this->db->get());
 

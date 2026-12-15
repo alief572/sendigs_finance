@@ -2056,6 +2056,7 @@ class Pembayaran_material extends Admin_Controller
 			if (isset($post['jurnal_refill_pettycash'])) {
 			}
 
+			$hutang_company = null;
 			// Save Jurnal Hutang if it's all petty cash hutang
 			if ($is_all_petty_cash_hutang) {
 				if (isset($post['jurnal_hutang_1'])) {
@@ -2217,6 +2218,10 @@ class Pembayaran_material extends Admin_Controller
 				if (!$insert_jurnal) {
 					throw new Exception('Data jurnal gagal dibuat !');
 				}
+			}
+			// Nomor BBK diberi di transaksi yang sama: bulan dari tanggal bayar, urut sesuai proses.
+			if (Bbk_voucher::applies($processedAt)) {
+				Bbk_voucher::assign($this->db, $id_payment_paid, $this->bbkCompany($hutang_company, $arr_jurnal, $post['bank'], $payments), $processedAt, $post['tgl_bayar']);
 			}
 
 			$no_payment = $post['id_payment'];

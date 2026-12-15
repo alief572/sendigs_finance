@@ -1,8 +1,8 @@
 <?php
 $id_dept        = (!empty($header)) ? $header[0]->id_dept : '';
 $id_costcenter  = (!empty($header)) ? $header[0]->id_costcenter : '';
-$budget         = (!empty($header)) ? number_format($header[0]->budget) : '0';
-$sisa_budget    = (!empty($header)) ? number_format($header[0]->sisa_budget) : '0';
+$budget         = (!empty($header)) ? number_format((float) $header[0]->budget) : '0';
+$sisa_budget    = (!empty($header)) ? number_format((float) $header[0]->sisa_budget) : '0';
 $coa            = (!empty($header)) ? $header[0]->coa : '';
 $upload_spk     = (!empty($header)) ? $header[0]->document : '';
 $no_so          = (!empty($header)) ? $header[0]->no_so : '';

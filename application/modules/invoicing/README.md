@@ -34,7 +34,7 @@ Enam endpoint save/update regular, Vuca, dan nonkonsultasi sekarang memakai
 Invoice_writer. Invoice_calculation menghasilkan angka dalam sen dengan
 pembulatan half-up. Saldo awal = DPP + PPN - PPh; gross tidak menjadi nol hanya
 karena PPN nol. Aturan pajak aplikasi dipertahankan: DPP lain 11/12, PPN 0/12,
-PPh regular/nonkonsultasi 2%, Vuca 0,5% dan PPN nol.
+PPh regular/nonkonsultasi 2%; Vuca tanpa PPh di jurnal invoice dan PPN nol.
 
 Sumber DPP konsultasi baru adalah actual plan tersimpan; saat edit adalah DPP
 invoice tersimpan. Nonkonsultasi menjumlahkan total item yang sudah dibulatkan

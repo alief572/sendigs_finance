@@ -712,6 +712,7 @@ class Invoicing extends Admin_Controller
         $data = [
             'id_invoicing' => $id_invoicing,
             'data_invoice' => $get_invoicing,
+            'pph_removed' => $draft,
             'data_actual_plan_tagih' => $get_actual_plan_tagih,
             'hasil_jurnal' => $hasil_jurnal,
             'total_debit' => $total_debit,
@@ -1603,6 +1604,7 @@ class Invoicing extends Admin_Controller
             $status = $this->_render_status_invoice_non_kons($item->id);
 
             $action = $this->_render_action_invoice_non_kons($item->id);
+            $action .= $this->Invoicing_model->receipt_buttons($item->id, $item);
 
             $hasil[] = [
                 'no' => $no,
@@ -1663,7 +1665,8 @@ class Invoicing extends Admin_Controller
 
         $data = [
             'data_invoicing' => $data_invoicing,
-            'data_detail_invoice' => $data_detail_invoice
+            'data_detail_invoice' => $data_detail_invoice,
+            'upgrade_blocked' => Invoice_consulting::is_legacy_non_consulting($modern) ? (new Invoice_consulting_service($this))->legacy_block_reason($modern) : null
         ];
 
         $this->template->title('Edit Invoice Non Konsultasi');

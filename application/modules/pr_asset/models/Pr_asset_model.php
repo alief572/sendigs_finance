@@ -894,11 +894,11 @@ class Pr_asset_model extends BF_model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div class='prt_" . $nomor . "' align='center'>" . $nomor . "</div><script type='text/javascript'>$('.prt_" . $nomor . "').parent().parent().attr('id','" . $nomor . "');</script>";
-			$nestedData[]	= "<div align='left'>" . strtoupper($row['nama_asset']) . "</div>";
+			$nestedData[]	= "<div align='left'>" . strtoupper($row['nama_asset'] ?? '') . "</div>";
 			$nestedData[]	= "<div align='left'>" . strtoupper($nm_dept . ' - ' . $nm_comp) . "</div>";
 			$nestedData[]	= "<div align='center'>" . $row['qty'] . "</div>";
-			$nestedData[]	= "<div align='center'>" . strtolower($row['nm_user']) . "</div>";
-			$nestedData[]	= "<div align='center'>" . date('d M Y', strtotime($row['app_date'])) . "</div>";
+			$nestedData[]	= "<div align='center'>" . strtolower($row['nm_user'] ?? '') . "</div>";
+			$nestedData[]	= "<div align='center'>" . (!empty($row['app_date']) ? date('d M Y', strtotime($row['app_date'])) : '') . "</div>";
 
 			$view = "<button type='button' class='btn btn-sm btn-primary look_hide' title='Look and Hide' data-id='" . $nomor . "' data-role='qtip'><i class='fa fa-plus'></i></button>";
 

@@ -9,6 +9,7 @@ $dpp = $data_invoice->total_nominal_jurnal;
 $dpp_lain_lain = $data_invoice->dpp_lain_lain_jurnal;
 $pph = $data_invoice->pph_jurnal;
 $total_akhir_jurnal = $data_invoice->total_akhir_jurnal;
+if (!empty($pph_removed)) { $pph = 0; $total_akhir_jurnal = $dpp; }
 ?>
 <div class="box">
     <form action="" method="post" id="frm-data">
@@ -95,6 +96,7 @@ $total_akhir_jurnal = $data_invoice->total_akhir_jurnal;
                 </tr>
                     </td>
                 </tr>
+                <?php if ((float)$pph > 0): ?>
                 <tr>
                     <th width="10%">PPh Final Disetor</th>
                     <td class="text-right">
@@ -102,6 +104,7 @@ $total_akhir_jurnal = $data_invoice->total_akhir_jurnal;
                         <input type="hidden" name="pph_jurnal" value="<?= $pph ?>">
                     </td>
                 </tr>
+                <?php endif; ?>
                 <tr>
                     <th width="10%">Total Akhir</th>
                     <td class="text-right">
@@ -120,6 +123,7 @@ $total_akhir_jurnal = $data_invoice->total_akhir_jurnal;
                         <th class="text-center">COA</th>
                         <th class="text-center">Nama Company</th>
                         <th class="text-center">Nama Account</th>
+                        <th class="text-center">Deskripsi</th>
                         <th class="text-center">Debit</th>
                         <th class="text-center">Credit</th>
                     </tr>
@@ -129,7 +133,7 @@ $total_akhir_jurnal = $data_invoice->total_akhir_jurnal;
                 </tbody>
                 <tbody>
                     <tr>
-                        <th colspan="4" class="text-center">Balancing</th>
+                        <th colspan="5" class="text-center">Balancing</th>
                         <th class="text-right th_total_debit">
                             <?= number_format($total_debit) ?>
                         </th>

@@ -125,6 +125,16 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 		cursor: pointer;
 	}
 
+	.rp-periodik-items {
+		margin: 0;
+		padding-left: 18px;
+	}
+
+	.rp-periodik-items small {
+		display: block;
+		color: #777;
+	}
+
 	.rp-nilai {
 		text-align: right;
 		white-space: nowrap;
@@ -634,7 +644,8 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 				admin: 0,
 				dpp: 0,
 				company_id: null,
-				company_nama: ''
+				company_nama: '',
+				urut_jenis: 0
 			};
 		}
 		return rpState[no];
@@ -658,6 +669,12 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 		for (var no in rpState) {
 			if (rpState[no].selected) arr.push(no);
 		}
+		// Urutan sama dengan daftar: jenis transaksi, lalu nomor dokumen (bukan urutan centang).
+		arr.sort(function(a, b) {
+			var x = a.toUpperCase(),
+				y = b.toUpperCase();
+			return (rpState[a].urut_jenis - rpState[b].urut_jenis) || (x < y ? -1 : (x > y ? 1 : 0));
+		});
 		return arr;
 	}
 
@@ -709,6 +726,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 		rpTable = $('#table_rp').DataTable({
 			processing: true,
 			serverSide: true,
+			order: [], // awal: urutan server (jenis transaksi lalu nomor dokumen); klik header diurutkan di server
 			ajax: {
 				url: '<?= site_url("request_payment/get_data_request"); ?>',
 				type: 'POST',
@@ -735,6 +753,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 						st.dpp = row.dpp;
 						st.company_id = row.company_id;
 						st.company_nama = row.company_nama;
+						st.urut_jenis = row.urut_jenis;
 						return '<input type="checkbox" class="rp-rowchk" data-no="' + row.no_dokumen + '">';
 					}
 				},

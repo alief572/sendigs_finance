@@ -309,6 +309,7 @@ class Metode_pembelian_model extends BF_Model
 			}
 
 			$nestedData[]	= "<div align='center'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='right'>" . number_format((float) $row['nominal'], 0, ',', '.') . "</div>";
 			$nestedData[]	= "<div align='center'>" . $metode_pembelian . "</div>";
 			$nestedData[]	= "<div align='center'>" . strtoupper($row['by_name']) . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y H:i:s', strtotime($tgl_buat)) . "</div>";
@@ -339,27 +340,45 @@ class Metode_pembelian_model extends BF_Model
 			$where = " AND a.category='" . $category . "' ";
 		}
 
+		// Nominal PR Material/Stok: qty hasil approval (kalau ada) x harga acuan detail.
+		// PR Material tidak menyimpan price_ref saat dibuat, jadi memakai harga master sebagai cadangan.
+		$nominalMaterial = "SUM(
+			COALESCE(c.propose_rev, c.propose_purchase, 0) * COALESCE(
+				NULLIF(c.price_ref, 0),
+				IF(a.category = 'pr material', (SELECT n.price_ref FROM new_inventory_4 n WHERE n.code_lv4 = c.id_material LIMIT 1), NULL),
+				0
+			)
+		)";
+
+		// Nominal PR Departemen: nilai revisi approval (kalau ada), tanpa item yang ditolak.
+		$nominalDepartemen = "(
+			SELECT COALESCE(SUM(COALESCE(d.qty_rev, d.qty, 0) * COALESCE(d.harga_rev, d.harga, 0)), 0)
+			FROM rutin_non_planning_detail d
+			WHERE d.no_pengajuan = a.no_pengajuan AND COALESCE(d.sts_app, 'N') <> 'D'
+		)";
+
 		if ($category <> '0') {
 			if ($category == 'departemen') {
 				$sql = "
 					SELECT
 						a.no_pr as no_pr,
 						a.created_date as tgl_pr,
-						b.nama as departemen,
+						b.name as departemen,
 						'Department' as category,
 						c.nm_lengkap as by_name,
-						a.created_date as tgl_buat
-						a.metode_pembelian as metode_pembelian
+						a.created_date as tgl_buat,
+						a.metode_pembelian as metode_pembelian,
+						" . $nominalDepartemen . " as nominal
 					FROM
 						rutin_non_planning_header a
-						LEFT JOIN ms_department b ON b.id = a.id_dept
+						LEFT JOIN hr_sentral.departments b ON b.id = a.id_dept
 						LEFT JOIN users c ON c.id_user = a.created_by
 					WHERE
 						a.sts_app = 'Y' AND 
 						a.metode_pembelian IS NULL AND (
 							a.no_pr LIKE '%" . $this->db->escape_like_str($like_value) . "%' OR
 							a.created_date LIKE '%" . $this->db->escape_like_str($like_value) . "%' OR
-							b.nama LIKE '%" . $this->db->escape_like_str($like_value) . "%' OR
+							b.name LIKE '%" . $this->db->escape_like_str($like_value) . "%' OR
 							c.nm_lengkap LIKE '%" . $this->db->escape_like_str($like_value) . "%'
 						)
 				";
@@ -372,7 +391,8 @@ class Metode_pembelian_model extends BF_Model
 						a.category as category,
 						b.nm_lengkap as by_name,
 						a.created_date as tgl_buat,
-						a.metode_pembelian as metode_pembelian
+						a.metode_pembelian as metode_pembelian,
+						" . $nominalMaterial . " as nominal
 					FROM
 						material_planning_base_on_produksi a
 						LEFT JOIN users b ON b.id_user = a.created_by
@@ -397,7 +417,8 @@ class Metode_pembelian_model extends BF_Model
 						a.category as category,
 						b.nm_lengkap as by_name,
 						a.created_date as tgl_buat,
-						a.metode_pembelian as metode_pembelian
+						a.metode_pembelian as metode_pembelian,
+						" . $nominalMaterial . " as nominal
 					FROM
 						material_planning_base_on_produksi a
 						LEFT JOIN users b ON b.id_user = a.created_by
@@ -423,7 +444,8 @@ class Metode_pembelian_model extends BF_Model
 					a.category as category,
 					b.nm_lengkap as by_name,
 					a.created_date as tgl_buat,
-					a.metode_pembelian as metode_pembelian
+					a.metode_pembelian as metode_pembelian,
+					" . $nominalMaterial . " as nominal
 				FROM
 					db_sendigs_ss.material_planning_base_on_produksi a
 					LEFT JOIN db_sendigs_ss.users b ON b.id_user = a.created_by
@@ -449,7 +471,8 @@ class Metode_pembelian_model extends BF_Model
 					'Department' as category,
 					c.nm_lengkap as by_name,
 					a.created_date as tgl_buat,
-					a.metode_pembelian as metode_pembelian
+					a.metode_pembelian as metode_pembelian,
+					" . $nominalDepartemen . " as nominal
 				FROM
 					db_sendigs_ss.rutin_non_planning_header a
 					LEFT JOIN hr_sentral.departments b ON b.id = a.id_dept
@@ -475,7 +498,8 @@ class Metode_pembelian_model extends BF_Model
 			0 => 'nomor',
 			1 => 'no_pr',
 			2 => 'tgl_pr',
-			3 => 'category'
+			3 => 'category',
+			5 => 'nominal'
 		);
 
 		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";

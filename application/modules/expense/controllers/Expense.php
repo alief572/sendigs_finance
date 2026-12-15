@@ -1189,7 +1189,7 @@ class Expense extends Admin_Controller
 		));
 	}
 
-	public function periodik_print($id)
+	public function periodik_print($id, $detail_id = null)
 	{
 		$this->beginAudit(__FUNCTION__, array('id' => $id), array('id', 'no_doc', 'outcome'));
 		// Fetch header record
@@ -1234,6 +1234,7 @@ class Expense extends Admin_Controller
 			'data'      => $header,
 			'detail'    => $detail,
 			'dept_name' => $dept_name,
+			'item_no'   => $item_no,
 		);
 
 		$this->load->view('periodik_print', $view_data);
@@ -6089,7 +6090,8 @@ class Expense extends Admin_Controller
 				}
 			}
 
-			$approval_name = !empty($item['nmapproval']) ? $item['nmapproval'] : (!empty($item['approved_by']) ? $item['approved_by'] : (!empty($item['approval']) ? $item['approval'] : '-'));
+			$approval_name = Expense_approver::consultant_name($this->db, $item)
+				?? (!empty($item['nmapproval']) ? $item['nmapproval'] : (!empty($item['approved_by']) ? $item['approved_by'] : (!empty($item['approval']) ? $item['approval'] : '-')));
 
 			$hasil[] = [
 				'no' => $no,

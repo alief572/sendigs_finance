@@ -188,7 +188,7 @@ class Approval_request_payment_model extends BF_Model
 			}
 		}
 
-		return $items;
+		return Rp_sort::sort($items);
 	}
 
 	/* =====================================================================

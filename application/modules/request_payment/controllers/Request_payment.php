@@ -374,7 +374,7 @@ class Request_payment extends Admin_Controller
 				'no_dokumen' => $nd,
 				'id_dokumen' => $src->no_dokumen, // no_dokumen dipakai sbg referensi
 				'kategori'   => $src->kategori,
-				'request_by' => $req_by,
+				'request_by' => $this->Request_payment_model->resolve_request_by($nd, $src->kategori, $src->request_by),
 				'keperluan'  => $src->keperluan,
 				'dpp'        => $isTransfer ? $src->nilai_pengajuan : $dpp,
 				'flag_ppn'   => $flag_ppn,
@@ -396,6 +396,7 @@ class Request_payment extends Admin_Controller
 			}
 			$total_dibayarkan += $calc['dibayarkan'];
 		}
+		$detail_rows = Rp_sort::sort($detail_rows);
 
 		// Insert header
 		$header_saved = $this->db->insert('tr_rp_pengajuan_h', [
@@ -6097,6 +6098,20 @@ class Request_payment extends Admin_Controller
 		$get_lab = $this->consultant->get()->result();
 		$queriesOk = $queriesOk && $this->auditDbStatus($this->consultant);
 
+		$this->consultant->select('a.*, b.nm_biaya');
+		$this->consultant->from('kons_tr_penawaran_subcont_tenaga_ahli a');
+		$this->consultant->join('kons_master_tenaga_ahli b', 'b.id = a.id_item', 'left');
+		$this->consultant->where('a.id_penawaran', $get_spk_penawaran->id_penawaran);
+		$get_subcont_tenaga_ahli = $this->consultant->get()->result();
+		$queriesOk = $queriesOk && $this->auditDbStatus($this->consultant);
+
+		$this->consultant->select('a.*, b.nm_biaya');
+		$this->consultant->from('kons_tr_penawaran_subcont_perusahaan a');
+		$this->consultant->join('kons_master_subcont_perusahaan b', 'b.id = a.id_item', 'left');
+		$this->consultant->where('a.id_penawaran', $get_spk_penawaran->id_penawaran);
+		$get_subcont_perusahaan = $this->consultant->get()->result();
+		$queriesOk = $queriesOk && $this->auditDbStatus($this->consultant);
+
 		$ttl_mandays_subcont = 0;
 		$ttl_tandem = 0;
 		if (!empty($get_spk_penawaran_subcont)) {
@@ -6125,6 +6140,8 @@ class Request_payment extends Admin_Controller
 			'list_akomodasi' => $get_akomodasi,
 			'list_others' => $get_others,
 			'list_lab' => $get_lab,
+			'list_subcont_tenaga_ahli' => $get_subcont_tenaga_ahli,
+			'list_subcont_perusahaan' => $get_subcont_perusahaan,
 			'ttl_mandays_subcont' => $ttl_mandays_subcont,
 			'ttl_tandem' => $ttl_tandem,
 			'nm_paket' => $nm_paket

@@ -37,7 +37,7 @@ class Master_bank_model extends BF_Model
         $this->db->where('a.deleted', '0');
         if (!empty($search['value'])) :
             $this->db->group_start();
-            $this->db->like('a.bank', $search['value'], 'both');
+            $this->db->like('b.nama_bank', $search['value'], 'both');
             $this->db->or_like('a.rekening', $search['value'], 'both');
             $this->db->or_like('a.nama', $search['value'], 'both');
             $this->db->group_end();

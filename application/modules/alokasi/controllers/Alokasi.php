@@ -48,8 +48,8 @@ class Alokasi extends Admin_Controller
                 $fileData = $this->upload->data();
                 $filePath = $fileData['full_path'];
 
-                $csvData = array_map("str_getcsv", file($filePath));
-                // $header = array_shift($csvData); // remove and store header
+                require_once dirname(__DIR__) . '/libraries/Rekening_koran_parser.php';
+                $csvData = Rekening_koran_parser::read_file($filePath);
 
                 $id_header = $this->Alokasi_model->generate_id();
 
@@ -571,10 +571,8 @@ class Alokasi extends Admin_Controller
             return;
         }
 
-        // Determine transaction nominal (kredit or debit)
-        $nominal_transaksi = ($transaction['nominal_kredit'] > 0)
-            ? floatval($transaction['nominal_kredit'])
-            : floatval($transaction['nominal_debit']);
+        // Nominal yang harus dialokasikan: seluruh transaksi, atau sisanya bila transaksi berstatus Sebagian
+        $nominal_transaksi = floatval($transaction['sisa']);
 
         // Validate sum of splits equals transaction total
         $total_split = 0;

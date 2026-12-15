@@ -148,7 +148,7 @@ $writer->input->values = array('id'=>'PLAN','tanggal_invoice'=>'2026-09-15','nom
 ob_start(); $writer->save_invoice_vuca(); $response = json_decode(ob_get_clean(), true);
 expectLegacy($response['status'] === 1, 'Writer succeeds');
 expectLegacy($writer->db->inserted['tagihan_ppn_jurnal'] == 15000000, 'New Vuca gross must equal DPP with zero PPN');
-expectLegacy($writer->db->inserted['saldo_piutang'] == 14925000, 'Writer keeps net balance');
+expectLegacy($writer->db->inserted['saldo_piutang'] == 15000000 && $writer->db->inserted['pph_jurnal'] == 0, 'New Vuca balance equals DPP without PPh');
 // Receipt snapshot uses the same effective gross as the preview.
 $db->invoice['tipe_invoice'] = '1'; $db->invoice['tagihan_ppn_jurnal'] = '0.00';
 $db->invoice['created_date'] = '2026-09-15';
