@@ -466,7 +466,8 @@ class Request_pr_stok_model extends BF_Model
       $nestedData[]  = "<div align='right'>" . number_format(($kebutuhnMonth * 1.5)) . "</div>";
       $purchase = ($kebutuhnMonth) - $stock_oke2;
       $purchase2x = ($purchase < 0) ? 0 : $purchase;
-      $purchase2 = (!empty($row['request'])) ? $row['request'] : $purchase2x;
+      // NULL/'' = belum diisi (pakai saran kebutuhan - stok); 0 = sengaja dikosongkan/diisi nol.
+      $purchase2 = ($row['request'] !== null && $row['request'] !== '') ? $row['request'] : $purchase2x;
 
       $purchase_value = ($purchase2 > 0) ? number_format($purchase2, 2) : '';
 
