@@ -102,13 +102,70 @@
 		</button>
 	</div>
 
-	<table cellpadding=2 cellspacing=0 border=0 width=650>
+	<?php
+	// Header dokumen (meniru format print Kasbon)
+	$hdr_total = 0;
+	if (!empty($data_detail)) {
+		foreach ($data_detail as $hd) {
+			$hdr_total += (float) $hd->expense;
+		}
+	}
+	$hdr_kasbon = null;
+	if (!empty($data->id_kasbon)) {
+		$q_hdr_kasbon = $this->db->get_where('tr_kasbon', ['id' => $data->id_kasbon]);
+		$hdr_kasbon = $q_hdr_kasbon ? $q_hdr_kasbon->row() : null;
+	}
+	$hdr_project = (!empty($hdr_kasbon) && !empty($hdr_kasbon->project)) ? $hdr_kasbon->project : '';
+	$hdr_req_q = $this->db->query("SELECT b.nm_karyawan as name FROM users a left join employee b on a.employee_id=b.id WHERE a.username=?", array((string) $data->created_by));
+	$hdr_req = $hdr_req_q ? $hdr_req_q->row() : null;
+	$hdr_request_by = (!empty($hdr_req) && !empty($hdr_req->name)) ? $hdr_req->name : (string) ($data->nama ?? '');
+	$hdr_dept = !empty($data->departement) ? $this->Expense_model->GetDepartmentName($data->departement) : '';
+	$hdr_fmt = function ($d) {
+		return (!empty($d) && strtotime($d)) ? date('d-M-y', strtotime($d)) : '-';
+	};
+	$hdr_sub = (string) $data->no_doc . (!empty($hdr_kasbon->no_doc) ? ' - ' . $hdr_kasbon->no_doc : '');
+	$hdr_left = array(
+		'Department'      => ($hdr_dept !== '' ? $hdr_dept : '-'),
+		'Request By'      => ($hdr_request_by !== '' ? $hdr_request_by : '-'),
+		'Tanggal Expense' => $hdr_fmt($data->tgl_doc ?? ''),
+		'Tanggal Kasbon'  => $hdr_fmt($hdr_kasbon->tgl_doc ?? ''),
+	);
+	$hdr_right = array(
+		'Project Name'  => ($hdr_project !== '' ? $hdr_project : '-'),
+		'Total Expense' => number_format($hdr_total),
+		'Approval'      => $hdr_fmt($data->approved_on ?? ''),
+		'Keterangan'    => ((string) ($data->informasi ?? '') !== '' ? (string) $data->informasi : '-'),
+	);
+	$hdr_left_keys = array_keys($hdr_left);
+	$hdr_right_keys = array_keys($hdr_right);
+	$hdr_td = 'padding: 2px 5px; vertical-align: top; font-size: 11px;';
+	?>
+	<div style="width: 100%; text-align: center; box-sizing: border-box; padding: 8px 0; border-top: 2px solid #333; border-bottom: 1px solid #333; margin-bottom: 10px;">
+		<div style="margin: 0 0 3px 0; font-size: 13px; font-weight: bold;"><?= !empty($data->id_kasbon) ? 'Expense Report' : 'Expense' ?></div>
+		<div style="font-size: 11px;"><?= htmlspecialchars($hdr_sub) ?></div>
+	</div>
+	<div style="width: 100%; font-weight: bold; margin: 10px 0 3px 0; font-size: 11px;">Informasi Expense</div>
+	<table cellpadding=0 cellspacing=0 border=0 width="100%" style="border-collapse: collapse; table-layout: fixed; margin-bottom: 12px;">
+		<?php for ($hi = 0; $hi < count($hdr_left_keys); $hi++): ?>
+			<tr>
+				<td style="<?= $hdr_td ?> width: 100px;"><?= $hdr_left_keys[$hi] ?></td>
+				<td style="<?= $hdr_td ?> width: 5px;">:</td>
+				<td style="<?= $hdr_td ?> width: 150px; word-wrap: break-word;"><?= htmlspecialchars((string) $hdr_left[$hdr_left_keys[$hi]]) ?></td>
+				<td style="<?= $hdr_td ?> width: 20px;"></td>
+				<td style="<?= $hdr_td ?> width: 100px;"><?= $hdr_right_keys[$hi] ?></td>
+				<td style="<?= $hdr_td ?> width: 5px;">:</td>
+				<td style="<?= $hdr_td ?> word-wrap: break-word;"><?= htmlspecialchars((string) $hdr_right[$hdr_right_keys[$hi]]) ?></td>
+			</tr>
+		<?php endfor; ?>
+	</table>
+
+	<table cellpadding=2 cellspacing=0 border=0 width="100%">
 		<tr>
-			<th colspan=8>Form Permintaan Pembelian Barang dan Jasa</th>
+			<th colspan=8 style="padding-bottom: 6px;">Form Permintaan Pembelian Barang dan Jasa</th>
 		</tr>
 		<tr>
 			<td colspan=8>
-				<table cellpadding=2 cellspacing=0 border=1 width=650 class="garis">
+				<table cellpadding=2 cellspacing=0 border=1 width="100%" class="garis">
 					<tr>
 						<th nowrap>No</th>
 						<th nowrap>Tgl Pengajuan</th>
