@@ -218,6 +218,30 @@ class Invoice_consulting_service
         return array('quote'=>$quote,'details'=>$details,'source_company_id'=>$quote['id_company'],'invoiced'=>$issued['total']);
     }
 
+    /**
+     * Invoice lama boleh dikonversi ke v3 saat diedit hanya bila belum ada penerimaan, belum ditutup,
+     * saldo masih sama dengan tagihan awal, dan seluruh jurnal invoice masih draf (sts 0/9).
+     * Mengembalikan null bila layak, selain itu alasan penolakan (halaman edit lama tetap dipakai).
+     */
+    public function legacy_block_reason($invoice)
+    {
+        if (!Invoice_consulting::is_legacy_non_consulting($invoice)) return 'Bukan invoice non konsultasi format lama.';
+        $id=$invoice['id'];
+        $journals=$this->rows("SELECT sts FROM tr_jurnal WHERE no_transaksi=? AND jenis_transaksi='Invoicing'",array($id));
+        if (!$journals) return 'Jurnal invoice tidak ditemukan.';
+        foreach ($journals as $line) if (!in_array((string)$line['sts'],array('0','9'),true)) return 'Jurnal invoice sudah diposting.';
+        if ((string)($invoice['sts_close']??'0')==='1') return 'Invoice sudah ditutup.';
+        if (Invoice_calculation::cents($invoice['saldo_piutang'])!==Invoice_calculation::cents($invoice['total_akhir_jurnal'])) return 'Saldo piutang sudah berubah dari tagihan awal.';
+        if ($this->one('SELECT id FROM tr_penerimaan_piutang_detail WHERE id_inv=?',array($id))
+            || $this->one("SELECT id FROM tr_jurnal WHERE jenis_transaksi='Penerimaan Piutang' AND keterangan LIKE ?",array('% - '.$invoice['no_invoice'].'%'))) return 'Invoice sudah memiliki penerimaan piutang.';
+        return null;
+    }
+
+    public function legacy_upgradable($invoice)
+    {
+        return $this->legacy_block_reason($invoice)===null;
+    }
+
     public function save_non_consulting($post, $edit=false)
     {
         return $this->mutate($edit?'update_non_consulting':'save_non_consulting',function()use($post,$edit){
@@ -234,7 +258,8 @@ class Invoice_consulting_service
             if ($edit) {
                 $id=$this->required($post,'id',100);
                 $existing=$this->one('SELECT * FROM tr_invoicing WHERE id=? FOR UPDATE',array($id));
-                if (!Invoice_consulting::is_non_consulting($existing)) throw new RuntimeException('Invoice bukan non konsultasi versi baru.');
+                $legacy=Invoice_consulting::is_legacy_non_consulting($existing);
+                if (!$legacy && !Invoice_consulting::is_non_consulting($existing)) throw new RuntimeException('Invoice bukan non konsultasi versi baru.');
                 $details=$this->rows('SELECT * FROM tr_invoice_detail_non_kons WHERE id_header=? ORDER BY id FOR UPDATE',array($id));
                 if (!hash_equals(Invoice_calculation::fingerprint(array('invoice'=>$existing,'items'=>$details)),$this->required($post,'invoice_fingerprint',64))) throw new RuntimeException('Invoice berubah; buka ulang form.');
                 $receipts=$this->rows('SELECT id FROM tr_penerimaan_piutang_detail WHERE id_inv=? FOR UPDATE',array($id));
@@ -242,11 +267,13 @@ class Invoice_consulting_service
                 if ($receipts || !$journals || $this->one("SELECT id FROM tr_jurnal WHERE jenis_transaksi='Penerimaan Piutang' AND keterangan LIKE ?",array('% - '.$existing['no_invoice'].'%'))) throw new RuntimeException('Invoice memiliki penerimaan atau jurnal tidak lengkap; tidak dapat diedit.');
                 foreach ($journals as $j) if (!in_array((string)$j['sts'],array('0','9'),true)) throw new RuntimeException('Jurnal invoice sudah diposting.');
                 if ((string)($existing['sts_close']??'0')==='1' || Invoice_calculation::cents($existing['saldo_piutang'])!==Invoice_calculation::cents($existing['total_akhir_jurnal'])) throw new RuntimeException('Invoice ditutup atau saldo berubah; perlu rekonsiliasi.');
-                $snapshot=$this->with_other(Invoice_consulting::snapshot($existing));
+                // Invoice lama tidak punya snapshot; dibangun dari mapping COA company sumber setelah penawaran dibaca.
+                $snapshot=$legacy?null:$this->with_other(Invoice_consulting::snapshot($existing));
                 $quoteId=$existing['id_penawaran']; $number=$existing['no_invoice'];
                 if (isset($post['id_penawaran']) && $post['id_penawaran']!==$quoteId) throw new InvalidArgumentException('Penawaran invoice tidak boleh berubah.');
             } else $quoteId=$this->required($post,'id_penawaran',100);
             $source=$this->non_consulting_source($quoteId,true); $quote=$source['quote'];
+            if ($edit && $legacy) $snapshot=$this->with_other($this->mapping($source['source_company_id'],true));
             if (!$edit) {
                 $snapshot=$this->with_other($this->mapping($source['source_company_id'],true));
                 if (!hash_equals(Invoice_calculation::fingerprint(array('source'=>$source,'mapping'=>$snapshot)),$this->required($post,'source_fingerprint',64))) throw new RuntimeException('Penawaran atau mapping berubah; buka ulang form.');
@@ -257,8 +284,7 @@ class Invoice_consulting_service
                 || !is_scalar($item['qty']) || !is_scalar($item['harga']) || strlen($item['nama'])>1000) throw new InvalidArgumentException('Item invoice tidak valid.');
             $items=Invoice_calculation::items($post['item']??null,$shipping);
             $issued=$this->one('SELECT COALESCE(SUM(total_nominal),0) AS total FROM tr_invoicing WHERE id_penawaran=? AND id<>?',array($quoteId,$edit?$id:''));
-            // TEMP: cek outstanding penawaran dinonaktifkan sementara; aktifkan lagi dengan menghapus komentar ini.
-            // if ($items['dpp']>Invoice_calculation::cents($quote['grand_total'])-Invoice_calculation::cents($issued['total'])) throw new RuntimeException('Total penjualan melebihi outstanding invoice.');
+            if ($items['dpp']>Invoice_calculation::cents($quote['grand_total'])-Invoice_calculation::cents($issued['total'])) throw new RuntimeException('Total penjualan melebihi outstanding invoice.');
             $type=$this->required($post,'tax_treatment',8); $role=$this->required($post,'sales_role',40);
             $totals=Invoice_consulting::totals(Invoice_calculation::decimal($items['dpp']),$type);
             if (!$edit) {
@@ -270,14 +296,16 @@ class Invoice_consulting_service
             $snapshot['invoice_kind']='non_consulting'; $snapshot['sales_role']=$role;
             $fields=Invoice_consulting::fields($totals)+array('tanggal_invoice'=>$date,'no_invoice'=>$number,'no_po'=>$po,'no_faktur'=>$faktur,
                 'consulting_version'=>3,'tax_treatment'=>$type,'consulting_company_id'=>$snapshot['owner']['id'],'consulting_snapshot'=>json_encode($snapshot),
-                'consulting_top_key'=>null,'biaya_kirim'=>$shipping);
+                'consulting_top_key'=>null,'biaya_kirim'=>$shipping,
+                'nm_customer'=>$this->required($post,'nm_customer',255),
+                'address'=>isset($post['address'])&&is_scalar($post['address'])?trim((string)$post['address']):($edit?(string)($existing['address']??''):(string)($quote['address']??'')));
             if ($edit) {
                 $this->checked($this->db->delete('tr_jurnal',array('no_transaksi'=>$id,'jenis_transaksi'=>'Invoicing')));
                 $this->checked($this->db->delete('tr_invoice_detail_non_kons',array('id_header'=>$id)));
                 $this->checked($this->db->update('tr_invoicing',$fields,array('id'=>$id)));
             } else {
                 $fields+=array('id'=>$id,'id_actual_plan_tagih'=>'0','id_detail_plan_tagih'=>0,'id_spk_penawaran'=>'','id_penawaran'=>$quoteId,
-                    'id_customer'=>$quote['id_customer'],'nm_customer'=>$quote['nm_customer'],'address'=>$quote['address']??'',
+                    'id_customer'=>$quote['id_customer'],
                     'nm_project'=>$quote['keterangan_penawaran']??'','nm_sales'=>$quote['nm_pic_penawaran']??'',
                     'tipe_invoice'=>'0','non_kons'=>'1','created_by'=>$this->ci->auth->user_id(),'created_date'=>date('Y-m-d H:i:s'));
                 $this->checked($this->db->insert('tr_invoicing',$fields));

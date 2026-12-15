@@ -30,7 +30,8 @@ assets/html2pdf/html2pdf/_class
 assets/html2pdf/html2pdf/examples
 application/libraries/mpdf
 application/libraries/Mpdf_old.php
-application/libraries/MPDF57
+application/libraries/MPDF57/*
+!application/libraries/MPDF57/mpdf.php
 application/libraries/MPDF574
 application/libraries/PHPExcel
 application/libraries/PHPExcelx

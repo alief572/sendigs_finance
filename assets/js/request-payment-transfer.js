@@ -57,7 +57,7 @@
                 const doc = documents[no];
                 const t = tax(doc);
                 return '<tr><td class="text-center"><input type="checkbox" aria-label="Pilih ' + esc(no) + '" data-pick="' + esc(no) + '"' +
-                    (selection.has(no) ? ' checked' : '') + (doc.group_type === 'refill' ? ' disabled' : '') + '></td><td>' +
+                    (selection.has(no) ? ' checked' : '') + '></td><td>' +
                     '<span class="rp-transfer-tag">' + esc(doc.kategori) + '</span><br><b>' + esc(no) + '</b></td><td>' + esc(doc.request_by) +
                     '</td><td style="min-width:250px"><textarea class="form-control input-sm" rows="3" aria-label="Keperluan ' + esc(no) + '" data-note="' + esc(no) + '">' + esc(doc.note) +
                     '</textarea><small class="text-muted">Bisa dilengkapi. Cetak dokumen tetap memakai keterangan asli.</small></td><td>' + rupiah(Number(doc.nilai_pengajuan)) +
@@ -197,6 +197,14 @@
     });
     el('merge').onclick = () => {
         const selected = groups.flatMap(group => group.docs.filter(no => selection.has(no)));
+        // Refill Petty Cash hanya boleh digabung dengan sesama Refill (server menolak campuran).
+        const refills = selected.filter(no => documents[no].group_type === 'refill').length;
+        if (refills && refills !== selected.length) {
+            el('error').textContent = 'Refill Petty Cash hanya bisa digabung dengan sesama Refill.';
+            el('error').hidden = false;
+            return;
+        }
+        el('error').hidden = true;
         const first = groups.find(group => group.docs.some(no => selection.has(no)));
         const merged = draft(selected, first);
         groups = groups.flatMap(group => {

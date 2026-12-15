@@ -38,7 +38,7 @@
 		<table data-dt="rec-batch"><thead><tr><th>#</th><th>Departemen</th><th>No. Batch</th><th>Item</th><th class="num">Nominal</th><th>Tanggal</th><th>Status batch</th><th>Action</th></tr></thead></table>
 	</div>
 	<div class="scroll" data-pane="rec-item" hidden>
-		<table data-dt="rec-item"><thead><tr><th>No. Item</th><th>No. Batch</th><th>Departemen</th><th>Deskripsi</th><th class="num">Nominal</th><th>Progres</th></tr></thead></table>
+		<table data-dt="rec-item"><thead><tr><th>No. Item</th><th>No. Batch</th><th>Departemen</th><th>Deskripsi</th><th class="num">Nominal</th><th>Keterangan</th><th>Progres</th></tr></thead></table>
 	</div>
 </div>
 </div>
@@ -71,7 +71,7 @@
 		'wait-batch': ['', '', 'no', '', 'num mono', '', '', ''],
 		'wait-item': ['no', '', '', '', 'num mono', '', ''],
 		'rec-batch': ['', '', 'no', '', 'num mono', '', '', ''],
-		'rec-item': ['no', '', '', '', 'num mono', '']
+		'rec-item': ['no', '', '', '', 'num mono', '', '']
 	};
 	var EMPTY = {
 		'wait-batch': 'Tidak ada batch yang menunggu approval. Klik + New untuk membuat pengajuan.',

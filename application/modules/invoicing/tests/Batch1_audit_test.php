@@ -1,5 +1,5 @@
 <?php
-// Fase 4 / invoicing batch 1-4 (39 endpoint, termasuk invoiced_summary dan download_invoiced untuk tab Invoiced): controller asli + recorder asli; persistensi bisnis = fixture in-memory.
+// Fase 4 / invoicing batch 1-4 (40 endpoint, termasuk invoiced_summary dan download_invoiced untuk tab Invoiced): controller asli + recorder asli; persistensi bisnis = fixture in-memory.
 // Service/writer (Invoice_consulting_service, Invoice_writer) memakai kelas asli di atas fixture DB, kecuali save yang dimock
 // pada level hasil (status) karena transaksi internalnya sudah punya suite sendiri (Consulting_integration_test, integration_test).
 if (!defined('AUDIT_FIXTURE_ONLY')) { define('AUDIT_FIXTURE_ONLY', true); }
@@ -146,6 +146,7 @@ class IvModel {
     public function money_for($item) { return Invoicing_model::money_for($item); }
     public function tax_label_for($code) { return Invoicing_model::tax_label_for($code); }
     public function company_ids($c) { return Invoicing_model::company_ids($c); }
+    public function receipt_buttons($id, $item) { return (new ReflectionClass('Invoicing_model'))->newInstanceWithoutConstructor()->receipt_buttons($id, $item); }
 }
 
 require dirname(__DIR__) . '/controllers/Invoicing.php';
@@ -415,6 +416,8 @@ check($stopped && iv_data($e)['outcome'] === 'denied', 'download_invoiced: denie
 
 list($e, $out) = iv_run('get_data_quotation_non_konsultasi');
 check($e['status'] === 1 && iv_data($e)['outcome'] === 'rendered' && iv_data($e)['invoice_type'] === 'non_kons' && is_array(iv_json($out)), 'get_data_quotation_non_konsultasi: rendered');
+$action = iv_json($out)['data'][0]['action'];
+check(strpos($action, 'pilih_print_tt') !== false && strpos($action, 'pilih_print_amplop') !== false, 'get_data_quotation_non_konsultasi: tombol tanda terima dan amplop');
 
 list($e, $out) = iv_run('create_invoice_non_konsultasi', array(), array(), array('PN1'));
 check($e['status'] === 0 && iv_data($e)['outcome'] === 'error' && strpos($out, 'rendered consulting_invoice') !== false, 'create_invoice_non_konsultasi: unavailable modern schema renders error');
@@ -500,6 +503,26 @@ check($e['status'] === 1 && iv_data($e)['outcome'] === 'committed' && iv_data($e
 list($e, $out, , $c) = iv_run('update_invoice', array('lock_fail' => true));
 check($e['status'] === 0 && iv_data($e)['outcome'] === 'rejected' && !$c->db->writes, 'update_invoice: lock gagal -> rejected');
 
+// save_close_invoice
+list($e, $out, , $c) = iv_run('save_close_invoice');
+check($e['status'] === 1 && iv_data($e)['outcome'] === 'closed' && iv_data($e)['id_invoicing'] === '00001-INV-XI-26' && $c->output->status === 200 && in_array('trans_commit', $e['calls_at_write'], true), 'save_close_invoice: closed sesudah commit');
+list($e, $out, , $c) = iv_run('save_close_invoice', array(), array('id_invoicing' => ''));
+check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_id' && $c->output->status === 400, 'save_close_invoice: id kosong');
+list($e, $out, , $c) = iv_run('save_close_invoice', array(), array('alasan_closing' => ''));
+check($e['status'] === 0 && iv_data($e)['reason'] === 'reason_required' && $c->output->status === 400, 'save_close_invoice: alasan wajib');
+list($e, $out, , $c) = iv_run('save_close_invoice', array('saldo' => 100));
+check($e['status'] === 0 && iv_data($e)['reason'] === 'not_settled' && $c->output->status === 500 && in_array('trans_rollback', $c->db->calls, true), 'save_close_invoice: belum lunas');
+list($e, $out, , $c) = iv_run('save_close_invoice', array('affected' => 0));
+check($e['status'] === 0 && iv_data($e)['reason'] === 'no_rows_updated' && $c->output->status === 500, 'save_close_invoice: tidak ada baris');
+list($e, $out, , $c) = iv_run('save_close_invoice', array('commit_fail' => true));
+check($e['status'] === 0 && iv_data($e)['reason'] === 'commit_failed' && $c->output->status === 500, 'save_close_invoice: commit gagal TIDAK boleh sukses');
+list($e, , $stopped) = iv_run('save_close_invoice', array('deny_perm' => true));
+check($stopped && iv_data($e)['outcome'] === 'denied', 'save_close_invoice: denied');
+foreach (array('writer_failure', 'writer_exception') as $w) {
+    list($e, $out, , $c) = iv_run('save_close_invoice', array($w => true));
+    check($e['status'] === 1 && $c->output->status === 200, "save_close_invoice: bisnis utuh saat $w");
+}
+
 // close_penawaran_non_kons
 list($e, $out, , $c) = iv_run('close_penawaran_non_kons');
 check($e['status'] === 1 && iv_data($e)['outcome'] === 'closed' && iv_data($e)['id_penawaran'] === 'PN1' && $c->output->status === 200 && in_array('trans_commit', $e['calls_at_write'], true), 'close_penawaran: closed sesudah commit');
@@ -516,12 +539,33 @@ check($stopped && iv_data($e)['outcome'] === 'denied', 'close_penawaran: denied'
 $src = file_get_contents(dirname(__DIR__) . '/controllers/Invoicing.php');
 preg_match_all('/\n    public function (\w+)\(/', $src, $m);
 $public = array_values(array_filter($m[1], function ($n) { return $n[0] !== '_' && $n !== '__construct'; }));
-check(count($public) === 39, 'jumlah endpoint publik 39, dapat ' . count($public));
+check(count($public) === 42, 'jumlah endpoint publik 42, dapat ' . count($public));
 foreach ($public as $name) {
     preg_match('/\n    public function ' . $name . '\(.*?(?=\n    (?:public|private) function )/s', $src, $mm);
     $body = $mm[0] ?? '';
     check(strpos($body, 'beginAudit(') !== false || in_array($name, array('save_invoice_vuca', 'update_invoice_vuca'), true), "$name: tidak memanggil beginAudit");
 }
+
+// ---- cetak tanda terima dan alamat amplop (INV-R-27): izin View, tidak menulis, isi isian tidak masuk audit
+$receiptPost = array('attn' => 'PRIVATE attn', 'ttd' => 'PRIVATE ttd', 'alamat' => 'PRIVATE alamat', 'lampiran_ket' => array('PRIVATE lampiran'), 'lampiran_qty' => array('2'));
+foreach (array('print_tanda_terima', 'print_alamat_amplop') as $m) {
+    list($e, $out, , $c) = iv_run($m, array(), $receiptPost, array('00001-INV-XI-26', '3'));
+    check($e['status'] === 1 && iv_data($e)['outcome'] === 'rendered' && strpos($out, 'view ' . $m) !== false, "$m: rendered");
+    check($c->db->writes === array(), "$m: tidak menulis database");
+    list($e, , $stopped) = iv_run($m, array('deny_perm' => true), $receiptPost, array('00001-INV-XI-26', '3'));
+    check($stopped && iv_data($e)['outcome'] === 'denied', "$m: denied tanpa izin View");
+    list($e) = iv_run($m, array('invoice_missing' => true), $receiptPost, array('x', '3'));
+    check($e['status'] === 0 && iv_data($e)['outcome'] === 'not_found' && $GLOBALS['show_error_code'] === 404, "$m: invoice tidak ada");
+    list($e, $out) = iv_run($m, array(), $receiptPost, array('00001-INV-XI-26', 'abc'));
+    check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_input' && $GLOBALS['show_error_code'] === 400 && strpos($out, 'view ') === false, "$m: company tidak valid");
+    list($e, $out) = iv_run($m, array(), array_merge($receiptPost, array('attn' => ' ')), array('00001-INV-XI-26', '3'));
+    check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_input' && strpos($out, 'view ') === false, "$m: Attn kosong ditolak");
+    iv_writers($m, $receiptPost, array('00001-INV-XI-26', '3'), function ($e, $out, $w) use ($m) { check(strpos($out, 'view ' . $m) !== false, "$m: utuh saat $w"); });
+}
+list($e) = iv_run('print_tanda_terima', array(), array_merge($receiptPost, array('lampiran_qty' => array('0'))), array('00001-INV-XI-26', '3'));
+check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_input', 'print_tanda_terima: jumlah 0 ditolak');
+list($e, $out) = iv_run('print_alamat_amplop', array('invoice_extra' => array('non_kons' => '1', 'address' => '')), $receiptPost, array('00001-INV-XI-26', '3'));
+check($e['status'] === 1 && strpos($out, 'view print_alamat_amplop') !== false, 'print_alamat_amplop: non konsultasi tanpa alamat membaca penawaran');
 
 // ---- subprocess: exit nyata -> fallback interrupted
 $GLOBALS['scenarioCount']++;

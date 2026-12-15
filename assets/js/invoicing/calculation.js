@@ -15,7 +15,7 @@
         },
         totals(dpp, rate, vuca = false) {
             if (!Number.isSafeInteger(dpp) || dpp <= 0 || dpp > 999999999999999 || ![0, 12].includes(Number(rate)) || (vuca && Number(rate) !== 0)) throw Error('DPP atau PPN tidak valid');
-            const other = C.ratio(dpp, 11, 12), ppn = C.ratio(other, Number(rate), 100), pph = C.ratio(dpp, vuca ? 5 : 20, 1000);
+            const other = C.ratio(dpp, 11, 12), ppn = C.ratio(other, Number(rate), 100), pph = vuca ? 0 : C.ratio(dpp, 20, 1000);
             return { dpp, other, ppn, pph, gross: dpp + ppn, net: dpp + ppn - pph };
         },
         item(quantity, price) {

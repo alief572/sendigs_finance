@@ -11,7 +11,7 @@
 		<button type="button" role="tab" data-atab="rec">Record approval</button>
 	</div>
 	<div class="scroll" data-apane="wait">
-		<table data-dt="wait"><thead><tr><th>#</th><th>Departement</th><th>Nomor</th><th class="num">Jumlah item</th><th class="num">Nominal</th><th>Tanggal</th><th>Action</th></tr></thead></table>
+		<table data-dt="wait"><thead><tr><th>#</th><th>Departement</th><th>Nomor</th><th>Item</th><th class="num">Jumlah item</th><th class="num">Nominal</th><th>Tanggal</th><th>Action</th></tr></thead></table>
 	</div>
 	<div class="scroll" data-apane="rec" hidden>
 		<table data-dt="rec"><thead><tr><th>Diputuskan</th><th>No. Item</th><th>No. Batch</th><th>Deskripsi</th><th class="num">Nominal</th><th>Keputusan</th><th>Keterangan reject</th></tr></thead></table>
@@ -25,7 +25,7 @@
 <script>
 (function () {
 	var root = document.querySelector('.pjx');
-	var COLS = {wait: ['', '', 'no', 'num', 'num mono', '', ''], rec: ['', 'no', '', '', 'num mono', '', '']};
+	var COLS = {wait: ['', '', 'no', '', 'num', 'num mono', '', ''], rec: ['', 'no', '', '', 'num mono', '', '']};
 	var EMPTY = {
 		wait: 'Tidak ada pengajuan yang menunggu approval. Pengajuan baru muncul di sini setelah disimpan dari menu Pengajuan Pembayaran Periodik.',
 		rec: 'Belum ada keputusan approval.'

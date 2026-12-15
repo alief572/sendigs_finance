@@ -1,5 +1,6 @@
 <?php if (!defined('BASEPATH')) exit('No direct script access allowed');
 require_once dirname(__DIR__, 2).'/request_payment/libraries/Rp_transfer.php';
+require_once dirname(__DIR__, 2).'/request_payment/libraries/Rp_sort.php';
 
 if (!defined('DBCNL')) define('DBCNL', 'db_consultant_new');
 

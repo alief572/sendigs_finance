@@ -76,13 +76,44 @@ class Invoicing_model extends BF_Model
     }
 
     /**
-     * Baris tab Invoiced untuk filter tahun/bulan/company/PPN/pencarian. Card dan ekspor memanggil ini, jadi jumlahnya selalu sama.
+     * Satu-satunya sumber tab Invoiced (tabel, card, badge, ekspor), jadi jumlahnya selalu sama.
+     * Konsultasi/Vuca dan non konsultasi (INV-R-28), tanggal invoice terbaru dulu.
      * $f: tahun ('all' = semua), bulan, company, ppn, search.
      */
     public function invoiced_rows(array $f)
     {
+        $rows = array_merge($this->invoiced_consulting_rows($f), $this->invoiced_non_kons_rows($f));
+        usort($rows, function ($a, $b) {
+            return strcmp((string)($b->tanggal_invoice ?? ''), (string)($a->tanggal_invoice ?? '')) ?: strnatcmp((string)($b->id ?? ''), (string)($a->id ?? ''));
+        });
+        return $rows;
+    }
+
+    private function invoiced_period($column, array $f)
+    {
         $year = $f['tahun'] ?? '';
-        $this->db->select('a.id, a.id_spk_penawaran, a.term_payment, a.persen_payment, COALESCE(e.nm_company, g.nm_company) AS company_name, c.nm_customer, d.nm_paket AS nm_project, c.nm_project_leader, c.nm_sales, f.no_invoice, f.tanggal_invoice, f.no_po, f.no_faktur, f.tax_treatment, f.consulting_version, f.total_nominal_jurnal, f.dpp_nilai_lain, f.ppn_jurnal, f.tagihan_ppn_jurnal, f.saldo_piutang');
+        if ($year !== 'all') {
+            $this->db->where('YEAR(' . $column . ') =', (is_scalar($year) && preg_match('/^\d{4}$/', (string)$year)) ? (int)$year : (int)date('Y'), false);
+        }
+        if (is_scalar($f['bulan'] ?? null) && preg_match('/^(?:[1-9]|1[0-2])$/', (string)$f['bulan'])) {
+            $this->db->where('MONTH(' . $column . ') =', (int)$f['bulan'], false);
+        }
+    }
+
+    private function invoiced_search(array $columns, array $f)
+    {
+        $q = is_scalar($f['search'] ?? null) ? trim((string)$f['search']) : '';
+        if ($q === '') return;
+        $this->db->group_start();
+        foreach ($columns as $i => $col) {
+            $i === 0 ? $this->db->like($col, $q, 'both') : $this->db->or_like($col, $q, 'both');
+        }
+        $this->db->group_end();
+    }
+
+    public function invoiced_consulting_rows(array $f)
+    {
+        $this->db->select('a.id, a.sts_invoice, a.id_spk_penawaran, a.term_payment, a.persen_payment, COALESCE(e.id, g.id) AS id_company, COALESCE(e.nm_company, g.nm_company) AS company_name, c.nm_customer, c.address AS spk_address, d.nm_paket AS nm_project, c.nm_project_leader, c.nm_sales, f.nm_customer AS invoice_customer, f.address AS invoice_address, f.no_invoice, f.tanggal_invoice, f.tanggal_invoice AS tgl_invoice_final, f.no_po, f.no_faktur, f.tax_treatment, f.consulting_version, f.total_nominal_jurnal, f.dpp_nilai_lain, f.ppn_jurnal, f.tagihan_ppn_jurnal, f.saldo_piutang');
         $this->db->from('kons_tr_plan_tagih_detail a');
         $this->db->join(DBCNL . '.kons_tr_penawaran b', 'b.id_quotation = a.id_penawaran', 'left');
         $this->db->join(DBCNL . '.kons_tr_spk_penawaran c', 'c.id_spk_penawaran = a.id_spk_penawaran', 'left');
@@ -92,25 +123,39 @@ class Invoicing_model extends BF_Model
         $this->db->join('tr_invoicing f', 'f.id_detail_plan_tagih = a.id', 'left');
         $this->db->where('a.status_terakhir', '1');
         $this->db->where('a.sts_invoice', '1');
-        if ($year !== 'all') {
-            $this->db->where('YEAR(f.tanggal_invoice) =', (is_scalar($year) && preg_match('/^\d{4}$/', (string)$year)) ? (int)$year : (int)date('Y'), false);
-        }
-        if (is_scalar($f['bulan'] ?? null) && preg_match('/^(?:[1-9]|1[0-2])$/', (string)$f['bulan'])) {
-            $this->db->where('MONTH(f.tanggal_invoice) =', (int)$f['bulan'], false);
-        }
+        $this->invoiced_period('f.tanggal_invoice', $f);
         $this->filter_company_ppn($f['company'] ?? '', $f['ppn'] ?? '');
-        $q = trim((string)($f['search'] ?? ''));
-        if ($q !== '') {
-            $this->db->group_start();
-            foreach (['f.no_invoice', 'a.id_spk_penawaran', 'c.nm_customer', 'd.nm_paket', 'f.no_po', 'f.no_faktur'] as $i => $col) {
-                $i === 0 ? $this->db->like($col, $q, 'both') : $this->db->or_like($col, $q, 'both');
-            }
-            $this->db->group_end();
-        }
+        $this->invoiced_search(['f.no_invoice', 'a.id_spk_penawaran', 'c.nm_customer', 'd.nm_paket', 'f.no_po', 'f.no_faktur', 'c.nm_project_leader', 'c.nm_sales', 'e.nm_company', 'g.nm_company'], $f);
         $this->db->group_by('a.id');
         $this->db->order_by('f.tanggal_invoice', 'desc');
         $this->db->order_by('a.id', 'desc');
         return $this->db->get()->result();
+    }
+
+    /** Invoice non konsultasi dipetakan ke nama kolom konsultasi: penawaran = SPK, keterangan = project, PIC = sales. */
+    public function invoiced_non_kons_rows(array $f)
+    {
+        $this->db->select('a.id, a.id_penawaran AS id_spk_penawaran, a.no_invoice, a.tanggal_invoice, a.tanggal_invoice AS tgl_invoice_final, a.nm_customer, a.address AS invoice_address, b.address AS spk_address, a.no_po, a.no_faktur, a.tax_treatment, a.consulting_version, a.total_nominal_jurnal, a.dpp_nilai_lain, a.ppn_jurnal, a.tagihan_ppn_jurnal, a.saldo_piutang, a.sts_close, b.keterangan_penawaran AS nm_project, b.pic AS nm_sales, c.id AS id_company, c.nm_company AS company_name');
+        $this->db->from('tr_invoicing a');
+        $this->db->join(DBCNL . '.kons_tr_penawaran_non_konsultasi b', 'b.id_penawaran = a.id_penawaran', 'left');
+        $this->db->join(DBCNL . '.kons_tr_company c', 'c.id = CASE WHEN a.consulting_version=3 THEN a.consulting_company_id ELSE b.id_company END', 'left', false);
+        $this->db->where('a.non_kons', '1');
+        $this->invoiced_period('a.tanggal_invoice', $f);
+        $ids = $this->company_ids($f['company'] ?? '');
+        if ($ids) $this->db->where('c.id IN (' . implode(',', $ids) . ')', null, false);
+        $ppn = $f['ppn'] ?? '';
+        if (is_scalar($ppn) && in_array((string)$ppn, ['PKP', 'WAPU', 'KB', 'UMKM'], true)) $this->db->where('a.tax_treatment', (string)$ppn);
+        $this->invoiced_search(['a.no_invoice', 'a.id_penawaran', 'a.nm_customer', 'b.keterangan_penawaran', 'b.pic', 'a.no_po', 'a.no_faktur', 'c.nm_company'], $f);
+        $this->db->order_by('a.tanggal_invoice', 'desc');
+        $this->db->order_by('a.id', 'desc');
+        $rows = $this->db->get()->result();
+        foreach ($rows as $row) {
+            $row->jenis = 'non_kons';
+            $row->nm_project_leader = '';
+            $row->term_payment = '';
+            $row->persen_payment = '';
+        }
+        return $rows;
     }
 
     /** Jumlah card Total Invoiced (sen). Invoice lama tanpa angka v3 dihitung ke jumlah invoice tetapi tidak ke nominal. */
@@ -135,8 +180,10 @@ class Invoicing_model extends BF_Model
     /** Nilai invoice dalam sen, dari kolom tersimpan di tr_invoicing (semua versi: v3, Vuca, lama). */
     public static function money_for($item)
     {
-        $c = function ($v) { return Invoice_calculation::cents(number_format((float)$v, 2, '.', '')); };
-        return ['sales' => $c($item->total_nominal_jurnal), 'ppn' => $c($item->ppn_jurnal), 'gross' => $c($item->tagihan_ppn_jurnal), 'saldo' => $c($item->saldo_piutang)];
+        $c = function ($v) { return ($v < 0 ? -1 : 1) * Invoice_calculation::cents(number_format(abs((float)$v), 2, '.', '')); }; // saldo bisa negatif (lebih bayar)
+        // Invoice non konsultasi lama tidak menyimpan angka jurnal: tampil "-" dan tidak dijumlahkan.
+        if (($item->jenis ?? '') === 'non_kons' && (float)($item->total_nominal_jurnal ?? 0) == 0 && (float)($item->tagihan_ppn_jurnal ?? 0) == 0) return null;
+        return ['sales' => $c($item->total_nominal_jurnal ?? 0), 'ppn' => $c($item->ppn_jurnal ?? 0), 'gross' => $c($item->tagihan_ppn_jurnal ?? 0), 'saldo' => $c($item->saldo_piutang ?? 0)];
     }
 
     public function get_data_spk()
@@ -151,12 +198,17 @@ class Invoicing_model extends BF_Model
         $filter_company = $this->input->post('filter_company');
         $filter_ppn = $this->input->post('filter_ppn');
 
-        // Default tahun sekarang jika kosong; 'all' hanya berlaku untuk tab Invoiced (UMKM-FR-07 "Semua tahun").
-        $allYears = $filter_status == 'invoiced' && $filter_tahun === 'all';
-        if ($filter_tahun === 'all' && !$allYears) {
-            $filter_tahun = date('Y');
+        if ($filter_status == 'invoiced') {
+            // Paging di PHP karena baris berasal dari dua query (konsultasi + non konsultasi).
+            $rows = $this->invoiced_rows(['tahun' => $filter_tahun, 'bulan' => $filter_bulan, 'company' => $filter_company,
+                'ppn' => $filter_ppn, 'search' => $search['value'] ?? '']);
+            $page = array_slice($rows, max(0, (int)$start), (int)$length > 0 ? (int)$length : null);
+            $this->spk_response($draw, count($rows), $page, (int)$start, true);
+            return;
         }
-        if (empty($filter_tahun)) {
+
+        // 'all' hanya berlaku untuk tab Invoiced (UMKM-FR-07 "Semua tahun"); kosong -> tahun berjalan.
+        if ($filter_tahun === 'all' || empty($filter_tahun)) {
             $filter_tahun = date('Y');
         }
 
@@ -169,9 +221,7 @@ class Invoicing_model extends BF_Model
         $this->db->join(DBCNL . '.kons_tr_company g', 'g.id = c.id_company', 'left');
         $this->db->join('tr_invoicing f', 'f.id_detail_plan_tagih = a.id', 'left');
         $this->db->where('a.status_terakhir', '1');
-        if (!$allYears) {
-            $this->db->where("(IF(a.sts_invoice = '1', YEAR(f.tanggal_invoice), YEAR(a.tgl_aktual_plan_tagih)) = " . (int)$filter_tahun . ")");
-        }
+        $this->db->where("(IF(a.sts_invoice = '1', YEAR(f.tanggal_invoice), YEAR(a.tgl_aktual_plan_tagih)) = " . (int)$filter_tahun . ")");
 
         // Filter status berdasarkan sts_invoice di kons_tr_plan_tagih_detail
         if ($filter_status == 'uninvoiced') {
@@ -204,12 +254,7 @@ class Invoicing_model extends BF_Model
         $count_all = $db_clone->count_all_results();
 
         $this->db->group_by('a.id');
-        if ($filter_status == 'invoiced') {
-            // Tab Invoiced: tanggal invoice terbaru dulu.
-            $this->db->order_by('f.tanggal_invoice', 'desc');
-        } else {
-            $this->db->order_by('a.sts_invoice', 'asc');
-        }
+        $this->db->order_by('a.sts_invoice', 'asc');
         $this->db->order_by('a.id', 'desc');
         $this->db->limit($length, $start);
 
@@ -231,7 +276,6 @@ class Invoicing_model extends BF_Model
 
             $status = '<span class="badge bg-yellow">Uninvoiced</span>';
             $status2 = '';
-            $fuUrl = '';
             if ($item->sts_invoice == '1') {
                 $status = '<span class="badge bg-green">Invoiced</span>';
             }
@@ -262,11 +306,6 @@ class Invoicing_model extends BF_Model
 
                     $get_jurnal = $this->db->get_where('tr_jurnal', ['no_transaksi' => $get_invoicing->id, 'sts' => '1'])->result();
                     $get_penerimaan = $this->db->get_where('tr_penerimaan_piutang_detail', ['id_inv' => $get_invoicing->id])->result();
-                    // Nomor invoice membuka invoice ini di Follow Up Piutang; invoice yang sudah di-close (di Follow Up) diberi label Close (mockup).
-                    $fuUrl = site_url('follow_up_piutang') . '?open=' . rawurlencode((string) $get_invoicing->id);
-                    if ((string) ($get_invoicing->sts_close ?? '') === '1') {
-                        $status2 .= ' <span class="badge bg-gray">Close</span>';
-                    }
                     if (empty($get_jurnal) && empty($get_penerimaan)) {
                         // if ($get_invoicing->tipe_invoice == '1') {
                         //     $option .= ' <a href="' . base_url('invoicing/edit_invoicing_vuca/' . $get_invoicing->id) . '" class="btn btn-sm btn-success" title="Revisi Invoice"><i class="fa fa-pencil"></i></a>';
@@ -313,10 +352,9 @@ class Invoicing_model extends BF_Model
                 'project_leader' => $item->nm_project_leader,
                 'sales' => $item->nm_sales,
                 'status' => $status . $status2,
-                'option' => $option,
-                'fu_url' => $fuUrl
+                'option' => $option
             ];
-            if ($filter_status == 'invoiced') {
+            if ($invoiced) {
                 $last = &$hasil[count($hasil) - 1];
                 $last['tax_label'] = self::tax_label_for($item->tax_treatment ?? '');
                 $last['nilai'] = self::money_for($item);

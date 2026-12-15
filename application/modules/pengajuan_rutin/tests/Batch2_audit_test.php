@@ -83,10 +83,11 @@ list($event, $output) = b2_run('app_data', array('is_admin' => true), array('dra
 $dt = json_decode($output, true);
 check($event['status'] === 1 && $event['context']['data']['outcome'] === 'rendered' && $dt['draw'] === 4 && $dt['recordsTotal'] === 1 && $dt['recordsFiltered'] === 1, 'app_data wait: audited, DataTables envelope');
 check($GLOBALS['rutinListArgs'] === array(null, 'wait', 'batch', 'all', 'sewa', 20, 10), 'app_data wait: all departments, search trimmed, paging forwarded');
-check($dt['data'][0][0] === 21 && $dt['data'][0][2] === 'BP-2611-001' && $dt['data'][0][3] === 1 && $dt['data'][0][4] === '100' &&$dt['data'][0][5] === '<span style="white-space:nowrap">2026-11-03</span>' && $dt['data'][0]['DT_RowAttr']['data-batch'] === 'BP-2611-001', 'app_data wait: row number continues from start, item count, nominal, date');
-check(strpos($dt['data'][0][6], 'data-view="1"') !== false && strpos($dt['data'][0][6], 'href="/base/pengajuan_rutin/proses/1"') !== false, 'app_data wait: Lihat and Proses approval for a decider');
+check($dt['data'][0][0] === 21 && $dt['data'][0][2] === 'BP-2611-001' && $dt['data'][0][4] === 1 && $dt['data'][0][5] === '100' &&$dt['data'][0][6] === '<span style="white-space:nowrap">2026-11-03</span>' && $dt['data'][0]['DT_RowAttr']['data-batch'] === 'BP-2611-001', 'app_data wait: row number continues from start, item count, nominal, date');
+check(strpos($dt['data'][0][3], '<ol class="items"><li>') === 0 && substr_count($dt['data'][0][3], '<li>') === 1, 'app_data wait: numbered item list');
+check(strpos($dt['data'][0][7], 'data-view="1"') !== false && strpos($dt['data'][0][7], 'href="/base/pengajuan_rutin/proses/1"') !== false, 'app_data wait: Lihat and Proses approval for a decider');
 list(, $output) = b2_run('app_data', array('is_admin' => true, 'no_manage' => true), array('view' => 'wait'));
-check(strpos(json_decode($output, true)['data'][0][6], 'Proses approval') === false && strpos(json_decode($output, true)['data'][0][6], 'data-view="1"') !== false, 'app_data wait: no decide link without Manage permission');
+check(strpos(json_decode($output, true)['data'][0][7], 'Proses approval') === false && strpos(json_decode($output, true)['data'][0][7], 'data-view="1"') !== false, 'app_data wait: no decide link without Manage permission');
 list($event, $output) = b2_run('app_data', array('is_admin' => true, 'item_letter' => 'R'), array('draw' => '5', 'view' => 'rec', 'start' => '0', 'length' => '25', 'search' => array('value' => 'sewa')));
 $dt = json_decode($output, true);
 check($GLOBALS['rutinDecidedArgs'] === array('sewa', 0, 25) && $dt['recordsTotal'] === 1 && count($dt['data'][0]) === 8, 'app_data rec: decided items query, 7 columns + row attribute');

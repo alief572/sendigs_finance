@@ -355,4 +355,30 @@ check($model->filters(['tab'=>'RCV','bank'=>'1101-BCA'])['bank']===''&&$model->f
 $banks=$model->options($bankFilter+['bank'=>'1101-MDR'],true)['banks'];
 check(array_keys($banks)===['1101-BCA','1101-MDR']&&$banks['1101-BCA']==='BCA - 111 (PT STM)'&&$banks['1101-MDR']==='Mandiri - 222 (PT VUCA) / Mandiri - 333 (PT STM)','opsi bank: aktif, digabung per COA');
 check(!isset($model->options($bankFilter,false)['banks'])&&!isset($model->options(['tab'=>'RCV','year'=>2031],true)['banks']),'opsi bank hanya di Report Jurnal tab Pembayaran');
+// Unlocated Penerimaan (AP-R-37): tab Penerimaan, tanpa invoice, bisa diposting lewat dispatcher RCV.
+$unlAnchor=journal('Unlocated Penerimaan','0','UNL-261100001','4','30000000.00','30000000.00')-1;
+$findUnl=function($posted=false)use($model){return array_values(array_filter($model->groups(['tab'=>'RCV','year'=>2026],$posted),function($g){return $g['no_transaksi']==='UNL-261100001';}));};
+$unl=$findUnl();
+check(count($unl)===1&&$unl[0]['jenis_transaksi']==='Unlocated Penerimaan'&&$unl[0]['nm_company']==='VUCA','unlocated tampil di tab Penerimaan tanpa invoice');
+check($model->source('Unlocated Penerimaan')==='RCV'&&$model->tab('Unlocated Penerimaan')==='RCV','unlocated bersumber RCV');
+$unlDetail=$model->detail($unlAnchor,false);
+check($unlDetail['header']['source']==='RCV'&&$unlDetail['is_balance']&&count($unlDetail['rows'])===2,'detail unlocated seimbang untuk posting');
+$db->where('no_transaksi','UNL-261100001')->update('tr_jurnal',['sts'=>'1']);
+check(!$findUnl()&&count($findUnl(true))===1,'unlocated terposting pindah ke report');
+// Filter Kategori Transaksi tab Penerimaan (AP-R-37/38): kategori = jenis_transaksi.
+journal('Penerimaan Piutang','1','RCV-CAT-1','4','500.00','500.00'); journal('Unlocated Penerimaan','1','UNL-CAT-1','4','700.00','700.00');
+$rcv=['tab'=>'RCV','year'=>2026];
+$cat=function($values)use($model){$n=array_column($model->groups($values,true),'no_transaksi');sort($n);return $n;};
+check(in_array('RCV-CAT-1',$cat($rcv),true)&&in_array('UNL-CAT-1',$cat($rcv),true),'tanpa kategori: Penerimaan Piutang dan Unlocated sama-sama tampil');
+check($cat($rcv+['category'=>'Unlocated Penerimaan'])===['UNL-261100001','UNL-CAT-1'],'kategori Unlocated Penerimaan hanya jurnal UNL');
+check($cat($rcv+['category'=>'Penerimaan Piutang'])===['RCV-CAT-1'],'kategori Penerimaan Piutang tidak memuat UNL');
+check($cat($rcv+['category'=>'Mutasi'])===[],'kategori tidak dikenal tidak memuat baris');
+check($cat($rcv+['category'=>"x' OR '1'='1"])===[],'nilai kategori di-binding');
+$rcvList=$model->listing($rcv+['category'=>'Unlocated Penerimaan'],true);
+check($rcvList['recordsFiltered']===2&&$rcvList['totals']['debit']==='30000700.00','total mengikuti filter kategori Penerimaan');
+$exp=$model->export_rows($rcv+['category'=>'Penerimaan Piutang'],true);
+check($exp&&array_values(array_unique(array_map(function($r){return $r['header']['no_transaksi'];},$exp)))===['RCV-CAT-1'],'export mengikuti filter kategori Penerimaan');
+check($model->options($rcv,true)['categories']===['Penerimaan Piutang','Unlocated Penerimaan']&&$model->options(['tab'=>'RCV','year'=>2031],false)['categories']===['Penerimaan Piutang','Unlocated Penerimaan'],'opsi kategori Penerimaan tetap walau periode kosong');
+check($model->filters(['tab'=>'RCV','category'=>'Unlocated Penerimaan'])['category']==='Unlocated Penerimaan'&&$model->filters(['tab'=>'PAY','category'=>'Kasbon'])['category']==='Kasbon','kategori dipakai tab Penerimaan dan Pembayaran');
+check($model->filters(['tab'=>'INV','category'=>'Invoicing'])['category']===''&&$model->filters(['tab'=>'EXP','category'=>'x'])['category']===''&&$model->filters(['tab'=>'PCS','category'=>'x'])['category']==='','kategori diabaikan di tab lain');
 echo "PASS Jurnal All query: {$checks} assertions\n";

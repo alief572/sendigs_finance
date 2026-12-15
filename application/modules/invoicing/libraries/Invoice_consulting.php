@@ -41,6 +41,17 @@ class Invoice_consulting
             && (string)($invoice['tipe_invoice'] ?? '0') !== '1' && (string)($invoice['non_kons'] ?? '0') === '1';
     }
 
+    /**
+     * Invoice non konsultasi format lama (dibuat sebelum alur v3): consulting_version kosong/0.
+     * Versi selain 0 sengaja tidak dianggap lama agar snapshot rusak tidak jatuh ke jalur konversi.
+     */
+    public static function is_legacy_non_consulting($invoice)
+    {
+        $invoice = (array)$invoice;
+        return !empty($invoice['id']) && (int)($invoice['consulting_version'] ?? 0) === 0
+            && (string)($invoice['tipe_invoice'] ?? '0') !== '1' && (string)($invoice['non_kons'] ?? '0') === '1';
+    }
+
     public static function is_snapshot_invoice($invoice)
     {
         return self::is_new($invoice) || self::is_non_consulting($invoice);

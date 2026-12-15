@@ -85,6 +85,19 @@ final class Rp_transfer
         return in_array($category, ['pettycashhutang', 'hutangpettycash'], true) ? 'debt' : 'normal';
     }
 
+    /**
+     * Refill Petty Cash hanya boleh sendirian atau bersama Refill lain: jurnalnya company STM dan jenis 'Refill Pettycash',
+     * tidak boleh bercampur dengan Payment biasa. $categories = daftar kategori dokumen dalam satu transfer.
+     */
+    public static function isRefillTransfer(array $categories)
+    {
+        $types = array_unique(array_map([self::class, 'groupType'], $categories));
+        if (count($types) > 1 && in_array('refill', $types, true)) {
+            throw new DomainException('Refill Petty Cash hanya bisa digabung dengan sesama Refill.');
+        }
+        return $types === ['refill'];
+    }
+
     public static function plan($groups, array $source)
     {
         if (!is_array($groups) || count($groups) > count($source)) {
@@ -100,11 +113,11 @@ final class Rp_transfer
                 if (!is_string($doc) || isset($used[$doc]) || !isset($source[$doc]) || self::groupType($source[$doc]->kategori) === 'debt') {
                     throw new DomainException('Dokumen transfer tidak sesuai dengan pengajuan.');
                 }
-                if (self::groupType($source[$doc]->kategori) === 'refill' && count($group['docs']) !== 1) {
-                    throw new DomainException('Refill Petty Cash harus menggunakan transfer tersendiri.');
-                }
                 $used[$doc] = true;
             }
+            self::isRefillTransfer(array_map(static function ($doc) use ($source) {
+                return $source[$doc]->kategori;
+            }, $group['docs']));
             $plan[] = self::account($group) + ['docs' => $group['docs'], 'bearer' => $group['bearer'], 'admin' => self::money(self::cents($group['admin'] ?? ''))];
         }
         foreach ($source as $doc => $row) {

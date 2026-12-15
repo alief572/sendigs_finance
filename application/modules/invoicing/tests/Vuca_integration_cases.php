@@ -20,21 +20,22 @@ foreach(array_keys(Invoice_consulting::revenues()) as $i=>$role){
     verify(count($GLOBALS['audit'])===$beforeAudit+1,'Vuca exactly one audit per create');
     $invoice=$service->one('SELECT * FROM tr_invoicing WHERE id_detail_plan_tagih=?',array($n));$vucaIds[]=$invoice['id'];
     verify($invoice['no_invoice']!=='TAMPERED' && $invoice['tipe_invoice']==='1','Server numbering and Vuca type');
-    verify($invoice['total_nominal_jurnal']==='1000000.00' && $invoice['pph_jurnal']==='5000.00' && $invoice['saldo_piutang']==='995000.00','Vuca server calculation: '.json_encode(array_intersect_key($invoice,array_flip(array('total_nominal_jurnal','pph_jurnal','saldo_piutang')))));
+    verify($invoice['total_nominal_jurnal']==='1000000.00' && $invoice['pph_jurnal']==='0.00' && $invoice['saldo_piutang']==='1000000.00','Vuca server calculation: '.json_encode(array_intersect_key($invoice,array_flip(array('total_nominal_jurnal','pph_jurnal','saldo_piutang')))));
     verify($invoice['ppn_jurnal']==='0.00' && $invoice['ppn_persen']==='0.00' && $invoice['tagihan_ppn_jurnal']==='1000000.00','Vuca zero VAT and gross');
     verify($invoice['pajak']==='110000.00' && $invoice['total_akhir']==='1110000.00','Legacy document compatibility fields unchanged');
     $lines=$service->rows("SELECT * FROM tr_jurnal WHERE no_transaksi=? AND jenis_transaksi='Invoicing'",array($invoice['id']));
     verify(Invoice_vuca::saved_revenue($lines)['coa']===$vucaCodes[$role],'Configured revenue persisted instead of hidden COA');
-    verify(array_sum(array_column($lines,'debit'))===array_sum(array_column($lines,'kredit')) && count($lines)===4,'Four balanced Vuca journal rows');
+    foreach($lines as $line)verify($line['keterangan']===Invoice_vuca::description($line['nm_coa'],$invoice['no_invoice'],$invoice['id_spk_penawaran']),'Vuca journal description carries invoice number and SPK');
+    verify(array_sum(array_column($lines,'debit'))===array_sum(array_column($lines,'kredit')) && count($lines)===3 && !in_array('1106-01-05',array_column($lines,'coa'),true),'Three balanced Vuca journal rows without PPh');
     verify(controllerCall($ci,'save_invoice_vuca',$vucaPost($n,$role))['status']===0,'Vuca duplicate TOP blocked');
     $ci->edit_invoicing_vuca($invoice['id']);
     verify(Invoice_vuca::saved_revenue($ci->load->viewData['journals'])['coa']===$vucaCodes[$role],'Edit loads stored revenue');
     $edit=array('id_invoicing'=>$invoice['id'],'invoice_fingerprint'=>Invoice_calculation::fingerprint($invoice),'tanggal_invoice'=>'2026-10-22',
-        'nomor_invoice'=>$invoice['no_invoice'],'no_po'=>'PO-EDIT','nomor_faktur'=>'FAKTUR-EDIT','coa_jurnal_4'=>'4101-01-01','sales_role'=>'invalid','total_akhir_jurnal'=>'1');
+        'nomor_invoice'=>$invoice['no_invoice'],'no_po'=>'PO-EDIT','nomor_faktur'=>'FAKTUR-EDIT','coa_jurnal_3'=>'4101-01-01','sales_role'=>'invalid','total_akhir_jurnal'=>'1');
     $response=controllerCall($ci,'update_invoice_vuca',$edit);verify($response['status']===1,'Vuca edit: '.$response['msg']);
     $lines=$service->rows("SELECT * FROM tr_jurnal WHERE no_transaksi=? AND jenis_transaksi='Invoicing'",array($invoice['id']));
     verify(Invoice_vuca::saved_revenue($lines)['coa']===$vucaCodes[$role],'Edit preserves selected COA despite tampered fields');
-    verify($service->one('SELECT saldo_piutang FROM tr_invoicing WHERE id=?',array($invoice['id']))['saldo_piutang']==='995000.00','Edit retains calculation');
+    verify($service->one('SELECT saldo_piutang FROM tr_invoicing WHERE id=?',array($invoice['id']))['saldo_piutang']==='1000000.00','Edit retains calculation');
     $edited=$service->one('SELECT * FROM tr_invoicing WHERE id=?',array($invoice['id']));
     foreach(array('dpp_nilai_lain','pajak','total_akhir') as $key)verify($edited[$key]===$invoice[$key],'Edit preserves legacy document field '.$key);
     verify(controllerCall($ci,'update_invoice_vuca',$edit)['status']===0,'Stale edit rejected');

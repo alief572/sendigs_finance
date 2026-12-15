@@ -202,7 +202,7 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 						<div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
 							<h4 class="modal-title" id="rp-export-title"><i class="fa fa-file-excel-o"></i> Export Excel Beberapa PGJ</h4></div>
 						<div class="modal-body">
-							<p class="text-muted" style="font-size:12px;margin-top:0">Hanya PGJ yang sudah diputuskan. Semua company ikut, berurutan STM, Sustain, lalu Vuca (tidak tercampur). Format mengikuti Plan Cash Flow (sama dengan Print per PGJ): STM, Sustain, Vuca dipisah baris kosong, kolom NO. PENGAJUAN di kanan, ringkasan per company (Pengajuan, Saldo, Sisa Saldo) di bawah. Status pembayaran dihitung per transfer: transfer yang tidak sesuai filter tidak ikut.</p>
+							<p class="text-muted" style="font-size:12px;margin-top:0">Hanya PGJ yang sudah diputuskan. Semua company ikut, berurutan STM, Sustain, lalu Vuca (tidak tercampur). Format mengikuti Plan Cash Flow (sama dengan Print per PGJ): STM, Sustain, Vuca dipisah baris kosong, kolom NO. PENGAJUAN di kanan, ringkasan per company (Pengajuan, Saldo, Sisa Saldo) di bawah. Status pembayaran dihitung per transfer, atau per dokumen untuk pengajuan tanpa transfer; yang tidak sesuai filter tidak ikut. Pada dokumen tanpa transfer, Dibayarkan dihitung sebelum potongan admin.</p>
 							<div class="row"><div class="col-md-6 form-group"><label for="rp-export-status">Status Pembayaran</label>
 								<select id="rp-export-status" name="status" class="form-control input-sm"><option value="unpaid">Belum dibayar</option><option value="paid">Sudah dibayar</option><option value="">Semua</option></select></div></div>
 							<div class="row">
@@ -230,18 +230,18 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 					function status(row) {
 						if (!row.paid) return '<span class="appr-status-pending">Belum dibayar</span>';
 						if (row.paid === row.all) return '<span class="rec-status-done">Sudah dibayar</span>';
-						return '<span class="appr-status-pending">Sebagian</span><br><small class="text-muted">' + row.paid + ' dari ' + row.all + ' transfer dibayar</small>';
+						return '<span class="appr-status-pending">Sebagian</span><br><small class="text-muted">' + row.paid + ' dari ' + row.all + ' dibayar</small>';
 					}
 					function draw() {
 						var on = rows.filter(function (row) { return !off[row.id]; });
 						list.html(rows.length ? '<div style="max-height:260px;overflow:auto;border:1px solid #ddd"><table class="table table-bordered" style="margin:0;font-size:12.5px"><thead><tr>' +
-							'<th style="width:30px"></th><th>Company</th><th>No. Pengajuan</th><th>Diputuskan</th><th>Transfer ikut</th><th>Status PGJ</th><th class="text-right">Dibayarkan</th></tr></thead><tbody>' +
+							'<th style="width:30px"></th><th>Company</th><th>No. Pengajuan</th><th>Diputuskan</th><th>Transfer/dokumen ikut</th><th>Status PGJ</th><th class="text-right">Dibayarkan</th></tr></thead><tbody>' +
 							rows.map(function (row) {
 								return '<tr><td class="text-center"><input type="checkbox" data-batch="' + row.id + '" aria-label="Pilih ' + esc(row.no) + '"' + (off[row.id] ? '' : ' checked') + '></td><td>' +
 									esc(row.company) + '</td><td><b>' + esc(row.no) + '</b></td><td>' + esc(row.decided_at) + '</td><td class="text-center">' + row.count + ' dari ' + row.all +
 									'</td><td class="text-center">' + status(row) + '</td><td class="text-right">' + rupiah(row.net) + '</td></tr>';
 							}).join('') + '</tbody></table></div><div style="margin-top:8px;font-size:12.5px"><b>' + on.length + ' PGJ</b> &middot; ' +
-							on.reduce(function (sum, row) { return sum + row.count; }, 0) + ' transfer &middot; Total dibayarkan <b>Rp ' +
+							on.reduce(function (sum, row) { return sum + row.count; }, 0) + ' transfer/dokumen &middot; Total dibayarkan <b>Rp ' +
 							rupiah(on.reduce(function (sum, row) { return sum + row.net; }, 0)) + '</b></div>'
 							: '<p class="text-muted" style="font-size:12px;margin:0">Tidak ada PGJ yang sesuai filter.</p>');
 						form.find('[type=submit]').prop('disabled', !on.length);

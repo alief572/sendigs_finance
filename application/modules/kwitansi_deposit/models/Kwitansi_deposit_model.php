@@ -189,7 +189,7 @@ class Kwitansi_deposit_model extends BF_Model
 
     public function get_kwitansi_list($filters = array())
     {
-        $this->db->select('k.*, p.nm_customer AS cust_name, p.tanggal_aktif AS tanggal_bayar, i.saldo_piutang, i.no_invoice');
+        $this->db->select('k.*, p.nm_customer AS cust_name, p.tanggal_aktif AS tanggal_bayar, i.saldo_piutang, i.no_invoice, i.print_keterangan');
         if ($this->db->field_exists('no_kwitansi', 'tr_alokasi_split')) {
             // Draft penerimaan: split Deposit yang menunjuk kwitansi ini dan belum diproses (kriteria sama dengan tab draft Penerimaan Uang)
             $this->db->select("(SELECT s.id FROM tr_alokasi_split s WHERE s.jenis_alokasi = 8 AND s.no_kwitansi = k.no_kwitansi AND NOT EXISTS (SELECT 1 FROM tr_penerimaan_piutang pp WHERE pp.id_alokasi = s.id) ORDER BY s.id LIMIT 1) AS draft_split_id", false);
@@ -276,6 +276,26 @@ class Kwitansi_deposit_model extends BF_Model
             if ($pp) $info['nominal_bank'] = (float)$pp['nominal_penerimaan_bank'];
         }
         return $info;
+    }
+
+    /** Pilihan company (kop) di popup cetak. */
+    public function get_companies()
+    {
+        if (!$this->consultant_table_exists('kons_tr_company')) return array();
+        return $this->db->query('SELECT id, nm_company FROM ' . DBCNL . '.kons_tr_company ORDER BY nm_company')->result_array();
+    }
+
+    /** Keterangan Print tersimpan di baris piutang DEP kwitansi ini. */
+    public function get_print_note($noKwitansi)
+    {
+        $row = $this->db->select('print_keterangan')->get_where('tr_invoicing', array('no_invoice' => $noKwitansi, 'tax_treatment' => 'DEP'))->row_array();
+        return (string)($row['print_keterangan'] ?? '');
+    }
+
+    /** Hanya kolom keterangan cetak; company, jurnal, saldo, dan status tidak disentuh. */
+    public function save_print_note($noKwitansi, $keterangan)
+    {
+        return $this->db->update('tr_invoicing', array('print_keterangan' => $keterangan), array('no_invoice' => $noKwitansi, 'tax_treatment' => 'DEP')) !== false;
     }
 
     public function get_kwitansi_journal($noKwitansi)

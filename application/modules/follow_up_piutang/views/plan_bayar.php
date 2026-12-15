@@ -159,7 +159,7 @@
 
     function initTables() {
         $.fn.dataTable.ext.errMode = 'none'; // error ajax tampil sebagai banner, bukan alert bawaan
-        var common = {serverSide: true, processing: true, ordering: false, autoWidth: false, pageLength: 25, lengthMenu: [10, 25, 50, 100], searchDelay: 400,
+        var common = {serverSide: true, processing: true, ordering: false, autoWidth: false, pageLength: 25, lengthMenu: [5, 10, 15, 20, 25, 50, 100], searchDelay: 400,
             // R = ColReorder: seret judul untuk memindah kolom; tabel Dashboard tidak punya kolom terkunci (mockup gridPB). Urutan tidak disimpan.
             columnDefs: [{targets: '_all', orderable: false}], dom: 'Rfrt<"pb-foot"<"pb-len"l><"pb-info"i>p>'};
         var lang = function (empty, zero) {

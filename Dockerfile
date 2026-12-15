@@ -1,6 +1,6 @@
 FROM composer:2 AS composer
 
-FROM php:8.5.13-apache-trixie AS runtime
+FROM php:8.5.12-apache-trixie AS runtime
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \

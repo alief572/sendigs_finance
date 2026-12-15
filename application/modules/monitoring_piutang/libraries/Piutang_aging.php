@@ -17,13 +17,15 @@ class Piutang_aging
     const BARU_HARI = 3;
     const FU_OFFSET = [1 => 3, 2 => 7, 3 => 14, 4 => 14]; // FU1 dari tgl terima, sisanya dari FU sebelumnya dilakukan
     const FU_EXTRA_OFFSET = 14;
-    const FU_BERMASALAH = 'INVOICE BERMASALAH';
-    /** Status wajib per FU saat tanggal dilakukan diisi (MP-FR-17); FU 3 dan seterusnya memakai daftar yang sama. */
-    const FU_STATUS = [
-        1 => ['SUDAH DI TERIMA DI KEUANGAN', 'BELUM DI TERIMA DI KEUANGAN'],
-        2 => ['SEDANG DALAM PROSES', 'INVOICE BERMASALAH'],
-        3 => ['BELUM PLAN BAYAR', 'MASIH MENUNGGU JAWABAN', 'INVOICE BERMASALAH'],
-    ];
+    /** Status wajib saat tanggal dilakukan diisi (MP-FR-17); daftar yang sama untuk semua FU. */
+    const FU_STATUS = ['SUDAH DI TERIMA DI KEUANGAN', 'BELUM DI TERIMA DI KEUANGAN', 'SEDANG DALAM PROSES', 'BELUM PLAN BAYAR',
+        'PLAN BAYAR', 'MASIH MENUNGGU JAWABAN', 'REVISI INVOICE', 'BATAL', 'BERMASALAH'];
+    /** Memilih status ini mewajibkan plan tanggal bayar. */
+    const FU_PLAN_BAYAR = 'PLAN BAYAR';
+    /** Nilai lama: tidak bisa dipilih lagi, tetapi data tersimpan tetap diterima. */
+    const FU_BERMASALAH_LAMA = 'INVOICE BERMASALAH';
+    /** Status yang menghentikan follow up dan memindahkan invoice ke Invoice Bermasalah. */
+    const FU_STATUS_BERMASALAH = ['REVISI INVOICE', 'BATAL', 'BERMASALAH', 'INVOICE BERMASALAH'];
     /** Cadangan bila config/piutang.php tidak terbaca; nilai sebenarnya dari tanggal_mulai(). */
     const TANGGAL_MULAI_DEFAULT = '2026-10-01';
     private static $tanggalMulai = null;
@@ -65,7 +67,7 @@ class Piutang_aging
         return self::is_date($tgl) && ($tgl >= self::tanggal_mulai() || self::is_follow_up_target($r));
     }
     const TABS = ['all', '1', '2', '3', '4', 'late', 'bermasalah', 'close'];
-    const FU_FILTERS = ['', 'none', '1', '2', '3', '4', 'tambahan', 'selesai', 'bermasalah'];
+    const FU_FILTERS = ['', 'today', 'none', '1', '2', '3', '4', 'tambahan', 'selesai', 'bermasalah'];
     // Filter company grup: id kons_tr_company (STM 7, STM-Sustain 6, STM-Vuca 1, Vuca 4, Sustain 3; sama dengan modul Request Payment/Jurnal).
     const COMPANY_GROUPS = ['STM' => ['7', '6', '1'], 'VUCA' => ['4'], 'SUSTAIN' => ['3']];
     const CARI_MAKS = 100;
@@ -433,28 +435,28 @@ class Piutang_aging
         return !self::filled($old['tgl_terima'] ?? null) || !self::filled($old['bukti_terima'] ?? null);
     }
 
-    /** Opsi status untuk FU ke-$ke. */
+    /** Opsi status untuk FU ke-$ke (sama untuk semua FU). */
     public static function fu_status_options($ke)
     {
-        return self::FU_STATUS[min((int) $ke, 3)] ?? self::FU_STATUS[3];
+        return self::FU_STATUS;
     }
 
-    /** Ada FU dilakukan dengan status INVOICE BERMASALAH: follow up berhenti, plan bayar dan close ditolak (MP-FR-17). */
+    /** Ada FU dilakukan dengan status bermasalah: follow up berhenti, plan bayar dan close ditolak (MP-FR-17). */
     public static function is_bermasalah($r)
     {
         foreach (self::fu_list($r) as $f) {
-            if (self::filled($f['aktual']) && ($f['status'] ?? null) === self::FU_BERMASALAH) {
+            if (self::filled($f['aktual']) && in_array($f['status'] ?? null, self::FU_STATUS_BERMASALAH, true)) {
                 return true;
             }
         }
         return false;
     }
 
-    /** Keterangan FU yang menandai INVOICE BERMASALAH ('' bila tidak ada). */
+    /** Keterangan FU yang menandai invoice bermasalah ('' bila tidak ada). */
     public static function ket_bermasalah($r)
     {
         foreach (self::fu_list($r) as $f) {
-            if (self::filled($f['aktual']) && ($f['status'] ?? null) === self::FU_BERMASALAH) {
+            if (self::filled($f['aktual']) && in_array($f['status'] ?? null, self::FU_STATUS_BERMASALAH, true)) {
                 return (string) ($f['ket'] ?? '');
             }
         }
@@ -642,10 +644,14 @@ class Piutang_aging
         if ($picTelp && !self::valid_phone(trim($r['fu_pic_telp']))) {
             $e[] = 'Nomor WA / telepon PIC harus 8-20 digit.';
         }
-        $oldDone = [];
+        $oldDone = $oldStatus = $oldSaved = [];
         foreach (self::fu_list($old) as $x) {
             $oldDone[$x['ke']] = self::filled($x['aktual']);
+            $oldStatus[$x['ke']] = $x['status'] ?? null;
+            // FU yang sudah pernah disimpan (jadwal, keterangan, status, atau tanggal dilakukan), walau tanggal dilakukannya kosong
+            $oldSaved[$x['ke']] = self::filled($x['plan']) || self::filled($x['ket']) || self::filled($x['status'] ?? null) || self::filled($x['aktual']);
         }
+        $newAktual = false;
         $prevDone = true;
         foreach ($fus as $f) {
             foreach (['plan', 'aktual'] as $k) {
@@ -665,13 +671,25 @@ class Piutang_aging
                     if (empty($oldDone[$f['ke']])) {
                         $e[] = "FU {$f['ke']}: status wajib diisi bila tanggal dilakukan diisi.";
                     }
-                } elseif (!in_array($f['status'], self::fu_status_options($f['ke']), true)) {
+                } elseif (!in_array($f['status'], self::fu_status_options($f['ke']), true)
+                    && !($f['status'] === self::FU_BERMASALAH_LAMA && ($oldStatus[$f['ke']] ?? null) === self::FU_BERMASALAH_LAMA)) {
                     $e[] = "FU {$f['ke']}: status tidak valid.";
+                } elseif ($f['status'] === self::FU_PLAN_BAYAR && empty($oldDone[$f['ke']]) && !self::filled($r['plan_bayar'] ?? null)) {
+                    $e[] = "FU {$f['ke']}: status PLAN BAYAR wajib disertai plan tanggal bayar.";
                 }
                 $prevDone = true;
+                if (empty($oldDone[$f['ke']])) {
+                    $newAktual = true;
+                }
             } else {
-                $prevDone = false;
+                // FU sebelumnya yang sudah terlanjur diinput (tanpa tanggal dilakukan) tidak menghalangi FU berikutnya diisi
+                $prevDone = !empty($oldSaved[$f['ke']]);
             }
+        }
+        // Tanggal dilakukan wajib (MP-FR-10): Simpan di tahap Follow Up harus mengisi minimal satu tanggal dilakukan baru, kecuali plan bayar diisi.
+        // Tidak bergantung pada FU sebelumnya. Simpan pertama tanggal terima (tahap 2) dan invoice tanpa FU berjalan tidak terkena.
+        if (self::filled($old['tgl_terima'] ?? null) && !self::filled($r['plan_bayar'] ?? null) && !$newAktual && self::fu_current($r) !== null) {
+            $e[] = 'Tanggal dilakukan FU wajib diisi.';
         }
         if (self::filled($r['plan_bayar'] ?? null) && self::is_bermasalah($r)) {
             $e[] = 'Invoice bermasalah tidak bisa diberi plan bayar.';
@@ -918,11 +936,16 @@ class Piutang_aging
                 continue;
             }
             // Periode tanggal invoice (Follow Up Piutang): berlaku di semua tab (MP-FR-21).
-            if ($tab !== 'close' && !self::in_period($r['tgl_invoice'] ?? '', $inv)) {
+            // Kecuali "jadwal hari ini": FU ke-2 dst. umumnya milik invoice bulan lama, jadi periode tidak dipakai.
+            if ($tab !== 'close' && $fu !== 'today' && !self::in_period($r['tgl_invoice'] ?? '', $inv)) {
                 continue;
             }
             // 'none' = Belum ada FU (belum diterima), sama dengan mockup (fuTahap kosong).
-            if ($fu !== '' && self::fu_stage($r) !== ($fu === 'none' ? '' : $fu)) {
+            if ($fu === 'today') {
+                if (!($status === 'diterima' && self::fu_next_plan($r) === $today)) {
+                    continue;
+                }
+            } elseif ($fu !== '' && self::fu_stage($r) !== ($fu === 'none' ? '' : $fu)) {
                 continue;
             }
             if ($tab === '4') {
@@ -961,7 +984,7 @@ class Piutang_aging
     {
         $base = array_merge($f, ['fu' => '', 'plan_bulan' => '', 'plan_tahun' => '']);
         $period = ['tahun' => $f['inv_tahun'] ?? '', 'bulan' => $f['inv_bulan'] ?? '', 'dari' => $f['inv_dari'] ?? '', 'sampai' => $f['inv_sampai'] ?? ''];
-        $def = ['belum_kirim' => ['1', ''], 'belum_diterima' => ['2', ''], 'belum_fu' => ['3', '1'], 'tunggu_bayar' => ['4', ''],
+        $def = ['belum_kirim' => ['1', ''], 'belum_diterima' => ['2', ''], 'belum_fu' => ['3', 'today'], 'tunggu_bayar' => ['4', ''],
             'terlambat' => ['late', ''], 'bermasalah' => ['bermasalah', ''], 'closed' => ['close', '']];
         $out = [];
         foreach ($def as $k => $d) {
@@ -1040,6 +1063,25 @@ class Piutang_aging
             return self::umur($b['tgl_terima'], $today) <=> self::umur($a['tgl_terima'], $today);
         });
         return $out;
+    }
+
+    /**
+     * Urutan bawaan tab list: tanggal invoice terlama, lalu PT (STM, Sustain, lainnya), lalu nomor urut No Invoice.
+     * No Invoice tanpa awalan angka, atau tanpa tanggal, ditaruh paling bawah pada kelompoknya.
+     */
+    public static function sort_invoice(array $rows)
+    {
+        $key = static function ($r) {
+            $company = (string) ($r['company'] ?? '');
+            $no = trim((string) ($r['no_invoice'] ?? ''));
+            $date = substr((string) ($r['tgl_invoice'] ?? ''), 0, 10);
+            return [$date === '' ? '9999-99-99' : $date, ['7' => 0, '3' => 1][$company] ?? 2, $company,
+                preg_match('/^\d+/', $no, $m) ? (int) $m[0] : PHP_INT_MAX];
+        };
+        usort($rows, static function ($a, $b) use ($key) {
+            return $key($a) <=> $key($b) ?: strnatcasecmp((string) ($a['no_invoice'] ?? ''), (string) ($b['no_invoice'] ?? ''));
+        });
+        return $rows;
     }
 
     const PAGE_SORT_KEYS = ['no_invoice', 'customer', 'nilai', 'terbayar', 'saldo', 'umur'];

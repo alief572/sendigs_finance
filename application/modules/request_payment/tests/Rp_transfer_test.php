@@ -33,6 +33,11 @@ check(Rp_transfer::plan([$group], ['RQ-1' => $transport, 'EXP-1' => $expense, 'P
 check(rejected(fn() => Rp_transfer::plan([$group, $group], ['RQ-1' => $transport, 'EXP-1' => $expense])), 'Duplicate grouping rejected');
 check(rejected(fn() => Rp_transfer::plan([], ['RQ-1' => $transport])), 'Missing membership rejected');
 check(rejected(fn() => Rp_transfer::plan([$group], ['RQ-1' => $refill, 'EXP-1' => $expense])), 'Refill cannot join other docs');
+$refillGroup = ['docs' => ['RPC-1','RPC-2'], 'bank' => 'BCA', 'no_rek' => '001', 'nama' => 'Finance', 'admin' => '0', 'bearer' => 'company'];
+check(Rp_transfer::plan([$refillGroup], ['RPC-1' => $refill, 'RPC-2' => (object) ['kategori' => 'refill_pettycash']])[0]['docs'] === ['RPC-1','RPC-2'], 'Refill can join another Refill');
+check(rejected(fn() => Rp_transfer::plan([array_replace($refillGroup, ['docs' => ['RPC-1','PHP-1']])], ['RPC-1' => $refill, 'PHP-1' => $debt])), 'Refill cannot join Hutang Petty Cash');
+check(Rp_transfer::isRefillTransfer(['Refill Pettycash', 'refill_pettycash']) === true && Rp_transfer::isRefillTransfer(['Transport', 'Expense']) === false, 'isRefillTransfer classifies pure groups');
+check(rejected(fn() => Rp_transfer::isRefillTransfer(['Refill Pettycash', 'Transport'])), 'isRefillTransfer rejects mixed groups');
 check(rejected(fn() => Rp_transfer::account(['bank' => 'BCA', 'no_rek' => 'abc', 'nama' => 'Vendor'])), 'Non-number account rejected');
 check(rejected(fn() => Rp_transfer::uploadFiles(['name' => 'file.pdf'])), 'Malformed upload rejected');
 check(Rp_transfer::taxes('27010000.01', true, false, true) === [
@@ -81,6 +86,7 @@ class JournalResult
     private $rows;
     public function __construct($rows) { $this->rows = $rows; }
     public function result_array() { return $this->rows; }
+    public function row() { return $this->rows ? (object) $this->rows[0] : null; }
 }
 class JournalFixtureDb
 {
@@ -137,6 +143,20 @@ $free = Rp_transfer_payment::journal($finance, $transfer, ['tgl_bayar' => '2026-
 check(count($free['rows']) === 3 && !in_array('7201-01-04', array_column($free['rows'], 'coa'), true), 'Free admin journal has no admin or fee row');
 check($journal['rows'][0]['keterangan'] === 'Biaya - RQ-1' && $journal['rows'][1]['keterangan'] === 'Biaya - EXP-1', 'Journal description uses real document numbers');
 Payment_journal_validator::validate(array_map(static function ($row) { return $row + ['no_transaksi' => 'BK--1126-0001']; }, $journal['rows']));
+// Dua Refill digabung: satu jurnal 'Refill Pettycash' company STM, tetap seimbang; campuran dengan kategori lain ditolak.
+$refillTransfer = $transfer;
+foreach ($refillTransfer['docs'] as &$refillDoc) {
+    $refillDoc['kategori'] = 'refill_pettycash';
+}
+unset($refillDoc);
+$refillJournal = Rp_transfer_payment::journal($finance, $refillTransfer, ['tgl_bayar' => '2026-11-24', 'bank' => '5', 'bank_charge' => '2500.00']);
+check($refillJournal['refill'] === true && count(array_unique(array_column($refillJournal['rows'], 'jenis_transaksi'))) === 1
+    && $refillJournal['rows'][0]['jenis_transaksi'] === 'Refill Pettycash' && $refillJournal['rows'][0]['nm_company'] === 'STM', 'Merged Refill journal is one Refill Pettycash journal for STM');
+check($refillJournal['rows'][0]['keterangan'] === 'Biaya - RQ-1' && $refillJournal['rows'][1]['keterangan'] === 'Biaya - EXP-1', 'Merged Refill journal keeps one line per document number');
+check(array_sum(array_column($refillJournal['rows'], 'debit')) === array_sum(array_column($refillJournal['rows'], 'kredit')), 'Merged Refill journal balances');
+$mixedTransfer = $transfer;
+$mixedTransfer['docs'][0]['kategori'] = 'refill_pettycash';
+check(rejected(fn() => Rp_transfer_payment::journal($finance, $mixedTransfer, ['tgl_bayar' => '2026-11-24', 'bank' => '5'])), 'Mixed Refill and other category cannot be journaled');
 $transfer['docs'][0]['payment_status'] = '2';
 check(rejected(fn() => Rp_transfer_payment::journal($finance, $transfer, ['tgl_bayar' => '2026-11-24', 'bank' => '5'])), 'Paid document blocks retry');
 
@@ -184,11 +204,22 @@ foreach ([[null, false], [false, false], ['0', false], ['yes', false], [true, tr
 $originalFlag === false ? putenv('RP_TRANSFER_ENABLED') : putenv('RP_TRANSFER_ENABLED=' . $originalFlag);
 
 // RP-R-37/39: voucher BBK dan Preview Jurnal membaca jurnal tersimpan.
+// Sejak Desember 2026 nomor BBK tersimpan (tr_bbk_voucher); pembayaran yang diproses sebelumnya memakai nomor hitung lama.
 $voucherDb = new class {
     public $calls = [];
+    public $stored = ['BK--1226-0002' => '2026-STM/BBK/XII/01'];
+    public $processed = ['BK--1126-0007' => '2026-11-24 10:00:00', 'BK--1226-0002' => '2026-12-02 09:00:00', 'BK--1226-0009' => '2026-12-03 09:00:00'];
     public function query($sql, $values)
     {
         $this->calls[] = [$sql, $values];
+        if (strpos($sql, 'tr_bbk_voucher') !== false) {
+            $rows = [];
+            foreach ($values[0] as $id) { if (isset($this->stored[$id])) { $rows[] = ['id_payment' => $id, 'no_bbk' => $this->stored[$id]]; } }
+            return new JournalResult($rows);
+        }
+        if (strpos($sql, 'tr_payment_paid') !== false && strpos($sql, 'tr_rp_transfer') === false) {
+            return new JournalResult(isset($this->processed[$values[0]]) ? [['created_on' => $this->processed[$values[0]]]] : []);
+        }
         $rows = strpos($sql, 'tr_jurnal') !== false
             ? [['nm_company' => 'STM', 'coa' => '1101-02-09', 'nm_coa' => 'Bank', 'keterangan' => 'TRF', 'debit' => '0.00', 'kredit' => '10.00']]
             : [['id_payment' => 'BK--1126-0003'], ['id_payment' => 'BK--1126-0007'], ['id_payment' => 'BK--1126-0011']];
@@ -197,25 +228,78 @@ $voucherDb = new class {
 };
 $paidGroup = ['id_payment' => 'BK--1126-0007', 'tgl_bayar' => '2026-11-24', 'company_id' => '7', 'company_nama' => 'Stm'];
 check(Rp_transfer_record::voucherNo($voucherDb, $paidGroup) === '2026-STM/BBK/XI/02', 'Voucher number counts per company per month');
-check($voucherDb->calls[0][1] === ['7', '2026-11-01', '2026-11-01'], 'Voucher sequence scoped by company and payment month');
+$legacyCall = array_values(array_filter($voucherDb->calls, fn($call) => strpos($call[0], 'tr_rp_transfer') !== false));
+check($legacyCall[0][1] === ['7', '2026-11-01', '2026-11-01', Bbk_voucher::START], 'Voucher sequence scoped by company and payment month');
 check(rejected(fn() => Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1126-0099'] + $paidGroup)), 'Unknown payment has no voucher number');
+$voucherDb->calls = [];
+check(Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1226-0002', 'tgl_bayar' => '2026-11-30'] + $paidGroup) === '2026-STM/BBK/XII/01', 'Stored BBK number wins over the legacy recount');
+check(!array_filter($voucherDb->calls, fn($call) => strpos($call[0], 'tr_rp_transfer') !== false), 'Stored number skips the legacy recount');
+check(rejected(fn() => Rp_transfer_record::voucherNo($voucherDb, ['id_payment' => 'BK--1226-0009', 'tgl_bayar' => '2026-12-03'] + $paidGroup)), 'Payment processed since December without stored number is rejected');
 check(Rp_transfer_record::journalRows($voucherDb, 'BK--1126-0007')[0]['keterangan'] === 'TRF' && end($voucherDb->calls)[1] === ['BK--1126-0007'], 'Preview journal reads stored rows by payment number');
 
 // Modal Export Excel Beberapa PGJ: transfer ikut x dari y, status per transfer, dibayarkan per PGJ.
 $batchRow = static function ($transfer, $batch, $status, $amount) use ($first) {
-    return array_replace($first, ['id' => $transfer, 'id_pengajuan' => $batch, 'no_pengajuan' => 'PGJ-' . $batch, 'company_nama' => 'STM',
+    return array_replace($first, ['id' => $transfer, 'id_pengajuan' => $batch, 'no_pengajuan' => 'PGJ-' . $batch, 'company_id' => '7', 'company_nama' => 'STM', 'bank' => 'BCA', 'no_rek' => '001', 'nama' => 'Vendor', 'urutan' => $transfer,
         'decided_at' => '2026-11-20 10:00:00', 'status' => $status, 'admin' => '0.00', 'bearer' => 'recipient', 'dibayarkan' => $amount]);
 };
 $exportDb = new class([$batchRow(1, 9, 'paid', '100.00'), $batchRow(2, 9, 'approved', '50.00'), $batchRow(3, 9, 'approved', '25.00')]) {
     private $rows;
     public function __construct($rows) { $this->rows = $rows; }
     public function table_exists($table) { return true; }
-    public function query($sql, $values) { return new JournalResult($this->rows); }
+    public function query($sql, $values) { return new JournalResult(strpos($sql, 'id_transfer IS NULL') !== false ? [] : $this->rows); }
 };
 $unpaid = Rp_transfer_record::groups($exportDb, null, ['from' => '2026-11-01', 'to' => '2026-11-30']);
 unset($unpaid[1]);
 $batches = Rp_transfer_record::exportBatches($exportDb, ['from' => '2026-11-01', 'to' => '2026-11-30'], $unpaid);
 check(count($batches) === 1 && $batches[0]['count'] === 2 && $batches[0]['all'] === 3 && $batches[0]['paid'] === 1, 'Export list counts filtered transfers of all live transfers');
 check($batches[0]['net'] === 7500, 'Export list sums DIBAYARKAN of included transfers only');
+
+// Export gabungan: dokumen tanpa transfer (alur lama) ikut sebagai 1 baris per dokumen.
+$oldDoc = static function ($id, $company, $name, $no, $kategori, $dibayarkan, $admin) use ($first) {
+    return array_replace($first, ['id' => $id, 'id_pengajuan' => $id, 'company_id' => $company, 'company_nama' => $name,
+        'no_pengajuan' => 'PGJ-' . $id, 'decided_at' => '2026-11-20 10:00:00', 'no_dokumen' => $no, 'kategori' => $kategori,
+        'keterangan_finance' => null, 'dibayarkan' => $dibayarkan, 'admin' => $admin, 'payment_approval_id' => null]);
+};
+$mixedDb = new class([
+    'old' => [$oldDoc(20, null, null, 'RFL-1', 'refill_pettycash', '300.00', '0'), $oldDoc(21, '7', 'STM', 'KS-1', 'Kasbon', '93500.00', '6500')],
+    'paid' => [['id' => 'PA-1', 'no_doc' => 'KS-1', 'id_payment' => 'BK-1', 'tgl_bayar' => '2026-11-21']],
+    'transfer' => [$batchRow(1, 9, 'approved', '50.00')],
+]) {
+    private $data;
+    public function __construct($data) { $this->data = $data; }
+    public function table_exists($table) { return true; }
+    public function query($sql, $values)
+    {
+        $key = strpos($sql, 'FROM payment_approve') !== false ? 'paid' : (strpos($sql, 'id_transfer IS NULL') !== false ? 'old' : 'transfer');
+        return new JournalResult($this->data[$key]);
+    }
+};
+$period = ['from' => '2026-11-01', 'to' => '2026-11-30'];
+$old = Rp_transfer_record::documentGroups($mixedDb, $period);
+check(count($old) === 2 && $old[0]['status'] === 'approved' && $old[1]['status'] === 'paid' && $old[1]['id_payment'] === 'BK-1', 'Old documents take payment status from payment_approve');
+check(Rp_transfer_payment::planned($old[1]) === ['net' => 10000000, 'transfer' => 9350000, 'bank' => 10000000], 'Old document admin is borne by recipient and not deducted twice');
+check(array_column(Rp_transfer_record::documentGroups($mixedDb, $period + ['status' => 'paid']), 'no_dokumen') === ['KS-1'], 'Paid filter keeps paid old documents only');
+check(array_column(Rp_transfer_record::documentGroups($mixedDb, $period + ['status' => 'unpaid']), 'no_dokumen') === ['RFL-1'], 'Unpaid filter keeps unpaid old documents only');
+check(array_column(Rp_transfer_record::documentGroups($mixedDb, $period + ['category' => 'Petty Cash']), 'no_dokumen') === ['RFL-1'], 'Category filter applies to old documents');
+$combined = Rp_transfer_record::exportGroups($mixedDb, $period);
+check(array_column($combined, 'no_pengajuan') === ['PGJ-21', 'PGJ-9', 'PGJ-20'], 'Combined export keeps batches without company last');
+$modal = Rp_transfer_record::exportBatches($mixedDb, $period, $combined);
+check(count($modal) === 3 && array_sum(array_column($modal, 'paid')) === 1 && array_sum(array_column($modal, 'all')) === 3, 'Modal lists old and transfer batches');
+$oldSheet = (new PHPExcel())->getActiveSheet();
+Rp_transfer_record::exportPlan($oldSheet, $combined, 'Pengajuan Pembayaran', 'Gabungan');
+$cells = $oldSheet->toArray(null, false, false, true);
+$find = static function ($column, $value) use ($cells) {
+    foreach ($cells as $cell) {
+        if ($cell[$column] === $value) { return $cell; }
+    }
+    return null;
+};
+$paidRow = $find('B', 'KS-1');
+check($paidRow && (float) $paidRow['L'] === 100000.0 && (float) $paidRow['M'] === 100000.0 && (string) $paidRow['Q'] === '', 'Old document row has gross paid amount and no transfer number');
+check($paidRow && $paidRow['S'] === 'Tanpa transfer. Sudah dibayar: BK-1 tgl 2026-11-21.', 'Old document row states payment status');
+$blank = $find('B', 'RFL-1');
+check($blank && substr($blank['D'], -3) !== ' - ' && $find('F', 'TOTAL TANPA COMPANY') !== null, 'Batch without company has its own total');
+$other = $find('F', 'Lainnya / Tanpa Company');
+check($other && (float) $other['G'] === 300.0, 'Company summary includes batches without company');
 
 echo "PASS Request Payment transfer: {$checks} checks\n";

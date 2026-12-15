@@ -68,8 +68,10 @@ check(Rp_transfer_payment::target($db, ['PA-1'], SINCE) === 'legacy', 'Ambiguous
 $db = fixture(); add($db, 1); add($db, 2, [], ['id_pengajuan' => 2]);
 rejected(function () use ($db) { Rp_transfer_payment::target($db, ['PA-1', 'PA-2'], SINCE); }, 'No. Pengajuan yang sama', 'Different submissions');
 $db = fixture(); add($db, 1, ['tipe' => 'refill_pettycash'], ['kategori' => 'Refill Pettycash']); add($db, 2);
-rejected(function () use ($db) { Rp_transfer_payment::target($db, ['PA-1', 'PA-2'], SINCE); }, 'Refill', 'Refill must be alone');
+rejected(function () use ($db) { Rp_transfer_payment::target($db, ['PA-1', 'PA-2'], SINCE); }, 'sesama Refill', 'Refill cannot mix with other categories');
 check(Rp_transfer_payment::target($db, ['PA-1'], SINCE) === 'transfer', 'Refill alone is allowed');
+$db = fixture(); add($db, 1, ['tipe' => 'refill_pettycash'], ['kategori' => 'Refill Pettycash']); add($db, 2, ['tipe' => 'refill_pettycash'], ['kategori' => 'Refill Pettycash']);
+check(Rp_transfer_payment::target($db, ['PA-1', 'PA-2'], SINCE) === 'transfer', 'Two Refill documents can be paid as one transfer');
 rejected(function () use ($db) { Rp_transfer_payment::target($db, ['PA-1', 'TIDAK-ADA'], SINCE); }, 'tidak ditemukan', 'Unknown payment id');
 rejected(function () use ($db) { Rp_transfer_payment::target($db, [], SINCE); }, 'Pilih', 'Empty selection');
 

@@ -164,8 +164,11 @@ class Penerimaan_uang_model extends BF_Model
     /** Draft penerimaan (alokasi yang belum diproses) untuk DataTables server-side. $kind: 'invoice' | 'deposit'. */
     public function get_draft_serverside($kind, $bank, $search, $start, $length, $orderCol, $orderDir)
     {
+        // Draft yang berasal dari Unlocated membawa nomor UNL sebagai referensi (AP-R-35); tabel ada setelah migrasi unlocated_penerimaan/001.
+        $unl = $this->db->table_exists('tr_unlocated_penerimaan');
         $from = ' FROM tr_alokasi_split s JOIN tr_alokasi_detail a ON a.id = s.id_alokasi_detail
-                  LEFT JOIN ms_bank b ON b.id = a.tipe_bank LEFT JOIN list_bank c ON c.id = a.jenis_bank
+                  LEFT JOIN ms_bank b ON b.id = a.tipe_bank LEFT JOIN list_bank c ON c.id = a.jenis_bank'
+                  . ($unl ? ' LEFT JOIN tr_unlocated_penerimaan u ON u.id_alokasi_split = s.id' : '') . '
                   WHERE s.jenis_alokasi = ? AND YEAR(a.tanggal_transaksi) >= 2025
                   AND NOT EXISTS (SELECT 1 FROM tr_penerimaan_piutang p WHERE p.id_alokasi = s.id)';
         $params = array($kind === 'deposit' ? 8 : 1);
@@ -175,16 +178,16 @@ class Penerimaan_uang_model extends BF_Model
         if ($bank !== '') { $filter .= ' AND b.id = ?'; $params[] = $bank; }
         if ($search !== '') {
             // shortcut: nominal dicari sebagai angka mentah (11305350), bukan teks berpemisah ribuan; ubah bila staf mengetik "11,305,350".
-            $filter .= ' AND (a.keterangan LIKE ? OR b.nama LIKE ? OR b.rekening LIKE ? OR c.nama_bank LIKE ? OR a.tanggal_transaksi LIKE ? OR CAST(s.nominal AS CHAR) LIKE ?)';
+            $filter .= ' AND (a.keterangan LIKE ? OR b.nama LIKE ? OR b.rekening LIKE ? OR c.nama_bank LIKE ? OR a.tanggal_transaksi LIKE ? OR CAST(s.nominal AS CHAR) LIKE ?' . ($unl ? ' OR u.no_unlocated LIKE ?' : '') . ')';
             $like = '%' . $search . '%';
-            for ($i = 0; $i < 6; $i++) $params[] = $like;
+            for ($i = 0; $i < ($unl ? 7 : 6); $i++) $params[] = $like;
         }
         $filtered = (int)$this->db->query('SELECT COUNT(*) AS n' . $from . $filter, $params)->row()->n;
 
         $columns = array(1 => 'a.tanggal_transaksi', 2 => 'c.nama_bank', 3 => 'a.keterangan', 4 => 's.nominal');
         $orderBy = ($columns[$orderCol] ?? 'a.tanggal_transaksi') . (strtolower($orderDir) === 'desc' ? ' DESC' : ' ASC');
         $page = $this->db->query(
-            'SELECT s.id, s.nominal, a.tanggal_transaksi AS tgl, a.keterangan AS ket, b.nama AS bank_acc, b.rekening, c.nama_bank' . $from . $filter . " ORDER BY $orderBy, s.id ASC LIMIT ?, ?",
+            'SELECT s.id, s.nominal, a.tanggal_transaksi AS tgl, a.keterangan AS ket, b.nama AS bank_acc, b.rekening, c.nama_bank' . ($unl ? ', u.no_unlocated' : ', NULL AS no_unlocated') . $from . $filter . " ORDER BY $orderBy, s.id ASC LIMIT ?, ?",
             array_merge($params, array((int)$start, (int)$length))
         )->result_array();
 
@@ -194,7 +197,8 @@ class Penerimaan_uang_model extends BF_Model
                 'id' => (int)$r['id'],
                 'tgl' => !empty($r['tgl']) && $r['tgl'] !== '0000-00-00' ? substr((string)$r['tgl'], 0, 10) : '',
                 'bank' => trim(($r['nama_bank'] ?? '') . ' - ' . ($r['rekening'] ?? '') . ' - ' . ($r['bank_acc'] ?? ''), ' -'),
-                'ket' => (string)$r['ket'],
+                'ket' => (string)$r['ket'] . (!empty($r['no_unlocated']) ? ' · Dari Unlocated ' . $r['no_unlocated'] . ' · jurnal penerimaan: Debit Penerimaan Belum Teridentifikasi (bukan Bank)' : ''),
+                'unlocated' => $r['no_unlocated'] ?: null,
                 'nominal' => (float)$r['nominal']
             );
         }

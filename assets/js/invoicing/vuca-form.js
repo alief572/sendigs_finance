@@ -16,6 +16,7 @@
             empty.hidden = !!account;
             form.querySelector('[data-vuca-sales-code]').textContent = account ? account.code : '';
             form.querySelector('[data-vuca-sales-name]').textContent = account ? account.name : '';
+            form.querySelector('[data-vuca-sales-desc]').textContent = account ? account.name + ' - ' + config.reference : '';
             form.querySelector('[data-vuca-code-input]').value = account ? account.code : '';
             form.querySelector('[data-vuca-name-input]').value = account ? account.name : '';
             form.querySelector('#vuca-debit').textContent = account ? config.total : '0.00';

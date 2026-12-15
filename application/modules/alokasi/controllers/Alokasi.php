@@ -53,7 +53,6 @@ class Alokasi extends Admin_Controller
 
                 $id_header = $this->Alokasi_model->generate_id();
 
-                require_once dirname(__DIR__) . '/libraries/Rekening_koran_parser.php';
                 $parsed = Rekening_koran_parser::parse($csvData, $post, $id_header, $this->auth->user_id());
                 $account_no = $parsed['account_no'];
                 $periode_from = $parsed['periode_from'];
@@ -466,6 +465,7 @@ class Alokasi extends Admin_Controller
             'nominal_kredit' => floatval($data['nominal_kredit']),
             'nominal_debit' => floatval($data['nominal_debit']),
             'saldo' => floatval($data['saldo']),
+            'sisa' => floatval($data['sisa']),
             'reference_no' => $data['reference_no'],
             'bank' => $this->bank_name($data)
         ]);

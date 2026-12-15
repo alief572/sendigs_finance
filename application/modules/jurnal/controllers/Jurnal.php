@@ -29,7 +29,8 @@ class Jurnal extends Admin_Controller
 
     public function index()
     {
-        redirect('jurnal_all');
+        $this->template->title('Jurnal');
+        $this->template->render('index');
     }
 
     public function add_jurnal()
@@ -124,16 +125,6 @@ class Jurnal extends Admin_Controller
             $get_jurnal = $this->db->get_where('tr_jurnal', ['id' => $post['id']])->row();
             if (!$get_jurnal) {
                 throw new Exception('Data Jurnal tidak ditemukan');
-            }
-            if($get_jurnal->jenis_transaksi==='Payment Hutang Petty Cash'){
-                $this->db->trans_rollback();
-                require_once dirname(__DIR__,2).'/jurnal_all/libraries/Jurnal_debt_posting.php';
-                Jurnal_debt_posting::forwardLegacy($get_jurnal);return;
-            }
-            if ($get_jurnal->jenis_transaksi === 'Payment') {
-                $this->db->trans_rollback();
-                echo Modules::run('jurnal_payment/save_posting_jurnal');
-                return;
             }
 
             $id_company = $get_jurnal->id_company;

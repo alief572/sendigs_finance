@@ -243,7 +243,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     function initTable() {
         $.fn.dataTable.ext.errMode = 'none';
         tbl = $('#mp-list').DataTable({
-            serverSide: true, processing: false, searching: false, ordering: true, order: [], autoWidth: false, pageLength: 25, lengthMenu: [10, 25, 50, 100], dom: DOM,
+            serverSide: true, processing: false, searching: false, ordering: true, order: [], autoWidth: false, pageLength: 25, lengthMenu: [5, 10, 15, 20, 25, 50, 100], dom: DOM,
             language: dtLang('Tidak ada piutang untuk filter ini.'),
             columns: LIST_COLS, colReorder: {iFixedColumns: 2},
             createdRow: function (tr, data, idx) { $(tr).addClass('click'); },
@@ -268,7 +268,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     function zc(v) { return '<span class="' + (v ? '' : 'z') + '">' + (v ? rp(v) : '–') + '</span>'; }
     function initRekap() {
         rkTbl = $('#mp-rekap').DataTable({
-            serverSide: true, processing: false, searching: false, pageLength: 25, lengthMenu: [10, 25, 50, 100], order: [], autoWidth: false, dom: DOM,
+            serverSide: true, processing: false, searching: false, pageLength: 25, lengthMenu: [5, 10, 15, 20, 25, 50, 100], order: [], autoWidth: false, dom: DOM,
             language: dtLang('Tidak ada piutang untuk filter ini.'),
             columns: RK_COLS, colReorder: {iFixedColumns: 1},
             ajax: function (d, cb) {
@@ -365,7 +365,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
             d.fu.forEach(function (x) {
                 var akt = x.aktual ? '✓ ' + dmy(x.aktual) : (!x.plan ? '<span class="mpd-muted">Belum dijadwalkan</span>' : '<span class="' + (x.plan < today ? 'mpd-red' : 'mpd-muted') + '">Belum dilakukan</span>');
                 h += '<tr><td><b>FU ' + x.ke + '</b>' + (x.ke > 4 ? '<span class="k">tambahan</span>' : '') + '</td><td>' + dv(x.plan) + '</td><td>' + akt + '</td><td>' +
-                    (x.status ? '<span class="mp-pill ' + (x.status === 'INVOICE BERMASALAH' ? 'R' : 'B') + '">' + esc(x.status) + '</span>' : '') + '</td><td>' + esc(x.ket) + '</td></tr>';
+                    (x.status ? '<span class="mp-pill ' + (<?= json_encode(Piutang_aging::FU_STATUS_BERMASALAH) ?>.indexOf(x.status) !== -1 ? 'R' : 'B') + '">' + esc(x.status) + '</span>' : '') + '</td><td>' + esc(x.ket) + '</td></tr>';
             });
             h += '</tbody></table></div><h5 class="mpd-h">Riwayat Penerimaan</h5>';
             h += d.receipts.length ? '<div class="table-responsive"><table class="mpd-tbl"><thead><tr><th>Tanggal</th><th>No Penerimaan</th><th class="mpd-r">Nominal</th></tr></thead><tbody>' +

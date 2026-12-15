@@ -60,7 +60,7 @@ if (!empty($journals) && class_exists('Invoice_vuca')) {
                 <section aria-labelledby="vuca-revenue-title">
                     <div class="invoice-section-heading"><h3 id="vuca-revenue-title">Akun penjualan</h3><p>Akun pendapatan yang dipakai pada jurnal invoice.</p></div>
                     <div class="invoice-customer"><?= $escape($salesAccount) ?></div>
-                    <p class="invoice-help">Invoice Vuca tanpa PPN. PPh Final 0,5% mengurangi piutang awal invoice.</p>
+                    <p class="invoice-help">Invoice Vuca tanpa PPN.<?= $pph > 0 ? ' PPh Final 0,5% mengurangi piutang awal invoice.' : '' ?></p>
                 </section>
             </div>
             <section class="invoice-summary" aria-labelledby="vuca-summary-title">
@@ -68,8 +68,8 @@ if (!empty($journals) && class_exists('Invoice_vuca')) {
                 <table><tbody>
                     <tr><th scope="row">DPP<small>Nominal TOP</small></th><td class="text-right" data-total="sales"><?= $money($total_nominal) ?></td></tr>
                     <tr><th scope="row">DPP lain-lain<small>DPP × 11/12</small></th><td class="text-right" data-total="other"><?= $money($dpp_lain_lain) ?></td></tr>
-                    <tr><th scope="row">PPh Final Disetor<small>DPP × 0,5%</small></th><td class="text-right" data-total="pph">- <?= $money($pph) ?></td></tr>
-                    <tr class="invoice-grand-total"><th scope="row">Total akhir<small>DPP dikurangi PPh Final</small></th><td class="text-right" data-total="net"><?= $money($total_nominal - $pph) ?></td></tr>
+                    <?php if ($pph > 0): ?><tr><th scope="row">PPh Final Disetor<small>DPP × 0,5%</small></th><td class="text-right" data-total="pph">- <?= $money($pph) ?></td></tr><?php endif; ?>
+                    <tr class="invoice-grand-total"><th scope="row">Total akhir<small><?= $pph > 0 ? 'DPP dikurangi PPh Final' : 'Sama dengan DPP' ?></small></th><td class="text-right" data-total="net"><?= $money($total_nominal - $pph) ?></td></tr>
                 </tbody></table>
                 <div class="invoice-receivable"><span>Piutang awal</span><strong><?= $money($total_nominal - $pph) ?></strong></div>
             </section>
@@ -78,9 +78,9 @@ if (!empty($journals) && class_exists('Invoice_vuca')) {
         <section class="invoice-section" aria-labelledby="vuca-journal-title">
             <div class="invoice-section-heading"><h3 id="vuca-journal-title">Jurnal invoice</h3><p>Rincian jurnal invoice sesuai data yang tersimpan.</p></div>
             <div class="invoice-table-scroll" role="region" aria-label="Jurnal invoice, geser untuk melihat seluruh kolom" tabindex="0"><table class="table table-striped invoice-journal-table">
-                <thead><tr><th scope="col">Tanggal jurnal</th><th scope="col">COA</th><th scope="col">Company</th><th scope="col">Nama COA</th><th scope="col" class="text-right">Debit (Rp)</th><th scope="col" class="text-right">Kredit (Rp)</th></tr></thead>
-                <tbody><?php if (trim((string)$hasil_jurnal) === ''): ?><tr><td colspan="6" class="invoice-empty">Rincian jurnal belum tersedia.</td></tr><?php else: ?><?= $hasil_jurnal ?><?php endif; ?></tbody>
-                <tfoot><tr><th colspan="4" scope="row">Total debit / kredit</th><th class="text-right th_total_debit"><?= $money($total_debit) ?></th><th class="text-right th_total_kredit"><?= $money($total_kredit) ?></th></tr></tfoot>
+                <thead><tr><th scope="col">Tanggal jurnal</th><th scope="col">COA</th><th scope="col">Company</th><th scope="col">Nama COA</th><th scope="col">Deskripsi</th><th scope="col" class="text-right">Debit (Rp)</th><th scope="col" class="text-right">Kredit (Rp)</th></tr></thead>
+                <tbody><?php if (trim((string)$hasil_jurnal) === ''): ?><tr><td colspan="7" class="invoice-empty">Rincian jurnal belum tersedia.</td></tr><?php else: ?><?= $hasil_jurnal ?><?php endif; ?></tbody>
+                <tfoot><tr><th colspan="5" scope="row">Total debit / kredit</th><th class="text-right th_total_debit"><?= $money($total_debit) ?></th><th class="text-right th_total_kredit"><?= $money($total_kredit) ?></th></tr></tfoot>
             </table></div>
         </section>
 

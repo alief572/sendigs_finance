@@ -141,16 +141,13 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function save_posting_jurnal()
     {
-        if ($this->input->method(true) !== 'POST' || (!has_permission($this->addPermission) && !has_permission('Jurnal_All.Manage'))) {
+        if (!has_permission($this->addPermission)) {
             echo json_encode(['status' => 0, 'msg' => 'Anda tidak memiliki akses untuk posting jurnal']);
             return;
         }
 
         $no_transaksi = $this->input->post('no_transaksi');
         $jenis_transaksi = $this->input->post('jenis_transaksi') ?: 'Petty Cash';
-        if($jenis_transaksi==='Payment Hutang Petty Cash'){
-            $this->postDebtGroup();return;
-        }
 
         // Get all staging rows for this transaction
         $rows = $this->Jurnal_payment_petty_cash_model->get_detail_by_transaksi($no_transaksi, $jenis_transaksi);
@@ -252,28 +249,6 @@ class Jurnal_payment_petty_cash extends Admin_Controller
         }
     }
 
-    protected function postDebtGroup()
-    {
-        $recorder=null;$ok=false;$outcome='failed';
-        try{
-            $this->load->library('Module_audit_recorder');$recorder=$this->module_audit_recorder;
-            $recorder->begin('jurnal_payment_petty_cash','save_posting_jurnal',[],['outcome']);
-            $this->load->model('jurnal_all/Jurnal_all_model');
-            require_once dirname(__DIR__,2).'/jurnal_all/libraries/Jurnal_debt_posting.php';
-            $id=$this->input->post('id');
-            if(!is_scalar($id)||!preg_match('/^[1-9]\d*$/D',(string)$id)){
-                $query=$this->db->select('id')->where(['no_transaksi'=>$this->input->post('no_transaksi'),'jenis_transaksi'=>'Payment Hutang Petty Cash'])->order_by('id')->limit(1)->get('tr_jurnal');
-                $anchor=$query?$query->row_array():null;$id=$anchor['id'] ?? 0;
-            }
-            $reply=(new Jurnal_debt_posting(['ci'=>$this]))->execute($id,'PCS');
-            $ok=(string)$reply['status']==='1';$outcome=$reply['outcome'] ?? 'failed';echo json_encode($reply);
-        }catch(Throwable $error){
-            echo json_encode(['status'=>0,'msg'=>$error instanceof InvalidArgumentException?$error->getMessage():'Posting hutang gagal. Periksa status sebelum mencoba kembali.']);
-        }finally{
-            if($recorder)try{$recorder->complete($ok?'Posting hutang berhasil':'Posting hutang gagal',$ok?1:0,['data'=>['outcome'=>$outcome],'sql'=>null]);}catch(Throwable $e){log_message('error','Debt posting: audit writer unavailable.');}
-        }
-    }
-
     /**
      * Detect refill transaction from staging row data
      * Checks if any row's keterangan contains "Refill" (case-insensitive)
@@ -326,12 +301,8 @@ class Jurnal_payment_petty_cash extends Admin_Controller
                 return;
         }
 
-        if ($this->db->trans_begin() === false || $this->Jurnal_payment_petty_cash_model->begin_transaction($target_db) === false) {
-            $this->db->trans_rollback();
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction($target_db);
-            echo json_encode(['status'=>0,'msg'=>'Gagal memulai transaksi jurnal.']);
-            return;
-        }
+        $this->db->trans_begin();
+        $this->Jurnal_payment_petty_cash_model->begin_transaction($target_db);
 
         // Generate BUK number for target DB
         $nomor_buk = $this->Jurnal_payment_petty_cash_nomor_model->get_nomor_buk('101', $target_db);
@@ -376,16 +347,9 @@ class Jurnal_payment_petty_cash extends Admin_Controller
             return;
         }
 
-        if ($this->db->trans_commit() === false) {
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction($target_db);
-            echo json_encode(['status'=>0,'msg'=>'Commit source gagal. Periksa status jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        if ($this->Jurnal_payment_petty_cash_model->commit_transaction($target_db) === false) {
-            echo json_encode(['status'=>0,'msg'=>'Commit accounting gagal. Periksa konsistensi jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        echo json_encode(['status' => 1, 'msg' => 'Jurnal Petty Cash berhasil diposting ke DBACC_' . $company_label, 'accounting_numbers'=>[['company'=>$company_label,'number'=>$nomor_buk]]]);
+        $this->db->trans_commit();
+        $this->Jurnal_payment_petty_cash_model->commit_transaction($target_db);
+        echo json_encode(['status' => 1, 'msg' => 'Jurnal Petty Cash berhasil diposting ke DBACC_' . $company_label]);
     }
 
     /**
@@ -423,12 +387,8 @@ class Jurnal_payment_petty_cash extends Admin_Controller
                 return;
         }
 
-        if ($this->db->trans_begin() === false || $this->Jurnal_payment_petty_cash_model->begin_transaction($target_db) === false) {
-            $this->db->trans_rollback();
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction($target_db);
-            echo json_encode(['status'=>0,'msg'=>'Gagal memulai transaksi jurnal.']);
-            return;
-        }
+        $this->db->trans_begin();
+        $this->Jurnal_payment_petty_cash_model->begin_transaction($target_db);
 
         // Generate BUK number for target DB
         $nomor_buk = $this->Jurnal_payment_petty_cash_nomor_model->get_nomor_buk('101', $target_db);
@@ -473,16 +433,9 @@ class Jurnal_payment_petty_cash extends Admin_Controller
             return;
         }
 
-        if ($this->db->trans_commit() === false) {
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction($target_db);
-            echo json_encode(['status'=>0,'msg'=>'Commit source gagal. Periksa status jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        if ($this->Jurnal_payment_petty_cash_model->commit_transaction($target_db) === false) {
-            echo json_encode(['status'=>0,'msg'=>'Commit accounting gagal. Periksa konsistensi jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        echo json_encode(['status' => 1, 'msg' => 'Jurnal refill berhasil diposting ke DBACC_' . $company_label, 'accounting_numbers'=>[['company'=>$company_label,'number'=>$nomor_buk]]]);
+        $this->db->trans_commit();
+        $this->Jurnal_payment_petty_cash_model->commit_transaction($target_db);
+        echo json_encode(['status' => 1, 'msg' => 'Jurnal refill berhasil diposting ke DBACC_' . $company_label]);
     }
 
     /**
@@ -495,12 +448,8 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     private function _post_stm($jurnal_header, $rows, $no_transaksi, $jenis_transaksi)
     {
-        if ($this->db->trans_begin() === false || $this->Jurnal_payment_petty_cash_model->begin_transaction('accounting_stm') === false) {
-            $this->db->trans_rollback();
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction('accounting_stm');
-            echo json_encode(['status'=>0,'msg'=>'Gagal memulai transaksi jurnal.']);
-            return;
-        }
+        $this->db->trans_begin();
+        $this->Jurnal_payment_petty_cash_model->begin_transaction('accounting_stm');
 
         // Generate BUK number for STM
         $nomor_buk = $this->Jurnal_payment_petty_cash_nomor_model->get_nomor_buk('101', 'accounting_stm');
@@ -545,16 +494,9 @@ class Jurnal_payment_petty_cash extends Admin_Controller
             return;
         }
 
-        if ($this->db->trans_commit() === false) {
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction('accounting_stm');
-            echo json_encode(['status'=>0,'msg'=>'Commit source gagal. Periksa status jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        if ($this->Jurnal_payment_petty_cash_model->commit_transaction('accounting_stm') === false) {
-            echo json_encode(['status'=>0,'msg'=>'Commit accounting gagal. Periksa konsistensi jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        echo json_encode(['status' => 1, 'msg' => 'Jurnal berhasil diposting ke DBACC_STM', 'accounting_numbers'=>[['company'=>'STM','number'=>$nomor_buk]]]);
+        $this->db->trans_commit();
+        $this->Jurnal_payment_petty_cash_model->commit_transaction('accounting_stm');
+        echo json_encode(['status' => 1, 'msg' => 'Jurnal berhasil diposting ke DBACC_STM']);
     }
 
     /**
@@ -573,13 +515,9 @@ class Jurnal_payment_petty_cash extends Admin_Controller
         $db_company = ($nm_company == 'VUCA') ? 'accounting_vuca' : 'accounting_sustain';
         $company_label = ($nm_company == 'VUCA') ? 'VUCA' : 'SUSTAIN';
 
-        if ($this->db->trans_begin() === false || $this->Jurnal_payment_petty_cash_model->begin_transaction('accounting_stm') === false || $this->Jurnal_payment_petty_cash_model->begin_transaction($db_company) === false) {
-            $this->db->trans_rollback();
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction('accounting_stm');
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction($db_company);
-            echo json_encode(['status'=>0,'msg'=>'Gagal memulai transaksi jurnal.']);
-            return;
-        }
+        $this->db->trans_begin();
+        $this->Jurnal_payment_petty_cash_model->begin_transaction('accounting_stm');
+        $this->Jurnal_payment_petty_cash_model->begin_transaction($db_company);
 
         // Generate BUK number for company side (VUCA or SUSTAIN)
         $nomor_buk_company = $this->Jurnal_payment_petty_cash_nomor_model->get_nomor_buk('101', $db_company);
@@ -655,21 +593,10 @@ class Jurnal_payment_petty_cash extends Admin_Controller
             return;
         }
 
-        if ($this->db->trans_commit() === false) {
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction('accounting_stm');
-            $this->Jurnal_payment_petty_cash_model->rollback_transaction($db_company);
-            echo json_encode(['status'=>0,'msg'=>'Commit source gagal. Periksa status jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        if ($this->Jurnal_payment_petty_cash_model->commit_transaction('accounting_stm') === false) {
-            echo json_encode(['status'=>0,'msg'=>'Commit accounting gagal. Periksa konsistensi jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        if ($this->Jurnal_payment_petty_cash_model->commit_transaction($db_company) === false) {
-            echo json_encode(['status'=>0,'msg'=>'Commit accounting gagal. Periksa konsistensi jurnal sebelum mencoba kembali.']);
-            return;
-        }
-        echo json_encode(['status' => 1, 'msg' => 'Jurnal inter-company berhasil diposting ke DBACC_' . $company_label . ' dan DBACC_STM', 'accounting_numbers'=>[['company'=>$company_label,'number'=>$nomor_buk_company],['company'=>'STM','number'=>$nomor_buk_stm]]]);
+        $this->db->trans_commit();
+        $this->Jurnal_payment_petty_cash_model->commit_transaction('accounting_stm');
+        $this->Jurnal_payment_petty_cash_model->commit_transaction($db_company);
+        echo json_encode(['status' => 1, 'msg' => 'Jurnal inter-company berhasil diposting ke DBACC_' . $company_label . ' dan DBACC_STM']);
     }
 
     /**

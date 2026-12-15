@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 require_once dirname(__DIR__).'/libraries/Payment_journal_validator.php';
 require_once dirname(__DIR__).'/libraries/Rp_transfer_payment.php';
+require_once dirname(__DIR__).'/libraries/Bbk_voucher.php';
 $data_status = array();
 class Pembayaran_material extends Admin_Controller
 {
@@ -1622,7 +1623,7 @@ class Pembayaran_material extends Admin_Controller
 			if ($transfer['status'] !== 'approved') {
 				throw new DomainException('Transfer sudah dibayar.');
 			}
-			$refill = Rp_transfer::groupType($transfer['docs'][0]['kategori']) === 'refill';
+			$refill = Rp_transfer::isRefillTransfer(array_column($transfer['docs'], 'kategori'));
 			$this->template->set([
 				'transfer' => $transfer, 'banks' => Rp_transfer_payment::banks($this->db, $refill ? '7' : $transfer['company_id']),
 				'planned' => Rp_transfer_payment::planned($transfer),
@@ -1703,11 +1704,14 @@ class Pembayaran_material extends Admin_Controller
 					'created_by' => $user, 'created_date' => date('Y-m-d'), 'sts' => 0];
 			}
 			Payment_journal_validator::validate($rows);
+			$processedAt = date('Y-m-d H:i:s');
 			Rp_transfer::write($this->db->insert('tr_payment_paid', [
 				'id' => $voucher, 'bank_charge' => Rp_transfer::money($actual['charge']),
 				'admin_charge_bearer' => $actual['mode'] === 'recipient' ? 'recipient' : 'company',
-				'created_by' => $user, 'created_on' => date('Y-m-d H:i:s'),
+				'created_by' => $user, 'created_on' => $processedAt,
 			]));
+			// Nomor BBK diberi di transaksi yang sama: bulan dari tanggal bayar, urut sesuai proses.
+			Bbk_voucher::assign($this->db, $voucher, $transfer['company_id'], $processedAt, $date);
 			Rp_transfer::write($this->db->where_in('id', $ids)->where('status', 1)->update('payment_approve', [
 				'id_payment' => $voucher, 'tgl_bayar' => $date, 'keterangan_pembayaran' => $actual['note'],
 				'coa_bank' => $bank['coa_bank'], 'nm_coa_bank' => $bank['nama_bank'],
@@ -1846,6 +1850,32 @@ class Pembayaran_material extends Admin_Controller
 
 	}
 
+	/**
+	 * Company nomor BBK pembayaran jalur lama: company Payment Hutang, lalu baris kredit bank di jurnal,
+	 * lalu company dokumen. Ditolak bila tidak satu company yang dikenali agar nomor tidak salah company.
+	 */
+	private function bbkCompany($hutangCompany, array $journal, $bankCoa, array $payments)
+	{
+		$company = $hutangCompany !== null ? Bbk_voucher::companyOf('', $hutangCompany) : Bbk_voucher::companyFromJournal($journal, $bankCoa);
+		if ($company !== null) {
+			return $company;
+		}
+		$companies = [];
+		foreach ($payments as $payment) {
+			$resolved = $this->Pembayaran_material_model->resolve_document_company($payment->no_doc, $payment->tipe ?? null);
+			$found = Bbk_voucher::companyOf($resolved['id_company'], $resolved['nm_company']);
+			if ($found === null) {
+				$companies = [];
+				break;
+			}
+			$companies[$found] = true;
+		}
+		if (count($companies) !== 1) {
+			throw new DomainException('Company pembayaran tidak dapat ditentukan untuk nomor BBK. Periksa company dokumen dan jurnal.');
+		}
+		return (string) key($companies);
+	}
+
 	public function save_payment()
 	{
 		$this->beginAudit(__FUNCTION__, array(), array('payment_ids', 'document_count', 'payment_date', 'amount', 'payment_number', 'upload_failed_count', 'journal_count', 'admin_charge_bearer'));
@@ -1982,12 +2012,13 @@ class Pembayaran_material extends Admin_Controller
 				$filenames = (count($uploaded_files) === 1) ? $uploaded_files[0] : json_encode($uploaded_files);
 			}
 
+			$processedAt = date('Y-m-d H:i:s');
 			$insert_payment_paid = $this->auditWrite($this->db->insert('tr_payment_paid', [
 				'id' => $id_payment_paid,
 				'bank_charge' => str_replace(',', '', $post['bank_charge']),
 				'admin_charge_bearer' => $admin_charge_bearer,
 				'created_by' => $this->auth->user_id(),
-				'created_on' => date('Y-m-d H:i:s')
+				'created_on' => $processedAt
 			]));
 			if (!$insert_payment_paid) {
 				throw new Exception($this->db->error($insert_payment_paid));

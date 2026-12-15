@@ -24,7 +24,7 @@ Mode `--non-consulting` menjalankan regresi inti konsultasi, Vuca, dan kasus non
 
 # Invoice konsultasi reguler versi 3 â€” 18 Oktober 2026
 
-Endpoint reguler baru sekarang memakai Invoice_consulting_service untuk PKP/WAPU/Kawasan Berikat, snapshot mapping/owner, transaksi dan jurnal tanpa PPh saat invoice. Invoice lama, Vuca dan Non Konsultasi mempertahankan formula lama; mutex dan allocator nomor bersama melindungi interaksi antarjalur. Invoice_writer yang disebut dalam bagian historis di bawah bukan entrypoint aktif untuk semua enam endpoint.
+Endpoint reguler baru sekarang memakai Invoice_consulting_service untuk PKP/WAPU/Kawasan Berikat, snapshot mapping/owner, transaksi dan jurnal tanpa PPh saat invoice. Invoice lama dan Non Konsultasi mempertahankan formula lama (Vuca tidak lagi membentuk baris PPh); mutex dan allocator nomor bersama melindungi interaksi antarjalur. Invoice_writer yang disebut dalam bagian historis di bawah bukan entrypoint aktif untuk semua enam endpoint.
 
 Rilis memerlukan migration003 dan mapping admin sembilan COA. Laporan implementasi, manifest, pengujian dan batas: docs/invoicing-consulting-v3-2026-10-18.md dan docs/invoicing-consulting-manifest.json. Jangan menjalankan integration_test.php v2 historis sebagai bukti integrasi controller aktif; gunakan tests/Consulting_integration_test.php --isolated-local-db.
 
@@ -141,7 +141,7 @@ edit membawa fingerprint invoice; akun pendapatan diambil dari jurnal tersimpan,
 sehingga hidden field tidak dapat mengganti COA. Halaman edit/detail menampilkan
 jurnal tersimpan tanpa redesign.
 
-DPP mengikuti TOP, PPh Final 0,5%, piutang DPP dikurangi PPh, PPN jurnal nol.
+DPP mengikuti TOP, tanpa baris PPh, piutang sama dengan DPP, PPN jurnal nol.
 Field dokumen legacy `dpp_nilai_lain`, `pajak`, `total_akhir` pada create tetap
 mengikuti rumus lama untuk kompatibilitas. Nilai tersebut bukan PPN jurnal dan
 normalisasi data historis tidak termasuk perubahan ini. Tidak ada migrasi baru.

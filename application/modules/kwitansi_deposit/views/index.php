@@ -14,7 +14,9 @@ foreach ($results['kwitansiList'] as $row) {
         'lunas' => $row['status'] !== 'MENUNGGU_PEMBAYARAN',
         'ref' => (string)($row['no_penerimaan'] ?? ''),
         'tglBayar' => (!empty($row['tanggal_bayar']) && $row['tanggal_bayar'] !== '0000-00-00') ? substr((string)$row['tanggal_bayar'], 0, 10) : '',
-        'draft' => !empty($row['draft_split_id']) ? (int)$row['draft_split_id'] : 0
+        'draft' => !empty($row['draft_split_id']) ? (int)$row['draft_split_id'] : 0,
+        'companyId' => (string)($row['id_company'] ?? ''),
+        'ket' => (string)(!empty($row['print_keterangan']) ? $row['print_keterangan'] : ($row['keterangan'] ?? ''))
     );
 }
 $custJson = array();
@@ -24,6 +26,7 @@ foreach ($results['customers'] as $c) $custJson[] = array('id' => (string)$c['id
 <div class="mk">
 <div class="box primary" id="kw_box"></div>
 </div>
+<?php $companies = $results['companies'] ?? array(); include __DIR__ . '/print_modal.php'; ?>
 
 <script>
 (function () {
@@ -68,7 +71,7 @@ foreach ($results['customers'] as $c) $custJson[] = array('id' => (string)$c['id
             (slice.length ? slice.map(function (x, i) {
                 return '<tr><td>' + (from + i + 1) + '</td><td class="nowrap">' + fdate(x.tgl) + '</td><td class="nowrap">' + esc(x.no) + '</td><td style="min-width:160px">' + esc(x.cust) + '</td><td class="nowrap">' + esc(x.spk) + '</td><td>' + esc(x.company) + '</td><td class="r">' + en(x.nominal) + '</td><td>' + lbl(x) + '</td>' +
                     '<td class="nowrap">' + (x.ref ? refLink(x.ref) + (x.tglBayar ? ' <span class="muted">· ' + fdate(x.tglBayar) + '</span>' : '') : '<span class="muted">-</span>') + '</td>' +
-                    '<td class="c nowrap">' + (!x.lunas && x.draft ? '<a class="btn btn-primary btn-xs" href="' + URL_PROSES + x.draft + '">Proses Penerimaan</a> ' : '') + '<button class="btn btn-info btn-xs" data-jr="' + x.id + '">Jurnal</button> <a class="btn btn-default btn-xs" href="' + URL_DETAIL + x.id + '">Detail</a></td></tr>';
+                    '<td class="c nowrap">' + (!x.lunas && x.draft ? '<a class="btn btn-primary btn-xs" href="' + URL_PROSES + x.draft + '">Proses Penerimaan</a> ' : '') + '<button class="btn btn-info btn-xs" data-jr="' + x.id + '">Jurnal</button> <button class="btn btn-success btn-xs" data-print="' + x.id + '">Print</button> <a class="btn btn-default btn-xs" href="' + URL_DETAIL + x.id + '">Detail</a></td></tr>';
             }).join('') : '<tr><td colspan="10" class="empty">Tidak ada kwitansi deposit yang cocok.</td></tr>') +
             '</tbody></table></div>' +
             '<div class="tbl-bar"><div class="muted">Showing ' + (list.length ? from + 1 : 0) + ' to ' + (from + slice.length) + ' of ' + list.length + ' entries</div><div class="pager">' + U.pager(TF.page, pages) + '</div></div>';
@@ -88,6 +91,17 @@ foreach ($results['customers'] as $c) $custJson[] = array('id' => (string)$c['id
         };
         Array.prototype.forEach.call(document.querySelectorAll('[data-page]'), function (b) { b.onclick = function () { TF.page = +b.getAttribute('data-page'); draw(); }; });
         Array.prototype.forEach.call(document.querySelectorAll('[data-jr]'), function (b) { b.onclick = function () { jurnalModal(b.getAttribute('data-jr')); }; });
+        Array.prototype.forEach.call(document.querySelectorAll('[data-print]'), function (b) { b.onclick = function () { printModal(+b.getAttribute('data-print')); }; });
+    }
+
+    function printModal(id) {
+        var x = ROWS.filter(function (r) { return r.id === id; })[0];
+        if (!x) return;
+        var d = {id: x.id, no: x.no, company: x.companyId, ket: x.ket};
+        kwPrintModal(d);
+        // Isian terakhir dipakai lagi saat popup dibuka ulang.
+        var form = document.querySelector('.mk-modal form');
+        form.addEventListener('submit', function () { x.companyId = d.company; x.ket = d.ket; });
     }
 
     // Modal Jurnal (M:1075): kolom journalTable + Balancing, catatan pembayaran.

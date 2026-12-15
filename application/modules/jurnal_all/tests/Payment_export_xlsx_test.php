@@ -31,6 +31,14 @@ $plainRows=$plain->export_payment_rows(['tab'=>'PAY','year'=>2026]);
 check(count($plainRows)===4,'resolver without transfer tables still exports');
 foreach($plainRows as $r)check($r['line']['bbk_voucher']==='-','BBK placeholder when transfer tables are missing');
 
+// Nomor BBK tersimpan (sejak Desember 2026) juga tampil untuk pembayaran jalur lama tanpa tabel transfer.
+$db->query('CREATE TABLE tr_bbk_voucher (id_payment TEXT PRIMARY KEY, company_id TEXT, company_kode TEXT, periode TEXT, urut INTEGER, no_bbk TEXT, processed_at TEXT, created_on TEXT)');
+$cache=new ReflectionProperty($db,'data_cache');if(PHP_VERSION_ID<80100)$cache->setAccessible(true);$cache->setValue($db,[]); // table_exists() men-cache daftar tabel
+$db->insert('tr_bbk_voucher',['id_payment'=>'BK--0926-0016','company_id'=>'7','company_kode'=>'STM','periode'=>'2026-12','urut'=>1,'no_bbk'=>'2026-STM/BBK/XII/01','processed_at'=>'2026-12-02 08:00:00','created_on'=>'2026-12-02 08:00:00']);
+$storedRows=[];foreach($plain->export_payment_rows(['tab'=>'PAY','year'=>2026]) as $r)$storedRows[$r['header']['display_no_transaksi']]=$r['line']['bbk_voucher'];
+check($storedRows['BK--0926-0016']==='2026-STM/BBK/XII/01'&&$storedRows['BK--0926-0015']==='-','stored BBK number exported for legacy payment, others keep placeholder');
+$db->query('DROP TABLE tr_bbk_voucher');
+
 $tick="'";
 $rows[0]['line']['keterangan']='=HYPERLINK("x")';
 $rows[0]['line']['debit']='1234.50';

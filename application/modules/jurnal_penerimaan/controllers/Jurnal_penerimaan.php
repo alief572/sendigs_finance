@@ -35,7 +35,6 @@ class Jurnal_penerimaan extends Admin_Controller
 
 	public function index()
 	{
-		show_404(); // diganti Jurnal All
 		$get_cust_jurnal = $this->Jurnal_penerimaan_model->get_cust_jurnal();
 		$get_no_invoice_jurnal = $this->Jurnal_penerimaan_model->get_no_invoice_jurnal();
 		$get_company_jurnal = $this->Jurnal_penerimaan_model->get_company_jurnal();
@@ -53,7 +52,6 @@ class Jurnal_penerimaan extends Admin_Controller
 
 	public function add_jurnal()
 	{
-		show_404(); // diganti Jurnal All
 		$id = $this->input->post('id');
 
 		$get_jurnal = $this->db->get_where('tr_jurnal', ['id' => $id])->row();
@@ -134,7 +132,6 @@ class Jurnal_penerimaan extends Admin_Controller
 
 	public function modal_posting_jurnal()
 	{
-		show_404(); // diganti Jurnal All
 		$id = $this->input->post('id');
 
 		$get_jurnal = $this->db->get_where('tr_jurnal', ['id' => $id])->row();
@@ -150,6 +147,8 @@ class Jurnal_penerimaan extends Admin_Controller
 
     public function save_posting_jurnal()
     {
+        // Izin diperiksa sebelum mengambil lock database (pemeriksaan di dalam tetap ada).
+        if (!$this->allowJournalAction()) { return; }
         require_once dirname(__DIR__,2).'/invoicing/libraries/Invoice_consulting_service.php';
         $service=new Invoice_consulting_service($this);
         return $service->serialized(function(){return $this->serialized_save_posting_jurnal();});
@@ -160,6 +159,11 @@ class Jurnal_penerimaan extends Admin_Controller
         if (!$this->allowJournalAction()) { return; }
         require_once dirname(__DIR__, 2).'/invoicing/libraries/Consulting_posting.php';
         $consultingAnchor=$this->db->get_where('tr_jurnal',array('id'=>$this->input->post('id')))->row_array();
+        if ($consultingAnchor && $consultingAnchor['jenis_transaksi']==='Unlocated Penerimaan') {
+            require_once dirname(__DIR__, 2).'/unlocated_penerimaan/libraries/Unlocated_journal.php';
+            echo json_encode((new Unlocated_journal($this))->post($consultingAnchor['id']));
+            return;
+        }
         if ($consultingAnchor) {
             $consultingHeader=$this->db->get_where('tr_penerimaan_piutang',array('no_surat'=>$consultingAnchor['no_transaksi']))->row_array();
             if ((int)($consultingHeader['consulting_batch']??0)===3) {
@@ -267,7 +271,6 @@ class Jurnal_penerimaan extends Admin_Controller
 
 	public function download_excel()
 	{
-		show_404(); // diganti Jurnal All
 		$klien = $this->input->get('klien');
 		$no_invoice = $this->input->get('no_invoice');
 		$company = $this->input->get('company');
@@ -317,7 +320,6 @@ class Jurnal_penerimaan extends Admin_Controller
 
 	public function get_data_jurnal_invoicing()
 	{
-		show_404(); // diganti Jurnal All
 		$this->Jurnal_penerimaan_model->get_data_jurnal_invoicing();
 	}
     private function allowJournalAction()

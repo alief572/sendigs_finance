@@ -46,4 +46,11 @@ $stub->rows=[['no_perkiraan'=>'5101-01','nama'=>'Biaya khusus']];
 check($model->detail($modern,false)['can_post'],'modern non consulting validates owner ledger instead of source company');
 check($model->detail($modern,false)['header']['id_company']==='4','modern non consulting uses saved owner in metadata');
 
+
+// Company baris tertimpa pilihan kop cetak (STM-Vuca): tetap bisa posting, tujuan = pemilik invoice.
+$db->insert('tr_invoicing',['id'=>'INV-KOP','no_invoice'=>'310/KOP','id_penawaran'=>'Q1','non_kons'=>'1','consulting_version'=>3,'consulting_company_id'=>'4']);
+$kop=journal('Invoicing','0','INV-KOP','1','500.00','500.00');
+$detail=$model->detail($kop,false);
+check($detail['can_post']&&$detail['header']['accounting_target']==='accounting_vuca','print company does not block posting; target follows invoice owner');
+
 echo "PASS Jurnal All invoice COA checks\n";

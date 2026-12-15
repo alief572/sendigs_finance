@@ -29,7 +29,6 @@ class Jurnal_payment extends Admin_Controller
 
     public function index()
     {
-        show_404(); // diganti Jurnal All
 
         $get_no_payment_jurnal = $this->Jurnal_payment_model->get_no_payment_jurnal();
         $get_company = $this->Jurnal_payment_model->get_company();
@@ -46,7 +45,6 @@ class Jurnal_payment extends Admin_Controller
 
     public function add_jurnal()
     {
-        show_404(); // diganti Jurnal All
         $id = $this->input->post('id');
 
         $get_jurnal = $this->db->get_where('tr_jurnal', ['id' => $id])->row();
@@ -152,11 +150,12 @@ class Jurnal_payment extends Admin_Controller
 
     public function save_posting_jurnal()
     {
+        // Berlaku untuk semua jenis transaksi (sebelumnya hanya 'Payment' yang dicek).
         if (!$this->allowJournalAction()) { return; }
         $post = $this->input->post();
 
         try {
-            if ($this->db->trans_begin() === false) { throw new RuntimeException('Gagal memulai transaksi jurnal.'); }
+            $this->db->trans_begin();
 
             $get_jurnal = $this->db->get_where('tr_jurnal', ['id' => $post['id']])->row();
             if (!$get_jurnal) {
@@ -164,16 +163,14 @@ class Jurnal_payment extends Admin_Controller
             }
             if ($get_jurnal->jenis_transaksi === 'Payment') {
                 $this->db->trans_rollback();
+                if ($this->input->method(true) !== 'POST' || !(has_permission($this->managePermission) || has_permission('Jurnal_All.Manage'))) {
+                    throw new RuntimeException('Anda tidak memiliki akses untuk aksi jurnal ini.');
+                }
                 require_once dirname(__DIR__, 2).'/jurnal_all/libraries/Payment_posting.php';
                 try { $result = (new Payment_posting($this))->execute($post['id'] ?? 0); }
                 catch (Throwable $error) { $result = ['save'=>0,'msg'=>$error->getMessage()]; }
                 echo json_encode($result);
                 return;
-            }
-            if($get_jurnal->jenis_transaksi==='Payment Hutang Petty Cash'){
-                $this->db->trans_rollback();
-                require_once dirname(__DIR__,2).'/jurnal_all/libraries/Jurnal_debt_posting.php';
-                Jurnal_debt_posting::forwardLegacy($get_jurnal);return;
             }
 
             $id_company = $get_jurnal->id_company;
@@ -551,8 +548,8 @@ class Jurnal_payment extends Admin_Controller
                 throw new Exception('Transaksi database gagal');
             }
 
-            if ($this->db->trans_commit() === false) { throw new RuntimeException('Commit jurnal gagal. Periksa status sebelum mencoba kembali.'); }
-            $param = ['save' => 1, 'msg' => "SUKSES, simpan data..!!!", 'accounting_numbers'=>[['company'=>(string)($id_company ?? $get_inv->id_company ?? ''),'number'=>$Nomor_JV ?? $Nomor_BUM]]];
+            $this->db->trans_commit();
+            $param = ['save' => 1, 'msg' => "SUKSES, simpan data..!!!"];
         } catch (Exception $e) {
             $this->db->trans_rollback();
             $param = ['save' => 0, 'msg' => "GAGAL, simpan data..!!! (" . $e->getMessage() . ")"];
@@ -563,7 +560,6 @@ class Jurnal_payment extends Admin_Controller
 
     public function get_data_jurnal()
     {
-        show_404(); // diganti Jurnal All
         $this->Jurnal_payment_model->get_data_jurnal();
     }
     /**
@@ -576,10 +572,10 @@ class Jurnal_payment extends Admin_Controller
 
 
         if ($jenis_transaksi == 'Invoicing') {
-            if (in_array($id_company, ['1', '4'])) {
+            if ($id_company == '4') {
                 $db_key = 'accounting_vuca';
                 $db_name = DBACC_VUCA;
-            } else if ($id_company == '7') {
+            } else if (in_array($id_company, ['1', '6', '7'])) {
                 $db_key = 'accounting_stm';
                 $db_name = DBACC_STM;
             } else {
@@ -588,10 +584,10 @@ class Jurnal_payment extends Admin_Controller
             }
         } else {
             // Mapping for other transactions (PPH 23, Payment, etc.)
-            if (in_array($id_company, ['1', '4'])) {
+            if ($id_company == '4') {
                 $db_key = 'accounting_vuca';
                 $db_name = DBACC_VUCA;
-            } else if ($id_company == '7') {
+            } else if (in_array($id_company, ['1', '6', '7'])) {
                 $db_key = 'accounting_stm';
                 $db_name = DBACC_STM;
             } else {
@@ -608,7 +604,6 @@ class Jurnal_payment extends Admin_Controller
 
     public function export_jurnal()
     {
-        show_404(); // diganti Jurnal All
         $tgl_jurnal = $this->input->get('tgl_jurnal');
         $tgl_from = '';
         $tgl_to = '';
@@ -643,12 +638,5 @@ class Jurnal_payment extends Admin_Controller
         ];
 
         $this->load->view('export_excel', $data);
-    }
-    private function allowJournalAction()
-    {
-        if ($this->input->method(true) === 'POST' && (has_permission($this->managePermission) || has_permission('Jurnal_All.Manage'))) return true;
-        $this->output->set_status_header(403);
-        echo json_encode(['status'=>0,'save'=>0,'msg'=>'Anda tidak memiliki akses untuk aksi jurnal ini.']);
-        return false;
     }
 }

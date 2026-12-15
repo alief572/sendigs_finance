@@ -1,5 +1,6 @@
 <?php if (!defined('BASEPATH')) exit('No direct script access allowed');
 require_once dirname(__DIR__, 2).'/request_payment/libraries/Rp_transfer.php';
+require_once dirname(__DIR__, 2).'/request_payment/libraries/Rp_sort.php';
 
 /*
  * Model: Record Request Payment (histori final snapshot - FSD 2026-09)
@@ -70,8 +71,9 @@ class Record_request_payment_model extends BF_Model
 				EXISTS(SELECT 1 FROM tr_rp_transfer_file rf WHERE rf.id_detail=rd.id) AS has_transfer_file,
 				(SELECT COUNT(*) FROM tr_rp_transfer_file rf WHERE rf.id_detail=rd.id) AS transfer_file_count', false);
 		}
-		$this->db->order_by('h.decided_at', 'desc');
-		$this->db->order_by('r.id', 'desc');
+		$this->db->order_by(Rp_sort::sql('r.kategori'), '', false);
+		$this->db->order_by('r.no_dokumen', 'asc');
+		$this->db->order_by('r.id', 'asc');
 		if ($length !== -1) {
 			$this->db->limit($length, $start);
 		}
@@ -146,7 +148,7 @@ class Record_request_payment_model extends BF_Model
 				(SELECT COUNT(*) FROM tr_rp_pengajuan_d o WHERE o.id_pengajuan=h.id AND o.decision='approved' AND o.id_transfer IS NULL
 					AND REPLACE(REPLACE(REPLACE(LOWER(o.kategori),' ',''),'_',''),'-','') NOT IN ('pettycashhutang','hutangpettycash')) AS docs_outside", false);
 		}
-		$this->db->order_by('h.decided_at', 'desc');
+		$this->db->order_by('h.no_pengajuan', 'asc');
 		$this->db->limit($length, $start);
 		$rows = $this->queryResult($this->db, $this->db->get());
 

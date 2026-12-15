@@ -9,7 +9,7 @@ require_once dirname(__DIR__, 2).'/invoicing/libraries/Invoice_consulting_servic
 class Jurnal_all_model extends BF_Model
 {
     const SOURCES = [
-        'INV'=>['Invoicing'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang'],
+        'INV'=>['Invoicing'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang','Unlocated Penerimaan'],
         'PAY'=>['Payment','Transport','Transportasi','Kasbon','Expense'],
         'EXP'=>['Expense Report','Expense Report Consultant','Pengembalian Kasbon','Pengembalian Expense Project'],
         'PCS'=>['Petty Cash','Refill Pettycash','Payment Hutang Petty Cash']
@@ -81,7 +81,7 @@ class Jurnal_all_model extends BF_Model
         }
         $search = is_array($values['search'] ?? null) ? ($values['search']['value'] ?? '') : ($values['q'] ?? '');
         return ['tab'=>$tab,'year'=>$year === '' ? '' : (int)$year,'month'=>$month,'company'=>$this->scalar($values['company'] ?? ''),
-            'category'=>$tab === 'PAY' ? $this->scalar($values['category'] ?? '') : '', 'bank'=>$tab === 'PAY' ? $this->scalar($values['bank'] ?? '') : '',
+            'category'=>in_array($tab,['PAY','RCV'],true) ? $this->scalar($values['category'] ?? '') : '', 'bank'=>$tab === 'PAY' ? $this->scalar($values['bank'] ?? '') : '',
             'q'=>$this->scalar($search)];
     }
 
@@ -91,6 +91,8 @@ class Jurnal_all_model extends BF_Model
         $types = $f['tab'] === 'PAY' ? array_merge(self::SOURCES['PAY'], ['Refill Pettycash','Payment Hutang Petty Cash'])
             : ($f['tab'] === 'PCS' ? ['Petty Cash'] : self::SOURCES[$f['tab']]);
         $types=array_values(array_diff($types,[Jurnal_debt_groups::TYPE]));
+        // Tab Penerimaan: kategori = jenis_transaksi, jadi jenis lain tidak perlu dibaca (filter pasca-enrich tetap berlaku).
+        if ($f['tab'] === 'RCV' && in_array($f['category'],$types,true)) $types=[$f['category']];
         if ($f['tab'] === 'INV') $types=array_merge($types,self::SOURCES['KWD']);
         $select = "MIN(a.id) AS id, a.no_transaksi, a.jenis_transaksi, MIN(a.tgl_jurnal) AS tgl_jurnal,
             MAX(a.nm_company) AS nm_company, MAX(a.id_company) AS id_company, MAX(a.nm_divisi) AS nm_divisi,
@@ -243,6 +245,8 @@ class Jurnal_all_model extends BF_Model
         foreach ($rows as $row) {
             foreach ($row['categories'] as $category) $categories[$category]=$category;
         }
+        // Penerimaan: kedua kategori selalu bisa dipilih, walau periode terpilih belum punya jurnal Unlocated.
+        if ($f['tab']==='RCV') $categories=array_combine(self::SOURCES['RCV'],self::SOURCES['RCV']);
         asort($categories); $companies=array_column(Piutang_aging::company_options(),'nm_company','id');
         $years=$this->read($this->db->select('MIN(tgl_jurnal) AS first_date, MAX(tgl_jurnal) AS last_date')->get('tr_jurnal'))->row_array();
         $first=max(1900,(int)substr($years['first_date'] ?? date('Y'),0,4));
@@ -273,10 +277,6 @@ class Jurnal_all_model extends BF_Model
             $debit+=$d; $credit+=$c;
         }
         if (!$rows) throw new InvalidArgumentException('Detail jurnal tidak tersedia.');
-        // Daftar memakai MAX(company) kelompok; anchor MIN(id) bisa tanpa company (mis. baris Piutang/bank). Samakan agar detail = daftar.
-        if (trim((string)$anchor['nm_company'])==='') foreach ($rows as $r) {
-            if ((string)$r['nm_company']>(string)$anchor['nm_company']) { $anchor['nm_company']=$r['nm_company']; $anchor['id_company']=$r['id_company']; }
-        }
         $anchor['debit']=$this->fromCents($debit); $anchor['kredit']=$this->fromCents($credit);
         $anchor['source_numbers']=implode(', ',array_unique(array_filter(array_column($rows,'no_jurnal'))));
         $anchor['receipt_lines']=count(array_filter($rows,function($r){return !in_array($r['coa'],['1102-01-01','1106-01-02','7201-01-04','1106-01-05'],true)&&($this->cents($r['debit'])>0||$this->cents($r['kredit'])>0);}));
@@ -293,11 +293,14 @@ class Jurnal_all_model extends BF_Model
             }
         }
         if (!$posted && in_array($anchor['source'], ['INV', 'KWD'], true)) {
-            try { $this->validate_invoice_coa($anchor, $rows); $anchor['company_error'] = ''; }
+            try { $anchor['accounting_target'] = $this->validate_invoice_coa($anchor, $rows); $anchor['company_error'] = ''; }
             catch (Throwable $error) {
                 $anchor['company_error'] = $error instanceof DomainException ? $error->getMessage() : 'Validasi COA tujuan belum dapat dilakukan; posting diblokir.';
             }
         }
+        // Unlocated Penerimaan diproses sebelum COA ditetapkan: baris kredit tanpa COA. Selama config juga kosong, posting diblokir
+        // (modal menampilkan peringatan, tombol Posting nonaktif, dispatcher menolak). Setelah COA diisi, posting otomatis terbuka.
+        if (!$posted && $anchor['jenis_transaksi']==='Unlocated Penerimaan') $anchor['company_error']=$this->unlocated_coa_error($rows);
         $lineDivs = [];
         foreach ($rows as &$r) {
             $r=$this->periodicLineDivision($anchor,$r);
@@ -321,6 +324,21 @@ class Jurnal_all_model extends BF_Model
         return ['header'=>$anchor,'rows'=>$rows,'is_balance'=>$validAmounts && $debit>0 && $debit===$credit,'can_post'=>empty($anchor['payment_reference_error']) && empty($anchor['company_error'])];
     }
 
+    private function unlocated_coa_error($rows)
+    {
+        foreach ($rows as $row) {
+            if (trim((string)$row['coa'])!=='' || ($this->cents($row['debit'])<=0 && $this->cents($row['kredit'])<=0)) continue;
+            try {
+                require_once dirname(__DIR__,2).'/unlocated_penerimaan/libraries/Unlocated_journal.php';
+                if (Unlocated_journal::config_coa(get_instance())!=='') return '';
+            } catch (Throwable $error) {
+                return $error instanceof RuntimeException ? $error->getMessage() : 'COA Penerimaan Belum Teridentifikasi belum dapat diperiksa; posting diblokir.';
+            }
+            return 'COA Penerimaan Belum Teridentifikasi belum ditetapkan (application/config/piutang.php). Jurnal ini belum bisa diposting; hubungi Accounting.';
+        }
+        return '';
+    }
+
     // Invoice versi lama (legacy) diposting lewat alur terpisah dan sengaja tidak dicek.
     public function validate_invoice_coa($header, $rows)
     {
@@ -330,7 +348,8 @@ class Jurnal_all_model extends BF_Model
         }
         $codes = [];
         foreach ($rows as $row) if ($this->cents($row['debit']) > 0 || $this->cents($row['kredit']) > 0) $codes[(string)$row['coa']] = true;
-        $owner = (string)$rows[0]['id_company'];
+        // Tujuan posting invoice = pemilik yang tersimpan di invoice; company di baris jurnal bisa tertimpa pilihan kop saat cetak.
+        $owner = (string)(!empty($invoice['consulting_company_id']) ? $invoice['consulting_company_id'] : $rows[0]['id_company']);
         if (!$codes || !Invoice_consulting_service::is_journal_owner($owner)) throw new DomainException('Company pemilik jurnal tidak valid; posting diblokir.');
         $group = Invoice_consulting_service::accounting_group($owner);
         if (!isset($this->glDbs[$group])) {
@@ -350,6 +369,7 @@ class Jurnal_all_model extends BF_Model
         }
         if ($missing) throw new DomainException('COA '.implode(', ', $missing).' tidak ditemukan di coa_master '.strtoupper(substr($group, 11)).'. Tambahkan COA terlebih dahulu; jurnal belum dapat diposting.');
         if ($ambiguous) throw new DomainException('COA '.implode(', ', $ambiguous).' ganda di coa_master tujuan; jurnal belum dapat diposting.');
+        return $group;
     }
 
     public function validate_expense_company($rows)
@@ -866,8 +886,15 @@ class Jurnal_all_model extends BF_Model
             }
         }
         require_once dirname(__DIR__, 2).'/record_request_payment/libraries/Rp_transfer_record.php';
-        if(!class_exists('Rp_transfer')||!Rp_transfer::installed($this->db))return $this->fillMissingInfo($info,$vouchers);
-        foreach(array_chunk(array_values($vouchers),200) as $chunk){
+        // Nomor BBK tersimpan (diproses sejak Desember 2026), termasuk pembayaran jalur lama non-transfer.
+        try{ $stored=Bbk_voucher::findMany($this->db,$vouchers); }
+        catch(Throwable $error){ $stored=[]; log_message('error','Report Jurnal: nomor BBK tersimpan belum dapat dibaca.'); }
+        foreach($stored as $voucher=>$number){
+            $info[$voucher]=['tgl_bayar'=>$info[$voucher]['tgl_bayar'] ?? '','bbk'=>$number];
+        }
+        $pending=array_values(array_diff(array_map('strval',$vouchers),array_keys($stored)));
+        if(!$pending||!class_exists('Rp_transfer')||!Rp_transfer::installed($this->db))return $this->fillMissingInfo($info,$vouchers);
+        foreach(array_chunk($pending,200) as $chunk){
             try{
                 $rows=Rp_transfer::write($this->db->query(
                     "SELECT t.id_payment, h.company_id, h.company_nama, MIN(pa.tgl_bayar) AS tgl_bayar
@@ -1754,6 +1781,8 @@ class Jurnal_all_model extends BF_Model
     private function eligible($row)
     {
         if ($row['source']==='INV') return $row['invoice_available']&&$row['nm_company']!==''&&(int)$row['active_lines']>0;
+        // Unlocated Penerimaan (AP-R-37) belum punya invoice: cukup company dan baris bernilai.
+        if ($row['source']==='RCV'&&$row['jenis_transaksi']==='Unlocated Penerimaan') return trim((string)$row['nm_company'])!==''&&(int)$row['active_lines']>0;
         if ($row['source']==='RCV') return $row['invoice_available']&&(int)$row['receipt_lines']>0;
         if ($row['source']==='PAY') return trim((string)$row['nm_company'])!=='';
         if ($row['source']==='PCS'&&$row['jenis_transaksi']!=='Petty Cash') return $row['petty_payment_eligible'];

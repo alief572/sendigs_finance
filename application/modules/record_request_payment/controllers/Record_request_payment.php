@@ -474,7 +474,7 @@ class Record_request_payment extends Admin_Controller
 		$this->auth->restrict($this->viewPermission);
 		try {
 			$filter = Rp_transfer_record::filters((array) $this->input->get());
-			$groups = Rp_transfer_record::groups($this->db, null, $filter);
+			$groups = Rp_transfer_record::exportGroups($this->db, $filter);
 			if ($this->input->method() === 'post') {
 				$selected = $this->input->post('batches');
 				if (!is_array($selected) || !$selected || array_filter($selected, static function ($id) { return !is_string($id) || !ctype_digit($id); })) {
@@ -486,6 +486,20 @@ class Record_request_payment extends Admin_Controller
 				if (!$groups) {
 					throw new DomainException('Pengajuan yang dipilih sudah tidak cocok dengan filter.');
 				}
+				set_time_limit(0); // pencarian rekening berjalan per dokumen
+				// Dokumen tanpa transfer: rekening dan Request By dibaca dari dokumen sumber, sama dengan Print per PGJ.
+				foreach ($groups as &$group) {
+					if (empty($group['legacy'])) {
+						continue;
+					}
+					$doc = $group['docs'][0];
+					$account = $this->Record_request_payment_model->resolve_bank_info($doc['no_dokumen'], $doc['kategori']);
+					$group['nama'] = $account['nama'];
+					$group['bank'] = $account['bank'];
+					$group['no_rek'] = $account['no_rek'];
+					$group['docs'][0]['request_by'] = $this->Record_request_payment_model->resolve_request_by($doc['no_dokumen'], $doc['kategori'], $doc['request_by']);
+				}
+				unset($group);
 				$status = ['unpaid' => 'Belum dibayar', 'paid' => 'Sudah dibayar', '' => 'Semua'][$filter['status']];
 				$numbers = array_values(array_unique(array_column($groups, 'no_pengajuan')));
 				$this->export_plan_cash_flow($groups, 'Pengajuan Pembayaran (' . $filter['from'] . ' s/d ' . $filter['to'] . ') - Pengajuan',

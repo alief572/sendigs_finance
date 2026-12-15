@@ -16,6 +16,8 @@
         'Print Invoice': ['Cetak invoice', 'fa-print', 'blue'],
         'Print Invoice Non Konsultasi': ['Cetak invoice', 'fa-print', 'blue'],
         'Print Kwitansi': ['Cetak kwitansi', 'fa-file-pdf-o', 'green'],
+        'Print Tanda Terima': ['Cetak tanda terima', 'fa-file-text-o', 'green'],
+        'Print Alamat Amplop': ['Cetak alamat amplop', 'fa-envelope-o', 'blue'],
         'Close Invoice': ['Tutup invoice', 'fa-times-circle', 'red'],
         'Select Quotation': ['Buat invoice', 'fa-plus', 'blue'],
         'Buat Invoice': ['Buat invoice', 'fa-plus', 'blue'],

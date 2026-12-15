@@ -1,39 +1,79 @@
-# PHP 8.5 dengan CI3 — build, verifikasi, dan rollback
+# PHP 8.5.12: isi branch, hasil verifikasi, dan runbook rilis
 
-Branch `upgrade/php-8.5` berbasis `ccd47e6e54a6773561e0290c7e74b0bf11203f90` dari `origin/development`. Image lokal memakai PHP 8.5.13 dan Apache. Deployment mengikuti web server dan SAPI server existing setelah kompatibilitasnya diverifikasi. Gunakan `composer.lock` untuk membuat direktori `vendor` dari awal pada setiap rilis.
+## Isi branch
 
-## Build dan smoke test lokal
+`upgrade/php-8.5` = `origin/main` `0a4c1800` + perubahan kompatibilitas PHP 8.5. Tidak ada fitur dari
+`development`, tidak ada migrasi database, dan `application/config/constants.php` identik dengan `main`.
+Branch lama disimpan di `backup/upgrade-php-8.5-20261127` dan `backup/upgrade-php-8.5-remote-20261127`.
 
-Jalankan dari worktree upgrade. Nama container di bawah dikhususkan untuk pengujian ini. MySQL memakai tmpfs dan jaringan tanpa akses keluar. Konfigurasi sementara dan controller probe dipasang hanya selama tes.
+- Dependensi: mPDF 8.3.1, PhpSpreadsheet 5.12.0, HTML2PDF 5.3.3. `vendor/` tidak lagi di Git.
+- `application/libraries/{Mpdf,PHPExcel}.php` adalah adapter ke pustaka Composer.
+- `application/libraries/MPDF57/mpdf.php` sekarang shim ke adapter mPDF 8, karena view cetak lama masih
+  meng-include path itu dan mPDF 6 tidak bisa di-parse PHP 8.
+- `composer_autoload` menunjuk `vendor/autoload.php` di root. `display_errors=Off` pada `php.ini` repo.
 
-```powershell
-docker build -t sendigs-upgrade-php85:local .
-docker run --rm --network none sendigs-upgrade-php85:local php -v
-docker run --rm --network none sendigs-upgrade-php85:local composer validate --no-check-publish
-docker run --rm --network none sendigs-upgrade-php85:local composer check-platform-reqs --no-dev
+## Hasil verifikasi (2026-11-27, Docker, PHP 8.5.12, tanpa database nyata)
 
-docker run --rm -d --name sendigs-php85-fixture --network none --tmpfs /var/lib/mysql -e MYSQL_ALLOW_EMPTY_PASSWORD=yes mysql:8.0
-docker logs --tail 20 sendigs-php85-fixture
-# Lanjutkan setelah MySQL menyatakan siap koneksi pada port 3306.
-Get-Content -Raw tools/php85/schema.sql | docker exec -i sendigs-php85-fixture mysql -uroot
-docker run --rm --network container:sendigs-php85-fixture -e SENDIGS_DISPOSABLE_FIXTURE=1 -v "${PWD}/tools/php85:/fixture:ro" sendigs-upgrade-php85:local sh /fixture/smoke.sh
-docker run --rm --network none -v "${PWD}/tools/php85:/var/www/html/tools/php85:ro" sendigs-upgrade-php85:local php tools/php85/document_test.php
-docker stop sendigs-php85-fixture
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `composer validate`, `check-platform-reqs --no-dev` | Lulus |
+| Tes PHP dan JS | 178 lulus, 43 gagal, 2 dilewati |
+| Pembanding `main` di PHP 7.4.33 | Ke-43 kegagalan juga gagal di sana; tidak ada kegagalan baru |
+| HTTP smoke (HMVC, sesi database, commit/rollback) | Lulus |
+| Pembuatan dan pembacaan ulang PDF/XLSX | Lulus |
+| Shim `MPDF57` membuat PDF | Lulus |
+| Rute menu aktif | Sama dengan `main`: seluruh rute sidebar menemukan controller |
+
+Tes database dengan MariaDB 10.11 sementara: Wapu_repair (119), Payment_identity (21), Payment_reference (39),
+Consulting non-konsultasi (1.050) lulus di kedua runtime. Gagal di titik yang sama pada kedua runtime:
+penerimaan_uang dan invoicing `integration_test`, Debt_posting, paid_status, Company_mysql,
+Consulting (konsultasi), Mysql_test, cash_receipt, Coa_completion dan Voucher_repair (dua terakhir butuh skema
+aplikasi). **Jalur yang dicakup tes gagal itu belum terbukti**, baik di `main` maupun di branch ini.
+
+Sisa parse error: `*/controllers/backup_customer.php`, `produksi_200901/views/report_produksi.php` (juga gagal di
+PHP 7.4) dan pustaka bawaan lama yang tidak lagi dimuat.
+
+Daftar rute diambil dari menu database lokal, bukan dari production.
+
+## Sebelum rilis
+
+1. Catat SHA yang terpasang di server, versi PHP web dan CLI/cron, dan file INI aktif.
+2. Siapkan PHP **8.5.12** dengan ekstensi: ctype, curl, dom, fileinfo, filter, gd, iconv, intl, libxml, mbstring,
+   mysqli, openssl, simplexml, xml, xmlreader, xmlwriter, zip, zlib. Composer harus berjalan dengan PHP 8.5.
+3. Backup folder aplikasi (termasuk `vendor/` dan file yang tidak dilacak) serta database.
+4. Periksa di server: `git status` bersih untuk file yang dilacak, dan apakah ada kode yang bergantung pada
+   `application/vendor/` (tidak dilacak Git; konfigurasi lama memuatnya, konfigurasi baru tidak).
+5. PHP server tidak membaca `php.ini` di repo secara otomatis. Set `display_errors=Off`, `log_errors=On`,
+   `memory_limit=512M`, `upload_max_filesize=50M`, `post_max_size=50M` pada konfigurasi server.
+
+## Rilis (dalam jendela maintenance)
+
+`git pull` **menghapus** `vendor/`. Aplikasi mati sampai `composer install` selesai. Kode lama tidak jalan di
+PHP 8.5 dan kode baru mensyaratkan 8.5, jadi pergantian runtime dan kode dilakukan bersamaan.
+
+```bash
+git pull
+composer install --no-dev --no-interaction --prefer-dist
+composer check-platform-reqs --no-dev
+mkdir -p application/cache/mpdf   # harus bisa ditulis user web
 ```
 
-Smoke test memakai dua permintaan HTTP dengan cookie yang sama dan satu permintaan dengan ID sesi format lama. Ketiganya harus melaporkan CI3 3.1.13, PHP 8.5.13, dan Apache. Counter harus tersimpan pada sesi database. Percobaan insert duplikat harus di-rollback dan jumlah baris harus sama dengan jumlah transaksi yang berhasil.
+Lalu arahkan web dan cron ke PHP 8.5.12, restart layanan, dan uji: login dan hak akses, request → approval →
+payment → jurnal, invoicing/piutang, upload/unduh, cetak PDF dan ekspor Excel. Pantau log PHP dan HTTP 5xx.
 
-## Pemeriksaan sebelum deploy ke server existing
+## Rollback
 
-1. Catat SHA yang benar-benar terpasang, artefak rilisnya, dan versi PHP CLI serta web. Verifikasi SAPI, worker atau proses layanan, file INI aktif, ekstensi, timezone, OPcache, dan PHP executable per cron. Bandingkan diff SHA itu dengan kandidat upgrade. Review perubahan fitur atau migrasi yang ikut terbawa dari `development`.
-2. Siapkan direktori rilis baru dan gunakan lockfile untuk instalasi. Jalankan `composer install --no-dev --no-interaction --prefer-dist` dan `composer check-platform-reqs --no-dev` dengan executable PHP 8.5. Cocokkan ekstensi web dengan CLI, terutama MySQLi, GD, mbstring, zip, OpenSSL, fileinfo, dan XML. Cek bahwa `vendor/autoload.php` berasal dari build baru.
-3. Pasang konfigurasi per lingkungan di luar artefak dan cek semua grup database yang aktif. Verifikasi aturan rewrite, batas upload, akses file, lokasi sesi, izin log/cache, dan semua penyimpanan lampiran. Jika server memakai Nginx/FPM, terapkan aturan Apache untuk mencegah eksekusi script di direktori upload pada konfigurasi Nginx yang ekuivalen.
-4. Bila tersedia staging yang mengikuti setup server, gunakan salinan data yang sudah disanitasi. Uji login/izin, request → approval → payment → jurnal, laporan invoicing/piutang, upload/unduh, dan contoh PDF/XLSX dengan data sama di kedua runtime. Bandingkan nominal dan format. Periksa error log, audit, sesi yang sudah ada, dan job terjadwal.
+Kembali ke SHA lama (`git reset --hard <sha-lama>` mengembalikan `vendor/` yang dilacak), arahkan web dan cron ke
+runtime lama, restart, lalu cek transaksi dan jurnal yang masuk selama jendela rilis.
 
-## Rilis dan pemulihan
+## Temuan setelah push (2026-11-28)
 
-- Siapkan rilis lama berupa pasangan artefak, lockfile terpasang, runtime, dan konfigurasi web/cron. Siapkan backup yang sesuai dengan titik cutover untuk setiap database yang berubah. Upgrade runtime sendiri tidak memerlukan migrasi skema.
-- Setelah keputusan rilis, aktifkan kandidat dalam jendela perubahan. Jalankan pemeriksaan kesehatan HTTP, login, sesi, pembayaran, jurnal, serta PDF/XLSX. Pantau log PHP, HTTP 5xx, kegagalan transaksi dan cron.
-- Jika ditemukan kegagalan, arahkan web dan cron kembali ke rilis serta runtime sebelumnya. Reload layanan yang terlibat dan verifikasi PHP web serta CLI. Cek sesi lama, transaksi terakhir, keseimbangan jurnal, dan audit sebelum membuka akses normal. Jika ada migrasi fitur, rekonsiliasi transaksi baru dan ikuti prosedur pemulihan yang telah diuji untuk migrasi tersebut.
+Commit `b87e69ef` **tidak boleh dirilis sendirian**: kunci `failover` di
+`database.php` memicu deprecation sebelum header dikirim, sehingga sesi dan login gagal. Diperbaiki di
+`system/database/DB_driver.php` pada commit sesudahnya. Rilis harus memakai ujung branch.
 
-Saat ini staging belum tersedia. Perubahan server, merge, dan deploy produksi menunggu pemeriksaan oleh tim rilis.
+## Masih terbuka
+
+- Belum ada staging atau uji dengan data nyata, dan tidak ada uji web.
+- Versi PHP dan konfigurasi server production belum diketahui.
+- Jika `main` bertambah commit, merge `main` ke branch ini dan ulangi tes sebelum rilis.

@@ -24,11 +24,6 @@ class Jurnal_payment_petty_cash_model extends BF_Model
      */
     protected $unclear_coa = ['2103-01-01', '2103-01-02'];
 
-    public function bind_debt_connections($connections)
-    {
-        foreach(['accounting_stm','accounting_vuca','accounting_sustain'] as $group)if(isset($connections[$group]))$this->$group=$connections[$group];
-    }
-
     public function __construct()
     {
         parent::__construct();
@@ -673,18 +668,16 @@ class Jurnal_payment_petty_cash_model extends BF_Model
     {
         $db = $this->_get_db_by_name($db_name);
         if ($db) {
-            return $db->trans_begin();
+            $db->trans_begin();
         }
-        return false;
     }
 
     public function commit_transaction($db_name)
     {
         $db = $this->_get_db_by_name($db_name);
         if ($db) {
-            return $db->trans_commit();
+            $db->trans_commit();
         }
-        return false;
     }
 
     public function rollback_transaction($db_name)

@@ -336,4 +336,8 @@ $controller->input=new PaymentFixtureInput();$_POST=['id'=>1,'no_transaksi'=>'FO
 ob_start();$controller->save_posting_jurnal();$response=json_decode(ob_get_clean(),true);
 check($response['save']===1,'native endpoint uses protected service');
 check($ci->load->dbs['accounting_stm']->get('japh')->row_array()['no_reff']==='BK--1026-0004','client cannot forge voucher');
+// Approval tanpa voucher (id_payment NULL) tidak boleh memicu deprecation; error handler di atas melemparnya.
+$ci=fixture();$ci->db->insert('payment_approve',['id'=>'APP-NULL','id_payment'=>null,'no_doc'=>'KS-NULL','tipe'=>'kasbon']);
+(new Payment_reference($ci))->prime(['APP-NULL']);
+check(true,'approval without voucher primes cleanly');
 echo 'PASS Payment reference/posting/patch: '.$checks." assertions (SQLite storage, MySQL lock/engine simulation)\n";

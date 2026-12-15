@@ -1115,8 +1115,7 @@ class PHPExcel_Writer_Excel2007_Worksheet extends PHPExcel_Writer_Excel2007_Writ
 						break;
 					case 'f':			// Formula
 						$attributes = $pCell->getFormulaAttributes();
-						// null untuk formula biasa (PHP 7.4+ memberi notice bila diakses sebagai array)
-						if(isset($attributes['t']) && $attributes['t'] == 'array') {
+						if($attributes['t'] == 'array') {
 							$objWriter->startElement('f');
 							$objWriter->writeAttribute('t', 'array');
 							$objWriter->writeAttribute('ref', $pCellAddress);
