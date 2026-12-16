@@ -15,6 +15,216 @@
 
 ---
 
+# Audit Trail Fase 7 SELESAI (138/138) — batch 15 `metode_pembelian` approval PO, repeat PO, tracking PR (16 Desember 2026)
+
+- **Status**: Fase 7 selesai lokal dan tervalidasi, 138/138 endpoint (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 72/72) dalam 15 batch; belum di-commit/push. Laporan penutupan: `docs/audits/phase-7-completion.md`; batch 15: `docs/audits/phase-7-metode-pembelian-batch-15.md`.
+- **File diubah (batch 15)**: `metode_pembelian/controllers/Metode_pembelian.php` (8 endpoint; `renderApprovalPo`, `runModalApprovalPo`, `renderModalApprovalPo`, `renderServerSideRepeatPo`, `repeatPoQuery`, `runRepeatPoProcess`, `renderViewTrackingPr`; `validDataTablesRequest(null)` dan opsi `handled`/`access_denied` pada `auditedPage`), `metode_pembelian/models/Metode_pembelian_model.php` (daftar approval PO), tes baru `metode_pembelian/tests/Batch15_audit_test.php`, manifest, dua laporan.
+- **Keputusan**: baca = View; approve/tolak PO = Manage, repeat PO = Add (terbuka untuk ditinjau); `query_data_json_repeat_po` (method publik dengan parameter URL ke SQL) kini hanya menolak 404; approval hanya PO yang menunggu pada tahapnya; repeat PO hanya dari PO induk yang valid dan hanya menyalin item hidup. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi penutupan**: batch 15 RED (0 event) lalu GREEN 144; seluruh 17 tes Fase 7 PASS di PHP 8.5.12 dan 7.4.33; drift 138/138 OK (nama, baris, hook, SHA-256); `audit_trail` 7 suite, `alokasi`, `alokasi_kalibrasi` PASS; seluruh `*audit_test.php` lintas modul 45 PASS, 4 gagal baseline di luar Fase 7 (`request_mutasi` Batch1-3, `pengajuan_rutin` Batch1). Tidak diuji: `Integration_test` (MySQL), browser, DB live/akuntansi.
+- **Terbuka (butuh keputusan)**: lihat `phase-7-completion.md`: `receive_invoice_top_save` tidak memposting baris jurnal akuntansi; `getAcccesmenu()` dan beberapa view tidak ada di repo; unggah file ROS tanpa batasan tipe; kebijakan grant `Metode_Pembelian.*`; nomor dokumen `MAX` tanpa lock; repeat PO tidak lagi menyalin item terhapus.
+- **Langkah berikutnya**: Fase 8 (Purchase Order: `purchase_order`, `approval_po`, `purchase_order_payment`, `closed_po`) hanya bila diminta, dengan rencana per batch lebih dulu; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 14 — `metode_pembelian` 10 endpoint request payment, close PO, non PO (16 Desember 2026)
+
+- **Status**: batch 14 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 130/138 (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 64/72). Laporan: `docs/audits/phase-7-metode-pembelian-batch-14.md`.
+- **File diubah**: `metode_pembelian/controllers/Metode_pembelian.php` (10 endpoint; penulis `runRequestPaymentSave`, `runSaveClosePo`, `runExpenseNonPo`; halaman `renderRequestPayment`, `renderPrintRequest`, `renderClosePo`, `renderExpenseNonPo`), `metode_pembelian/models/Metode_pembelian_model.php` (non PO: daftar, `app_non_po` dipecah menjadi halaman GET + `app_non_po_save`, `get_add_non_po`), tes baru `metode_pembelian/tests/Batch14_audit_test.php`, manifest, laporan batch 14.
+- **Keputusan**: baca = View; request payment baru = Add, edit = Manage; close PO, simpan non PO (edit/approval) dan expense = Manage (terbuka untuk ditinjau); TOP `proses_inv=1` tidak bisa diajukan lagi; close PO hanya IN PARSIAL atau WAITING IN Y/Y; edit/approve non PO hanya app_status N, expense hanya Y; id item harus milik induknya; transaksi terperiksa. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 260; Batch7-13, ros, PR Batch1-6 PASS; semua PASS juga di PHP 7.4.33; `php -l` bersih. Tidak diuji: `Integration_test` (MySQL), browser, DB live.
+- **Terbuka**: nilai uang request payment dihitung browser dan dipercaya server; `GenerateAutoNumber_YM` tidak mengecek hasil tulis; view `Pembelian/approval_non_po` dan `Pembelian/app_non_po` tidak ada di repo; plus risiko batch sebelumnya.
+- **Langkah berikutnya**: batch 15, penutup Fase 7 (`approval_po`, `server_side_purchase_order_approve`, `modal_approval_po`, `repeat_po`, `server_side_repeat_po`, `query_data_json_repeat_po`, `repeat_po_process`, `view_tracking_pr`) lalu `docs/audits/phase-7-completion.md`; hanya bila diminta.
+
+---
+
+# Audit Trail Fase 7 batch 13 — `metode_pembelian` 4 endpoint penerimaan invoice PO (16 Desember 2026)
+
+- **Status**: batch 13 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 120/138 (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 54/72). Laporan: `docs/audits/phase-7-metode-pembelian-batch-13.md`.
+- **File diubah**: `metode_pembelian/controllers/Metode_pembelian.php` (4 endpoint; penulis `runReceiveInvoice`, `runReceiveInvoiceTop`; helper `invoiceFields`, `incomingAvailable`, `invoiceJournalLines`, `postInvoiceJournal`), tes baru `metode_pembelian/tests/Batch13_audit_test.php`, manifest, laporan batch 13. Model tidak diubah.
+- **Keputusan**: halaman = View; `receive_invoice_save` = Manage; `receive_invoice_top_save` = Add (terbuka untuk ditinjau); baris TOP `proses_inv=1` dan PO DELETED terkunci; id/nomor PO/incoming harus saling milik; jenis jurnal dari baris TOP; transaksi terperiksa; `id_invoice` kini diisi `insert_id()` (dulu `true`). Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 99 (controller asli, recorder asli, DB fixture); Batch7-12, ros, PR Batch1-6 PASS; semua PASS juga di PHP 7.4.33; `php -l` bersih. Tidak diuji: `Integration_test` (MySQL), browser, DB live/akuntansi.
+- **Terbuka (butuh keputusan)**: `receive_invoice_top_save` tidak memposting baris jurnal DB akuntansi (hanya header `javh` jml 0; kode lama mengosongkan daftar baris) — dipertahankan; nomor JV tidak ikut rollback; tidak ada pencegahan posting ganda saat invoice disimpan ulang; data lama `id_invoice = 1`.
+- **Langkah berikutnya**: batch 14 (`request_payment`, `request_payment_save`, `print_request`, `close_po`, `save_close_po`, `approval_non_po`, `server_side_app_non_po`, `app_non_po`, `get_add_non_po`, `expense_non_po`) hanya bila diminta.
+
+---
+
+# Audit Trail Fase 7 batch 12 — `metode_pembelian` 6 endpoint hapus PO dan TOP PO (16 Desember 2026)
+
+- **Status**: batch 12 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 116/138 (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 50/72). Laporan: `docs/audits/phase-7-metode-pembelian-batch-12.md`.
+- **Perubahan rencana**: batch 12 dipecah; empat endpoint penerimaan invoice pindah ke batch 13 (penulis besar yang memposting jurnal). Sisa: batch 13 = invoice (4), 14 = request payment/close PO/non-PO (10), 15 = approval PO/repeat PO (8, penutup fase). Manifest dan `implementation-plan.md` diperbarui.
+- **File diubah**: `metode_pembelian/controllers/Metode_pembelian.php` (6 endpoint; penulis `runDeleteSebagianPoRepeat`), `metode_pembelian/models/Metode_pembelian_model.php` (tiga penghapus disatukan di `_delete_po_items($mode)`; `po_top`, `save_po_top` ditulis ulang; helper `_ids_list`, `_po_unapproved`), tes baru `metode_pembelian/tests/Batch12_audit_test.php`, manifest, laporan batch 12.
+- **Keputusan**: penghapusan = Delete, simpan TOP = Manage (terbuka untuk ditinjau); hanya PO WAITING IN belum disetujui (N/N) dan item hidup milik PO itu; save_po_top hanya mengganti TOP yang belum ditagih dan menolak PO DELETED; transaksi terperiksa. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 155; Batch7-11, ros, PR Batch1-6 PASS; semua PASS juga di PHP 7.4.33; `php -l` bersih. Tidak diuji: `Integration_test` (MySQL), browser, DB live.
+- **Terbuka**: view `Pembelian/form_top` tidak ada di repo; nomor PR/RFQ `MAX` tanpa lock; qty_po RFQ tidak dikembalikan saat PO dihapus (perilaku lama); plus risiko batch sebelumnya.
+- **Langkah berikutnya**: batch 13 (`invoice_receive`, `receive_invoice_save`, `invoice_receive_top`, `receive_invoice_top_save`) hanya bila diminta.
+
+---
+
+# Audit Trail Fase 7 batch 11 — `metode_pembelian` 10 endpoint PO: modal, cetak, buat PO, edit qty/TOP (16 Desember 2026)
+
+- **Status**: batch 11 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 110/138 (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 44/72). Laporan: `docs/audits/phase-7-metode-pembelian-batch-11.md`.
+- **File diubah**: `metode_pembelian/controllers/Metode_pembelian.php` (10 endpoint; penulis `runModalEditPo`, `runEditPoQty`; helper `renderPrintPo`, `poEditState`, `ownPoDetails`, `cleanDecimal`, `validDate`, `textField`), `metode_pembelian/models/Metode_pembelian_model.php` (`modal_po` dipecah menjadi modal GET + `modal_po_save`; daftar RFQ untuk PO, `get_add`, `get_kurs` diamankan), tes baru `metode_pembelian/tests/Batch11_audit_test.php`, manifest, laporan batch 11.
+- **Keputusan**: baca/cetak = View; buat PO = Add; edit PO dan edit qty = Manage (terbuka untuk ditinjau); `edit_po_qty` hanya PO WAITING IN N/N, `modal_edit_purchase_order` N/N atau Y/Y, buat PO hanya baris RFQ SETUJU bersisa qty dari satu supplier; id item harus milik PO/RFQ itu; kegagalan JSON `modal_po` kini `status: 0`. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event, sebelum edit diterapkan) lalu GREEN 254; Batch7-10, ros, PR Batch1-6 PASS; semua PASS juga di PHP 7.4.33; `php -l` bersih. Tidak diuji: `Integration_test` (MySQL), browser, DB live, cetak PDF.
+- **Terbuka**: view `Print/print_po_*` dan `Pembelian/modal_po` tidak ada di repo; nomor PO `MAX` tanpa lock; qty PO belum dibatasi terhadap sisa RFQ; plus risiko batch sebelumnya (`getAcccesmenu()`, unggah ROS, grant `Metode_Pembelian.*`).
+- **Langkah berikutnya**: batch 12 (`delete_sebagian_po`, `delete_sebagian_po_new`, `delete_sebagian_po_new_repeat`, `delete_semua_po`, `po_top`, `save_po_top`, `invoice_receive`, `receive_invoice_save`, `invoice_receive_top`, `receive_invoice_top_save`; dipecah 12a/12b bila terlalu besar) hanya bila diminta.
+
+---
+
+# Audit Trail Fase 7 batch 10 — `metode_pembelian` 10 endpoint pemilihan supplier, approval RFQ, daftar PO (15 Desember 2026)
+
+- **Status**: batch 10 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 100/138 (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 34/72). Laporan: `docs/audits/phase-7-metode-pembelian-batch-10.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `metode_pembelian/controllers/Metode_pembelian.php` (10 endpoint; `auditedPage` mendapat cabang `access_denied`; penulis `runModalPemilihan`, `runModalApprove`; helper `selectedIds`, `checkRfqSelection`, `renderRfqModal`, `renderApproval`), `metode_pembelian/models/Metode_pembelian_model.php` (approval/PO: bind/escape, whitelist `ORDER BY`, cast `LIMIT`; modal detail dan `print_hasil_pemilihan` divalidasi), tes baru `metode_pembelian/tests/Batch10_audit_test.php`, manifest, laporan batch 10.
+- **Keputusan**: baca = View; `modal_pemilihan` dan `modal_approve` POST = Manage (terbuka untuk ditinjau); pemilihan hanya RFQ AJU/Y, approve hanya APV/Y, dan hanya baris milik RFQ itu; kegagalan JSON kini `status: 0` (dulu `2` yang tidak ditangani JS); akses menu ditolak dicatat `denied` lalu dialihkan ke dashboard. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 202; Batch7/8/9, ros, PR Batch1-6 PASS; semua tes batch Fase 7 PASS juga di PHP 7.4.33; `php -l` (8.5 dan 7.4) bersih; manifest 100/138. Fondasi recorder tidak berubah, jadi suite audit_trail/alokasi tidak diulang. Tidak diuji: `Integration_test` (MySQL), browser, DB live, cetak PDF.
+- **Terbuka**: `getAcccesmenu()` dan view `Pembelian/*` serta `Print/print_pemilihan_non_material` tidak ada di repo; unggah file ROS tanpa batasan tipe; `req_payment_ros` butuh Manage; `approval` PR hanya View; kebijakan grant `Metode_Pembelian.*` untuk rilis.
+- **Langkah berikutnya**: batch 11 (`metode_pembelian`: `modal_detail_purchase_order`, `modal_edit_purchase_order`, `print_po`, `print_po2xxx`, `print_po2`, `get_add`, `get_kurs`, `modal_po`, `server_side_list_rfq`, `edit_po_qty`) hanya bila diminta; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 9 — `metode_pembelian` 10 endpoint hapus RFQ, perbandingan, pengajuan (15 Desember 2026)
+
+- **Status**: batch 9 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 90/138 (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 24/72). Laporan: `docs/audits/phase-7-metode-pembelian-batch-9.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `metode_pembelian/controllers/Metode_pembelian.php` (10 endpoint; `auditedModelWrite` dengan `$local`; penulis `runSaveCheckedRfq`, `runChangeSpec`, `runAddPerbandingan` bertransaksi terperiksa; `renderAddPerbandingan`), `metode_pembelian/models/Metode_pembelian_model.php` (perbandingan/pengajuan: bind/escape, whitelist `ORDER BY`, cast `LIMIT`; `hapus_rfq`, `pengajuan_rfq`, `modal_detail_perbandingan_new` ditulis ulang), tes baru `metode_pembelian/tests/Batch9_audit_test.php`, manifest, laporan batch 9.
+- **Keputusan**: baca = View; `save_checked_rfq` = Add; `changeSpec`, `add_perbandingan` POST, `pengajuan_rfq` = Manage; `hapus_rfq` = Delete (terbuka untuk ditinjau); `hapus_rfq` hanya RFQ OPN/N, `pengajuan_rfq` hanya PRS/Y, `add_perbandingan` hanya OPN/N atau PRS/Y dan hanya id milik RFQ itu; request DataTables dan kategori divalidasi. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 191; Batch7/8, ros, PR Batch1-6 PASS; semua tes batch Fase 7 PASS juga di PHP 7.4.33; `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l` (8.5 dan 7.4) bersih; drift 72 method cocok. Tidak diuji: `Integration_test` (MySQL), browser, DB live.
+- **Terbuka**: `getAcccesmenu()` tidak ditemukan di repo (halaman/daftar perbandingan dan pengajuan fatal bila tidak ada di server); unggah file ROS tanpa batasan tipe; `req_payment_ros` butuh Manage; `approval` PR hanya View; kebijakan grant `Metode_Pembelian.*` untuk rilis.
+- **Langkah berikutnya**: batch 10 (`metode_pembelian`: `modal_detail_pengajuan`, `modal_pemilihan`, `modal_hasil_pengajuan`, `print_hasil_pemilihan`, `approval`, `server_side_approval`, `modal_detail_approve`, `modal_approve`, `purchase_order`, `server_side_purchase_order`) hanya bila diminta; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 8 — `metode_pembelian` 10 endpoint RFQ (15 Desember 2026)
+
+- **Status**: batch 8 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 80/138 (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 14/72). Laporan: `docs/audits/phase-7-metode-pembelian-batch-8.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `metode_pembelian/controllers/Metode_pembelian.php` (10 endpoint via `auditedPage`/`auditedModelWrite`; `validDataTablesRequest` bersama), `metode_pembelian/models/Metode_pembelian_model.php` (RFQ: bind/escape, whitelist `ORDER BY`, cast `LIMIT`, penulis bertransaksi terperiksa dan mengembalikan ringkasan hasil, `include_once` cetak), tes baru `metode_pembelian/tests/Batch8_audit_test.php`, manifest, laporan batch 8.
+- **Keputusan**: baca = View; `save_rfq` = Add; `update_rfq`, `cancel_sebagian_rfq`, simpan `modal_edit_rfq_print` = Manage (terbuka untuk ditinjau); `update_rfq` hanya untuk RFQ `OPN`/belum diproses dan memeriksa supplier/PR sebelum menghapus data lama; `save_rfq` mengecek commit sebelum tracking; kategori DataTables hanya dari dropdown; nomor RFQ/PR dari URL harus berpola kode. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 187 (termasuk tes model asli); Batch7 53, ros Batch6/7, PR Batch1-6 PASS; semua tes batch Fase 7 PASS juga di PHP 7.4.33; `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l` (8.5 dan 7.4) bersih; drift 72 method cocok. Tidak diuji: jalur `exit` non-AJAX `save_rfq`, `Integration_test` (MySQL), browser, DB live, cetak PDF.
+- **Terbuka**: `getAcccesmenu()` dan `application/views/Print/print_rfq_ast_rtn.php` tidak ditemukan di repo (daftar/halaman/cetak RFQ fatal bila memang tidak ada di server); unggah file ROS tanpa batasan tipe; `req_payment_ros` butuh Manage; `approval` PR hanya View; kebijakan grant `Metode_Pembelian.Add/Manage/Delete` untuk rilis.
+- **Langkah berikutnya**: batch 9 (`metode_pembelian`: `hapus_rfq`, `save_checked_rfq`, `changeSpec`, `perbandingan`, `server_side_perbandingan`, `add_perbandingan`, `modal_detail_perbandingan`, `pengajuan_rfq`, `pengajuan`, `server_side_pengajuan`) hanya bila diminta; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 7 — `ros` selesai 14/14 + `metode_pembelian` 4 endpoint baca (15 Desember 2026)
+
+- **Status**: batch 7 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 70/138 (`purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 4/72). Laporan: `docs/audits/phase-7-ros-metode-batch-7.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `ros/controllers/Ros.php` (`get_po_by_supplier` baca; lima endpoint tulis via `auditedWrite` + `run*`; `auditRestrict` menerima daftar izin), `metode_pembelian/controllers/Metode_pembelian.php` (`pr`, `server_side_progress_pr`, `modal_detail_pr`, `rfq` via helper audit), `metode_pembelian/models/Metode_pembelian_model.php` (`query_data_json_progress_pr_new` whitelist/cast, escape sel, return jumlah baris), tes baru `ros/tests/Batch7_audit_test.php` dan `metode_pembelian/tests/Batch7_audit_test.php`, manifest (pembagian batch 7-14 `metode_pembelian` diselaraskan), laporan batch 7.
+- **Keputusan**: izin ROS: biaya PIB = Add atau Manage, `save_ros` baru = Add dan ubah = Manage, `del_ros` = Delete, `req_payment_ros` = Manage (jalur uang; terbuka untuk ditinjau); status draf (`sts = '0'`) kini ditegakkan di server untuk ubah/hapus/ajukan pembayaran (mencegah pengeluaran ganda); `req_payment_ros` tanpa `print_r`/`exit` (rollback bersih); `save_ros` memvalidasi masukan dan supplier sebelum transaksi; unggah file `allowed_types '*'` tidak diubah (risiko tinggi, keputusan bisnis); `metode_pembelian` `server_side_progress_pr` memvalidasi request DataTables dan kategori, model tidak lagi menyambung `order`/`dir`/`start`/`length` mentah. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 103 (ros) dan 53 (metode_pembelian, termasuk tes model asli); Batch1-6 PR dan ros Batch6 PASS; semua tes batch Fase 7 PASS juga di PHP 7.4.33; `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l` (8.5 dan 7.4) bersih; drift 52/14/72 method cocok. Tidak diuji: `Integration_test` (MySQL), browser, DB live, unggah file, pembuatan pengeluaran end-to-end.
+- **Terbuka**: unggah file ROS tanpa batasan tipe (`.php` bisa diunggah ke `uploads/ros`); `req_payment_ros` butuh Manage (periksa grup finance); `getAcccesmenu` (helper menu lama di `index_rfq` dan banyak method model) tidak ditemukan di `application/` atau `system/`; `approval` PR hanya View; kebijakan grant `Metode_Pembelian.Add/Manage/Delete` sebelum batch 8.
+- **Langkah berikutnya**: batch 8 (`metode_pembelian` RFQ: `server_side_rfq`, `add_rfq`, `server_side_list_pr`, `save_rfq`, `modal_detail_rfq`, `modal_edit_rfq`, `modal_edit_rfq_print`, `update_rfq`, `cancel_sebagian_rfq`, `print_rfq`) hanya bila diminta; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 6 — `purchase_request` selesai 52/52 + `ros` 8 endpoint baca (15 Desember 2026)
+
+- **Status**: batch 6 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 60/138 (`purchase_request` 52/52, `ros` 8/14, `metode_pembelian` 0/72). Laporan: `docs/audits/phase-7-ros-batch-6.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `purchase_request/controllers/Purchase_request.php` (`saveEditInventorylama`, `saveEditInventoryOld` via `auditedWrite`), `ros/controllers/Ros.php` (8 endpoint via helper audit + `auditedPage` + `render*`), `ros/models/Ros_model.php` (whitelist `ORDER BY`, cast `LIMIT`, escape sel, return jumlah baris), tes baru `purchase_request/tests/Batch6_audit_test.php` dan `ros/tests/Batch6_audit_test.php`, manifest (pembagian batch `ros` diselaraskan), laporan batch 6.
+- **Keputusan**: dua endpoint PR hanya dibungkus (selalu fatal: `Pr_model::generate_id` tidak ada); `data_side_ros`, `get_no_po_detail`, `hitung_custom_pib`, `refresh_list_pib` diberi `ROS.View` (sebelumnya tanpa izin; `edit`/`view` tetap Manage); request DataTables divalidasi dan model tidak lagi menyambung `order`/`dir`/`start`/`length` mentah ke SQL; kolom 0 dan kolom tak terpetakan tidak lagi SQL error; header ROS kosong = 404; `kurs_pib` harus angka; keluaran di-escape. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 8 (PR) dan 78 (ros, termasuk tes `Ros_model` asli); Batch1-5 PR PASS; seluruh tes batch Fase 7 PASS juga di PHP 7.4.33; `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l` (8.5 dan 7.4), `git diff --check` bersih; drift `purchase_request` 52 dan `ros` 14 cocok. Tidak diuji: `Integration_test` (MySQL), browser, DB live.
+- **Terbuka**: urutan DataTables ROS (kolom 0 kini `created_date`) belum dilihat di browser; `edit`/`view` ROS butuh Manage (lama); sembilan endpoint `purchase_request` rusak sejak awal dan 17 endpoint tanpa pemanggil jadi kandidat hapus; keputusan `approval` View vs Manage masih terbuka.
+- **Langkah berikutnya**: batch 7 (`ros` tulis: `get_po_by_supplier`, `add_custom_pembiayaan`, `del_custom_pib`, `save_ros`, `del_ros`, `req_payment_ros`; + `metode_pembelian`: `pr`, `server_side_progress_pr`, `modal_detail_pr`, `rfq`) hanya bila diminta; kebijakan grant izin ROS/Metode_Pembelian dikonfirmasi sebelum batch 7 dan 8; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 5 — `purchase_request` 10 endpoint tulis (15 Desember 2026)
+
+- **Status**: batch 5 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 50/138 (`purchase_request` 50/52). Laporan: `docs/audits/phase-7-purchase-request-batch-5.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `purchase_request/controllers/Purchase_request.php` (10 endpoint tulis via `auditedWrite` + `run*`; helper `writeResult`, `finishWrite`, `singleRecordWrite`, `resolveKurs`, validator), tes baru `purchase_request/tests/Batch5_audit_test.php`, manifest, laporan batch 5.
+- **Keputusan**: kontrak JSON lama dipertahankan; izin `approval` = View (sementara, agar alur approval tidak terkunci; ketatkan ke Manage setelah grant dipastikan), `Approved`/`delDetail`/`deletePenawaran` tetap Delete, penulis lain Add; input divalidasi sebelum transaksi; ubah/hapus butuh record ada (`not_found`, dulu dilaporkan sukses); kunci array tanpa kutip di `SaveNew`/`SaveEdit` diperbaiki (Error di PHP 8); kurs salah ketik `$noinal` dan pembagian nol dibetulkan; `SaveEdit` menolak material tidak dikenal sebelum menghapus detail lama; `SaveNew` tetap memakai `ms_inventory_category3` (perilaku lama); `saveEditInventory` hanya dibungkus (selalu fatal: `Pr_model::generate_id` tidak ada). Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 142 skenario; Batch1-4 PASS; semua lima tes batch juga PASS di PHP 7.4.33; `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l` (8.5 dan 7.4), `git diff --check` (satu peringatan lama di string HTML `AddMaterial`); drift 52 method cocok. Tidak diuji: `Integration_test` (MySQL), browser, DB live.
+- **Terbuka**: `approval` hanya View; `generate_code` tanpa kunci (nomor ganda bila simpan bersamaan); `SaveNew` bisa menyimpan `nama_material` kosong (lookup ke tabel lama); tujuh endpoint tanpa pemanggil (kandidat hapus); `saveEditInventorylama`/`saveEditInventoryOld` pola sama dengan `saveEditInventory`.
+- **Langkah berikutnya**: batch 6 (`saveEditInventorylama`, `saveEditInventoryOld` + 8 endpoint `ros` baca: `index`, `add`, `edit`, `view`, `data_side_ros`, `get_no_po_detail`, `hitung_custom_pib`, `refresh_list_pib`) hanya bila diminta; kebijakan grant migrasi `ros` dikonfirmasi sebelum batch 7; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 4 — `purchase_request` 8 lookup inventori + 2 endpoint tulis (15 Desember 2026)
+
+- **Status**: batch 4 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 40/138 (`purchase_request` 40/52). Laporan: `docs/audits/phase-7-purchase-request-batch-4.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `purchase_request/controllers/Purchase_request.php` (8 lookup via `auditedPage`; `update_dtpr`/`request_approval` via `auditedWrite` baru + `run*`), `purchase_request/models/Pr_model.php` (`level_2`, `level_3`, `compotition`, `bentuk` di-bind), tes baru `purchase_request/tests/Batch4_audit_test.php`, manifest, laporan batch 4.
+- **Keputusan**: lookup butuh `List_Outstanding_PR.View`; `request_approval` Add, `update_dtpr` Manage; keduanya transaksi terperiksa dan rollback; `request_approval` kini `status 0` untuk PR yang tidak ada (dulu selalu 1); `update_dtpr` melewati baris tanpa kategori (dulu menimpa `kode_barang` kosong di PHP 7 atau berhenti di tengah di PHP 8); `get_inven2/3` tanpa teks `set_select` mentah; `get_dimensi_old` memakai `$ensi`. `get_compotition_old`/`get_dimensi_old` gagal sejak awal (`Pr_model` tanpa `*_edit`), dicatat saja. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 103 skenario (termasuk 4 tes `Pr_model` asli); Batch1 58, Batch2 68, Batch3 98, `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l`, `git diff --check` bersih; drift 52 method cocok. Tidak diuji: `Integration_test` (MySQL), browser, DB live.
+- **Terbuka**: kesepuluh endpoint tanpa pemanggil di view (kandidat hapus, `update_dtpr` sebaiknya dipindah ke CLI); `viewBentuk`, `get_compotition_old`, `get_dimensi_old` rusak sejak awal; `Pr_model` dipakai juga oleh `incoming` dan `purchase_order`; 12 endpoint `purchase_request` sisa.
+- **Langkah berikutnya**: batch 5 (`approval`, `delDetail`, `Approved`, `saveNewPenawaran`, `SaveNew`, `SaveEdit`, `SaveEditHeader`, `saveEditPenawaran`, `deletePenawaran`, `saveEditInventory`; semuanya tulis) hanya bila diminta; keputusan izin `approval`/`Approved` dan kebijakan grant migrasi dikonfirmasi sebelum batch 5; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 3 — `purchase_request` 10 lookup AJAX (15 Desember 2026)
+
+- **Status**: batch 3 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 30/138 (`purchase_request` 30/52). Laporan: `docs/audits/phase-7-purchase-request-batch-3.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `purchase_request/controllers/Purchase_request.php` (10 lookup jadi wrapper `auditedPage` ajax + `render*`; helper `paramDigits/paramKey/paramNumber/esc`), tes baru `purchase_request/tests/Batch3_audit_test.php`, manifest, laporan batch 3.
+- **Keputusan**: semua 10 endpoint butuh `List_Outstanding_PR.View` (sebelumnya tanpa izin); input tidak valid 400 dan data tidak ada 404 tanpa body; tujuh endpoint SQL di-bind, keluaran di-escape; `carimsprofit` kehilangan dua baris mati `$aaa = huhu/hihi` (Error di PHP 8); angka kosong = 0 pada `HitungTwight`/`hitung_komisi` (perilaku PHP 7). Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 98 skenario; Batch1 58, Batch2 68, `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l`, `git diff --check` bersih; drift 52 method cocok. Tidak diuji: `Integration_test` (MySQL), browser, DB live.
+- **Terbuka**: tujuh endpoint tanpa pemanggil (kandidat hapus, task terpisah); pengguna `approval_po`/`approval_non_po`/`purchase_order`/`incoming` butuh `List_Outstanding_PR.View`; 22 endpoint `purchase_request` sisa; `viewBentuk` perlu keputusan terpisah.
+- **Langkah berikutnya**: batch 4 (`cari_inven1`, `get_inven2`, `get_inven3`, `get_compotition_new`, `get_dimensi`, `get_compotition_old`, `get_dimensi_old`, `get_compotition`, `update_dtpr`, `request_approval`; dua terakhir menulis) hanya bila diminta; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 2 — `purchase_request` 10 endpoint cetak/penawaran/lookup (15 Desember 2026)
+
+- **Status**: batch 2 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 20/138 (`purchase_request` 20/52). Laporan: `docs/audits/phase-7-purchase-request-batch-2.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `purchase_request/controllers/Purchase_request.php` (10 endpoint wrapper `auditedPage` + `render*`; `auditedPage` diberi opsi izin/ajax dan penutupan buffer), tes baru `purchase_request/tests/Batch2_audit_test.php`, manifest, laporan batch 2.
+- **Keputusan**: `PrintH2` dan tiga lookup AJAX (`AddMaterial`, `CariBentuk`, `CariIdBentuk`) diberi `List_Outstanding_PR.View`; input lookup divalidasi (400/404 tanpa body agar tidak ter-append ke tabel), `idmaterial`/`id` PrintH2 di-bind, keluaran HTML di-escape; header kosong pada cetak = 404; `viewBentuk` rusak sejak awal (`Bentuk_model` tidak ada) dan hanya dicatat gagal. Tidak ada nama izin baru → tidak ada migrasi.
+- **Validasi**: RED (0 event) lalu GREEN 68 skenario; Batch1 58, `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l`, `git diff --check` bersih; drift 52 method cocok. Tidak diuji: `Integration_test` (MySQL), browser, DB live, PDF nyata.
+- **Terbuka**: halaman `approval_po`/`approval_non_po`/`purchase_order`/`incoming` memanggil `AddMaterial`/`Cari*` sehingga penggunanya kini butuh `List_Outstanding_PR.View` (periksa grup sebelum rilis); 32 endpoint `purchase_request` sisa; `viewBentuk` perlu keputusan terpisah.
+- **Langkah berikutnya**: batch 3 (`CariSupplier`, `getemail`, `HitungTwight`, `getsales`, `getpic`, `cari_thickness`, `cari_density`, `hitung_komisi`, `CariKodeproduk`, `carimsprofit`) hanya bila diminta; commit/push atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 7 batch 1 — `purchase_request` 10 endpoint halaman baca (15 Desember 2026)
+
+- **Status**: batch 1 selesai lokal dan tervalidasi; belum di-commit/push. Kumulatif Fase 7: 10/138 (`purchase_request` 10/52). Laporan: `docs/audits/phase-7-purchase-request-batch-1.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md` (14 batch; ringkasan di `docs/implementation-plan.md`).
+- **File diubah**: `application/modules/purchase_request/controllers/Purchase_request.php` (10 endpoint jadi wrapper `auditedPage` + `render*` privat), tes baru `purchase_request/tests/Batch1_audit_test.php`, manifest (pembagian batch `purchase_request` diselaraskan ke rencana, hash/baris diperbarui), laporan batch 1.
+- **Keputusan**: `View_depart` diberi `List_Outstanding_PR.View` (sebelumnya tanpa izin); ID pada `edit/View/view_asset/View_depart` di-bind; `View`/`view_asset` 404 untuk PR tidak ada. Tidak ada nama izin baru → tidak ada migrasi di batch 1. Perhitungan endpoint memakai `function` tanpa modifier juga (24 di `purchase_request`, 3 di `metode_pembelian`).
+- **Validasi**: RED (0 event) lalu GREEN 58 skenario; regresi `audit_trail` 7 suite, `alokasi` Batch1 80, kalibrasi Batch3 37, Penampung_audit 44 PASS; `php -l`, `git diff --check` bersih; drift 52 method cocok. Tidak diuji: `Integration_test` (MySQL), browser, DB live.
+- **Terbuka**: 42 endpoint `purchase_request` sisa (24 lookup tanpa izin); migrasi izin hanya bila ada nama izin baru; keputusan kebijakan grant (inherit pemegang View) dikonfirmasi sebelum migrasi pertama.
+- **Langkah berikutnya**: batch 2 (`PrintHeader1`, `PrintHeader`, `PrintH2`, `viewPenawaran`, `viewBentuk`, `addPenawaran`, `index_approval`, `AddMaterial`, `CariBentuk`, `CariIdBentuk`) hanya bila diminta; commit/push Fase 6-7 atas permintaan, dipisah dari perubahan lain.
+
+---
+
+# Audit Trail Fase 6 SELESAI — batch 4 `alokasi_transaksi_bank` 2 + `alokasi_pembayaran` 2, 32/32 (15 Desember 2026)
+
+- **Status**: Fase 6 selesai lokal dan tervalidasi 32/32; belum di-commit/push. Laporan: `docs/audits/phase-6-alokasi-batch-4.md`, penutupan `docs/audits/phase-6-completion.md`. Manifest: `phase_6_completion_verification`, `next_phase` 7 (`purchase_request`).
+- **File diubah**: `alokasi_transaksi_bank/controllers/Alokasi_transaksi_bank.php`, `alokasi_pembayaran/controllers/Alokasi_pembayaran.php` (pola penampung Batch 3), `alokasi/tests/Penampung_audit_test.php` (kini empat modul), manifest, laporan batch 4, penutupan Fase 6.
+- **Validasi**: RED (0 event pada `alokasi_transaksi_bank.index`) lalu GREEN 44 skenario (empat modul); drift 32/32 (method publik, baris, `beginAudit`, SHA-256) cocok; seluruh suite Fase 6 PASS; Fase 4 Batch1 (41/66/21/169) PASS; seluruh `*audit_test.php` lintas modul 33/37 PASS.
+- **Terbuka**: 4 tes gagal di luar Fase 6 (`request_mutasi` Batch1-3: deprecation PHP 8.5 `MutasiModel::$db` di fixture; `pengajuan_rutin` Batch1: skenario lock "sudah diajukan") — dicatat, tidak diubah; migrasi 006 belum dijalankan; parser kalibrasi tanpa validasi per baris; tes yang butuh MySQL, browser, dan DB live tidak diperiksa.
+- **Langkah berikutnya**: Fase 7 (Purchasing Request dan RFQ) hanya bila diminta; commit/push Fase 6 atas permintaan, dipisah dari perubahan lokal lain.
+
+---
+
+# Audit Trail Fase 6 batch 3 — `alokasi_kalibrasi` 4 + penampung kasbon/mutasi 4 (15 Desember 2026)
+
+- **Status**: batch 3 selesai lokal dan tervalidasi; belum di-commit/push (Batch 1-2 juga belum). Kumulatif Fase 6: 28/32 (`alokasi` 17/17, `alokasi_kalibrasi` 7/7, `alokasi_pengembalian_kasbon` 2/2, `alokasi_mutasi` 2/2). Laporan: `docs/audits/phase-6-alokasi-batch-3.md`. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`.
+- **File diubah**: `alokasi_kalibrasi/controllers/Alokasi_kalibrasi.php` (4 endpoint), `alokasi_kalibrasi/models/Alokasi_kalibrasi_model.php` (`get_alokasi` mengembalikan jumlah baris), `alokasi_pengembalian_kasbon/controllers/*.php` dan `alokasi_mutasi/controllers/*.php` (audit index + get_alokasi), tes baru `alokasi_kalibrasi/tests/Batch3_audit_test.php` dan `alokasi/tests/Penampung_audit_test.php` (data-driven, empat modul), fixture `alokasi/tests/Penampung_test.php` diberi `has_permission()`, manifest, laporan batch 3.
+- **Keputusan**: kalibrasi meniru perilaku `alokasi` Batch 1 (validasi `id`, `save_alokasi` butuh `Alokasi.Add` + transaksi/commit terperiksa + header hanya setelah commit, `get_jenis_bank` bank hilang = `not_found`); penampung hanya baca dengan izin View yang sudah ada (migrasi 005), audit `index` dicatat sebelum `show_error`, HTTP 400/500 dipertahankan; helper audit disalin per controller, recorder/logger bersama tidak berubah.
+- **Validasi**: RED (0 event) lalu GREEN 37 (kalibrasi) dan 22 (penampung, 2 modul); regresi alokasi Batch1 80/Batch2 98/Parser/Manual_insert/View_contract/Penampung 97/JS, kalibrasi Batch2 20, audit_trail 7 suite, penerimaan_uang 36/62, penerimaan_pph_23 17/30 PASS; `php -l` dan `git diff --check` bersih. Tidak diuji: tes yang butuh MySQL (`Integration_test`, `Penampung_menu_test`, `Unlocated_process_test`), browser, DB live.
+- **Terbuka**: migrasi 006 belum dijalankan (non-admin tanpa `Alokasi.Add` ditolak di `save_alokasi` kalibrasi); parser kalibrasi tanpa validasi per baris; 4 endpoint sisa (transaksi_bank, pembayaran) belum diinstrumentasi.
+- **Langkah berikutnya**: batch 4 (`alokasi_transaksi_bank`, `alokasi_pembayaran`) + `phase-6-completion.md`; commit/push atas permintaan tanpa membawa perubahan lokal lain.
+
+---
+
+# Audit Trail Fase 6 batch 2 — `alokasi` 7 + `alokasi_kalibrasi` 3 (13 Desember 2026)
+
+- **Status**: batch 2 selesai lokal dan tervalidasi; belum di-commit/push (Batch 1 juga belum). Kumulatif Fase 6: 20/32. Laporan: `docs/audits/phase-6-alokasi-batch-2.md`.
+- **File diubah**: `application/modules/alokasi/controllers/Alokasi.php` (7 endpoint), `models/Alokasi_model.php` (`save_split_alokasi`: `trans_begin` + commit terperiksa), `application/modules/alokasi_kalibrasi/controllers/Alokasi_kalibrasi.php` (3 endpoint), tes baru `alokasi/tests/Batch2_audit_test.php` dan `alokasi_kalibrasi/tests/Batch2_audit_test.php`, manifest `active-menu-audit-2026-10-10.json`, `audit-rollout-checkpoint.md`, laporan batch 2.
+- **Keputusan** (user): review upload diberi izin per endpoint dan dibatasi ke baris `status_approval='pending'` (sebelumnya bisa mengubah/menghapus baris mana pun; 0 baris terdampak kini status 0); upload kalibrasi hanya audit + izin, parser lama tidak diganti. `Alokasi.Manage`/`Alokasi.Delete` tidak diberikan otomatis (halaman review tidak lagi dialirkan). `get_bank_sesuai_alokasi` kalibrasi memakai bind parameter; `str_getcsv` kalibrasi diberi `$escape` eksplisit (deprecated PHP 8.4+).
+- **Validasi**: RED (0 event) lalu GREEN 98 (alokasi) dan 20 (kalibrasi); regresi alokasi Batch1 80/Parser/Manual_insert/View_contract/Penampung 97/JS, audit_trail 7 suite, penerimaan_uang 36/62, penerimaan_pph_23 17/30 PASS; `php -l`, `git diff --check` bersih. PHP 8.5.12 XAMPP. Tidak diuji: `Unlocated_process_test`/`Penampung_menu_test` (butuh MySQL), model `save_split_alokasi` dengan DB nyata, browser, DB live.
+- **Terbuka**: migrasi 006 belum dijalankan (non-admin tanpa `Alokasi.Add` ditolak di upload/split/save); parser kalibrasi tanpa validasi; 12 endpoint sisa (kalibrasi 4 + penampung 8) belum diinstrumentasi.
+- **Langkah berikutnya**: batch 3 hanya bila diminta; commit/push Batch 1-2 atas permintaan, tanpa membawa perubahan lokal lain.
+
+---
+
+# Audit Trail Fase 6 batch 1 — `alokasi` 10/32 endpoint (13 Desember 2026)
+
+- **Status**: batch 1 selesai lokal dan tervalidasi; belum di-commit/push. Rencana: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-plan-soft-hamming-of-44716cc2-76aa-4a4c-b6ab-4e508d8cbff0.md`. Laporan: `docs/audits/phase-6-alokasi-batch-1.md`.
+- **Cakupan direvisi**: 22 → 32 endpoint (`alokasi` 17, `alokasi_kalibrasi` 7, empat modul penampung 2 masing-masing). Batch 2: `alokasi` 7 + `alokasi_kalibrasi` 3; batch 3: `alokasi_kalibrasi` 4 + `alokasi_pengembalian_kasbon`, `alokasi_mutasi`; batch 4: `alokasi_transaksi_bank`, `alokasi_pembayaran` + penutupan fase.
+- **File diubah**: `application/modules/alokasi/controllers/Alokasi.php`, `models/Alokasi_model.php` (`get_alokasi` mengembalikan jumlah baris), tes baru `tests/Batch1_audit_test.php`, migrasi baru `migrations/006_grant_alokasi_add_manage_delete.sql` (belum dijalankan), manifest `docs/audits/active-menu-audit-2026-10-10.json`, `audit-rollout-checkpoint.md`, laporan batch 1.
+- **Keputusan** (user): kerjakan semua 32 endpoint; tambah `auth->restrict` per izin (View baca, Add untuk upload/manual/save). Sukses tulis mengikuti hasil commit; `get_bank_sesuai_alokasi` memakai bind parameter (sebelumnya SQL digabung string); `save_alokasi` kini memakai `trans_begin` sungguhan.
+- **Validasi**: RED terhadap controller HEAD (0 event) lalu GREEN 80 skenario; regresi `audit_trail` 7 suite, `penerimaan_uang` Batch1 36/Batch2 62, `penerimaan_pph_23` Batch3 17/Transaction 30, `alokasi` Parser/Manual_insert/View_contract/Penampung 97/JS PASS; `php -l`, `git diff --check` bersih. PHP 8.5.12 XAMPP (runtime `scratch/runtime/php74` rusak di path ini). Tidak diuji: `Penampung_menu_test` (butuh MySQL 3307), browser, DB live.
+- **Terbuka**: migrasi 006 harus dijalankan manual sebelum rilis (tanpanya non-admin tanpa `Alokasi.Add` ditolak); upload `allowed_types='*'`/`exit`+`print_r`; keanehan `update_alokasi_header($post['id'])`; 22 endpoint sisa belum diinstrumentasi/tanpa izin.
+- **Langkah berikutnya**: batch 2 hanya bila diminta; commit/push atas permintaan (hindari membawa perubahan lokal lain).
+
+---
+
 # Invoicing: edit invoice non konsultasi lama memakai form v3 (9 Desember 2026)
 
 - **Status**: selesai dan tervalidasi di disposable MariaDB; belum diuji di data remote; tidak ada commit.

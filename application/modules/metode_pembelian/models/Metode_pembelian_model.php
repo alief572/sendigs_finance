@@ -268,9 +268,9 @@ class Metode_pembelian_model extends BF_Model
 			$nestedData 	= array();
 
 			$nestedData[]	= "<div class='prt_" . $nomor . "' align='center'>" . $nomor . "</div><script type='text/javascript'>$('.prt_" . $nomor . "').parent().parent().attr('id','" . $nomor . "');</script></div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_pr'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . htmlspecialchars((string)$row['no_pr'], ENT_QUOTES, 'UTF-8') . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y', strtotime($row['tgl_pr'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper($row['departemen']) . "</div>";
+			$nestedData[]	= "<div align='left'>" . htmlspecialchars(strtoupper($row['departemen']), ENT_QUOTES, 'UTF-8') . "</div>";
 			if ($row['category'] == 'pr material') {
 				$warna = '#a9179e';
 			} elseif ($row['category'] == 'pr stok') {
@@ -308,13 +308,13 @@ class Metode_pembelian_model extends BF_Model
 				$tgl_buat = date('d-M-Y H:i:s', strtotime($row['tgl_buat']));
 			}
 
-			$nestedData[]	= "<div align='center'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='center'><span class='badge' style='background-color: " . $warna . ";'>" . htmlspecialchars(strtoupper($category), ENT_QUOTES, 'UTF-8') . "</span></div>";
 			$nestedData[]	= "<div align='right'>" . number_format((float) $row['nominal'], 0, ',', '.') . "</div>";
 			$nestedData[]	= "<div align='center'>" . $metode_pembelian . "</div>";
-			$nestedData[]	= "<div align='center'>" . strtoupper($row['by_name']) . "</div>";
+			$nestedData[]	= "<div align='center'>" . htmlspecialchars(strtoupper($row['by_name']), ENT_QUOTES, 'UTF-8') . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y H:i:s', strtotime($tgl_buat)) . "</div>";
 			$nestedData[]	= "<div align='center'>
-								<button type='button' class='btn btn-sm btn-primary detail_pr' title='Detail' data-no_pr_group='" . $row['no_pr'] . "' data-tipe_pr='" . $row['category'] . "'><i class='fa fa-eye'></i></button>
+								<button type='button' class='btn btn-sm btn-primary detail_pr' title='Detail' data-no_pr_group='" . htmlspecialchars((string)$row['no_pr'], ENT_QUOTES, 'UTF-8') . "' data-tipe_pr='" . htmlspecialchars((string)$row['category'], ENT_QUOTES, 'UTF-8') . "'><i class='fa fa-eye'></i></button>
 								</div>";
 			$data[] = $nestedData;
 
@@ -330,6 +330,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_progress_pr_new($category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
@@ -495,15 +496,19 @@ class Metode_pembelian_model extends BF_Model
 		$data['totalData'] = $this->db->query($sql)->num_rows();
 		$data['totalFiltered'] = $this->db->query($sql)->num_rows();
 		$columns_order_by = array(
-			0 => 'nomor',
+			0 => 'tgl_pr',
 			1 => 'no_pr',
 			2 => 'tgl_pr',
 			3 => 'category',
 			5 => 'nominal'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// Kolom/arah urut di-whitelist dan LIMIT di-cast (sebelumnya nilai request disambung mentah ke SQL;
+		// kolom 0 dulu 'nomor' yang tidak ada di SELECT dan kolom tanpa pemetaan menghasilkan SQL error).
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'tgl_pr';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -533,6 +538,22 @@ class Metode_pembelian_model extends BF_Model
 		);
 		history('View RFQ Asset, Rutin, Non Rutin');
 		$this->load->view('Pembelian/rfq', $data);
+	}
+
+	/** Kode dokumen (no RFQ/PR) dari URL atau POST: huruf, angka, titik, strip, garis bawah, garis miring. */
+	private function _valid_code($value)
+	{
+		return is_scalar($value) && preg_match('/^[A-Za-z0-9_\-\.\/]{1,64}$/', (string)$value) === 1;
+	}
+
+	private function _valid_key($value)
+	{
+		return is_scalar($value) && (string)$value !== '' && strlen((string)$value) <= 64;
+	}
+
+	private function _esc($value)
+	{
+		return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 	}
 
 	public function get_data_json_rfq()
@@ -567,19 +588,19 @@ class Metode_pembelian_model extends BF_Model
 				$nomor = ($total_data - $start_dari) - $urut2;
 			}
 
-			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_rfq_header WHERE no_rfq='" . $row['no_rfq'] . "' AND deleted='N'")->result_array();
+			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_rfq_header WHERE no_rfq=? AND deleted='N'", array($row['no_rfq']))->result_array();
 			$arr_sup = array();
 			foreach ($list_supplier as $val => $valx) {
-				$arr_sup[$val] = $valx['nm_supplier'];
+				$arr_sup[$val] = $this->_esc($valx['nm_supplier']);
 			}
 			$dt_sup	= implode("<br>", $arr_sup);
 
-			$list_material		= $this->db->query("SELECT nm_barang, qty, tgl_dibutuhkan FROM tran_rfq_detail WHERE no_rfq='" . $row['no_rfq'] . "' AND deleted='N' GROUP BY id_barang")->result_array();
+			$list_material		= $this->db->query("SELECT nm_barang, qty, tgl_dibutuhkan FROM tran_rfq_detail WHERE no_rfq=? AND deleted='N' GROUP BY id_barang", array($row['no_rfq']))->result_array();
 			$arr_mat = array();
 			$arr_tgl = array();
 			$arr_qty = array();
 			foreach ($list_material as $val => $valx) {
-				$arr_mat[$val] = $valx['nm_barang'];
+				$arr_mat[$val] = $this->_esc(strtoupper($valx['nm_barang']));
 				$arr_qty[$val] = number_format($valx['qty']);
 				$arr_tgl[$val] = date('d-M-Y', strtotime($valx['tgl_dibutuhkan']));
 			}
@@ -589,7 +610,7 @@ class Metode_pembelian_model extends BF_Model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_rfq'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['no_rfq']) . "</div>";
 			if ($row['category'] == 'asset') {
 				$warna = '#a9179e';
 			} elseif ($row['category'] == 'rutin') {
@@ -606,15 +627,15 @@ class Metode_pembelian_model extends BF_Model
 			if ($category == 'non rutin') {
 				$category = 'departemen';
 			}
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . $this->_esc(strtoupper($category)) . "</span></div>";
 			$nestedData[]	= "<div align='left'>" . $dt_sup . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper($dt_mat) . "</div>";
+			$nestedData[]	= "<div align='left'>" . $dt_mat . "</div>";
 			$nestedData[]	= "<div align='center'>" . $dt_qty . "</div>";
 			$nestedData[]	= "<div align='center'>" . $dt_tgl . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['updated_by'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['updated_by']) . "</div>";
 			$nestedData[]	= "<div align='right'>" . date('d-M-Y H:i:s', strtotime($row['updated_date'])) . "</div>";
 
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . color_status_purchase($row['sts_ajuan'])['color'] . "'>" . color_status_purchase($row['sts_ajuan'])['status'] . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $this->_esc(color_status_purchase($row['sts_ajuan'])['color']) . "'>" . $this->_esc(color_status_purchase($row['sts_ajuan'])['status']) . "</span></div>";
 			$create	= "";
 			$edit	= "";
 			$edit_rfq	= "";
@@ -622,15 +643,15 @@ class Metode_pembelian_model extends BF_Model
 			$booking	= "";
 			$spk_ambil_mat	= "";
 			if ($row['sts_ajuan'] == 'OPN' and $row['sts_process'] == 'N') {
-				$edit_rfq	= "<button type='button' class='btn btn-sm btn-primary edit_po' title='Edit RFQ' data-no_rfq='" . $row['no_rfq'] . "'><i class='fa fa-edit'></i></button>";
-				$spk_ambil_mat	= "<a href='" . base_url('pembelian/print_rfq/' . $row['no_rfq']) . "' target='_blank' class='btn btn-sm btn-info' title='Print RFQ' data-role='qtip'><i class='fa fa-print'></i></a>";
+				$edit_rfq	= "<button type='button' class='btn btn-sm btn-primary edit_po' title='Edit RFQ' data-no_rfq='" . $this->_esc($row['no_rfq']) . "'><i class='fa fa-edit'></i></button>";
+				$spk_ambil_mat	= "<a href='" . base_url('pembelian/print_rfq/' . rawurlencode($row['no_rfq'])) . "' target='_blank' class='btn btn-sm btn-info' title='Print RFQ' data-role='qtip'><i class='fa fa-print'></i></a>";
 				if ($Arr_Akses['update'] == '1') {
-					$edit			= "<button type='button' class='btn btn-sm btn-success editMat' title='Edit Material Purchase' data-no_rfq='" . $row['no_rfq'] . "'><i class='fa fa-edit'></i></button>";
+					$edit			= "<button type='button' class='btn btn-sm btn-success editMat' title='Edit Material Purchase' data-no_rfq='" . $this->_esc($row['no_rfq']) . "'><i class='fa fa-edit'></i></button>";
 				}
-				$hapus			= "<button type='button' class='btn btn-sm btn-danger delete_rfq' title='Delete RFQ' data-no_rfq='" . $row['no_rfq'] . "'><i class='fa fa-trash'></i></button>";
+				$hapus			= "<button type='button' class='btn btn-sm btn-danger delete_rfq' title='Delete RFQ' data-no_rfq='" . $this->_esc($row['no_rfq']) . "'><i class='fa fa-trash'></i></button>";
 			}
 			$nestedData[]	= "<div align='left'>
-                                    <button type='button' class='btn btn-sm btn-warning detailMat' title='Total Material Purchase' data-no_rfq='" . $row['no_rfq'] . "' data-status='" . $row['sts_ajuan'] . "'><i class='fa fa-eye'></i></button>
+                                    <button type='button' class='btn btn-sm btn-warning detailMat' title='Total Material Purchase' data-no_rfq='" . $this->_esc($row['no_rfq']) . "' data-status='" . $this->_esc($row['sts_ajuan']) . "'><i class='fa fa-eye'></i></button>
                                     " . $create . "
 									" . $edit . "
 									" . $booking . "
@@ -651,6 +672,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_rfq($category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
@@ -658,7 +680,7 @@ class Metode_pembelian_model extends BF_Model
 
 		$where = "";
 		if ($category <> '0') {
-			$where = " AND a.category='" . $category . "' ";
+			$where = " AND a.category=" . $this->db->escape($category) . " ";
 		}
 
 		$sql = "
@@ -684,8 +706,11 @@ class Metode_pembelian_model extends BF_Model
 			2 => 'category'
 		);
 
-		$sql .= " ORDER BY a.updated_date DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// Kolom/arah urut di-whitelist dan LIMIT di-cast; kategori di-escape (sebelumnya semuanya disambung mentah ke SQL).
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'no_rfq';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY a.updated_date DESC, " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -705,6 +730,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 		$this->template->set($data);
 		$this->template->render('add_rfq');
+		return array('row_count' => count($restQuery));
 	}
 
 	public function get_data_json_list_pr()
@@ -748,8 +774,8 @@ class Metode_pembelian_model extends BF_Model
 			// $CHECK = ($username == $row['checklist_by'] and $row['checklist'] == '1') ? 'checked' : '';
 
 			$nestedData 	= array();
-			$nestedData[]	= "<div align='center'><center><input type='checkbox' name='check[]' class='chk_personal' data-nomor='" . $nomor . "' value='" . $row['no_pr'] . "' ></center><input type='hidden' name='category_" . $row['no_pr'] . "' value='" . $row['category'] . "'></div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_pr'] . "</div>";
+			$nestedData[]	= "<div align='center'><center><input type='checkbox' name='check[]' class='chk_personal' data-nomor='" . $nomor . "' value='" . $this->_esc($row['no_pr']) . "' ></center><input type='hidden' name='category_" . $this->_esc($row['no_pr']) . "' value='" . $this->_esc($row['category']) . "'></div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['no_pr']) . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y', strtotime($row['tgl_pr'])) . "</div>";
 
 			$list_barang = '';
@@ -786,7 +812,7 @@ class Metode_pembelian_model extends BF_Model
 			}
 
 			foreach ($get_list_barang as $barang) :
-				$list_barang .= $barang['nm_barang'] . ' x <span style="font-weight: bold;">' . number_format($barang['qty']) . '</span><br>';
+				$list_barang .= $this->_esc($barang['nm_barang']) . ' x <span style="font-weight: bold;">' . number_format($barang['qty']) . '</span><br>';
 			endforeach;
 
 			$nestedData[]	= "<div align='left'>" . $list_barang . "</div>";
@@ -809,9 +835,9 @@ class Metode_pembelian_model extends BF_Model
 				$category = 'departemen';
 			}
 
-			$nestedData[]	= "<div align='center'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='center'><span class='badge' style='background-color: " . $warna . ";'>" . $this->_esc(strtoupper($category)) . "</span></div>";
 			$nestedData[]	= "<div align='center'>" . date('d F Y', strtotime($row['tgl_pr'])) . "</div>";
-			$nestedData[]	= "<div align='center'>" . strtoupper($row['request_by']) . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc(strtoupper($row['request_by'])) . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y H:i:s', strtotime($row['request_date'])) . "</div>";
 
 			$doc_link = '';
@@ -840,6 +866,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_list_pr($category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
@@ -1042,7 +1069,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		$sql .= " ORDER BY no_pr DESC";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -1054,60 +1081,79 @@ class Metode_pembelian_model extends BF_Model
 			exit('No direct script access allowed');
 		}
 
-		$data           = $this->input->post();
-		$userName       = $this->auth->user_name();
-		$userId         = $this->auth->user_id();
-		$dateTime       = date('Y-m-d H:i:s');
+		$data = $this->input->post();
+		$data = is_array($data) ? $data : array();
+		$userId = $this->auth->user_id();
 
-		$jenis_pembelian = $data['jenis_pembelian'] ?? '';
+		$jenis_pembelian = (isset($data['jenis_pembelian']) && is_scalar($data['jenis_pembelian'])) ? (string)$data['jenis_pembelian'] : '';
 		// Mapping kode jenis pembelian
 		$map_jenis = ['po' => '1', 'non po' => '2'];
-		$kode_jenis_pembelian = $map_jenis[$jenis_pembelian] ?? '3';
+		$kode_jenis_pembelian = isset($map_jenis[$jenis_pembelian]) ? $map_jenis[$jenis_pembelian] : '3';
+		$failMsg = ($kode_jenis_pembelian == '1') ? 'PO PR Grouping failed!' : 'Non PO PR Grouping failed!';
+
+		$check = isset($data['check']) ? $data['check'] : null;
+		$valid = is_array($check) && !empty($check) && count($check) <= 500;
+		if ($valid) {
+			foreach ($check as $no_pr) {
+				if (!$this->_valid_key($no_pr)) $valid = false;
+			}
+		}
+		if (!$valid) {
+			echo json_encode(['pesan' => $failMsg, 'status' => 2]);
+			return array('reason' => 'invalid_input');
+		}
 
 		// Mulai Transaksi
-		$this->db->trans_start();
-
-		if (!empty($data['check'])) {
-			$no = 0;
-			foreach ($data['check'] as $no_pr) {
-				$no++;
-				$category_pr = $data['category_' . $no_pr];
-
-				// Konfigurasi per kategori (Table mapping)
-				$config = $this->_get_category_config($category_pr, $no_pr);
-
-				if (!$config) continue;
-
-				// Jika metode pembelian adalah '3' (asumsi: cash/reimburse/non-po tertentu)
-				if ($kode_jenis_pembelian == '3') {
-					$this->_process_non_po_insert($config, $no_pr, $userId, $no);
-				}
-
-				// Update metode pembelian ke tabel sumber
-				$this->db->where('no_pr', $no_pr);
-				$this->db->update($config['table_header'], ['metode_pembelian' => $kode_jenis_pembelian]);
-			}
+		if ($this->db->trans_begin() === false) {
+			echo json_encode(['pesan' => $failMsg, 'status' => 2]);
+			return array('reason' => 'begin_failed');
 		}
 
-		$this->db->trans_complete();
+		$no = 0;
+		$processed = 0;
+		foreach ($check as $no_pr) {
+			$no++;
+			$category_pr = (isset($data['category_' . $no_pr]) && is_scalar($data['category_' . $no_pr])) ? $data['category_' . $no_pr] : '';
 
-		// Response handling
-		if ($this->db->trans_status() === FALSE) {
-			$status = 2;
-			$pesan  = ($kode_jenis_pembelian == '1') ? 'PO PR Grouping failed!' : 'Non PO PR Grouping failed!';
-		} else {
-			$status = 1;
-			$pesan  = ($kode_jenis_pembelian == '1') ? 'PO PR Grouping Success!' : 'Non PO PR Grouping Success!';
+			// Konfigurasi per kategori (Table mapping)
+			$config = $this->_get_category_config($category_pr, $no_pr);
 
-			if (!empty($data['check'])) {
-				foreach ($data['check'] as $no_pr) {
-					$aksi_desc = ($kode_jenis_pembelian == '1') ? 'Grouping PO' : (($kode_jenis_pembelian == '2') ? 'Grouping Non-PO' : 'Grouping PR');
-					$this->insert_tracking_pr('PR', $no_pr, $aksi_desc, 'User mengelompokkan PR (metode: '.$jenis_pembelian.')');
-				}
+			if (!$config) continue;
+
+			// Jika metode pembelian adalah '3' (asumsi: cash/reimburse/non-po tertentu)
+			if ($kode_jenis_pembelian == '3') {
+				$this->_process_non_po_insert($config, $no_pr, $userId, $no);
 			}
+
+			// Update metode pembelian ke tabel sumber
+			$this->db->where('no_pr', $no_pr);
+			if ($this->db->update($config['table_header'], ['metode_pembelian' => $kode_jenis_pembelian]) === false) {
+				$this->db->trans_rollback();
+				echo json_encode(['pesan' => $failMsg, 'status' => 2]);
+				return array('reason' => 'write_failed');
+			}
+			$processed++;
 		}
 
-		echo json_encode(['pesan' => $pesan, 'status' => $status]);
+		if ($this->db->trans_status() === false) {
+			$this->db->trans_rollback();
+			echo json_encode(['pesan' => $failMsg, 'status' => 2]);
+			return array('reason' => 'write_failed');
+		}
+		if ($this->db->trans_commit() === false) {
+			$this->db->trans_rollback();
+			echo json_encode(['pesan' => $failMsg, 'status' => 2]);
+			return array('reason' => 'commit_failed');
+		}
+
+		foreach ($check as $no_pr) {
+			$aksi_desc = ($kode_jenis_pembelian == '1') ? 'Grouping PO' : (($kode_jenis_pembelian == '2') ? 'Grouping Non-PO' : 'Grouping PR');
+			$this->insert_tracking_pr('PR', $no_pr, $aksi_desc, 'User mengelompokkan PR (metode: ' . $jenis_pembelian . ')');
+		}
+
+		$pesan = ($kode_jenis_pembelian == '1') ? 'PO PR Grouping Success!' : 'Non PO PR Grouping Success!';
+		echo json_encode(['pesan' => $pesan, 'status' => 1]);
+		return array('row_count' => $processed);
 	}
 
 	/**
@@ -1176,12 +1222,15 @@ class Metode_pembelian_model extends BF_Model
 	public function modal_detail_rfq()
 	{
 		$no_rfq 	= $this->uri->segment(3);
+		if (!$this->_valid_code($no_rfq)) {
+			return array('reason' => 'invalid_input');
+		}
 
-		$sql 		= "SELECT a.* FROM tran_rfq_detail a WHERE a.no_rfq='" . $no_rfq . "' AND a.deleted='N'";
-		$result		= $this->db->query($sql)->result_array();
+		$sql 		= "SELECT a.* FROM tran_rfq_detail a WHERE a.no_rfq=? AND a.deleted='N'";
+		$result		= $this->db->query($sql, array($no_rfq))->result_array();
 
-		$sql2 		= "SELECT a.* FROM tran_rfq_detail a WHERE a.no_rfq='" . $no_rfq . "' AND a.deleted='N' GROUP BY id_supplier";
-		$num_rows	= $this->db->query($sql2)->num_rows();
+		$sql2 		= "SELECT a.* FROM tran_rfq_detail a WHERE a.no_rfq=? AND a.deleted='N' GROUP BY id_supplier";
+		$num_rows	= $this->db->query($sql2, array($no_rfq))->num_rows();
 
 		$data = array(
 			'result' => $result,
@@ -1189,6 +1238,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		$this->load->view('Pembelian/modal_detail_rfq', $data);
+		return array('row_count' => count($result));
 	}
 
 	public function modal_edit_rfq_print()
@@ -1196,56 +1246,78 @@ class Metode_pembelian_model extends BF_Model
 		if ($this->input->post()) {
 			$data_session	= $this->session->userdata;
 			$data	= $this->input->post();
+			$ok		= array('pesan' => 'Save data success. Thanks ...', 'status' => 1);
+			$bad	= array('pesan' => 'Save data failed. Please try again later ...', 'status' => 0);
+
+			$no_rfq = isset($data['no_rfq']) ? $data['no_rfq'] : '';
+			$fields = array();
+			foreach (array('incoterms', 'top', 'remarks') as $key) {
+				$value = isset($data[$key]) ? $data[$key] : '';
+				if (!is_scalar($value) || strlen((string)$value) > 1000) {
+					$no_rfq = '';
+				}
+				$fields[$key] = strtolower((string)(is_scalar($value) ? $value : ''));
+			}
+			if (!$this->_valid_code($no_rfq)) {
+				echo json_encode($bad);
+				return array('reason' => 'invalid_input');
+			}
+			$exists = $this->db->query("SELECT no_rfq FROM tran_rfq_header WHERE no_rfq=?", array($no_rfq))->result_array();
+			if (empty($exists)) {
+				echo json_encode($bad);
+				return array('reason' => 'not_found');
+			}
 
 			$ArrHeader = array(
-				'incoterms' 	=> strtolower($data['incoterms']),
-				'top' 			=> strtolower($data['top']),
-				'remarks' 		=> strtolower($data['remarks']),
+				'incoterms' 	=> $fields['incoterms'],
+				'top' 			=> $fields['top'],
+				'remarks' 		=> $fields['remarks'],
 				'updated_print_by' 	=> $data_session['ORI_User']['username'],
 				'updated_print_date' 	=> date('Y-m-d H:i:s')
 			);
 
-			// print_r($ArrHeader);
-			// exit;
-
-			$this->db->trans_start();
-			$this->db->where('no_rfq', $data['no_rfq']);
-			$this->db->update('tran_rfq_header', $ArrHeader);
-			$this->db->trans_complete();
-
-			if ($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
-				$Arr_Data	= array(
-					'pesan'		=> 'Save data failed. Please try again later ...',
-					'status'	=> 0
-				);
-			} else {
-				$this->db->trans_commit();
-				$Arr_Data	= array(
-					'pesan'		=> 'Save data success. Thanks ...',
-					'status'	=> 1
-				);
-				history('Edit RFQ print custom : ' . $data['no_rfq']);
+			if ($this->db->trans_begin() === false) {
+				echo json_encode($bad);
+				return array('reason' => 'begin_failed');
 			}
-			echo json_encode($Arr_Data);
+			if ($this->db->update('tran_rfq_header', $ArrHeader, array('no_rfq' => $no_rfq)) === false || $this->db->trans_status() === false) {
+				$this->db->trans_rollback();
+				echo json_encode($bad);
+				return array('reason' => 'write_failed');
+			}
+			if ($this->db->trans_commit() === false) {
+				$this->db->trans_rollback();
+				echo json_encode($bad);
+				return array('reason' => 'commit_failed');
+			}
+			history('Edit RFQ print custom : ' . $no_rfq);
+			echo json_encode($ok);
+			return array('id' => (string)$no_rfq, 'row_count' => 1);
 		} else {
 			$no_rfq 	= $this->uri->segment(3);
+			if (!$this->_valid_code($no_rfq)) {
+				return array('reason' => 'invalid_input');
+			}
 
-			$sql 		= "SELECT a.* FROM tran_rfq_header a WHERE a.no_rfq='" . $no_rfq . "'";
+			$sql 		= "SELECT a.* FROM tran_rfq_header a WHERE a.no_rfq=?";
 
-			$result		= $this->db->query($sql)->result();
+			$result		= $this->db->query($sql, array($no_rfq))->result();
 
 			$data = array(
 				'data' => $result
 			);
 
 			$this->load->view('Pembelian/modal_edit_rfq_print', $data);
+			return array('row_count' => count($result));
 		}
 	}
 
 	public function modal_edit_rfq()
 	{
 		$no_rfq = $this->uri->segment(3);
+		if (!$this->_valid_code($no_rfq)) {
+			return array('reason' => 'invalid_input');
+		}
 		$result		= $this->db->select('
 									a.no_rfq,
 									a.id_barang,
@@ -1287,33 +1359,70 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		$this->load->view('Pembelian/modal_edit_rfq', $data);
+		return array('row_count' => count($result));
 	}
 
 	public function update_rfq()
 	{
 		$data 			= $this->input->post();
+		$data			= is_array($data) ? $data : array();
 		$data_session	= $this->session->userdata;
-		$no_rfq			= $data['no_rfq'];
-		$category		= $data['category'];
-		$id_supplier	= $data['id_supplier'];
+		$ok				= array('pesan' => 'Save process success. Thanks ...', 'status' => 1);
+		$bad			= array('pesan' => 'Save process failed. Please try again later ...', 'status' => 0);
+		$no_rfq			= isset($data['no_rfq']) ? $data['no_rfq'] : '';
+		$category		= isset($data['category']) ? $data['category'] : '';
+		$id_supplier	= isset($data['id_supplier']) ? $data['id_supplier'] : null;
+		$check			= isset($data['check']) ? $data['check'] : null;
 		$dateTime		= date('Y-m-d H:i:s');
-		$UserName		= $data_session['ORI_User']['username'];
+		$UserName		= isset($data_session['ORI_User']['username']) ? $data_session['ORI_User']['username'] : '';
 
-		$check			= $data['check'];
+		$valid = $this->_valid_code($no_rfq) && is_scalar($category) && strlen((string)$category) <= 32
+			&& is_array($id_supplier) && !empty($id_supplier) && count($id_supplier) <= 100
+			&& is_array($check) && !empty($check) && count($check) <= 500;
+		if ($valid) {
+			foreach ($id_supplier as $supx) {
+				if (!$this->_valid_key($supx)) $valid = false;
+			}
+			foreach ($check as $no_pr) {
+				if (!$this->_valid_key($no_pr)) $valid = false;
+			}
+		}
+		if (!$valid) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+
+		// RFQ harus ada dan masih terbuka (UI hanya menampilkan tombol edit untuk OPN/belum diproses).
+		$header = $this->db->query("SELECT sts_ajuan, sts_process FROM tran_rfq_header WHERE no_rfq=? AND deleted='N' LIMIT 1", array($no_rfq))->result_array();
+		if (empty($header)) {
+			echo json_encode($bad);
+			return array('reason' => 'not_found');
+		}
+		if ($header[0]['sts_ajuan'] != 'OPN' || $header[0]['sts_process'] != 'N') {
+			echo json_encode($bad);
+			return array('reason' => 'locked');
+		}
+
 		$ArrList 		= array();
 		foreach ($check as $vaxl) {
 			$ArrList[$vaxl] = $vaxl;
 		}
-		$dtImplode		= "('" . implode("','", $ArrList) . "')";
 
-		$qListG 	= "SELECT id, id_barang, nm_barang, SUM(qty) AS purchase, tgl_dibutuhkan, spec, info FROM tran_pr_detail WHERE no_pr IN " . $dtImplode . " GROUP BY id_barang";
-		$restListG 	= $this->db->query($qListG)->result_array();
+		$restListG 	= $this->db->select('id, id_barang, nm_barang, SUM(qty) AS purchase, tgl_dibutuhkan, spec, info')->from('tran_pr_detail')->where_in('no_pr', array_values($ArrList))->group_by('id_barang')->get()->result_array();
+		if (empty($restListG)) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
 
 		$ArrDetail = array();
 		$ArrHeader = array();
 		$no = 0;
 		foreach ($id_supplier as $sup => $supx) {
 			$restSupplier	= $this->db->limit(1)->get_where('supplier', array('id_supplier' => $supx))->result();
+			if (empty($restSupplier)) {
+				echo json_encode($bad);
+				return array('reason' => 'invalid_input');
+			}
 			$SUM_MAT 		= 0;
 
 			$no++;
@@ -1347,33 +1456,29 @@ class Metode_pembelian_model extends BF_Model
 			$ArrHeader[$sup]['updated_date'] 	= $dateTime;
 		}
 
-		// print_r($ArrHeader);
-		// print_r($ArrDetail);
-		// exit;
-		$this->db->trans_start();
-		$this->db->delete('tran_rfq_header', array('no_rfq' => $no_rfq));
-		$this->db->delete('tran_rfq_detail', array('no_rfq' => $no_rfq));
-		$this->db->insert_batch('tran_rfq_header', $ArrHeader);
-		$this->db->insert_batch('tran_rfq_detail', $ArrDetail);
-		$this->db->trans_complete();
-
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process failed. Please try again later ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process success. Thanks ...',
-				'status'	=> 1
-			);
-			history('Update RFQ ' . $no_rfq);
-			$this->insert_tracking_pr('RFQ', $no_rfq, 'Save RFQ / Update RFQ', 'User menyimpan atau mengupdate RFQ');
+		if ($this->db->trans_begin() === false) {
+			echo json_encode($bad);
+			return array('reason' => 'begin_failed');
 		}
-		echo json_encode($Arr_Data);
+		if ($this->db->delete('tran_rfq_header', array('no_rfq' => $no_rfq)) === false
+			|| $this->db->delete('tran_rfq_detail', array('no_rfq' => $no_rfq)) === false
+			|| !$this->db->insert_batch('tran_rfq_header', $ArrHeader)
+			|| !$this->db->insert_batch('tran_rfq_detail', $ArrDetail)
+			|| $this->db->trans_status() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'write_failed');
+		}
+		if ($this->db->trans_commit() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'commit_failed');
+		}
+
+		history('Update RFQ ' . $no_rfq);
+		$this->insert_tracking_pr('RFQ', $no_rfq, 'Save RFQ / Update RFQ', 'User menyimpan atau mengupdate RFQ');
+		echo json_encode($ok);
+		return array('id' => (string)$no_rfq, 'row_count' => count($ArrHeader));
 	}
 
 	public function cancel_sebagian_rfq()
@@ -1382,11 +1487,18 @@ class Metode_pembelian_model extends BF_Model
 		$no_pr			= $this->uri->segment(3);
 		$id_barang	= $this->uri->segment(4);
 		$no_rfq			= $this->uri->segment(5);
+		$ok = array('pesan' => 'Save process success. Thanks ...', 'status' => 1, 'no_po' => $no_rfq);
+		$bad = array('pesan' => 'Save process failed. Please try again later ...', 'status' => 0, 'no_po' => $no_rfq);
 
-		// echo $id."<br>";
-		// echo $no_po."<br>";
-		// echo $id_material."<br>";
-		// exit;
+		if (!$this->_valid_code($no_pr) || !$this->_valid_key($id_barang) || !$this->_valid_code($no_rfq)) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+		$exists = $this->db->query("SELECT id_barang FROM tran_rfq_detail WHERE no_rfq=? AND id_barang=? AND deleted='N'", array($no_rfq, $id_barang))->result_array();
+		if (empty($exists)) {
+			echo json_encode($bad);
+			return array('reason' => 'not_found');
+		}
 
 		$ArrUpdateDetail = array(
 			'deleted' => 'Y',
@@ -1399,50 +1511,48 @@ class Metode_pembelian_model extends BF_Model
 			'jenis_pembelian' => NULL
 		);
 
-		// print_r($ArrUpdateD);
-		// exit;
-		$this->db->trans_start();
+		if ($this->db->trans_begin() === false) {
+			echo json_encode($bad);
+			return array('reason' => 'begin_failed');
+		}
 		$this->db->where('no_rfq', $no_rfq);
 		$this->db->where('id_barang', $id_barang);
-		$this->db->update('tran_rfq_detail', $ArrUpdateDetail);
+		$updatedDetail = $this->db->update('tran_rfq_detail', $ArrUpdateDetail);
 
 		$this->db->where('no_rfq', $no_rfq);
 		$this->db->where('no_pr', $no_pr);
-		$this->db->update('tran_pr_detail', $ArrUpdateD);
+		$updatedPr = $this->db->update('tran_pr_detail', $ArrUpdateD);
 
-		$this->db->trans_complete();
-
-
-		if ($this->db->trans_status() === FALSE) {
+		if ($updatedDetail === false || $updatedPr === false || $this->db->trans_status() === false) {
 			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process failed. Please try again later ...',
-				'status'	=> 0,
-				'no_po'		=> $no_rfq
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process success. Thanks ...',
-				'status'	=> 1,
-				'no_po'		=> $no_rfq
-			);
-			history('Cancel Sebagian RFQ ' . $no_rfq . '/' . $id_barang . '/' . $no_pr);
-			$this->insert_tracking_pr('RFQ', $no_rfq, 'Cancel Sebagian', 'User membatalkan sebagian RFQ');
+			echo json_encode($bad);
+			return array('reason' => 'write_failed');
 		}
-		echo json_encode($Arr_Data);
+		if ($this->db->trans_commit() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'commit_failed');
+		}
+
+		history('Cancel Sebagian RFQ ' . $no_rfq . '/' . $id_barang . '/' . $no_pr);
+		$this->insert_tracking_pr('RFQ', $no_rfq, 'Cancel Sebagian', 'User membatalkan sebagian RFQ');
+		echo json_encode($ok);
+		return array('id' => (string)$no_rfq, 'row_count' => 1);
 	}
 
 	public function print_rfq()
 	{
 		$no_rfq		= $this->uri->segment(3);
+		if (!$this->_valid_code($no_rfq)) {
+			return array('reason' => 'invalid_input');
+		}
 		// echo $id_bq; exit;
 		$data_session	= $this->session->userdata;
 		$printby		= $data_session['ORI_User']['username'];
 		$koneksi		= akses_server_side();
 
 		$sroot 		= $_SERVER['DOCUMENT_ROOT'];
-		include $sroot . "/application/views/Print/print_rfq_ast_rtn.php";
+		include_once $sroot . "/application/views/Print/print_rfq_ast_rtn.php";
 
 		$data_url		= base_url();
 		$Split_Beda		= explode('/', $data_url);
@@ -1453,12 +1563,30 @@ class Metode_pembelian_model extends BF_Model
 		history('Print Request From Quotation ' . $no_rfq);
 
 		print_rfq($Nama_Beda, $no_rfq, $koneksi, $printby);
+		return array('row_count' => 1);
 	}
 
 	public function hapus_rfq()
 	{
 		$data_session	= $this->session->userdata;
 		$no_rfq			= $this->uri->segment(3);
+		$bad = array('pesan' => 'Save process failed. Please try again later ...', 'status' => 0, 'no_po' => $no_rfq);
+		if (!$this->_valid_code($no_rfq)) {
+			$bad['no_po'] = '';
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+
+		// RFQ harus ada dan masih terbuka (OPN/belum diproses); UI hanya menampilkan tombol hapus pada kondisi itu.
+		$header = $this->db->query("SELECT sts_ajuan, sts_process FROM tran_rfq_header WHERE no_rfq=? AND deleted='N' LIMIT 1", array($no_rfq))->result_array();
+		if (empty($header)) {
+			echo json_encode($bad);
+			return array('reason' => 'not_found');
+		}
+		if ($header[0]['sts_ajuan'] != 'OPN' || $header[0]['sts_process'] != 'N') {
+			echo json_encode($bad);
+			return array('reason' => 'locked');
+		}
 
 		$ArrUpdateDetail = array(
 			'deleted' => 'Y',
@@ -1473,33 +1601,31 @@ class Metode_pembelian_model extends BF_Model
 			'checklist_by' => NULL
 		);
 
-		$this->db->trans_start();
-		$this->db->where('no_rfq', $no_rfq);
-		$this->db->update('tran_pr_detail', $ArrUpdateD);
-
-		$this->db->where('no_rfq', $no_rfq);
-		$this->db->update('tran_rfq_header', $ArrUpdateDetail);
-		$this->db->trans_complete();
-
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process failed. Please try again later ...',
-				'status'	=> 0,
-				'no_po'		=> $no_rfq
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process success. Thanks ...',
-				'status'	=> 1,
-				'no_po'		=> $no_rfq
-			);
-			history('Delete RFQ ' . $no_rfq);
-			$this->insert_tracking_pr('RFQ', $no_rfq, 'Delete RFQ', 'User menghapus RFQ');
+		if ($this->db->trans_begin() === false) {
+			echo json_encode($bad);
+			return array('reason' => 'begin_failed');
 		}
-		echo json_encode($Arr_Data);
+		$this->db->where('no_rfq', $no_rfq);
+		$updatedPr = $this->db->update('tran_pr_detail', $ArrUpdateD);
+
+		$this->db->where('no_rfq', $no_rfq);
+		$updatedHeader = $this->db->update('tran_rfq_header', $ArrUpdateDetail);
+
+		if ($updatedPr === false || $updatedHeader === false || $this->db->trans_status() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'write_failed');
+		}
+		if ($this->db->trans_commit() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'commit_failed');
+		}
+
+		history('Delete RFQ ' . $no_rfq);
+		$this->insert_tracking_pr('RFQ', $no_rfq, 'Delete RFQ', 'User menghapus RFQ');
+		echo json_encode(array('pesan' => 'Save process success. Thanks ...', 'status' => 1, 'no_po' => $no_rfq));
+		return array('id' => (string)$no_rfq, 'row_count' => 1);
 	}
 
 
@@ -1528,6 +1654,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 		history('View Purchase Order Table Perbandingan');
 		$this->load->view('Pembelian/perbandingan', $data);
+		return array('row_count' => count($data_gudang));
 	}
 
 	public function get_data_json_perbandingan()
@@ -1562,14 +1689,14 @@ class Metode_pembelian_model extends BF_Model
 				$nomor = ($total_data - $start_dari) - $urut2;
 			}
 
-			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_rfq_header WHERE no_rfq='" . $row['no_rfq'] . "' AND deleted='N'")->result_array();
+			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_rfq_header WHERE no_rfq=? AND deleted='N'", array($row['no_rfq']))->result_array();
 			$arr_sup = array();
 			foreach ($list_supplier as $val => $valx) {
-				$arr_sup[$val] = $valx['nm_supplier'];
+				$arr_sup[$val] = $this->_esc($valx['nm_supplier']);
 			}
 			$dt_sup	= implode("<br>", $arr_sup);
 
-			$list_material		= $this->db->query("SELECT no_pr, nm_barang, qty, price_ref, price_ref_sup, tgl_dibutuhkan FROM tran_rfq_detail WHERE no_rfq='" . $row['no_rfq'] . "' AND deleted='N' GROUP BY id_barang")->result_array();
+			$list_material		= $this->db->query("SELECT no_pr, nm_barang, qty, price_ref, price_ref_sup, tgl_dibutuhkan FROM tran_rfq_detail WHERE no_rfq=? AND deleted='N' GROUP BY id_barang", array($row['no_rfq']))->result_array();
 
 			$arr_mat = array();
 			$arr_qty = array();
@@ -1577,8 +1704,8 @@ class Metode_pembelian_model extends BF_Model
 			$arr_tgl = array();
 			$arr_pr = array();
 			foreach ($list_material as $val => $valx) {
-				$arr_mat[$val] = $valx['nm_barang'];
-				$arr_pr[$val] = $valx['no_pr'];
+				$arr_mat[$val] = $this->_esc($valx['nm_barang']);
+				$arr_pr[$val] = $this->_esc($valx['no_pr']);
 				$arr_qty[$val] = number_format($valx['qty'], 2);
 				$arr_price[$val] = number_format($valx['price_ref']);
 				$arr_tgl[$val] = date('d-M-Y', strtotime($valx['tgl_dibutuhkan']));
@@ -1591,7 +1718,7 @@ class Metode_pembelian_model extends BF_Model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_rfq'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['no_rfq']) . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_pr . "</div>";
 			if ($row['category'] == 'asset') {
 				$warna = '#a9179e';
@@ -1609,35 +1736,35 @@ class Metode_pembelian_model extends BF_Model
 			if ($category == 'non rutin') {
 				$category = 'departemen';
 			}
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . $this->_esc(strtoupper($category)) . "</span></div>";
 
 			$nestedData[]	= "<div align='left'>" . $dt_sup . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_mat . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_price . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_qty . "</div>";
 			$nestedData[]	= "<div align='center'>" . $dt_tgl . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['updated_by'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['updated_by']) . "</div>";
 			$nestedData[]	= "<div align='right'>" . date('d-M-Y H:i:s', strtotime($row['updated_date'])) . "</div>";
 
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . color_status_purchase($row['sts_ajuan'])['color'] . "'>" . color_status_purchase($row['sts_ajuan'])['status'] . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $this->_esc(color_status_purchase($row['sts_ajuan'])['color']) . "'>" . $this->_esc(color_status_purchase($row['sts_ajuan'])['status']) . "</span></div>";
 			$create	= "";
 			$edit	= "";
 			$booking	= "";
 			$spk_ambil_mat	= "";
 			$ajukan	= "";
 			if ($row['sts_ajuan'] == 'OPN' and $row['sts_process'] == 'N') {
-				$create	= "&nbsp;<a href='" . base_url('pembelian/add_perbandingan/' . $row['no_rfq']) . "' target='_blank' class='btn btn-sm btn-info' title='Add Perbandingan' data-role='qtip'><i class='fa fa-plus'></i></a>";
+				$create	= "&nbsp;<a href='" . base_url('pembelian/add_perbandingan/' . rawurlencode($row['no_rfq'])) . "' target='_blank' class='btn btn-sm btn-info' title='Add Perbandingan' data-role='qtip'><i class='fa fa-plus'></i></a>";
 			}
 			if ($row['sts_ajuan'] == 'PRS' and $row['sts_process'] == 'Y') {
 				if ($Arr_Akses['update'] == '1') {
-					$edit = "&nbsp;<a href='" . base_url('pembelian/add_perbandingan/' . $row['no_rfq']) . "' class='btn btn-sm btn-success editMat' title='Edit Material Purchase' data-no_rfq='" . $row['no_rfq'] . "'><i class='fa fa-edit'></i></a>";
+					$edit = "&nbsp;<a href='" . base_url('pembelian/add_perbandingan/' . rawurlencode($row['no_rfq'])) . "' class='btn btn-sm btn-success editMat' title='Edit Material Purchase' data-no_rfq='" . $this->_esc($row['no_rfq']) . "'><i class='fa fa-edit'></i></a>";
 				}
 				if ($Arr_Akses['approve'] == '1') {
-					$ajukan	= "&nbsp;<button type='button' class='btn btn-sm btn-primary ajukan' title='Ajukan Perbandingan' data-no_rfq='" . $row['no_rfq'] . "'><i class='fa fa-check'></i></button>";
+					$ajukan	= "&nbsp;<button type='button' class='btn btn-sm btn-primary ajukan' title='Ajukan Perbandingan' data-no_rfq='" . $this->_esc($row['no_rfq']) . "'><i class='fa fa-check'></i></button>";
 				}
 			}
 			$nestedData[]	= "<div align='left'>
-                                    <button type='button' class='btn btn-sm btn-warning detailMat' title='Detail' data-no_rfq='" . $row['no_rfq'] . "' data-status='" . $row['sts_ajuan'] . "'><i class='fa fa-eye'></i></button>
+                                    <button type='button' class='btn btn-sm btn-warning detailMat' title='Detail' data-no_rfq='" . $this->_esc($row['no_rfq']) . "' data-status='" . $this->_esc($row['sts_ajuan']) . "'><i class='fa fa-eye'></i></button>
                                     " . $create . "
 									" . $edit . "
 									" . $booking . "
@@ -1657,6 +1784,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_perbandingan($category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
@@ -1664,7 +1792,7 @@ class Metode_pembelian_model extends BF_Model
 
 		$where = "";
 		if ($category <> '0') {
-			$where = " AND a.category='" . $category . "' ";
+			$where = " AND a.category=" . $this->db->escape($category) . " ";
 		}
 
 		$sql = "
@@ -1685,13 +1813,17 @@ class Metode_pembelian_model extends BF_Model
 		$data['totalData'] = $this->db->query($sql)->num_rows();
 		$data['totalFiltered'] = $this->db->query($sql)->num_rows();
 		$columns_order_by = array(
-			0 => 'nomor',
+			0 => 'no_rfq',
 			1 => 'no_rfq',
 			2 => 'nm_supplier'
 		);
 
-		$sql .= " ORDER BY a.updated_date DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// Kolom/arah urut di-whitelist dan LIMIT di-cast; kategori di-escape (sebelumnya semuanya disambung mentah ke SQL;
+		// kolom 0 dulu 'nomor' yang tidak ada di SELECT).
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'no_rfq';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY a.updated_date DESC, " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -1740,27 +1872,30 @@ class Metode_pembelian_model extends BF_Model
 	public function modal_detail_perbandingan_new()
 	{
 		$no_rfq 	= $this->uri->segment(3);
+		if (!$this->_valid_code($no_rfq)) {
+			return array('reason' => 'invalid_input');
+		}
 
-		$sql 		= "	SELECT 
+		$sql 		= "	SELECT
 							a.*,
 							b.alamat_supplier,
 							b.lokasi,
 							b.currency,
 							b.kurs
-						FROM 
-							tran_rfq_detail a 
+						FROM
+							tran_rfq_detail a
 							LEFT JOIN tran_rfq_header b ON a.no_rfq=b.no_rfq
-						WHERE 
-							a.no_rfq='" . $no_rfq . "'
+						WHERE
+							a.no_rfq=?
 							AND a.hub_rfq=b.hub_rfq
 							AND a.deleted='N' ORDER BY a.id_barang,id_supplier ASC
 						";
 
-		$result	= $this->db->query($sql)->result();
+		$result	= $this->db->query($sql, array($no_rfq))->result();
 
-		$sql2	= "	SELECT a.id_supplier,nm_supplier FROM tran_rfq_detail a WHERE a.no_rfq='" . $no_rfq . "' AND a.deleted='N' GROUP BY id_supplier,nm_supplier";
+		$sql2	= "	SELECT a.id_supplier,nm_supplier FROM tran_rfq_detail a WHERE a.no_rfq=? AND a.deleted='N' GROUP BY id_supplier,nm_supplier";
 
-		$dt_supplier	= $this->db->query($sql2)->result();
+		$dt_supplier	= $this->db->query($sql2, array($no_rfq))->result();
 
 		$data = array(
 			'result' => $result,
@@ -1768,14 +1903,30 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		$this->load->view('Pembelian/modal_detail_perbandingan_by_material', $data);
+		return array('row_count' => count($result));
 	}
 
 	public function pengajuan_rfq()
 	{
 		$data_session	= $this->session->userdata;
 		$no_rfq			= $this->uri->segment(3);
-		// echo $no_po;
-		// exit;
+		$ok		= array('pesan' => 'Save process success. Thanks ...', 'status' => 1);
+		$bad	= array('pesan' => 'Save process failed. Please try again later ...', 'status' => 0);
+		if (!$this->_valid_code($no_rfq)) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+
+		// RFQ harus ada dan berstatus perbandingan (PRS/Y); UI hanya menawarkan tombol Ajukan pada kondisi itu.
+		$header = $this->db->query("SELECT sts_ajuan, sts_process FROM tran_rfq_header WHERE no_rfq=? AND deleted='N' LIMIT 1", array($no_rfq))->result_array();
+		if (empty($header)) {
+			echo json_encode($bad);
+			return array('reason' => 'not_found');
+		}
+		if ($header[0]['sts_ajuan'] != 'PRS' || $header[0]['sts_process'] != 'Y') {
+			echo json_encode($bad);
+			return array('reason' => 'locked');
+		}
 
 		$ArrUpdateH = array(
 			'sts_ajuan' 	=> 'AJU',
@@ -1783,30 +1934,26 @@ class Metode_pembelian_model extends BF_Model
 			'updated_date' 	=> date('Y-m-d H:i:s')
 		);
 
-		// print_r($ArrUpdate);
-		// exit;
-		$this->db->trans_start();
-		$this->db->where('no_rfq', $no_rfq);
-		$this->db->update('tran_rfq_header', $ArrUpdateH);
-		$this->db->trans_complete();
-
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process failed. Please try again later ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process success. Thanks ...',
-				'status'	=> 1
-			);
-			history('Pengajuan Purchasing RFQ ' . $no_rfq);
-			$this->insert_tracking_pr('PENGAJUAN', $no_rfq, 'Create Pengajuan', 'User membuat Pengajuan dari RFQ');
+		if ($this->db->trans_begin() === false) {
+			echo json_encode($bad);
+			return array('reason' => 'begin_failed');
 		}
-		echo json_encode($Arr_Data);
+		$this->db->where('no_rfq', $no_rfq);
+		if ($this->db->update('tran_rfq_header', $ArrUpdateH) === false || $this->db->trans_status() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'write_failed');
+		}
+		if ($this->db->trans_commit() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'commit_failed');
+		}
+
+		history('Pengajuan Purchasing RFQ ' . $no_rfq);
+		$this->insert_tracking_pr('PENGAJUAN', $no_rfq, 'Create Pengajuan', 'User membuat Pengajuan dari RFQ');
+		echo json_encode($ok);
+		return array('id' => (string)$no_rfq, 'row_count' => 1);
 	}
 
 	//==================================================================================================================
@@ -1833,6 +1980,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 		history('View Table Pengajuan');
 		$this->load->view('Pembelian/pengajuan', $data);
+		return array('row_count' => count($data_gudang));
 	}
 
 	public function get_data_json_pengajuan()
@@ -1867,17 +2015,17 @@ class Metode_pembelian_model extends BF_Model
 				$nomor = ($total_data - $start_dari) - $urut2;
 			}
 
-			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_rfq_header WHERE no_rfq='" . $row['no_rfq'] . "' AND deleted='N'")->result_array();
+			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_rfq_header WHERE no_rfq=? AND deleted='N'", array($row['no_rfq']))->result_array();
 			$arr_sup = array();
 			foreach ($list_supplier as $val => $valx) {
-				$arr_sup[$val] = $valx['nm_supplier'];
+				$arr_sup[$val] = $this->_esc($valx['nm_supplier']);
 			}
 			$dt_sup	= implode("<br>", $arr_sup);
 
-			$list_material		= $this->db->query("SELECT nm_barang, qty, price_ref, price_ref_sup FROM tran_rfq_detail WHERE no_rfq='" . $row['no_rfq'] . "' AND deleted='N' GROUP BY id_barang")->result_array();
+			$list_material		= $this->db->query("SELECT nm_barang, qty, price_ref, price_ref_sup FROM tran_rfq_detail WHERE no_rfq=? AND deleted='N' GROUP BY id_barang", array($row['no_rfq']))->result_array();
 			$arr_mat = array();
 			foreach ($list_material as $val => $valx) {
-				$arr_mat[$val] = strtoupper($valx['nm_barang']);
+				$arr_mat[$val] = $this->_esc(strtoupper($valx['nm_barang']));
 			}
 			$dt_mat	= implode("<br>", $arr_mat);
 
@@ -1895,7 +2043,7 @@ class Metode_pembelian_model extends BF_Model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_rfq'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['no_rfq']) . "</div>";
 			if ($row['category'] == 'asset') {
 				$warna = '#a9179e';
 			} elseif ($row['category'] == 'rutin') {
@@ -1911,30 +2059,30 @@ class Metode_pembelian_model extends BF_Model
 			if ($category == 'non rutin') {
 				$category = 'departemen';
 			}
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . $this->_esc(strtoupper($category)) . "</span></div>";
 			$nestedData[]	= "<div align='left'>" . $dt_sup . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_mat . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_price . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_qty . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['created_by'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['created_by']) . "</div>";
 			$nestedData[]	= "<div align='right'>" . date('d F Y', strtotime($row['created_date'])) . "</div>";
 
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . color_status_purchase($row['sts_ajuan'])['color'] . "'>" . color_status_purchase($row['sts_ajuan'])['status'] . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $this->_esc(color_status_purchase($row['sts_ajuan'])['color']) . "'>" . $this->_esc(color_status_purchase($row['sts_ajuan'])['status']) . "</span></div>";
 			$ajukan	= "";
 			$print	= "";
 			$hasil_ajukan	= "";
 			if ($row['sts_ajuan'] == 'AJU' and $row['sts_process'] == 'Y') {
 
 				if ($Arr_Akses['approve'] == '1') {
-					$ajukan	= "&nbsp;<button type='button' class='btn btn-sm btn-info ajukan' title='Pemilihan Supplier' data-no_rfq='" . $row['no_rfq'] . "' data-status='" . $row['sts_ajuan'] . "'><i class='fa fa-check'></i></button>";
+					$ajukan	= "&nbsp;<button type='button' class='btn btn-sm btn-info ajukan' title='Pemilihan Supplier' data-no_rfq='" . $this->_esc($row['no_rfq']) . "' data-status='" . $this->_esc($row['sts_ajuan']) . "'><i class='fa fa-check'></i></button>";
 				}
 			}
 			if (($row['sts_ajuan'] == 'APV' or $row['sts_ajuan'] == 'CLS') and $row['sts_process'] == 'Y') {
-				$ajukan	= "&nbsp;<button type='button' class='btn btn-sm btn-success hasil_ajukan' title='Hasil Perbandingan' data-no_rfq='" . $row['no_rfq'] . "'><i class='fa fa-eye'></i></button>";
-				$print	= "&nbsp;<a href='" . base_url('pembelian/print_hasil_pemilihan/' . $row['no_rfq']) . "' target='_blank' class='btn btn-sm btn-warning' title='Print Hasil Perbandingan'><i class='fa fa-print'></i></a>";
+				$ajukan	= "&nbsp;<button type='button' class='btn btn-sm btn-success hasil_ajukan' title='Hasil Perbandingan' data-no_rfq='" . $this->_esc($row['no_rfq']) . "'><i class='fa fa-eye'></i></button>";
+				$print	= "&nbsp;<a href='" . base_url('pembelian/print_hasil_pemilihan/' . rawurlencode($row['no_rfq'])) . "' target='_blank' class='btn btn-sm btn-warning' title='Print Hasil Perbandingan'><i class='fa fa-print'></i></a>";
 			}
 			$nestedData[]	= "<div align='left'>
-                                    <button type='button' class='btn btn-sm btn-primary detailMat' title='Total Material Purchase' data-no_rfq='" . $row['no_rfq'] . "' data-status='" . $row['sts_ajuan'] . "'><i class='fa fa-eye'></i></button>
+                                    <button type='button' class='btn btn-sm btn-primary detailMat' title='Total Material Purchase' data-no_rfq='" . $this->_esc($row['no_rfq']) . "' data-status='" . $this->_esc($row['sts_ajuan']) . "'><i class='fa fa-eye'></i></button>
                                    " . $ajukan . "
 								   " . $hasil_ajukan . "
 								   " . $print . "
@@ -1952,6 +2100,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_pengajuan($category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
@@ -1959,7 +2108,7 @@ class Metode_pembelian_model extends BF_Model
 
 		$where = "";
 		if ($category <> '0') {
-			$where = " AND a.category='" . $category . "' ";
+			$where = " AND a.category=" . $this->db->escape($category) . " ";
 		}
 
 		$sql = "
@@ -1980,13 +2129,17 @@ class Metode_pembelian_model extends BF_Model
 		$data['totalData'] = $this->db->query($sql)->num_rows();
 		$data['totalFiltered'] = $this->db->query($sql)->num_rows();
 		$columns_order_by = array(
-			0 => 'nomor',
+			0 => 'no_rfq',
 			1 => 'no_rfq',
 			2 => 'nm_supplier'
 		);
 
-		$sql .= " ORDER BY a.updated_date DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// Kolom/arah urut di-whitelist dan LIMIT di-cast; kategori di-escape (sebelumnya semuanya disambung mentah ke SQL;
+		// kolom 0 dulu 'nomor' yang tidak ada di SELECT).
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'no_rfq';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY a.updated_date DESC, " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -1995,32 +2148,35 @@ class Metode_pembelian_model extends BF_Model
 	public function modal_detail_pengajuan()
 	{
 		$no_rfq 	= $this->uri->segment(3);
+		if (!$this->_valid_code($no_rfq)) {
+			return array('reason' => 'invalid_input');
+		}
 
-		$sql 		= "	SELECT 
+		$sql 		= "	SELECT
 							a.*,
 							b.alamat_supplier,
 							b.lokasi
-						FROM 
-							tran_rfq_detail a 
+						FROM
+							tran_rfq_detail a
 							LEFT JOIN tran_rfq_header b ON a.no_rfq=b.no_rfq
-						WHERE 
-							a.no_rfq='" . $no_rfq . "'
+						WHERE
+							a.no_rfq=?
 							AND a.hub_rfq=b.hub_rfq
 							AND a.deleted='N' ORDER BY a.hub_rfq ASC
 						";
 
-		$result		= $this->db->query($sql)->result_array();
+		$result		= $this->db->query($sql, array($no_rfq))->result_array();
 
-		$sql2 		= "	SELECT 
+		$sql2 		= "	SELECT
 							a.*
-						FROM 
-							tran_rfq_detail a 
-						WHERE 
-							a.no_rfq='" . $no_rfq . "' 
+						FROM
+							tran_rfq_detail a
+						WHERE
+							a.no_rfq=?
 							AND a.deleted='N' GROUP BY id_supplier
 						";
 
-		$num_rows		= $this->db->query($sql2)->num_rows();
+		$num_rows		= $this->db->query($sql2, array($no_rfq))->num_rows();
 
 		$data = array(
 			'result' => $result,
@@ -2028,11 +2184,19 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		$this->load->view('Pembelian/modal_detail_pengajuan', $data);
+		return array('row_count' => count($result));
 	}
 
 	public function print_hasil_pemilihan()
 	{
 		$no_rfq			= $this->uri->segment(3);
+		if (!$this->_valid_code($no_rfq)) {
+			return array('reason' => 'invalid_input');
+		}
+		$exists = $this->db->query("SELECT no_rfq FROM tran_rfq_header WHERE no_rfq=? LIMIT 1", array($no_rfq))->result_array();
+		if (empty($exists)) {
+			return array('reason' => 'not_found');
+		}
 		$data_session	= $this->session->userdata;
 		$printby		= $data_session['ORI_User']['username'];
 
@@ -2048,6 +2212,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 		history('Print Hasil Pemilihan RFQ ' . $no_rfq);
 		$this->load->view('Print/print_pemilihan_non_material', $data);
+		return array('id' => (string)$no_rfq, 'row_count' => 1);
 	}
 
 	//==================================================================================================================
@@ -2086,17 +2251,17 @@ class Metode_pembelian_model extends BF_Model
 				$nomor = ($total_data - $start_dari) - $urut2;
 			}
 
-			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_rfq_header WHERE no_rfq='" . $row['no_rfq'] . "' AND deleted='N'")->result_array();
+			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_rfq_header WHERE no_rfq=? AND deleted='N'", array($row['no_rfq']))->result_array();
 			$arr_sup = array();
 			foreach ($list_supplier as $val => $valx) {
-				$arr_sup[$val] = $valx['nm_supplier'];
+				$arr_sup[$val] = $this->_esc($valx['nm_supplier']);
 			}
 			$dt_sup	= implode("<br>", $arr_sup);
 
-			$list_material		= $this->db->query("SELECT nm_barang, qty, price_ref, price_ref_sup FROM tran_rfq_detail WHERE no_rfq='" . $row['no_rfq'] . "' AND deleted='N' GROUP BY id_barang")->result_array();
+			$list_material		= $this->db->query("SELECT nm_barang, qty, price_ref, price_ref_sup FROM tran_rfq_detail WHERE no_rfq=? AND deleted='N' GROUP BY id_barang", array($row['no_rfq']))->result_array();
 			$arr_mat = array();
 			foreach ($list_material as $val => $valx) {
-				$arr_mat[$val] = strtoupper($valx['nm_barang']);
+				$arr_mat[$val] = $this->_esc(strtoupper($valx['nm_barang']));
 			}
 			$dt_mat	= implode("<br>", $arr_mat);
 
@@ -2114,7 +2279,7 @@ class Metode_pembelian_model extends BF_Model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_rfq'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['no_rfq']) . "</div>";
 			if ($row['category'] == 'asset') {
 				$warna = '#a9179e';
 			} elseif ($row['category'] == 'rutin') {
@@ -2130,24 +2295,24 @@ class Metode_pembelian_model extends BF_Model
 			if ($category == 'non rutin') {
 				$category = 'departemen';
 			}
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . $this->_esc(strtoupper($category)) . "</span></div>";
 			$nestedData[]	= "<div align='left'>" . $dt_sup . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_mat . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_price . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_qty . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['created_by'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['created_by']) . "</div>";
 			$nestedData[]	= "<div align='right'>" . date('d F Y', strtotime($row['created_date'])) . "</div>";
 
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . color_status_purchase($row['sts_ajuan'])['color'] . "'>" . color_status_purchase($row['sts_ajuan'])['status'] . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $this->_esc(color_status_purchase($row['sts_ajuan'])['color']) . "'>" . $this->_esc(color_status_purchase($row['sts_ajuan'])['status']) . "</span></div>";
 			$ajukan	= "";
 			if ($row['sts_ajuan'] == 'APV' and $row['sts_process'] == 'Y') {
 
 				if ($Arr_Akses['approve'] == '1') {
-					$ajukan	= "&nbsp;<button type='button' class='btn btn-sm btn-info approved' title='Approve' data-no_rfq='" . $row['no_rfq'] . "' data-status='" . $row['sts_ajuan'] . "'><i class='fa fa-check'></i></button>";
+					$ajukan	= "&nbsp;<button type='button' class='btn btn-sm btn-info approved' title='Approve' data-no_rfq='" . $this->_esc($row['no_rfq']) . "' data-status='" . $this->_esc($row['sts_ajuan']) . "'><i class='fa fa-check'></i></button>";
 				}
 			}
 			$nestedData[]	= "<div align='left'>
-                                    <button type='button' class='btn btn-sm btn-primary detailMat' title='Detail' data-no_rfq='" . $row['no_rfq'] . "' data-status='" . $row['sts_ajuan'] . "'><i class='fa fa-eye'></i></button>
+                                    <button type='button' class='btn btn-sm btn-primary detailMat' title='Detail' data-no_rfq='" . $this->_esc($row['no_rfq']) . "' data-status='" . $this->_esc($row['sts_ajuan']) . "'><i class='fa fa-eye'></i></button>
                                    " . $ajukan . "
 									</div>";
 			$data[] = $nestedData;
@@ -2163,6 +2328,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_approval($category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
@@ -2170,7 +2336,7 @@ class Metode_pembelian_model extends BF_Model
 
 		$where = "";
 		if ($category <> '0') {
-			$where = " AND a.category='" . $category . "' ";
+			$where = " AND a.category=" . $this->db->escape($category) . " ";
 		}
 
 		$sql = "
@@ -2178,8 +2344,8 @@ class Metode_pembelian_model extends BF_Model
 				a.*
 			FROM
 				tran_rfq_header a
-		    WHERE  1=1 " . $where . " AND  
-				(a.sts_ajuan='CLS' OR a.sts_ajuan='APV') 
+		    WHERE  1=1 " . $where . " AND
+				(a.sts_ajuan='CLS' OR a.sts_ajuan='APV')
 			AND (
 				a.no_rfq LIKE '%" . $this->db->escape_like_str($like_value) . "%'
 				OR a.nm_supplier LIKE '%" . $this->db->escape_like_str($like_value) . "%'
@@ -2191,13 +2357,17 @@ class Metode_pembelian_model extends BF_Model
 		$data['totalData'] = $this->db->query($sql)->num_rows();
 		$data['totalFiltered'] = $this->db->query($sql)->num_rows();
 		$columns_order_by = array(
-			0 => 'nomor',
+			0 => 'no_rfq',
 			1 => 'no_rfq',
 			2 => 'nm_supplier'
 		);
 
-		$sql .= " ORDER BY a.updated_date DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// Kolom/arah urut di-whitelist dan LIMIT di-cast; kategori di-escape (sebelumnya semuanya disambung mentah ke SQL;
+		// kolom 0 dulu 'nomor' yang tidak ada di SELECT).
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'no_rfq';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY a.updated_date DESC, " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -2206,38 +2376,41 @@ class Metode_pembelian_model extends BF_Model
 	public function modal_detail_approve()
 	{
 		$no_rfq 	= $this->uri->segment(3);
+		if (!$this->_valid_code($no_rfq)) {
+			return array('reason' => 'invalid_input');
+		}
 
-		$sql 		= "	SELECT 
+		$sql 		= "	SELECT
 							a.*,
 							b.alamat_supplier,
 							b.lokasi
-						FROM 
-							tran_rfq_detail a 
+						FROM
+							tran_rfq_detail a
 							LEFT JOIN tran_rfq_header b ON a.no_rfq=b.no_rfq
-						WHERE 
-							a.no_rfq='" . $no_rfq . "'
+						WHERE
+							a.no_rfq=?
 							AND a.hub_rfq=b.hub_rfq
 							AND (a.status='SETUJU' OR a.status='CLOSE')
 							AND (b.sts_ajuan = 'APV' OR b.sts_ajuan = 'CLS')
 							AND a.deleted='N' ORDER BY a.hub_rfq ASC
 						";
 
-		$result		= $this->db->query($sql)->result_array();
+		$result		= $this->db->query($sql, array($no_rfq))->result_array();
 
-		$sql2 		= "	SELECT 
+		$sql2 		= "	SELECT
 							a.*
-						FROM 
-							tran_rfq_detail a 
+						FROM
+							tran_rfq_detail a
 							LEFT JOIN tran_rfq_header b ON a.no_rfq=b.no_rfq
-						WHERE 
-							a.no_rfq='" . $no_rfq . "' 
+						WHERE
+							a.no_rfq=?
 							AND a.hub_rfq=b.hub_rfq
 							AND (b.sts_ajuan = 'APV' OR b.sts_ajuan = 'CLS')
 							AND (a.status='SETUJU' OR a.status='CLOSE')
 							AND a.deleted='N' GROUP BY id_supplier
 						";
 
-		$num_rows		= $this->db->query($sql2)->num_rows();
+		$num_rows		= $this->db->query($sql2, array($no_rfq))->num_rows();
 
 		$data = array(
 			'result' => $result,
@@ -2245,6 +2418,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		$this->load->view('Pembelian/modal_detail_approve', $data);
+		return array('row_count' => count($result));
 	}
 
 	//==================================================================================================================
@@ -2257,7 +2431,8 @@ class Metode_pembelian_model extends BF_Model
 		$Arr_Akses			= getAcccesmenu($controller);
 		if ($Arr_Akses['read'] != '1') {
 			$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
-			redirect(site_url('dashboard'));
+			// Dialihkan ke dashboard oleh pemanggil (controller) setelah penolakan dicatat.
+			return array('reason' => 'access_denied');
 		}
 
 		$data_Group			= $this->master_model->getArray('groups', array(), 'id', 'name');
@@ -2269,6 +2444,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 		history('View purchase order non material');
 		$this->load->view('Pembelian/purchase_order', $data);
+		return array();
 	}
 
 	public function get_data_json_purchase_order()
@@ -2303,10 +2479,10 @@ class Metode_pembelian_model extends BF_Model
 				$nomor = ($total_data - $start_dari) - $urut2;
 			}
 
-			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_po_header WHERE no_po='" . $row['no_po'] . "'")->result_array();
+			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_po_header WHERE no_po=?", array($row['no_po']))->result_array();
 			$arr_sup = array();
 			foreach ($list_supplier as $val => $valx) {
-				$arr_sup[$val] = $valx['nm_supplier'];
+				$arr_sup[$val] = $this->_esc($valx['nm_supplier']);
 			}
 			$dt_sup	= implode("<br>", $arr_sup);
 
@@ -2317,16 +2493,19 @@ class Metode_pembelian_model extends BF_Model
 				$arr_pr[$val] = $valx['no_pr'];
 			}
 			$arr_pr = array_unique($arr_pr);
+			$arr_pr = array_map(array($this, '_esc'), $arr_pr);
 			$dt_pr	= implode("<br>", $arr_pr);
 
-			$list_material		= $this->db->query("SELECT nm_barang, qty_purchase, price_ref, price_ref_sup, net_price FROM tran_po_detail WHERE no_po='" . $row['no_po'] . "' GROUP BY id_barang")->result_array();
+			// PO yang berstatus DELETED menampilkan semua baris; selain itu hanya baris yang belum dihapus.
 			if ($row['status'] != 'DELETED') {
-				$list_material	= $this->db->query("SELECT nm_barang, qty_purchase, price_ref, price_ref_sup, net_price FROM tran_po_detail WHERE no_po='" . $row['no_po'] . "' AND deleted='N' GROUP BY id_barang")->result_array();
+				$list_material	= $this->db->query("SELECT nm_barang, qty_purchase, price_ref, price_ref_sup, net_price FROM tran_po_detail WHERE no_po=? AND deleted='N' GROUP BY id_barang", array($row['no_po']))->result_array();
+			} else {
+				$list_material	= $this->db->query("SELECT nm_barang, qty_purchase, price_ref, price_ref_sup, net_price FROM tran_po_detail WHERE no_po=? GROUP BY id_barang", array($row['no_po']))->result_array();
 			}
 
 			$arr_mat = array();
 			foreach ($list_material as $val => $valx) {
-				$arr_mat[$val] = strtoupper($valx['nm_barang']);
+				$arr_mat[$val] = $this->_esc(strtoupper($valx['nm_barang']));
 			}
 			$dt_mat	= implode("<br>", $arr_mat);
 
@@ -2342,9 +2521,10 @@ class Metode_pembelian_model extends BF_Model
 			}
 			$dt_pur	= implode("<br>", $arr_pur);
 
+			$no_po_attr = $this->_esc($row['no_po']);
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_po'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $no_po_attr . "</div>";
 			$nestedData[]	= "<div align='center'>" . $dt_pr . "</div>";
 			if ($row['category'] == 'asset') {
 				$warna = '#a9179e';
@@ -2362,12 +2542,12 @@ class Metode_pembelian_model extends BF_Model
 				$category = 'departemen';
 			}
 			$status_po = $row['status_po'];
-			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . $this->_esc(strtoupper($category)) . "</span></div>";
 			$nestedData[]	= "<div align='left'>" . $dt_sup . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_mat . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_qty . "</div>";
 			$nestedData[]	= "<div align='right'>" . number_format($row['total_price'], 2) . "</div>";
-			$nestedData[]	= "<div align='left'>" . get_name('users', 'nm_lengkap', 'username', $row['created_by']) . "</div>";
+			$nestedData[]	= "<div align='left'>" . $this->_esc(get_name('users', 'nm_lengkap', 'username', $row['created_by'])) . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y', strtotime($row['created_date'])) . "</div>";
 			if ($row['status'] == 'COMPLETE') {
 				$warna = 'bg-green';
@@ -2386,7 +2566,7 @@ class Metode_pembelian_model extends BF_Model
 				$warna = 'bg-red';
 				$status = 'CLOSE';
 			}
-			$span_bg = "<span class='badge " . $warna . "'>" . $status . "</span>";
+			$span_bg = "<span class='badge " . $warna . "'>" . $this->_esc($status) . "</span>";
 
 			if (($row['status1'] == 'N' or $row['status2'] == 'N') and $row['deleted'] == 'N' and $row['status'] == 'WAITING IN') {
 				if ($row['status1'] == 'N') {
@@ -2416,33 +2596,33 @@ class Metode_pembelian_model extends BF_Model
 			$repeat_po = "";
 			$request_payment = "";
 			$close_po = "";
-			$request_payment = "&nbsp;<button type='button' class='btn btn-sm btn-primary request_payment' title='Request Payment' data-no_po='" . $row['no_po'] . "'><i class='fa fa-money'></i></button>";
+			$request_payment = "&nbsp;<button type='button' class='btn btn-sm btn-primary request_payment' title='Request Payment' data-no_po='" . $no_po_attr . "'><i class='fa fa-money'></i></button>";
 			if ($row['status'] == 'IN PARSIAL') {
-				$close_po = "&nbsp;<button type='button' class='btn btn-sm btn-danger close_po' title='Close PO' data-no_po='" . $row['no_po'] . "'><i class='fa fa-check'></i></button>";
+				$close_po = "&nbsp;<button type='button' class='btn btn-sm btn-danger close_po' title='Close PO' data-no_po='" . $no_po_attr . "'><i class='fa fa-check'></i></button>";
 			}
 			if ($row['status'] == 'WAITING IN' and $row['status1'] == 'Y' and $row['status2'] == 'Y') {
-				$edit_print	= "&nbsp;<button type='button' class='btn btn-sm btn-warning edit_po' title='Edit Print PO' data-no_po='" . $row['no_po'] . "'><i class='fa fa-pencil'></i></button>";
-				$print_po	= "&nbsp;<a href='" . base_url('pembelian/print_po2/' . $row['no_po']) . "' target='_blank' class='btn btn-sm btn-info' title='Print PO' data-role='qtip'><i class='fa fa-print'></i></a>";
-				$close_po = "&nbsp;<button type='button' class='btn btn-sm btn-danger close_po' title='Close PO' data-no_po='" . $row['no_po'] . "'><i class='fa fa-check'></i></button>";
+				$edit_print	= "&nbsp;<button type='button' class='btn btn-sm btn-warning edit_po' title='Edit Print PO' data-no_po='" . $no_po_attr . "'><i class='fa fa-pencil'></i></button>";
+				$print_po	= "&nbsp;<a href='" . base_url('pembelian/print_po2/' . rawurlencode($row['no_po'])) . "' target='_blank' class='btn btn-sm btn-info' title='Print PO' data-role='qtip'><i class='fa fa-print'></i></a>";
+				$close_po = "&nbsp;<button type='button' class='btn btn-sm btn-danger close_po' title='Close PO' data-no_po='" . $no_po_attr . "'><i class='fa fa-check'></i></button>";
 				// $edit_po	= "&nbsp;<button type='button' class='btn btn-sm btn-success edit_po_qty' title='Edit PO' data-no_po='".$row['no_po']."'><i class='fa fa-edit'></i></button>";
 				// $delete_po	= "&nbsp;<button type='button' class='btn btn-sm btn-danger delete_po' title='Delete PO' data-no_po='".$row['no_po']."'><i class='fa fa-trash'></i></button>";
 			}
 			if ($row['status'] == 'WAITING IN' and $row['status1'] == 'N' and $row['status2'] == 'N') {
 				$request_payment = "";
-				$edit_print	= "&nbsp;<button type='button' class='btn btn-sm btn-warning edit_po' title='Edit Print PO' data-no_po='" . $row['no_po'] . "'><i class='fa fa-pencil'></i></button>";
-				$print_po	= "&nbsp;<a href='" . base_url('pembelian/print_po2/' . $row['no_po']) . "' target='_blank' class='btn btn-sm btn-info' title='Print PO' data-role='qtip'><i class='fa fa-print'></i></a>";
-				$edit_po	= "&nbsp;<button type='button' class='btn btn-sm btn-success edit_po_qty' title='Edit PO' data-no_po='" . $row['no_po'] . "'><i class='fa fa-edit'></i></button>";
-				$delete_po	= "&nbsp;<button type='button' class='btn btn-sm btn-danger delete_po' title='Delete PO' data-no_po='" . $row['no_po'] . "'><i class='fa fa-trash'></i></button>";
+				$edit_print	= "&nbsp;<button type='button' class='btn btn-sm btn-warning edit_po' title='Edit Print PO' data-no_po='" . $no_po_attr . "'><i class='fa fa-pencil'></i></button>";
+				$print_po	= "&nbsp;<a href='" . base_url('pembelian/print_po2/' . rawurlencode($row['no_po'])) . "' target='_blank' class='btn btn-sm btn-info' title='Print PO' data-role='qtip'><i class='fa fa-print'></i></a>";
+				$edit_po	= "&nbsp;<button type='button' class='btn btn-sm btn-success edit_po_qty' title='Edit PO' data-no_po='" . $no_po_attr . "'><i class='fa fa-edit'></i></button>";
+				$delete_po	= "&nbsp;<button type='button' class='btn btn-sm btn-danger delete_po' title='Delete PO' data-no_po='" . $no_po_attr . "'><i class='fa fa-trash'></i></button>";
 			}
 
 			if (!empty($row['valid_date']) and $row['valid_date'] >= date('Y-m-d')) {
-				$repeat_po	= "&nbsp;<button type='button' class='btn btn-sm bg-purple repeat_po' title='Repeat PO' data-no_po='" . $row['no_po'] . "'><i class='fa fa-retweet'></i></button>";
-				$print_po	= "&nbsp;<a href='" . base_url('pembelian/print_po2/' . $row['no_po']) . "' target='_blank' class='btn btn-sm btn-info' title='Print PO' data-role='qtip'><i class='fa fa-print'></i></a>";
+				$repeat_po	= "&nbsp;<button type='button' class='btn btn-sm bg-purple repeat_po' title='Repeat PO' data-no_po='" . $no_po_attr . "'><i class='fa fa-retweet'></i></button>";
+				$print_po	= "&nbsp;<a href='" . base_url('pembelian/print_po2/' . rawurlencode($row['no_po'])) . "' target='_blank' class='btn btn-sm btn-info' title='Print PO' data-role='qtip'><i class='fa fa-print'></i></a>";
 			}
 
 
 			$nestedData[]	= "	<div align='left'>
-                                    <button type='button' class='btn btn-sm btn-default detailMat' title='Detail PO' data-no_po='" . $row['no_po'] . "'><i class='fa fa-eye'></i></button>
+                                    <button type='button' class='btn btn-sm btn-default detailMat' title='Detail PO' data-no_po='" . $no_po_attr . "'><i class='fa fa-eye'></i></button>
 									" . $edit_po . "
 									" . $edit_print . "
 									" . $print_po . "
@@ -2464,13 +2644,14 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_purchase_order($category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
 	{
 		$where = "";
 		if ($category <> '0') {
-			$where = " AND a.category='" . $category . "' ";
+			$where = " AND a.category=" . $this->db->escape($category) . " ";
 		}
 
 		$sql = "
@@ -2500,8 +2681,11 @@ class Metode_pembelian_model extends BF_Model
 			3 => 'nm_supplier'
 		);
 
-		$sql .= " ORDER BY a.updated_date DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// Kolom/arah urut di-whitelist, LIMIT di-cast dan kategori di-escape (sebelumnya disambung mentah ke SQL).
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'no_po';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY a.updated_date DESC, " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -2550,6 +2734,9 @@ class Metode_pembelian_model extends BF_Model
 	public function get_add()
 	{
 		$id 	= $this->uri->segment(3);
+		if (!is_scalar($id) || preg_match('/^[0-9]{1,6}$/', (string)$id) !== 1) {
+			return array('reason' => 'invalid_input');
+		}
 		$no 	= 0;
 
 		$payment = $this->db->get_where('list_help', array('group_by' => 'top'))->result_array();
@@ -2560,7 +2747,7 @@ class Metode_pembelian_model extends BF_Model
 		$d_Header .= "<select name='detail_po[" . $id . "][group_top]' class='form-control text-left chosen_select' value='" . $id . "'>";
 		$d_Header .= "<option value='0'>Select Group TOP</option>";
 		foreach ($payment as $val => $valx) {
-			$d_Header .= "<option value='" . $valx['name'] . "'>" . strtoupper($valx['name']) . "</option>";
+			$d_Header .= "<option value='" . $this->_esc($valx['name']) . "'>" . $this->_esc(strtoupper($valx['name'])) . "</option>";
 		}
 		$d_Header .= "</select>";
 		$d_Header .= "<input type='hidden' name='detail_po[" . $id . "][term]' class='form-control text-center input-md' value='" . $id . "'>";
@@ -2586,57 +2773,118 @@ class Metode_pembelian_model extends BF_Model
 		echo json_encode(array(
 			'header'			=> $d_Header,
 		));
+		return array('row_count' => count($payment));
 	}
 
 	public function get_kurs()
 	{
 		$id 	= $this->uri->segment(3);
-		$query	= $this->db->query("SELECT a.kurs FROM kurs a WHERE a.kode_dari='" . $id . "'")->result();
+		if (!$this->_valid_code($id)) {
+			return array('reason' => 'invalid_input');
+		}
+		$query	= $this->db->query("SELECT a.kurs FROM kurs a WHERE a.kode_dari=?", array($id))->result();
 
 		echo json_encode(array(
 			'kurs'	=> 1, //$query[0]->kurs,
 		));
+		return array('row_count' => count($query));
 	}
 
-	public function delete_sebagian_po()
+	/** Daftar id angka (satu nilai atau array, maks. 1000); null bila bentuknya salah. */
+	private function _ids_list($value)
 	{
-		$data_session	= $this->session->userdata;
-		$data		= $this->input->post();
+		if (is_scalar($value)) {
+			$value = array($value);
+		}
+		if (!is_array($value) || empty($value) || count($value) > 1000) {
+			return null;
+		}
+		$ids = array();
+		foreach ($value as $v) {
+			if (!is_scalar($v) || preg_match('/^[0-9]{1,12}$/', (string)$v) !== 1) {
+				return null;
+			}
+			$ids[(string)$v] = (string)$v;
+		}
+		return array_values($ids);
+	}
 
-		$detail_ch 	= $data['checked'];
-		$no_po 		= $data['no_po'];
+	/** PO harus ada dan WAITING IN yang belum disetujui (N/N), seperti tombol hapus di daftar. Mengembalikan array(header, reason|null). */
+	private function _po_unapproved($no_po)
+	{
+		$header = $this->db->get_where('tran_po_header', array('no_po' => $no_po))->result();
+		if (empty($header)) {
+			return array(null, 'not_found');
+		}
+		if ($header[0]->status != 'WAITING IN' || $header[0]->status1 != 'N' || $header[0]->status2 != 'N') {
+			return array($header, 'locked');
+		}
+		return array($header, null);
+	}
 
-		$header_po 	= $this->db->get_where('tran_po_header', array('no_po' => $no_po))->result();
-		$detail 	= $this->db->select('*')->from('tran_po_detail')->where_in('id', $detail_ch)->where('no_po', $no_po)->where('deleted', 'N')->get()->result_array();
+	/**
+	 * Hapus item PO dan kembalikan ke pengadaan. $mode: 'rfq' = sebagian (PR + RFQ baru), 'pr' = satu item (PR baru), 'all' = seluruh PO (PR baru, header DELETED).
+	 * Mengembalikan {id,row_count} atau {reason}; JSON dijawab di sini.
+	 */
+	private function _delete_po_items($mode)
+	{
+		$ok		= array('pesan' => 'Save data success. Thanks ...', 'status' => 1);
+		$bad	= array('pesan' => 'Save data failed. Please try again later ...', 'status' => 0);
+		$data	= $this->input->post();
+		$data	= is_array($data) ? $data : array();
+		$no_po	= isset($data['no_po']) ? $data['no_po'] : '';
+		if ($mode === 'rfq') {
+			$ids = $this->_ids_list(isset($data['checked']) ? $data['checked'] : null);
+		} elseif ($mode === 'pr') {
+			$ids = (isset($data['id']) && is_scalar($data['id'])) ? $this->_ids_list($data['id']) : null;
+		} else {
+			$ids = array();
+		}
+		if (!$this->_valid_code($no_po) || $ids === null) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+		list($header_po, $reason) = $this->_po_unapproved($no_po);
+		if ($reason !== null) {
+			echo json_encode($bad);
+			return array('reason' => $reason);
+		}
+		if ($mode === 'all') {
+			$detail = $this->db->get_where('tran_po_detail', array('no_po' => $no_po, 'deleted' => 'N'))->result_array();
+		} else {
+			$detail = $this->db->select('*')->from('tran_po_detail')->where_in('id', $ids)->where('no_po', $no_po)->where('deleted', 'N')->get()->result_array();
+			if (count($detail) !== count($ids)) {
+				echo json_encode($bad);
+				return array('reason' => 'invalid_input');
+			}
+		}
 
-		//Urutab PR
+		$username	= $this->session->userdata['ORI_User']['username'];
+		$now		= date('Y-m-d H:i:s');
+		$today		= date('Y-m-d');
+
+		//Urutan PR
 		$Ym = date('ym');
 		$qIPP			= "SELECT MAX(no_pr) as maxP FROM tran_pr_header WHERE no_pr LIKE 'PR" . $Ym . "%' ";
-		$numrowIPP		= $this->db->query($qIPP)->num_rows();
 		$resultIPP		= $this->db->query($qIPP)->result_array();
-		$angkaUrut2		= $resultIPP[0]['maxP'];
-		$urutan2PR		= (int)substr($angkaUrut2, 6, 4);
+		$urutan2PR		= (int)substr($resultIPP[0]['maxP'], 6, 4);
 
-		//Urutab PR GROUP
-		$Ym = date('ym');
+		//Urutan PR GROUP
 		$qIPPX			= "SELECT MAX(no_pr_group) as maxP FROM tran_pr_header WHERE no_pr_group LIKE 'PR" . $Ym . "%' ";
-		$numrowIPPX		= $this->db->query($qIPPX)->num_rows();
 		$resultIPPX		= $this->db->query($qIPPX)->result_array();
-		$angkaUrut2X	= $resultIPPX[0]['maxP'];
-		$urutan2X		= (int)substr($angkaUrut2X, 6, 4);
+		$urutan2X		= (int)substr($resultIPPX[0]['maxP'], 6, 4);
 		$urutan2X++;
-		$urut2X			= sprintf('%04s', $urutan2X);
-		$no_pr_group	= "PR" . $Ym . $urut2X;
+		$no_pr_group	= "PR" . $Ym . sprintf('%04s', $urutan2X);
 
-		//Urutab RFQ
-		$srcMtr			= "SELECT MAX(no_rfq) as maxP FROM tran_rfq_header WHERE no_rfq LIKE 'RFQX" . $Ym . "%' ";
-		$numrowMtr		= $this->db->query($srcMtr)->num_rows();
-		$resultMtr		= $this->db->query($srcMtr)->result_array();
-		$angkaUrut2		= $resultMtr[0]['maxP'];
-		$urutan2		= (int)substr($angkaUrut2, 8, 4);
-		$urutan2++;
-		$urut2			= sprintf('%04s', $urutan2);
-		$no_rfq			= "RFQX" . $Ym . $urut2;
+		//Urutan RFQ
+		$no_rfq = null;
+		if ($mode === 'rfq') {
+			$srcMtr			= "SELECT MAX(no_rfq) as maxP FROM tran_rfq_header WHERE no_rfq LIKE 'RFQX" . $Ym . "%' ";
+			$resultMtr		= $this->db->query($srcMtr)->result_array();
+			$urutan2		= (int)substr($resultMtr[0]['maxP'], 8, 4);
+			$urutan2++;
+			$no_rfq			= "RFQX" . $Ym . sprintf('%04s', $urutan2);
+		}
 
 		$ArrEdit = [];
 		$ArrAddPRHeader = [];
@@ -2644,41 +2892,48 @@ class Metode_pembelian_model extends BF_Model
 		$ArrAddRFQ = [];
 
 		$SUM_MAT = 0;
-		if (!empty($detail)) {
-			foreach ($detail as $val => $valx) {
-				$urutan2PR++;
-				$ArrEdit[$val]['id'] 			= $valx['id'];
-				$ArrEdit[$val]['deleted'] 		= 'Y';
-				$ArrEdit[$val]['deleted_by'] 	= $data_session['ORI_User']['username'];
-				$ArrEdit[$val]['deleted_date'] = date('Y-m-d H:i:s');
+		foreach ($detail as $val => $valx) {
+			$urutan2PR++;
+			$no_pr = "PR" . $Ym . sprintf('%04s', $urutan2PR);
 
-				$SUM_MAT += $valx['qty_purchase'];
+			$ArrEdit[$val]['id'] 			= $valx['id'];
+			$ArrEdit[$val]['deleted'] 		= 'Y';
+			$ArrEdit[$val]['deleted_by'] 	= $username;
+			$ArrEdit[$val]['deleted_date'] = $now;
 
-				$urut2X			= sprintf('%04s', $urutan2PR);
+			$SUM_MAT += $valx['qty_purchase'];
 
-				$ArrAddPR[$val]['no_pr'] 			= "PR" . $Ym . $urut2X;
-				$ArrAddPR[$val]['no_pr_group'] 		= $no_pr_group;
-				$ArrAddPR[$val]['tgl_pr'] 			= date('Y-m-d');
-				$ArrAddPR[$val]['category'] 		= $header_po[0]->category;
+			$ArrAddPR[$val]['no_pr'] 			= $no_pr;
+			$ArrAddPR[$val]['no_pr_group'] 		= $no_pr_group;
+			$ArrAddPR[$val]['tgl_pr'] 			= $today;
+			$ArrAddPR[$val]['category'] 		= $header_po[0]->category;
+			if ($mode === 'rfq') {
 				$ArrAddPR[$val]['jenis_pembelian'] 	= 'po';
 				$ArrAddPR[$val]['no_rfq'] 			= $no_rfq;
-				$ArrAddPR[$val]['id_barang'] 		= $valx['id_barang'];
-				$ArrAddPR[$val]['nm_barang'] 		= $valx['nm_barang'];
-				$ArrAddPR[$val]['qty'] 				= $valx['qty_purchase'];
-				$ArrAddPR[$val]['tgl_dibutuhkan'] 	= $valx['tgl_dibutuhkan'];
-				$ArrAddPR[$val]['created_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddPR[$val]['created_date'] 	= date('Y-m-d H:i:s');
+			}
+			$ArrAddPR[$val]['id_barang'] 		= $valx['id_barang'];
+			$ArrAddPR[$val]['nm_barang'] 		= $valx['nm_barang'];
+			$ArrAddPR[$val]['qty'] 				= $valx['qty_purchase'];
+			$ArrAddPR[$val]['tgl_dibutuhkan'] 	= $valx['tgl_dibutuhkan'];
+			$ArrAddPR[$val]['created_by'] 		= $username;
+			$ArrAddPR[$val]['created_date'] 	= $now;
+			if ($mode !== 'rfq') {
+				$ArrAddPR[$val]['app_status'] 	= 'Y';
+				$ArrAddPR[$val]['app_by'] 		= $username;
+				$ArrAddPR[$val]['app_date'] 	= $now;
+			}
 
-				$ArrAddPRHeader[$val]['no_pr'] 			= "PR" . $Ym . $urut2X;
-				$ArrAddPRHeader[$val]['no_pr_group'] 	= $no_pr_group;
-				$ArrAddPRHeader[$val]['tgl_pr'] 		= date('Y-m-d');
-				$ArrAddPRHeader[$val]['category'] 		= $header_po[0]->category;
-				$ArrAddPRHeader[$val]['created_by'] 	= $data_session['ORI_User']['username'];
-				$ArrAddPRHeader[$val]['created_date'] 	= date('Y-m-d H:i:s');
-				$ArrAddPRHeader[$val]['app_status'] 	= 'Y';
-				$ArrAddPRHeader[$val]['app_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddPRHeader[$val]['app_date'] 		= date('Y-m-d H:i:s');
+			$ArrAddPRHeader[$val]['no_pr'] 			= $no_pr;
+			$ArrAddPRHeader[$val]['no_pr_group'] 	= $no_pr_group;
+			$ArrAddPRHeader[$val]['tgl_pr'] 		= $today;
+			$ArrAddPRHeader[$val]['category'] 		= $header_po[0]->category;
+			$ArrAddPRHeader[$val]['created_by'] 	= $username;
+			$ArrAddPRHeader[$val]['created_date'] 	= $now;
+			$ArrAddPRHeader[$val]['app_status'] 	= 'Y';
+			$ArrAddPRHeader[$val]['app_by'] 		= $username;
+			$ArrAddPRHeader[$val]['app_date'] 		= $now;
 
+			if ($mode === 'rfq') {
 				$ArrAddRFQ[$val]['no_rfq'] 		= $no_rfq;
 				$ArrAddRFQ[$val]['hub_rfq'] 	= $no_rfq . "-001";
 				$ArrAddRFQ[$val]['id_barang'] 	= $valx['id_barang'];
@@ -2688,401 +2943,85 @@ class Metode_pembelian_model extends BF_Model
 				$ArrAddRFQ[$val]['qty'] 		= $valx['qty_purchase'];
 				$ArrAddRFQ[$val]['moq'] 			= $valx['moq'];
 				$ArrAddRFQ[$val]['tgl_dibutuhkan'] 	= $valx['tgl_dibutuhkan'];
-				$ArrAddRFQ[$val]['created_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddRFQ[$val]['created_date'] 	= date('Y-m-d H:i:s');
+				$ArrAddRFQ[$val]['created_by'] 		= $username;
+				$ArrAddRFQ[$val]['created_date'] 	= $now;
 			}
 		}
 
-
-		$ArrAddRFQHeader = [
-			'no_rfq' => $no_rfq,
-			'hub_rfq' => $no_rfq . "-001",
-			'category' => $header_po[0]->category,
-			'id_supplier' => $header_po[0]->id_supplier,
-			'nm_supplier' => $header_po[0]->nm_supplier,
-			'total_request' => $SUM_MAT,
-			'created_by' => $data_session['ORI_User']['username'],
-			'created_date' => date('Y-m-d H:i:s'),
-			'updated_by' => $data_session['ORI_User']['username'],
-			'updated_date' => date('Y-m-d H:i:s')
-		];
-
-		// $ArrEditHeader = [
-		// 'status' => 'DELETED',
-		// 'deleted' => 'Y',
-		// 'deleted_by' => $data_session['ORI_User']['username'],
-		// 'deleted_date' => date('Y-m-d H:i:s')
-		// ];
-
-		// print_r($ArrAddPRHeader);
-		// print_r($ArrAddPR);
-
-		// print_r($ArrAddRFQHeader);
-		// print_r($ArrAddRFQ);
-
-		// print_r($ArrEdit);
-		// exit;
-		$this->db->trans_start();
-		if (!empty($ArrEdit)) {
-			$this->db->update_batch('tran_po_detail', $ArrEdit, 'id');
+		if ($this->db->trans_begin() === false) {
+			echo json_encode($bad);
+			return array('reason' => 'begin_failed');
 		}
-
-		if (!empty($ArrAddPR)) {
-			$this->db->insert_batch('tran_pr_detail', $ArrAddPR);
-			$this->db->insert_batch('tran_pr_header', $ArrAddPRHeader);
+		$failed = false;
+		if ($mode === 'all') {
+			$this->db->where('no_po', $no_po);
+			$failed = ($this->db->update('tran_po_header', array(
+				'status' => 'DELETED',
+				'deleted' => 'Y',
+				'deleted_by' => $username,
+				'deleted_date' => $now
+			)) === false);
 		}
-
-		if (!empty($ArrAddRFQ)) {
-			$this->db->insert_batch('tran_rfq_detail', $ArrAddRFQ);
-			$this->db->insert('tran_rfq_header', $ArrAddRFQHeader);
+		if (!$failed && !empty($ArrEdit)) {
+			$failed = ($this->db->update_batch('tran_po_detail', $ArrEdit, 'id') === false);
 		}
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
+		if (!$failed && !empty($ArrAddPR)) {
+			$failed = ($this->db->insert_batch('tran_pr_detail', $ArrAddPR) === false) || ($this->db->insert_batch('tran_pr_header', $ArrAddPRHeader) === false);
+		}
+		if (!$failed && !empty($ArrAddRFQ)) {
+			$ArrAddRFQHeader = [
+				'no_rfq' => $no_rfq,
+				'hub_rfq' => $no_rfq . "-001",
+				'category' => $header_po[0]->category,
+				'id_supplier' => $header_po[0]->id_supplier,
+				'nm_supplier' => $header_po[0]->nm_supplier,
+				'total_request' => $SUM_MAT,
+				'created_by' => $username,
+				'created_date' => $now,
+				'updated_by' => $username,
+				'updated_date' => $now
+			];
+			$failed = ($this->db->insert_batch('tran_rfq_detail', $ArrAddRFQ) === false) || ($this->db->insert('tran_rfq_header', $ArrAddRFQHeader) === false);
+		}
+		if ($failed || $this->db->trans_status() === false) {
 			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save data failed. Please try again later ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save data success. Thanks ...',
-				'status'	=> 1
-			);
-			history('Delete sebagian PO : ' . $no_po);
-			$this->insert_tracking_pr('PO', $no_po, 'Delete Sebagian', 'User menghapus sebagian PO');
+			echo json_encode($bad);
+			return array('reason' => 'write_failed');
 		}
-		echo json_encode($Arr_Data);
-	}
-
-	public function delete_sebagian_po_new()
-	{
-		$data_session	= $this->session->userdata;
-		$data		= $this->input->post();
-
-		// $detail_ch 	= $data['checked'];
-		$id 		= $data['id'];
-		$no_po 		= $data['no_po'];
-
-		$header_po 	= $this->db->get_where('tran_po_header', array('no_po' => $no_po))->result();
-		$detail 	= $this->db->select('*')->from('tran_po_detail')->where('id', $id)->where('no_po', $no_po)->where('deleted', 'N')->get()->result_array();
-
-		//Urutab PR
-		$Ym = date('ym');
-		$qIPP			= "SELECT MAX(no_pr) as maxP FROM tran_pr_header WHERE no_pr LIKE 'PR" . $Ym . "%' ";
-		$numrowIPP		= $this->db->query($qIPP)->num_rows();
-		$resultIPP		= $this->db->query($qIPP)->result_array();
-		$angkaUrut2		= $resultIPP[0]['maxP'];
-		$urutan2PR		= (int)substr($angkaUrut2, 6, 4);
-
-		//Urutab PR GROUP
-		$Ym = date('ym');
-		$qIPPX			= "SELECT MAX(no_pr_group) as maxP FROM tran_pr_header WHERE no_pr_group LIKE 'PR" . $Ym . "%' ";
-		$numrowIPPX		= $this->db->query($qIPPX)->num_rows();
-		$resultIPPX		= $this->db->query($qIPPX)->result_array();
-		$angkaUrut2X	= $resultIPPX[0]['maxP'];
-		$urutan2X		= (int)substr($angkaUrut2X, 6, 4);
-		$urutan2X++;
-		$urut2X			= sprintf('%04s', $urutan2X);
-		$no_pr_group			= "PR" . $Ym . $urut2X;
-
-		//Urutab RFQ
-		// $srcMtr			= "SELECT MAX(no_rfq) as maxP FROM tran_rfq_header WHERE no_rfq LIKE 'RFQX".$Ym."%' ";
-		// $numrowMtr		= $this->db->query($srcMtr)->num_rows();
-		// $resultMtr		= $this->db->query($srcMtr)->result_array();
-		// $angkaUrut2		= $resultMtr[0]['maxP'];
-		// $urutan2		= (int)substr($angkaUrut2, 8, 4);
-		// $urutan2++;
-		// $urut2			= sprintf('%04s',$urutan2);
-		// $no_rfq			= "RFQX".$Ym.$urut2;
-
-		$ArrEdit = [];
-		$ArrAddPRHeader = [];
-		$ArrAddPR = [];
-		$ArrAddRFQ = [];
-
-		$SUM_MAT = 0;
-		if (!empty($detail)) {
-			foreach ($detail as $val => $valx) {
-				$urutan2PR++;
-				$ArrEdit[$val]['id'] 			= $valx['id'];
-				$ArrEdit[$val]['deleted'] 		= 'Y';
-				$ArrEdit[$val]['deleted_by'] 	= $data_session['ORI_User']['username'];
-				$ArrEdit[$val]['deleted_date'] = date('Y-m-d H:i:s');
-
-				$SUM_MAT += $valx['qty_purchase'];
-
-				$urut2X			= sprintf('%04s', $urutan2PR);
-
-				$ArrAddPR[$val]['no_pr'] 			= "PR" . $Ym . $urut2X;
-				$ArrAddPR[$val]['no_pr_group'] 		= $no_pr_group;
-				$ArrAddPR[$val]['tgl_pr'] 			= date('Y-m-d');
-				$ArrAddPR[$val]['category'] 		= $header_po[0]->category;
-				// $ArrAddPR[$val]['jenis_pembelian'] 	= 'po';
-				// $ArrAddPR[$val]['no_rfq'] 			= $no_rfq;
-				$ArrAddPR[$val]['id_barang'] 		= $valx['id_barang'];
-				$ArrAddPR[$val]['nm_barang'] 		= $valx['nm_barang'];
-				$ArrAddPR[$val]['qty'] 				= $valx['qty_purchase'];
-				$ArrAddPR[$val]['tgl_dibutuhkan'] 	= $valx['tgl_dibutuhkan'];
-				$ArrAddPR[$val]['created_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddPR[$val]['created_date'] 	= date('Y-m-d H:i:s');
-				$ArrAddPR[$val]['app_status'] 	= 'Y';
-				$ArrAddPR[$val]['app_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddPR[$val]['app_date'] 		= date('Y-m-d H:i:s');
-
-				$ArrAddPRHeader[$val]['no_pr'] 			= "PR" . $Ym . $urut2X;
-				$ArrAddPRHeader[$val]['no_pr_group'] 	= $no_pr_group;
-				$ArrAddPRHeader[$val]['tgl_pr'] 		= date('Y-m-d');
-				$ArrAddPRHeader[$val]['category'] 		= $header_po[0]->category;
-				$ArrAddPRHeader[$val]['created_by'] 	= $data_session['ORI_User']['username'];
-				$ArrAddPRHeader[$val]['created_date'] 	= date('Y-m-d H:i:s');
-				$ArrAddPRHeader[$val]['app_status'] 	= 'Y';
-				$ArrAddPRHeader[$val]['app_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddPRHeader[$val]['app_date'] 		= date('Y-m-d H:i:s');
-
-				// $ArrAddRFQ[$val]['no_rfq'] 		= $no_rfq;
-				// $ArrAddRFQ[$val]['hub_rfq'] 	= $no_rfq."-001";
-				// $ArrAddRFQ[$val]['id_barang'] 	= $valx['id_barang'];
-				// $ArrAddRFQ[$val]['nm_barang'] 	= $valx['nm_barang'];
-				// $ArrAddRFQ[$val]['id_supplier'] = $header_po[0]->id_supplier;
-				// $ArrAddRFQ[$val]['nm_supplier'] = $header_po[0]->nm_supplier;
-				// $ArrAddRFQ[$val]['qty'] 		= $valx['qty_purchase'];
-				// $ArrAddRFQ[$val]['moq'] 			= $valx['moq'];
-				// $ArrAddRFQ[$val]['tgl_dibutuhkan'] 	= $valx['tgl_dibutuhkan'];
-				// $ArrAddRFQ[$val]['created_by'] 		= $data_session['ORI_User']['username'];
-				// $ArrAddRFQ[$val]['created_date'] 	= date('Y-m-d H:i:s');
-			}
-		}
-
-
-		// $ArrAddRFQHeader = [
-		// 'no_rfq' => $no_rfq,
-		// 'hub_rfq' => $no_rfq."-001",
-		// 'category' => $header_po[0]->category,
-		// 'id_supplier' => $header_po[0]->id_supplier,
-		// 'nm_supplier' => $header_po[0]->nm_supplier,
-		// 'total_request' => $SUM_MAT,
-		// 'created_by' => $data_session['ORI_User']['username'],
-		// 'created_date' => date('Y-m-d H:i:s'),
-		// 'updated_by' => $data_session['ORI_User']['username'],
-		// 'updated_date' => date('Y-m-d H:i:s')
-		// ];
-
-		// $ArrEditHeader = [
-		// 'status' => 'DELETED',
-		// 'deleted' => 'Y',
-		// 'deleted_by' => $data_session['ORI_User']['username'],
-		// 'deleted_date' => date('Y-m-d H:i:s')
-		// ];
-
-		// print_r($ArrAddPRHeader);
-		// print_r($ArrAddPR);
-
-		// print_r($ArrAddRFQHeader);
-		// print_r($ArrAddRFQ);
-
-		// print_r($ArrEdit);
-		// exit;
-		$this->db->trans_start();
-		if (!empty($ArrEdit)) {
-			$this->db->update_batch('tran_po_detail', $ArrEdit, 'id');
-		}
-
-		if (!empty($ArrAddPR)) {
-			$this->db->insert_batch('tran_pr_detail', $ArrAddPR);
-			$this->db->insert_batch('tran_pr_header', $ArrAddPRHeader);
-		}
-
-		// if(!empty($ArrAddRFQ)){
-		// $this->db->insert_batch('tran_rfq_detail', $ArrAddRFQ);
-		// $this->db->insert('tran_rfq_header', $ArrAddRFQHeader);
-		// }
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
+		if ($this->db->trans_commit() === false) {
 			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save data failed. Please try again later ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save data success. Thanks ...',
-				'status'	=> 1
-			);
-			history('Delete sebagian PO : ' . $no_po);
-			$this->insert_tracking_pr('PO', $no_po, 'Delete Sebagian', 'User menghapus sebagian PO');
-		}
-		echo json_encode($Arr_Data);
-	}
-
-
-	public function delete_semua_po()
-	{
-		$data_session	= $this->session->userdata;
-		$data	= $this->input->post();
-
-		$no_po = $data['no_po'];
-
-		$header_po 	= $this->db->get_where('tran_po_header', array('no_po' => $no_po))->result();
-		$detail 	= $this->db->get_where('tran_po_detail', array('no_po' => $no_po, 'deleted' => 'N'))->result_array();
-
-		//Urutab PR
-		$Ym = date('ym');
-		$qIPP			= "SELECT MAX(no_pr) as maxP FROM tran_pr_header WHERE no_pr LIKE 'PR" . $Ym . "%' ";
-		$numrowIPP		= $this->db->query($qIPP)->num_rows();
-		$resultIPP		= $this->db->query($qIPP)->result_array();
-		$angkaUrut2		= $resultIPP[0]['maxP'];
-		$urutan2PR		= (int)substr($angkaUrut2, 6, 4);
-
-		//Urutab PR GROUP
-		$Ym = date('ym');
-		$qIPPX			= "SELECT MAX(no_pr_group) as maxP FROM tran_pr_header WHERE no_pr_group LIKE 'PR" . $Ym . "%' ";
-		$numrowIPPX		= $this->db->query($qIPPX)->num_rows();
-		$resultIPPX		= $this->db->query($qIPPX)->result_array();
-		$angkaUrut2X	= $resultIPPX[0]['maxP'];
-		$urutan2X		= (int)substr($angkaUrut2X, 6, 4);
-		$urutan2X++;
-		$urut2X			= sprintf('%04s', $urutan2X);
-		$no_pr_group			= "PR" . $Ym . $urut2X;
-
-		//Urutab RFQ
-		// $srcMtr			= "SELECT MAX(no_rfq) as maxP FROM tran_rfq_header WHERE no_rfq LIKE 'RFQX".$Ym."%' ";
-		// $numrowMtr		= $this->db->query($srcMtr)->num_rows();
-		// $resultMtr		= $this->db->query($srcMtr)->result_array();
-		// $angkaUrut2		= $resultMtr[0]['maxP'];
-		// $urutan2		= (int)substr($angkaUrut2, 8, 4);
-		// $urutan2++;
-		// $urut2			= sprintf('%04s',$urutan2);
-		// $no_rfq			= "RFQX".$Ym.$urut2;
-
-		$ArrEdit = [];
-		$ArrAddPRHeader = [];
-		$ArrAddPR = [];
-		$ArrAddRFQ = [];
-
-		$SUM_MAT = 0;
-		if (!empty($detail)) {
-			foreach ($detail as $val => $valx) {
-				$urutan2PR++;
-				$ArrEdit[$val]['id'] 			= $valx['id'];
-				$ArrEdit[$val]['deleted'] 		= 'Y';
-				$ArrEdit[$val]['deleted_by'] 	= $data_session['ORI_User']['username'];
-				$ArrEdit[$val]['deleted_date'] = date('Y-m-d H:i:s');
-
-				$SUM_MAT += $valx['qty_purchase'];
-
-				$urut2X			= sprintf('%04s', $urutan2PR);
-
-				$ArrAddPR[$val]['no_pr'] 			= "PR" . $Ym . $urut2X;
-				$ArrAddPR[$val]['no_pr_group'] 		= $no_pr_group;
-				$ArrAddPR[$val]['tgl_pr'] 			= date('Y-m-d');
-				$ArrAddPR[$val]['category'] 		= $header_po[0]->category;
-				// $ArrAddPR[$val]['jenis_pembelian'] 	= 'po';
-				// $ArrAddPR[$val]['no_rfq'] 			= $no_rfq;
-				$ArrAddPR[$val]['id_barang'] 		= $valx['id_barang'];
-				$ArrAddPR[$val]['nm_barang'] 		= $valx['nm_barang'];
-				$ArrAddPR[$val]['qty'] 				= $valx['qty_purchase'];
-				$ArrAddPR[$val]['tgl_dibutuhkan'] 	= $valx['tgl_dibutuhkan'];
-				$ArrAddPR[$val]['created_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddPR[$val]['created_date'] 	= date('Y-m-d H:i:s');
-				$ArrAddPR[$val]['app_status'] 	= 'Y';
-				$ArrAddPR[$val]['app_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddPR[$val]['app_date'] 		= date('Y-m-d H:i:s');
-
-				$ArrAddPRHeader[$val]['no_pr'] 			= "PR" . $Ym . $urut2X;
-				$ArrAddPRHeader[$val]['no_pr_group'] 	= $no_pr_group;
-				$ArrAddPRHeader[$val]['tgl_pr'] 		= date('Y-m-d');
-				$ArrAddPRHeader[$val]['category'] 		= $header_po[0]->category;
-				$ArrAddPRHeader[$val]['created_by'] 	= $data_session['ORI_User']['username'];
-				$ArrAddPRHeader[$val]['created_date'] 	= date('Y-m-d H:i:s');
-				$ArrAddPRHeader[$val]['app_status'] 	= 'Y';
-				$ArrAddPRHeader[$val]['app_by'] 		= $data_session['ORI_User']['username'];
-				$ArrAddPRHeader[$val]['app_date'] 		= date('Y-m-d H:i:s');
-
-				// $ArrAddRFQ[$val]['no_rfq'] 		= $no_rfq;
-				// $ArrAddRFQ[$val]['hub_rfq'] 	= $no_rfq."-001";
-				// $ArrAddRFQ[$val]['id_barang'] 	= $valx['id_barang'];
-				// $ArrAddRFQ[$val]['nm_barang'] 	= $valx['nm_barang'];
-				// $ArrAddRFQ[$val]['id_supplier'] = $header_po[0]->id_supplier;
-				// $ArrAddRFQ[$val]['nm_supplier'] = $header_po[0]->nm_supplier;
-				// $ArrAddRFQ[$val]['qty'] 		= $valx['qty_purchase'];
-				// $ArrAddRFQ[$val]['moq'] 			= $valx['moq'];
-				// $ArrAddRFQ[$val]['tgl_dibutuhkan'] 	= $valx['tgl_dibutuhkan'];
-				// $ArrAddRFQ[$val]['created_by'] 		= $data_session['ORI_User']['username'];
-				// $ArrAddRFQ[$val]['created_date'] 	= date('Y-m-d H:i:s');
-			}
+			echo json_encode($bad);
+			return array('reason' => 'commit_failed');
 		}
 
-
-		// $ArrAddRFQHeader = [
-		// 'no_rfq' => $no_rfq,
-		// 'hub_rfq' => $no_rfq."-001",
-		// 'category' => $header_po[0]->category,
-		// 'id_supplier' => $header_po[0]->id_supplier,
-		// 'nm_supplier' => $header_po[0]->nm_supplier,
-		// 'total_request' => $SUM_MAT,
-		// 'created_by' => $data_session['ORI_User']['username'],
-		// 'created_date' => date('Y-m-d H:i:s'),
-		// 'updated_by' => $data_session['ORI_User']['username'],
-		// 'updated_date' => date('Y-m-d H:i:s')
-		// ];
-
-		$ArrEditHeader = [
-			'status' => 'DELETED',
-			'deleted' => 'Y',
-			'deleted_by' => $data_session['ORI_User']['username'],
-			'deleted_date' => date('Y-m-d H:i:s')
-		];
-
-		// print_r($ArrAddPRHeader);
-		// print_r($ArrAddPR);
-
-		// print_r($ArrAddRFQHeader);
-		// print_r($ArrAddRFQ);
-
-		// print_r($ArrEditHeader);
-		// print_r($ArrEdit);
-		// exit;
-		$this->db->trans_start();
-		$this->db->where('no_po', $no_po);
-		$this->db->update('tran_po_header', $ArrEditHeader);
-
-		if (!empty($ArrEdit)) {
-			$this->db->update_batch('tran_po_detail', $ArrEdit, 'id');
-		}
-
-		if (!empty($ArrAddPR)) {
-			$this->db->insert_batch('tran_pr_detail', $ArrAddPR);
-			$this->db->insert_batch('tran_pr_header', $ArrAddPRHeader);
-		}
-
-		// if(!empty($ArrAddRFQ)){
-		// $this->db->insert_batch('tran_rfq_detail', $ArrAddRFQ);
-		// $this->db->insert('tran_rfq_header', $ArrAddRFQHeader);
-		// }
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save data failed. Please try again later ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save data success. Thanks ...',
-				'status'	=> 1
-			);
+		if ($mode === 'all') {
 			history('Delete semua PO : ' . $no_po . ' / ' . $no_pr_group);
 			$this->insert_tracking_pr('PO', $no_po, 'Delete PO', 'User menghapus semua PO');
+		} else {
+			history('Delete sebagian PO : ' . $no_po);
+			$this->insert_tracking_pr('PO', $no_po, 'Delete Sebagian', 'User menghapus sebagian PO');
 		}
-		echo json_encode($Arr_Data);
+		echo json_encode($ok);
+		return array('id' => (string)$no_po, 'row_count' => count($ArrEdit));
 	}
 
+	/** Hapus sebagian PO (item dicentang): item kembali sebagai PR baru + RFQ baru. */
+	public function delete_sebagian_po()
+	{
+		return $this->_delete_po_items('rfq');
+	}
+
+	/** Hapus satu item PO: item kembali sebagai PR baru. */
+	public function delete_sebagian_po_new()
+	{
+		return $this->_delete_po_items('pr');
+	}
+
+	/** Hapus seluruh PO: semua item kembali sebagai PR baru dan header PO menjadi DELETED. */
+	public function delete_semua_po()
+	{
+		return $this->_delete_po_items('all');
+	}
 
 	//==================================================================================================================
 	//==============================================NON PURCHASE ORDER==================================================
@@ -3090,15 +3029,19 @@ class Metode_pembelian_model extends BF_Model
 
 	public function approval_non_po()
 	{
+		$tanda				= $this->uri->segment(3);
+		if ($tanda !== null && $tanda !== '' && !$this->_valid_code($tanda)) {
+			return array('reason' => 'invalid_input');
+		}
 		$controller			= ucfirst(strtolower($this->uri->segment(1))) . '/approval_non_po';
 		$Arr_Akses			= getAcccesmenu($controller);
 		if ($Arr_Akses['read'] != '1') {
 			$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
-			redirect(site_url('dashboard'));
+			// Dialihkan ke dashboard oleh pemanggil (controller) setelah penolakan dicatat.
+			return array('reason' => 'access_denied');
 		}
 
 		$data_Group			= $this->master_model->getArray('groups', array(), 'id', 'name');
-		$tanda				= $this->uri->segment(3);
 		if ($tanda == 'approval') {
 			$tandax = 'Approval';
 		} elseif ($tanda == 'non_po') {
@@ -3115,6 +3058,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 		history('View Data Approval Pengajuan Non PO');
 		$this->load->view('Pembelian/approval_non_po', $data);
+		return array();
 	}
 
 	public function get_data_json_app_non_po()
@@ -3169,10 +3113,10 @@ class Metode_pembelian_model extends BF_Model
 			if ($category == 'non rutin') {
 				$category = 'departemen';
 			}
-			$nestedData[]	= "<div align='center'>" . strtoupper($row['no_non_po']) . "</div>";
-			$nestedData[]	= "<div align='center'><span class='badge' style='background-color: " . $warna . ";'>" . strtoupper($category) . "</span></div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc(strtoupper($row['no_non_po'])) . "</div>";
+			$nestedData[]	= "<div align='center'><span class='badge' style='background-color: " . $warna . ";'>" . $this->_esc(strtoupper($category)) . "</span></div>";
 
-			$nestedData[]	= "<div align='left'>" . strtoupper($row['nm_dept']) . "</div>";
+			$nestedData[]	= "<div align='left'>" . $this->_esc(strtoupper($row['nm_dept'])) . "</div>";
 
 			$list_barang	= $this->db->get_where('tran_non_po_detail', array('no_non_po' => $row['no_non_po']))->result_array();
 			$arr_nmbarang = array();
@@ -3181,8 +3125,8 @@ class Metode_pembelian_model extends BF_Model
 			foreach ($list_barang as $val => $valx) {
 				$get_satuan = $this->db->get_where('raw_pieces', array('id_satuan' => $valx['satuan']))->result();
 				$nm_satuan = (!empty($get_satuan)) ? strtolower($get_satuan[0]->kode_satuan) : '';
-				$arr_nmbarang[$val] = "&bull; " . strtoupper($valx['nm_barang']);
-				$arr_qty[$val] = "&bull; " . number_format($valx['qty']) . ' ' . $nm_satuan;
+				$arr_nmbarang[$val] = "&bull; " . $this->_esc(strtoupper($valx['nm_barang']));
+				$arr_qty[$val] = "&bull; " . number_format($valx['qty']) . ' ' . $this->_esc($nm_satuan);
 				$tgl_dibutuhkan = ($valx['tgl_dibutuhkan'] <> '0000-00-00') ? date('d-M-Y', strtotime($valx['tgl_dibutuhkan'])) : 'not set';
 				$arr_tanggal[$val] = "&bull; " . $tgl_dibutuhkan;
 			}
@@ -3193,14 +3137,6 @@ class Metode_pembelian_model extends BF_Model
 			$nestedData[]	= "<div align='left'>" . $dt_nama_barang . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_qty . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_tanggal . "</div>";
-
-
-
-			// $last_by 	= (!empty($row['updated_by']))?$row['updated_by']:$row['created_by'];
-			// $last_date = (!empty($row['updated_date']))?$row['updated_date']:$row['created_date'];
-
-			// $nestedData[]	= "<div align='center'>".$last_by."</div>";
-			// $nestedData[]	= "<div align='right'>".date('d-M-Y H:i:s', strtotime($last_date))."</div>";
 
 			if ($row['app_status'] == 'N') {
 				$warna 	= 'blue';
@@ -3219,7 +3155,8 @@ class Metode_pembelian_model extends BF_Model
 			}
 
 			$nestedData[]	= "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . $sts . "</span></div>";
-			$view		= "<a href='" . base_url('pembelian/app_non_po/' . $row['no_non_po'] . '/view') . "'  class='btn btn-sm btn-warning' title='View' data-role='qtip'><i class='fa fa-eye'></i></a>";
+			$code		= rawurlencode($row['no_non_po']);
+			$view		= "<a href='" . base_url('pembelian/app_non_po/' . $code . '/view') . "'  class='btn btn-sm btn-warning' title='View' data-role='qtip'><i class='fa fa-eye'></i></a>";
 			$edit		= "";
 			$approve	= "";
 			$cancel		= "";
@@ -3228,10 +3165,10 @@ class Metode_pembelian_model extends BF_Model
 			if ($tanda <> 'approval') {
 				if ($Arr_Akses['update'] == '1') {
 					if ($row['app_status'] == 'N') {
-						$edit		= "<a href='" . base_url('pembelian/app_non_po/' . $row['no_non_po']) . "' class='btn btn-sm btn-primary' title='Edit' data-role='qtip'><i class='fa fa-edit'></i></a>";
+						$edit		= "<a href='" . base_url('pembelian/app_non_po/' . $code) . "' class='btn btn-sm btn-primary' title='Edit' data-role='qtip'><i class='fa fa-edit'></i></a>";
 					}
 					if ($row['app_status'] == 'Y') {
-						$expense	= "<a href='" . base_url('pembelian/expense_non_po/' . $row['no_non_po']) . "' class='btn btn-sm btn-success' title='Expense Report' data-role='qtip'><i class='fa fa-credit-card'></i></a>";
+						$expense	= "<a href='" . base_url('pembelian/expense_non_po/' . $code) . "' class='btn btn-sm btn-success' title='Expense Report' data-role='qtip'><i class='fa fa-credit-card'></i></a>";
 					}
 				}
 			}
@@ -3240,7 +3177,7 @@ class Metode_pembelian_model extends BF_Model
 				$view		= "";
 				if ($Arr_Akses['approve'] == '1') {
 					if ($row['app_status'] == 'N') {
-						$approve	= "<a href='" . base_url('pembelian/app_non_po/' . $row['no_non_po'] . '/approve') . "' class='btn btn-sm btn-info' title='Approve' data-role='qtip'><i class='fa fa-check'></i></a>";
+						$approve	= "<a href='" . base_url('pembelian/app_non_po/' . $code . '/approve') . "' class='btn btn-sm btn-info' title='Approve' data-role='qtip'><i class='fa fa-check'></i></a>";
 					}
 				}
 			}
@@ -3264,6 +3201,7 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_app_non_po($tanda, $category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
@@ -3279,7 +3217,7 @@ class Metode_pembelian_model extends BF_Model
 
 		$where2 = "";
 		if ($category <> '0') {
-			$where2 = " AND a.category='" . $category . "' ";
+			$where2 = " AND a.category=" . $this->db->escape($category) . " ";
 		}
 		$sql = "
 			SELECT
@@ -3308,191 +3246,201 @@ class Metode_pembelian_model extends BF_Model
 			1 => 'no_non_po'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// Kolom/arah urut di-whitelist, LIMIT di-cast dan kategori di-escape (sebelumnya disambung mentah ke SQL).
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'no_non_po';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
 	}
 
+	/** Halaman edit/view/approve pengajuan non PO (GET). Penyimpanan ada di app_non_po_save(). */
 	public function app_non_po()
 	{
-		if ($this->input->post()) {
-			$Arr_Kembali	= array();
-			$data			= $this->input->post();
-			$data_session	= $this->session->userdata;
-			$dateTime		= date('Y-m-d H:i:s');
-			// print_r($data); exit;
-			$code_plan  	= $data['id'];
-			$tanda        	= $data['tanda'];
-			$approve        = $data['approve'];
+		$id 		= $this->uri->segment(3);
+		$approve 	= $this->uri->segment(4);
+		$non_po 	= $this->uri->segment(5);
+		if (!$this->_valid_code($id) || !in_array($approve, array(null, '', 'view', 'approve'), true) || !($non_po === null || $non_po === '' || $this->_valid_code($non_po))) {
+			return array('reason' => 'invalid_input');
+		}
+		$controller			= ucfirst(strtolower($this->uri->segment(1))) . '/approval_non_po';
+		$Arr_Akses			= getAcccesmenu($controller);
+		if ($Arr_Akses['read'] != '1') {
+			$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
+			return array('reason' => 'access_denied');
+		}
 
-			$pic        	= strtolower($data['pic']);
-			$keterangan     = strtolower($data['keterangan']);
+		$header 	= $this->db->query("SELECT * FROM tran_non_po_header WHERE no_non_po=?", array($id))->result();
+		if (empty($header)) {
+			return array('reason' => 'not_found');
+		}
+		$data_Group	= $this->master_model->getArray('groups', array(), 'id', 'name');
+		$detail 	= $this->db->query("SELECT * FROM tran_non_po_detail WHERE no_non_po=?", array($id))->result_array();
+		$datacoa 	= $this->db->query("SELECT * FROM coa_category WHERE tipe='NONRUTIN' ")->result_array();
+		$satuan		= $this->db->get_where('raw_pieces', array('delete' => 'N'))->result_array();
+		$tanda 		= 'Edit';
+		if (!empty($approve)) {
+			$tanda 		= ($approve == 'view') ? 'View' : 'Approve';
+		}
+		$data = array(
+			'title'				=> $tanda . ' Non PO',
+			'action'		=> strtolower($tanda),
+			'akses_menu'	=> $Arr_Akses,
+			'header'		=> $header,
+			'detail'		=> $detail,
+			'datacoa'		=> $datacoa,
+			'satuan'		=> $satuan,
+			'approve'		=> $approve,
+			'non_po'		=> $non_po,
+			'id'			=> $id
+		);
 
-			$detail 		= $data['detail'];
+		$this->load->view('Pembelian/app_non_po', $data);
+		return array('id' => (string)$id, 'row_count' => count($detail));
+	}
 
-			//approve
-			$sts_app        = (!empty($data['sts_app'])) ? $data['sts_app'] : '';
-			$reason        	= (!empty($data['reason'])) ? $data['reason'] : '';
+	/** Simpan perubahan (edit) atau approval pengajuan non PO (POST). Mengembalikan {id,row_count} atau {reason}; JSON dijawab di sini. */
+	public function app_non_po_save()
+	{
+		$data	= $this->input->post();
+		$data	= is_array($data) ? $data : array();
+		$bad	= array('pesan' => 'Process data failed. Please try again later ...', 'status' => 0, 'approve' => '');
+		$code_plan = isset($data['id']) ? $data['id'] : '';
+		$tanda = isset($data['tanda']) ? $data['tanda'] : '';
+		$approve = isset($data['approve']) ? $data['approve'] : '';
+		$pic = isset($data['pic']) ? $data['pic'] : '';
+		$keterangan = isset($data['keterangan']) ? $data['keterangan'] : '';
+		$sts_app = !empty($data['sts_app']) ? $data['sts_app'] : '';
+		$reason = !empty($data['reason']) ? $data['reason'] : '';
+		$detail = isset($data['detail']) ? $data['detail'] : null;
+		$username = $this->session->userdata['ORI_User']['username'];
+		$dateTime = date('Y-m-d H:i:s');
 
-			$ym = date('ym');
-
-
-			$SUM_QTY = 0;
-			$SUM_HARGA = 0;
-			if (empty($approve)) {
-				$ArrDetail = array();
-				if (!empty($detail)) {
-					foreach ($detail as $val => $valx) {
-						$qty 	= str_replace(',', '', $valx['qty']);
-						$harga 	= str_replace(',', '', $valx['price_unit']);
-
-						$SUM_QTY 	+= $qty;
-						$SUM_HARGA 	+= $harga * $qty;
-
-						$ArrDetail[$val]['id'] 				= $valx['id'];
-						$ArrDetail[$val]['nm_barang'] 		= strtolower($valx['nm_barang']);
-						$ArrDetail[$val]['qty'] 			= $qty;
-						$ArrDetail[$val]['price_unit'] 		= $harga;
-						$ArrDetail[$val]['keterangan'] 		= strtolower($valx['keterangan']);
-						$ArrDetail[$val]['tgl_dibutuhkan'] 		= $valx['tanggal'];
-						$ArrDetail[$val]['created_by'] 		= $data_session['ORI_User']['username'];
-						$ArrDetail[$val]['created_date'] 	= $dateTime;
-					}
+		$valid = $this->_valid_code($code_plan) && is_scalar($tanda) && strlen((string)$tanda) <= 50 && ($approve === '' || $approve === 'approve')
+			&& is_scalar($pic) && strlen((string)$pic) <= 255 && is_scalar($keterangan) && strlen((string)$keterangan) <= 2000
+			&& is_scalar($reason) && strlen((string)$reason) <= 1000 && is_array($detail) && !empty($detail) && count($detail) <= 1000;
+		if ($approve === 'approve' && !in_array($sts_app, array('Y', 'D'), true)) {
+			$valid = false;
+		}
+		$ids = array();
+		if ($valid) {
+			foreach ($detail as $valx) {
+				if (!is_array($valx) || !isset($valx['id']) || !is_scalar($valx['id']) || preg_match('/^[0-9]{1,12}$/', (string)$valx['id']) !== 1
+					|| $this->_decimal(isset($valx['qty']) ? $valx['qty'] : '') === null || $this->_decimal(isset($valx['price_unit']) ? $valx['price_unit'] : '') === null) { $valid = false; break; }
+				foreach (array('nm_barang' => 500, 'keterangan' => 500, 'tanggal' => 30, 'satuan' => 20) as $key => $max) {
+					if (isset($valx[$key]) && (!is_scalar($valx[$key]) || strlen((string)$valx[$key]) > $max)) $valid = false;
 				}
+				$ids[(string)$valx['id']] = (string)$valx['id'];
 			}
+		}
+		if (!$valid) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+		$bad['approve'] = (string)$approve;
 
-			//header edit
+		$header = $this->db->query("SELECT app_status FROM tran_non_po_header WHERE no_non_po=? LIMIT 1", array($code_plan))->row_array();
+		if (empty($header)) {
+			echo json_encode($bad);
+			return array('reason' => 'not_found');
+		}
+		// Edit dan approval hanya untuk pengajuan yang menunggu approval (app_status N), sama dengan tombol di daftar.
+		if ($header['app_status'] != 'N') {
+			echo json_encode($bad);
+			return array('reason' => 'locked');
+		}
+		$own = $this->db->select('id')->from('tran_non_po_detail')->where('no_non_po', $code_plan)->where_in('id', array_values($ids))->get()->result_array();
+		if (count($own) !== count($ids)) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+
+		$SUM_QTY = 0;
+		$SUM_HARGA = 0;
+		$ArrDetail = array();
+		foreach ($detail as $val => $valx) {
+			$qty 	= $this->_decimal($valx['qty']);
+			$harga 	= $this->_decimal($valx['price_unit']);
+			$SUM_QTY 	+= $qty;
+			$SUM_HARGA 	+= $harga * $qty;
+			$nm_barang = strtolower(isset($valx['nm_barang']) ? (string)$valx['nm_barang'] : '');
+			$ket = strtolower(isset($valx['keterangan']) ? (string)$valx['keterangan'] : '');
+			$tgl = isset($valx['tanggal']) ? (string)$valx['tanggal'] : '';
+			$ArrDetail[$val]['id'] 				= $valx['id'];
+			$ArrDetail[$val]['nm_barang'] 		= $nm_barang;
+			if ($approve === 'approve') {
+				$ArrDetail[$val]['qty_rev'] 		= $qty;
+				$ArrDetail[$val]['price_unit_rev'] 	= $harga;
+				$ArrDetail[$val]['keterangan'] 		= $ket;
+				$ArrDetail[$val]['tgl_dibutuhkan'] 	= $tgl;
+				$ArrDetail[$val]['satuan'] 			= isset($valx['satuan']) ? (string)$valx['satuan'] : '';
+				$ArrDetail[$val]['created_by'] 		= $username;
+				$ArrDetail[$val]['created_date'] 	= $dateTime;
+				$ArrDetail[$val]['app_reason'] 		= strtolower((string)$reason);
+				$ArrDetail[$val]['app_status'] 		= $sts_app;
+				$ArrDetail[$val]['app_by'] 			= $username;
+				$ArrDetail[$val]['app_date'] 		= $dateTime;
+			} else {
+				$ArrDetail[$val]['qty'] 			= $qty;
+				$ArrDetail[$val]['price_unit'] 		= $harga;
+				$ArrDetail[$val]['keterangan'] 		= $ket;
+				$ArrDetail[$val]['tgl_dibutuhkan'] 	= $tgl;
+				$ArrDetail[$val]['created_by'] 		= $username;
+				$ArrDetail[$val]['created_date'] 	= $dateTime;
+			}
+		}
+		if ($approve === 'approve') {
 			$ArrHeader		= array(
-				'pic' 			=> $pic,
-				'keterangan' 	=> $keterangan,
+				'pic' 			=> strtolower((string)$pic),
+				'keterangan' 	=> strtolower((string)$keterangan),
+				'qty_rev' 		=> $SUM_QTY,
+				'nilai_rev' 	=> $SUM_HARGA,
+				'updated_by'	=> $username,
+				'updated_date'	=> $dateTime,
+				'app_status' 	=> $sts_app,
+				'app_by'		=> $username,
+				'app_date'		=> $dateTime,
+				'app_reason' 	=> strtolower((string)$reason),
+			);
+		} else {
+			$ArrHeader		= array(
+				'pic' 			=> strtolower((string)$pic),
+				'keterangan' 	=> strtolower((string)$keterangan),
 				'qty' 			=> $SUM_QTY,
 				'nilai_request' => $SUM_HARGA,
-				'updated_by'	=> $data_session['ORI_User']['username'],
+				'updated_by'	=> $username,
 				'updated_date'	=> $dateTime
 			);
-
-
-			//header approve
-			if (!empty($approve)) {
-				$ArrDetail = array();
-				if (!empty($detail)) {
-					foreach ($detail as $val => $valx) {
-						$qty 	= str_replace(',', '', $valx['qty']);
-						$harga 	= str_replace(',', '', $valx['price_unit']);
-
-						$SUM_QTY 	+= $qty;
-						$SUM_HARGA 	+= $harga * $qty;
-
-						$ArrDetail[$val]['id'] 				= $valx['id'];
-						$ArrDetail[$val]['nm_barang'] 		= strtolower($valx['nm_barang']);
-						$ArrDetail[$val]['qty_rev'] 		= $qty;
-						$ArrDetail[$val]['price_unit_rev'] 	= $harga;
-						$ArrDetail[$val]['keterangan'] 		= strtolower($valx['keterangan']);
-						$ArrDetail[$val]['tgl_dibutuhkan'] 	= $valx['tanggal'];
-						$ArrDetail[$val]['satuan'] 			= $valx['satuan'];
-						$ArrDetail[$val]['created_by'] 		= $data_session['ORI_User']['username'];
-						$ArrDetail[$val]['created_date'] 	= $dateTime;
-						$ArrDetail[$val]['app_reason'] 		= strtolower($reason);
-						$ArrDetail[$val]['app_status'] 		= $sts_app;
-						$ArrDetail[$val]['app_by'] 			= $data_session['ORI_User']['username'];
-						$ArrDetail[$val]['app_date'] 		= $dateTime;
-					}
-				}
-
-				$ArrHeader		= array(
-					'pic' 			=> $pic,
-					'keterangan' 	=> $keterangan,
-					'qty_rev' 		=> $SUM_QTY,
-					'nilai_rev' 	=> $SUM_HARGA,
-					'updated_by'	=> $data_session['ORI_User']['username'],
-					'updated_date'	=> $dateTime,
-					'app_status' 	=> $sts_app,
-					'app_by'		=> $data_session['ORI_User']['username'],
-					'app_date'		=> $dateTime,
-					'app_reason' 	=> strtolower($reason),
-				);
-			}
-
-
-			// print_r($ArrHeader);
-			// print_r($ArrDetail);
-			// exit;
-
-			$this->db->trans_start();
-			if (empty($approve)) {
-				$this->db->where(array('no_non_po' => $code_plan));
-				$this->db->update('tran_non_po_header', $ArrHeader);
-
-				$this->db->update_batch('tran_non_po_detail', $ArrDetail, 'id');
-			}
-			if (!empty($approve)) {
-				$this->db->where(array('no_non_po' => $code_plan));
-				$this->db->update('tran_non_po_header', $ArrHeader);
-
-				$this->db->update_batch('tran_non_po_detail', $ArrDetail, 'id');
-			}
-			$this->db->trans_complete();
-
-
-			if ($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
-				$Arr_Kembali	= array(
-					'pesan'		=> 'Process data failed. Please try again later ...',
-					'status'	=> 0,
-					'approve'	=> $approve
-				);
-			} else {
-				$this->db->trans_commit();
-				$Arr_Kembali	= array(
-					'pesan'		=> 'Process data success. Thanks ...',
-					'status'	=> 1,
-					'approve'	=> $approve
-				);
-				history($tanda . ' pengajuan budget non rutin ' . $code_plan);
-			}
-			echo json_encode($Arr_Kembali);
-		} else {
-			$controller			= ucfirst(strtolower($this->uri->segment(1))) . '/approval_non_po';
-			$Arr_Akses			= getAcccesmenu($controller);
-			if ($Arr_Akses['read'] != '1') {
-				$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
-				redirect(site_url('dashboard'));
-			}
-
-			$data_Group	= $this->master_model->getArray('groups', array(), 'id', 'name');
-			$id 		= $this->uri->segment(3);
-			$approve 	= $this->uri->segment(4);
-			$non_po 	= $this->uri->segment(5);
-			$header 	= $this->db->query("SELECT * FROM tran_non_po_header WHERE no_non_po='" . $id . "' ")->result();
-			$detail 	= $this->db->query("SELECT * FROM tran_non_po_detail WHERE no_non_po='" . $id . "' ")->result_array();
-			$datacoa 	= $this->db->query("SELECT * FROM coa_category WHERE tipe='NONRUTIN' ")->result_array();
-			$satuan		= $this->db->get_where('raw_pieces', array('delete' => 'N'))->result_array();
-			$tanda 		= (!empty($header)) ? 'Edit' : 'Add';
-			if (!empty($approve)) {
-				$tanda 		= ($approve == 'view') ? 'View' : 'Approve';
-			}
-			$data = array(
-				'title'				=> $tanda . ' Non PO',
-				'action'		=> strtolower($tanda),
-				'akses_menu'	=> $Arr_Akses,
-				'header'		=> $header,
-				'detail'		=> $detail,
-				'datacoa'		=> $datacoa,
-				'satuan'		=> $satuan,
-				'approve'		=> $approve,
-				'non_po'		=> $non_po,
-				'id'			=> $id
-			);
-
-			$this->load->view('Pembelian/app_non_po', $data);
 		}
+
+		if ($this->db->trans_begin() === false) {
+			echo json_encode($bad);
+			return array('reason' => 'begin_failed');
+		}
+		$this->db->where(array('no_non_po' => $code_plan));
+		if ($this->db->update('tran_non_po_header', $ArrHeader) === false || $this->db->update_batch('tran_non_po_detail', $ArrDetail, 'id') === false || $this->db->trans_status() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'write_failed');
+		}
+		if ($this->db->trans_commit() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'commit_failed');
+		}
+		history($tanda . ' pengajuan budget non rutin ' . $code_plan);
+		echo json_encode(array('pesan' => 'Process data success. Thanks ...', 'status' => 1, 'approve' => (string)$approve));
+		return array('id' => (string)$code_plan, 'row_count' => count($ArrDetail));
 	}
 
 	public function get_add_non_po()
 	{
 		$nomor 	= $this->uri->segment(3);
+		if (!is_scalar($nomor) || preg_match('/^[0-9]{1,6}$/', (string)$nomor) !== 1) {
+			return array('reason' => 'invalid_input');
+		}
 		$no 	= 0;
 
 		$d_Header = "";
@@ -3504,9 +3452,7 @@ class Metode_pembelian_model extends BF_Model
 		$d_Header .= "<td align='left'><input type='text' id='total_harga_" . $nomor . "' name='detail[" . $nomor . "][total_harga]' class='form-control input-md text-right maskM jumlah_all' data-decimal='.' data-thousand='' data-precision='0' data-allow-zero='' readonly></td>";
 		$d_Header .= "<td align='left'><input type='text' name='detail[" . $nomor . "][tanggal]' class='form-control input-md datepicker' readonly></td>";
 		$d_Header .= "<td align='left'><input type='text' name='detail[" . $nomor . "][keterangan]' class='form-control input-md'></td>";
-		if (empty($approve)) {
-			$d_Header .= "<td align='center'><button type='button' class='btn btn-sm btn-danger delPart' title='Delete Part'><i class='fa fa-close'></i></button></td>";
-		}
+		$d_Header .= "<td align='center'><button type='button' class='btn btn-sm btn-danger delPart' title='Delete Part'><i class='fa fa-close'></i></button></td>";
 		$d_Header .= "</tr>";
 
 
@@ -3519,157 +3465,193 @@ class Metode_pembelian_model extends BF_Model
 		echo json_encode(array(
 			'header'			=> $d_Header,
 		));
+		return array('row_count' => 1);
 	}
 
 	//NEW
 	public function modal_po()
 	{
-		if ($this->input->post()) {
-			$Arr_Kembali	= array();
-			$data			= $this->input->post();
-			$data_session	= $this->session->userdata;
-			$Username 		= $this->session->userdata['ORI_User']['username'];
-			$dateTime		= date('Y-m-d H:i:s');
-			$category 		= $data['category2'];
-
-			$Ym = date('ym');
-			//pengurutan kode
-			$srcMtr			= "SELECT MAX(no_po) as maxP FROM tran_po_header WHERE no_po LIKE 'POX" . $Ym . "%' ";
-			$numrowMtr		= $this->db->query($srcMtr)->num_rows();
-			$resultMtr		= $this->db->query($srcMtr)->result_array();
-			$angkaUrut2		= $resultMtr[0]['maxP'];
-			$urutan2		= (int)substr($angkaUrut2, 7, 4);
-			$urutan2++;
-			$urut2			= sprintf('%04s', $urutan2);
-			$no_po			= "POX" . $Ym . $urut2;
-			// echo $no_po; exit;
-
-			$check			= $data['check'];
-			$tgl_dibutuhkan	= date('Y-m-d', strtotime($data['tanggal_dibutuhkan']));
-			$valid_date		= (!empty($data['valid_date'])) ? date('Y-m-d', strtotime($data['valid_date'])) : NULL;
-			$total_po		= str_replace(',', '', $data['total_po']);
-			$discount		= str_replace(',', '', $data['discount']);
-			$net_price		= str_replace(',', '', $data['net_price']);
-			$tax			= str_replace(',', '', $data['tax']);
-			$net_plus_tax	= str_replace(',', '', $data['net_plus_tax']);
-			$delivery_cost	= str_replace(',', '', $data['delivery_cost']);
-			$grand_total	= str_replace(',', '', $data['grand_total']);
-
-			$ArrList 		= array();
-			foreach ($check as $vaxl) {
-				$ArrList[$vaxl] = $vaxl;
-			}
-			$dtImplode		= "('" . implode("','", $ArrList) . "')";
-
-			$qListPRD 	= "SELECT * FROM tran_rfq_detail WHERE id IN " . $dtImplode . "  ";
-			$detail 	= $this->db->query($qListPRD)->result_array();
-			$hub_rfq 	= $detail[0]['hub_rfq'];
-			$headerRFQ	= $this->db->get_where('tran_rfq_header', array('hub_rfq' => $hub_rfq))->result();
-
-			$ArrHeader = array();
-			$ArrDetail = array();
-			$ArrUpdate = array();
-
-			$SUM_MAT = 0;
-			foreach ($detail as $val2 => $valx22) {
-				$qty_po = str_replace(',', '', $data['purchase_' . $valx22['id']]);
-				$net_pricedtl = str_replace(',', '', $data['harga_idr_' . $valx22['id']]);
-				$total_price = str_replace(',', '', $data['total_harga_' . $valx22['id']]);
-
-				$SUM_MAT += $qty_po;
-
-				$ArrDetail[$val2]['no_po'] 			= $no_po;
-				$ArrDetail[$val2]['id_barang'] 		= $valx22['id_barang'];
-				$ArrDetail[$val2]['nm_barang'] 		= $valx22['nm_barang'];
-				$ArrDetail[$val2]['qty_purchase'] 	= $qty_po;
-				$ArrDetail[$val2]['qty_po'] 		= $qty_po;
-				$ArrDetail[$val2]['net_price'] 		= $net_pricedtl;
-				$ArrDetail[$val2]['total_price'] 	= $total_price;
-				$ArrDetail[$val2]['price_ref'] 		= $valx22['price_ref'];
-				$ArrDetail[$val2]['price_ref_sup'] 	= $valx22['price_ref_sup'];
-				$ArrDetail[$val2]['moq'] 			= $valx22['moq'];
-				$ArrDetail[$val2]['tgl_dibutuhkan'] = $valx22['tgl_dibutuhkan'];
-				$ArrDetail[$val2]['lead_time'] 		= $valx22['lead_time'];
-				$ArrDetail[$val2]['top'] 			= $valx22['top'];
-				$ArrDetail[$val2]['satuan'] 		= (($valx22['satuan'] == "") ? '21' : $valx22['satuan']);
-				$ArrDetail[$val2]['created_by'] 	= $Username;
-				$ArrDetail[$val2]['created_date'] 	= $dateTime;
-
-				$ArrUpdate[$val2]['id'] 			= $valx22['id'];
-				$ArrUpdate[$val2]['no_po'] 			= $no_po;
-				$ArrUpdate[$val2]['qty_po'] 		= $valx22['qty_po'] + $qty_po;
-			}
-
-			$ArrHeader['no_po'] 			= $no_po;
-			$ArrHeader['category'] 			= $category;
-			$ArrHeader['id_supplier'] 		= $valx22['id_supplier'];
-			$ArrHeader['nm_supplier'] 		= get_name('supplier', 'nm_supplier', 'id_supplier', $valx22['id_supplier']);
-			$ArrHeader['total_material'] 	= $SUM_MAT;
-			$ArrHeader['total_price'] 		= $grand_total;
-			$ArrHeader['tax'] 				= $tax;
-			$ArrHeader['total_po'] 			= $total_po;
-			$ArrHeader['discount'] 			= $discount;
-			$ArrHeader['net_price'] 		= $net_price;
-			$ArrHeader['net_plus_tax'] 		= $net_plus_tax;
-			$ArrHeader['delivery_cost'] 	= $delivery_cost;
-			$ArrHeader['tgl_dibutuhkan'] 	= $tgl_dibutuhkan;
-			$ArrHeader['mata_uang'] 		= (!empty($headerRFQ[0]->currency)) ? $headerRFQ[0]->currency : NULL;
-			$ArrHeader['valid_date'] 		= $valid_date;
-			$ArrHeader['npwp'] 		= '01.081.598.3-431.000';
-			$ArrHeader['phone'] 	= '021-8972193';
-			$ArrHeader['created_by'] 		= $Username;
-			$ArrHeader['created_date'] 		= $dateTime;
-			$ArrHeader['updated_by'] 		= $Username;
-			$ArrHeader['updated_date'] 		= $dateTime;
-
-			// print_r($ArrHeader);
-			// print_r($ArrDetail);
-			// print_r($ArrUpdate);
-			// exit;
-
-			$this->db->trans_start();
-			$this->db->insert('tran_po_header', $ArrHeader);
-			$this->db->insert_batch('tran_po_detail', $ArrDetail);
-
-			$this->db->update_batch('tran_rfq_detail', $ArrUpdate, 'id');
-			$this->db->trans_complete();
-
-			if ($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
-				$Arr_Kembali	= array(
-					'pesan'		=> 'Insert data failed. Please try again later ...',
-					'status'	=> 2
-				);
-			} else {
-				$this->db->trans_commit();
-				$Arr_Kembali	= array(
-					'pesan'		=> 'Insert data success. Thanks ...',
-					'status'	=> 1
-				);
-				history('Create PO ' . $no_po . '/' . $valx22['hub_rfq'] . '/' . $valx22['id']);
-				$this->insert_tracking_pr('PO', $no_po, 'Create PO', 'User membuat PO');
-			}
-			echo json_encode($Arr_Kembali);
-		} else {
-			$query 		= "	SELECT 
-								a.id_supplier, 
-								b.nm_supplier 
-							FROM 
+		$query 		= "	SELECT
+								a.id_supplier,
+								b.nm_supplier
+							FROM
 								tran_rfq_detail a
 								LEFT JOIN supplier b ON a.id_supplier = b.id_supplier
-							WHERE 
-								a.status_apv = 'SETUJU' 
-								AND a.qty_po < a.qty 
-							GROUP BY 
-								a.id_supplier 
+							WHERE
+								a.status_apv = 'SETUJU'
+								AND a.qty_po < a.qty
+							GROUP BY
+								a.id_supplier
 							ORDER BY
 								b.nm_supplier ASC ";
-			$restQuery = $this->db->query($query)->result_array();
-			$data = array(
-				'supList' => $restQuery
-			);
-			$this->load->view('Pembelian/modal_po', $data);
+		$restQuery = $this->db->query($query)->result_array();
+		$data = array(
+			'supList' => $restQuery
+		);
+		$this->load->view('Pembelian/modal_po', $data);
+		return array('row_count' => count($restQuery));
+	}
+
+	/** Angka dari form: koma dihapus, kosong dianggap 0; null bila bukan angka. */
+	private function _decimal($value)
+	{
+		if (!is_scalar($value)) {
+			return null;
 		}
+		$number = str_replace(',', '', (string)$value);
+		if ($number === '') {
+			return '0';
+		}
+		return is_numeric($number) ? $number : null;
+	}
+
+	/** Membuat PO dari baris RFQ yang dicentang (POST). Mengembalikan {id,row_count} atau {reason}; JSON dijawab di sini. */
+	public function modal_po_save()
+	{
+		$data			= $this->input->post();
+		$data			= is_array($data) ? $data : array();
+		$ok				= array('pesan' => 'Insert data success. Thanks ...', 'status' => 1);
+		$bad			= array('pesan' => 'Insert data failed. Please try again later ...', 'status' => 0);
+		$Username 		= $this->session->userdata['ORI_User']['username'];
+		$dateTime		= date('Y-m-d H:i:s');
+		$category 		= isset($data['category2']) ? $data['category2'] : null;
+
+		$valid = in_array($category, array('asset', 'rutin', 'non rutin'), true) && isset($data['check']) && is_array($data['check']) && !empty($data['check']) && count($data['check']) <= 1000
+			&& isset($data['tanggal_dibutuhkan']) && is_scalar($data['tanggal_dibutuhkan']) && strtotime((string)$data['tanggal_dibutuhkan']) !== false
+			&& (empty($data['valid_date']) || (is_scalar($data['valid_date']) && strtotime((string)$data['valid_date']) !== false));
+		$num = array();
+		foreach (array('total_po', 'discount', 'net_price', 'tax', 'net_plus_tax', 'delivery_cost', 'grand_total') as $key) {
+			$num[$key] = $this->_decimal(isset($data[$key]) ? $data[$key] : '');
+			if ($num[$key] === null) $valid = false;
+		}
+		$ids = array();
+		if ($valid) {
+			foreach ($data['check'] as $vaxl) {
+				if (!is_scalar($vaxl) || preg_match('/^[0-9]{1,12}$/', (string)$vaxl) !== 1) { $valid = false; break; }
+				$id = (string)$vaxl;
+				$ids[$id] = $id;
+				foreach (array('purchase_', 'harga_idr_', 'total_harga_') as $prefix) {
+					if ($this->_decimal(isset($data[$prefix . $id]) ? $data[$prefix . $id] : '') === null) $valid = false;
+				}
+			}
+		}
+		if (!$valid) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+
+		$detail 	= $this->db->from('tran_rfq_detail')->where_in('id', array_values($ids))->get()->result_array();
+		if (count($detail) !== count($ids)) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+		// Hanya baris RFQ yang sudah disetujui dan masih punya sisa qty, dari satu supplier (UI memilih satu supplier per PO).
+		$suppliers = array();
+		foreach ($detail as $row) {
+			if ($row['status_apv'] != 'SETUJU' || !($row['qty_po'] < $row['qty'])) {
+				echo json_encode($bad);
+				return array('reason' => 'locked');
+			}
+			$suppliers[$row['id_supplier']] = true;
+		}
+		if (count($suppliers) !== 1) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+
+		$Ym = date('ym');
+		//pengurutan kode
+		$srcMtr			= "SELECT MAX(no_po) as maxP FROM tran_po_header WHERE no_po LIKE 'POX" . $Ym . "%' ";
+		$resultMtr		= $this->db->query($srcMtr)->result_array();
+		$angkaUrut2		= $resultMtr[0]['maxP'];
+		$urutan2		= (int)substr($angkaUrut2, 7, 4);
+		$urutan2++;
+		$urut2			= sprintf('%04s', $urutan2);
+		$no_po			= "POX" . $Ym . $urut2;
+
+		$tgl_dibutuhkan	= date('Y-m-d', strtotime($data['tanggal_dibutuhkan']));
+		$valid_date		= (!empty($data['valid_date'])) ? date('Y-m-d', strtotime($data['valid_date'])) : NULL;
+
+		$hub_rfq 	= $detail[0]['hub_rfq'];
+		$headerRFQ	= $this->db->get_where('tran_rfq_header', array('hub_rfq' => $hub_rfq))->result();
+
+		$ArrHeader = array();
+		$ArrDetail = array();
+		$ArrUpdate = array();
+
+		$SUM_MAT = 0;
+		foreach ($detail as $val2 => $valx22) {
+			$qty_po = $this->_decimal($data['purchase_' . $valx22['id']]);
+			$net_pricedtl = $this->_decimal($data['harga_idr_' . $valx22['id']]);
+			$total_price = $this->_decimal($data['total_harga_' . $valx22['id']]);
+
+			$SUM_MAT += $qty_po;
+
+			$ArrDetail[$val2]['no_po'] 			= $no_po;
+			$ArrDetail[$val2]['id_barang'] 		= $valx22['id_barang'];
+			$ArrDetail[$val2]['nm_barang'] 		= $valx22['nm_barang'];
+			$ArrDetail[$val2]['qty_purchase'] 	= $qty_po;
+			$ArrDetail[$val2]['qty_po'] 		= $qty_po;
+			$ArrDetail[$val2]['net_price'] 		= $net_pricedtl;
+			$ArrDetail[$val2]['total_price'] 	= $total_price;
+			$ArrDetail[$val2]['price_ref'] 		= $valx22['price_ref'];
+			$ArrDetail[$val2]['price_ref_sup'] 	= $valx22['price_ref_sup'];
+			$ArrDetail[$val2]['moq'] 			= $valx22['moq'];
+			$ArrDetail[$val2]['tgl_dibutuhkan'] = $valx22['tgl_dibutuhkan'];
+			$ArrDetail[$val2]['lead_time'] 		= $valx22['lead_time'];
+			$ArrDetail[$val2]['top'] 			= $valx22['top'];
+			$ArrDetail[$val2]['satuan'] 		= (($valx22['satuan'] == "") ? '21' : $valx22['satuan']);
+			$ArrDetail[$val2]['created_by'] 	= $Username;
+			$ArrDetail[$val2]['created_date'] 	= $dateTime;
+
+			$ArrUpdate[$val2]['id'] 			= $valx22['id'];
+			$ArrUpdate[$val2]['no_po'] 			= $no_po;
+			$ArrUpdate[$val2]['qty_po'] 		= $valx22['qty_po'] + $qty_po;
+		}
+
+		$ArrHeader['no_po'] 			= $no_po;
+		$ArrHeader['category'] 			= $category;
+		$ArrHeader['id_supplier'] 		= $valx22['id_supplier'];
+		$ArrHeader['nm_supplier'] 		= get_name('supplier', 'nm_supplier', 'id_supplier', $valx22['id_supplier']);
+		$ArrHeader['total_material'] 	= $SUM_MAT;
+		$ArrHeader['total_price'] 		= $num['grand_total'];
+		$ArrHeader['tax'] 				= $num['tax'];
+		$ArrHeader['total_po'] 			= $num['total_po'];
+		$ArrHeader['discount'] 			= $num['discount'];
+		$ArrHeader['net_price'] 		= $num['net_price'];
+		$ArrHeader['net_plus_tax'] 		= $num['net_plus_tax'];
+		$ArrHeader['delivery_cost'] 	= $num['delivery_cost'];
+		$ArrHeader['tgl_dibutuhkan'] 	= $tgl_dibutuhkan;
+		$ArrHeader['mata_uang'] 		= (!empty($headerRFQ[0]->currency)) ? $headerRFQ[0]->currency : NULL;
+		$ArrHeader['valid_date'] 		= $valid_date;
+		$ArrHeader['npwp'] 		= '01.081.598.3-431.000';
+		$ArrHeader['phone'] 	= '021-8972193';
+		$ArrHeader['created_by'] 		= $Username;
+		$ArrHeader['created_date'] 		= $dateTime;
+		$ArrHeader['updated_by'] 		= $Username;
+		$ArrHeader['updated_date'] 		= $dateTime;
+
+		if ($this->db->trans_begin() === false) {
+			echo json_encode($bad);
+			return array('reason' => 'begin_failed');
+		}
+		if ($this->db->insert('tran_po_header', $ArrHeader) === false
+			|| $this->db->insert_batch('tran_po_detail', $ArrDetail) === false
+			|| $this->db->update_batch('tran_rfq_detail', $ArrUpdate, 'id') === false || $this->db->trans_status() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'write_failed');
+		}
+		if ($this->db->trans_commit() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'commit_failed');
+		}
+
+		history('Create PO ' . $no_po . '/' . $valx22['hub_rfq'] . '/' . $valx22['id']);
+		$this->insert_tracking_pr('PO', $no_po, 'Create PO', 'User membuat PO');
+		echo json_encode($ok);
+		return array('id' => (string)$no_po, 'row_count' => count($ArrDetail));
 	}
 
 	public function get_data_json_list_rfq()
@@ -3705,21 +3687,22 @@ class Metode_pembelian_model extends BF_Model
 				$nomor = ($total_data - $start_dari) - $urut2;
 			}
 
+			$rid = $this->_esc($row['id']);
 			$nestedData 	= array();
-			$nestedData[]	= "<div align='center'><input type='checkbox' name='check[" . $row['id'] . "]' class='chk_personal check_pr' data-nomor='" . $row['id'] . "' value='" . $row['id'] . "'></div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_rfq'] . "
-									<input type='hidden' name='harga_idr_" . $row['id'] . "' value='" . $row['harga_idr'] . "' class='harga_idr_val'>
-									<input type='hidden' name='total_harga_" . $row['id'] . "' value='" . $row['total_harga'] . "' class='total_harga_val'></div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper($row['nm_barang']) . "</div>";
+			$nestedData[]	= "<div align='center'><input type='checkbox' name='check[" . $rid . "]' class='chk_personal check_pr' data-nomor='" . $rid . "' value='" . $rid . "'></div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['no_rfq']) . "
+									<input type='hidden' name='harga_idr_" . $rid . "' value='" . $this->_esc($row['harga_idr']) . "' class='harga_idr_val'>
+									<input type='hidden' name='total_harga_" . $rid . "' value='" . $this->_esc($row['total_harga']) . "' class='total_harga_val'></div>";
+			$nestedData[]	= "<div align='left'>" . $this->_esc(strtoupper($row['nm_barang'])) . "</div>";
 			$nestedData[]	= "<div align='right'>" . number_format($row['qty'], 2) . "</div>";
 			$nestedData[]	= "<div align='right'>" . number_format($row['qty_po'], 2) . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y', strtotime($row['tgl_dibutuhkan'])) . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['created_by'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['created_by']) . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y', strtotime($row['created_date'])) . "</div>";
 			$nestedData[]	= "<div align='right' class='harga_idr'>" . number_format($row['harga_idr'], 2) . "</div>";
-			$nestedData[]	= "<div align='left'><span class='text-primary text-bold'>" . $row['currency'] . "</span></div>";
+			$nestedData[]	= "<div align='left'><span class='text-primary text-bold'>" . $this->_esc($row['currency']) . "</span></div>";
 			$nestedData[]	= "<div align='center'>
-									<input type='text' name='purchase_" . $row['id'] . "' id='purchase_" . $row['id'] . "' value='" . $row['qty'] . "' class='form-control input-md text-right maskM qty_po' style='width:100%;'>
+									<input type='text' name='purchase_" . $rid . "' id='purchase_" . $rid . "' value='" . $this->_esc($row['qty']) . "' class='form-control input-md text-right maskM qty_po' style='width:100%;'>
 								</div><script type='text/javascript'>$('.maskM').autoNumeric('init', {mDec: '2', aPad: false});</script>";
 			$nestedData[]	= "<div align='right' class='total_harga'>" . number_format($row['total_harga'], 2) . "</div>";
 			$data[] = $nestedData;
@@ -3735,18 +3718,19 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_list_rfq($id_supplier, $category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
 	{
 		$where = "";
 		if ($id_supplier <> '0') {
-			$where = " AND a.id_supplier = '" . $id_supplier . "'";
+			$where = " AND a.id_supplier = " . $this->db->escape($id_supplier);
 		}
 
 		$where2 = "";
 		if ($category <> '0') {
-			$where2 = " AND b.category='" . $category . "' ";
+			$where2 = " AND b.category=" . $this->db->escape($category) . " ";
 		}
 		$sql = "
 			SELECT
@@ -3755,7 +3739,7 @@ class Metode_pembelian_model extends BF_Model
 				b.category,
 				b.currency
 			FROM
-				tran_rfq_detail a 
+				tran_rfq_detail a
 				LEFT JOIN tran_rfq_header b ON a.hub_rfq=b.hub_rfq,
 				(SELECT @row:=0) r
 		    WHERE 1=1 " . $where . " " . $where2 . "
@@ -3777,8 +3761,11 @@ class Metode_pembelian_model extends BF_Model
 			3 => 'nm_barang'
 		);
 
-		$sql .= " ORDER BY  " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// Kolom/arah urut di-whitelist, LIMIT di-cast, supplier dan kategori di-escape (sebelumnya disambung mentah ke SQL).
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'no_rfq';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY  " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -3819,20 +3806,22 @@ class Metode_pembelian_model extends BF_Model
 				$nomor = ($total_data - $start_dari) - $urut2;
 			}
 
-			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_po_header WHERE no_po='" . $row['no_po'] . "'")->result_array();
+			$list_supplier		= $this->db->query("SELECT nm_supplier FROM tran_po_header WHERE no_po=?", array($row['no_po']))->result_array();
 			$arr_sup = array();
 			foreach ($list_supplier as $val => $valx) {
-				$arr_sup[$val] = $valx['nm_supplier'];
+				$arr_sup[$val] = $this->_esc($valx['nm_supplier']);
 			}
 			$dt_sup	= implode("<br>", $arr_sup);
 
-			$list_material		= $this->db->query("SELECT nm_barang, qty_purchase, price_ref, price_ref_sup, net_price, total_price FROM tran_po_detail WHERE no_po='" . $row['no_po'] . "' GROUP BY id_barang")->result_array();
+			// PO yang berstatus DELETED menampilkan semua baris; selain itu hanya baris yang belum dihapus.
 			if ($row['status'] != 'DELETED') {
-				$list_material	= $this->db->query("SELECT nm_barang, qty_purchase, price_ref, price_ref_sup, net_price, total_price FROM tran_po_detail WHERE no_po='" . $row['no_po'] . "' AND deleted='N' GROUP BY id_barang")->result_array();
+				$list_material	= $this->db->query("SELECT nm_barang, qty_purchase, price_ref, price_ref_sup, net_price, total_price FROM tran_po_detail WHERE no_po=? AND deleted='N' GROUP BY id_barang", array($row['no_po']))->result_array();
+			} else {
+				$list_material	= $this->db->query("SELECT nm_barang, qty_purchase, price_ref, price_ref_sup, net_price, total_price FROM tran_po_detail WHERE no_po=? GROUP BY id_barang", array($row['no_po']))->result_array();
 			}
 			$arr_mat = array();
 			foreach ($list_material as $val => $valx) {
-				$arr_mat[$val] = strtoupper($valx['nm_barang']);
+				$arr_mat[$val] = $this->_esc(strtoupper($valx['nm_barang']));
 			}
 			$dt_mat	= implode("<br>", $arr_mat);
 
@@ -3850,14 +3839,14 @@ class Metode_pembelian_model extends BF_Model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='center'>" . $row['no_po'] . "</div>";
+			$nestedData[]	= "<div align='center'>" . $this->_esc($row['no_po']) . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_sup . "</div>";
 			$nestedData[]	= "<div align='left'>" . $dt_mat . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_qty . "</div>";
 			$nestedData[]	= "<div align='right'>" . $dt_pur . "</div>";
 			$nestedData[]	= "<div align='right'>" . number_format($row['total_price'], 2) . "</div>";
 
-			$app1 = "<button type='button' class='btn btn-sm btn-success approved' title='Approval' data-id='" . $ID . "' data-no_po='" . $row['no_po'] . "'><i class='fa fa-check'></i></button>";
+			$app1 = "<button type='button' class='btn btn-sm btn-success approved' title='Approval' data-id='" . $this->_esc($ID) . "' data-no_po='" . $this->_esc($row['no_po']) . "'><i class='fa fa-check'></i></button>";
 
 			$nestedData[]	= "	<div align='center'>
                                     " . $app1 . "
@@ -3875,14 +3864,22 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		echo json_encode($json_data);
+		return count($data);
 	}
 
 	public function query_data_json_purchase_order_apporve($id, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
 	{
 
+		// Tahap approval hanya 1 atau 2 (nama kolom status1/status2); nilai lain (mis. kosong) menghasilkan daftar kosong seperti sebelumnya.
+		$id = is_scalar($id) ? (string)$id : '';
 		$WHERE = "";
-		if ($id == '2') {
-			$WHERE = "AND (a.total_price * 14000) > 50000000";
+		if ($id === '1' || $id === '2') {
+			$WHERE = "AND status" . $id . " = 'N'";
+			if ($id === '2') {
+				$WHERE .= " AND (a.total_price * 14000) > 50000000";
+			}
+		} else {
+			$WHERE = "AND 1 = 0";
 		}
 
 		$sql = "SELECT
@@ -3890,7 +3887,6 @@ class Metode_pembelian_model extends BF_Model
 				FROM
 					tran_po_header a
 				WHERE 1=1
-					AND status$id = 'N'
 					" . $WHERE . "
 					AND a.deleted = 'N'
 					AND (
@@ -3902,14 +3898,17 @@ class Metode_pembelian_model extends BF_Model
 
 		$data['totalData'] = $this->db->query($sql)->num_rows();
 		$data['totalFiltered'] = $this->db->query($sql)->num_rows();
+		// Kolom 0 dulu 'nomor' yang tidak ada di SELECT; diganti no_po. Kolom/arah urut di-whitelist dan LIMIT di-cast.
 		$columns_order_by = array(
-			0 => 'nomor',
+			0 => 'no_po',
 			1 => 'no_po',
 			2 => 'nm_supplier'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'no_po';
+		$order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+		$sql .= " ORDER BY " . $order_column . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -3917,17 +3916,23 @@ class Metode_pembelian_model extends BF_Model
 	function po_top()
 	{
 		$no_po 		= $this->uri->segment(3);
+		if (!$this->_valid_code($no_po)) {
+			return array('reason' => 'invalid_input');
+		}
 		$result		= $this->db->get_where('tran_po_header', array('no_po' => $no_po))->result();
+		if (empty($result)) {
+			return array('reason' => 'not_found');
+		}
 		$data_kurs 	= $this->db->limit(1)->get_where('kurs', array('kode_dari' => 'USD'))->result();
 		$get_RFQ = get_name('tran_rfq_detail', 'no_rfq', 'no_po', $no_po);
 		$result_RFQ	= $this->db->get_where('tran_rfq_header', array('no_rfq' => $get_RFQ))->result();
 
-		$sql_detail = "SELECT a.*, b.nm_supplier FROM tran_po_detail a LEFT JOIN tran_po_header b ON a.no_po=b.no_po WHERE a.no_po='" . $no_po . "'";
+		$sql_detail = "SELECT a.*, b.nm_supplier FROM tran_po_detail a LEFT JOIN tran_po_header b ON a.no_po=b.no_po WHERE a.no_po=?";
 
 		if ($result[0]->status != 'DELETED') {
-			$sql_detail = "SELECT a.*, b.nm_supplier FROM tran_po_detail a LEFT JOIN tran_po_header b ON a.no_po=b.no_po WHERE a.no_po='" . $no_po . "' AND a.deleted='N'";
+			$sql_detail = "SELECT a.*, b.nm_supplier FROM tran_po_detail a LEFT JOIN tran_po_header b ON a.no_po=b.no_po WHERE a.no_po=? AND a.deleted='N'";
 		}
-		$result_det		= $this->db->query($sql_detail)->result_array();
+		$result_det		= $this->db->query($sql_detail, array($no_po))->result_array();
 
 		$data_top		= $this->db->get_where('billing_top', array('no_po' => $no_po))->result_array();
 
@@ -3943,84 +3948,113 @@ class Metode_pembelian_model extends BF_Model
 		);
 
 		$this->load->view('Pembelian/form_top', $data);
+		return array('row_count' => count($result_det));
 	}
+
+	/** Simpan TOP PO (POST). Mengembalikan {id,row_count} atau {reason}; JSON dijawab di sini. */
 	function save_po_top()
 	{
-		$ArrEditPO = array();
-		$data = $this->input->post();
-		$no_po = $data['no_po'];
-		$detail_po = $data['detail_po'];
-		$data_session	= $this->session->userdata;
-		$no = 0;
-		if (!empty($data['detail_po'])) {
-			foreach ($detail_po as $val => $valx) {
-				$no++;
-				if (!empty($valx['progress'])) {
-					$ArrEditPO[$val]['no_po'] 		= $no_po;
-					$ArrEditPO[$val]['category'] 	= 'pembelian material';
-					$ArrEditPO[$val]['term'] 		= $no;
-					$ArrEditPO[$val]['group_top'] 	= $valx['group_top'];
-					$ArrEditPO[$val]['progress'] 	= str_replace(',', '', $valx['progress']);
-					$ArrEditPO[$val]['value_usd'] 	= str_replace(',', '', $valx['value_usd']);
-					$ArrEditPO[$val]['value_idr'] 	= str_replace(',', '', $valx['value_idr']);
-					$ArrEditPO[$val]['keterangan'] 	= strtolower($valx['keterangan']);
-					$ArrEditPO[$val]['jatuh_tempo'] = $valx['jatuh_tempo'];
-					$ArrEditPO[$val]['syarat'] 		= strtolower($valx['syarat']);
-					$ArrEditPO[$val]['created_by'] 	= $data_session['ORI_User']['username'];
-					$ArrEditPO[$val]['created_date'] = date('Y-m-d H:i:s');
+		$ok		= array('pesan' => 'Save data success. Thanks ...', 'status' => 1);
+		$bad	= array('pesan' => 'Save data failed. Please try again later ...', 'status' => 0);
+		$data	= $this->input->post();
+		$data	= is_array($data) ? $data : array();
+		$no_po	= isset($data['no_po']) ? $data['no_po'] : '';
+		$detail_po = !empty($data['detail_po']) ? $data['detail_po'] : array();
+		$username = $this->session->userdata['ORI_User']['username'];
+
+		$valid = $this->_valid_code($no_po) && is_array($detail_po) && count($detail_po) <= 200;
+		if ($valid) {
+			foreach ($detail_po as $valx) {
+				if (!is_array($valx)) { $valid = false; break; }
+				if (empty($valx['progress'])) continue;
+				foreach (array('progress', 'value_usd', 'value_idr') as $key) {
+					if ($this->_decimal(isset($valx[$key]) ? $valx[$key] : '') === null) $valid = false;
+				}
+				foreach (array('group_top', 'keterangan', 'jatuh_tempo', 'syarat') as $key) {
+					if (isset($valx[$key]) && (!is_scalar($valx[$key]) || strlen((string)$valx[$key]) > 500)) $valid = false;
 				}
 			}
 		}
+		if (!$valid) {
+			echo json_encode($bad);
+			return array('reason' => 'invalid_input');
+		}
+		// PO harus ada dan belum dihapus.
+		$po = $this->db->query("SELECT status FROM tran_po_header WHERE no_po=? LIMIT 1", array($no_po))->result_array();
+		if (empty($po)) {
+			echo json_encode($bad);
+			return array('reason' => 'not_found');
+		}
+		if ($po[0]['status'] == 'DELETED') {
+			echo json_encode($bad);
+			return array('reason' => 'locked');
+		}
 
-		$hist_top 		= $this->db->query("SELECT * FROM billing_top WHERE no_po='" . $no_po . "'")->result_array();
-		$ArrEditPOHist 	= array();
-		if (!empty($hist_top)) {
-			foreach ($hist_top as $val => $valx) {
-				$ArrEditPOHist[$val]['no_po'] 		= $valx['no_po'];
-				$ArrEditPOHist[$val]['category'] 	= $valx['category'];
-				$ArrEditPOHist[$val]['term'] 		= $valx['term'];
-				$ArrEditPOHist[$val]['progress'] 	= $valx['progress'];
-				$ArrEditPOHist[$val]['value_usd'] 	= $valx['value_usd'];
-				$ArrEditPOHist[$val]['value_idr'] 	= $valx['value_idr'];
-				$ArrEditPOHist[$val]['keterangan'] 	= $valx['keterangan'];
-				$ArrEditPOHist[$val]['jatuh_tempo'] = $valx['jatuh_tempo'];
-				$ArrEditPOHist[$val]['syarat'] 		= $valx['syarat'];
-				$ArrEditPOHist[$val]['created_by'] 	= $valx['created_by'];
-				$ArrEditPOHist[$val]['created_date'] = $valx['created_date'];
-				$ArrEditPOHist[$val]['hist_by'] 	= $data_session['ORI_User']['username'];
-				$ArrEditPOHist[$val]['hist_date']	= date('Y-m-d H:i:s');
+		$ArrEditPO = array();
+		$no = 0;
+		foreach ($detail_po as $val => $valx) {
+			$no++;
+			if (!empty($valx['progress'])) {
+				$ArrEditPO[$val]['no_po'] 		= $no_po;
+				$ArrEditPO[$val]['category'] 	= 'pembelian material';
+				$ArrEditPO[$val]['term'] 		= $no;
+				$ArrEditPO[$val]['group_top'] 	= isset($valx['group_top']) ? (string)$valx['group_top'] : '';
+				$ArrEditPO[$val]['progress'] 	= $this->_decimal($valx['progress']);
+				$ArrEditPO[$val]['value_usd'] 	= $this->_decimal(isset($valx['value_usd']) ? $valx['value_usd'] : '');
+				$ArrEditPO[$val]['value_idr'] 	= $this->_decimal(isset($valx['value_idr']) ? $valx['value_idr'] : '');
+				$ArrEditPO[$val]['keterangan'] 	= strtolower(isset($valx['keterangan']) ? (string)$valx['keterangan'] : '');
+				$ArrEditPO[$val]['jatuh_tempo'] = isset($valx['jatuh_tempo']) ? (string)$valx['jatuh_tempo'] : '';
+				$ArrEditPO[$val]['syarat'] 		= strtolower(isset($valx['syarat']) ? (string)$valx['syarat'] : '');
+				$ArrEditPO[$val]['created_by'] 	= $username;
+				$ArrEditPO[$val]['created_date'] = date('Y-m-d H:i:s');
 			}
 		}
-		$this->db->trans_start();
-		$this->db->where('no_po', $data['no_po']);
+
+		$hist_top 		= $this->db->query("SELECT * FROM billing_top WHERE no_po=?", array($no_po))->result_array();
+		$ArrEditPOHist 	= array();
+		foreach ($hist_top as $val => $valx) {
+			$ArrEditPOHist[$val]['no_po'] 		= $valx['no_po'];
+			$ArrEditPOHist[$val]['category'] 	= $valx['category'];
+			$ArrEditPOHist[$val]['term'] 		= $valx['term'];
+			$ArrEditPOHist[$val]['progress'] 	= $valx['progress'];
+			$ArrEditPOHist[$val]['value_usd'] 	= $valx['value_usd'];
+			$ArrEditPOHist[$val]['value_idr'] 	= $valx['value_idr'];
+			$ArrEditPOHist[$val]['keterangan'] 	= $valx['keterangan'];
+			$ArrEditPOHist[$val]['jatuh_tempo'] = $valx['jatuh_tempo'];
+			$ArrEditPOHist[$val]['syarat'] 		= $valx['syarat'];
+			$ArrEditPOHist[$val]['created_by'] 	= $valx['created_by'];
+			$ArrEditPOHist[$val]['created_date'] = $valx['created_date'];
+			$ArrEditPOHist[$val]['hist_by'] 	= $username;
+			$ArrEditPOHist[$val]['hist_date']	= date('Y-m-d H:i:s');
+		}
+
+		if ($this->db->trans_begin() === false) {
+			echo json_encode($bad);
+			return array('reason' => 'begin_failed');
+		}
+		$this->db->where('no_po', $no_po);
 		$this->db->where('proses_inv', '0');
 		$this->db->where('invoice_total', '0');
-		$this->db->delete('billing_top');
-
-		if (!empty($ArrEditPO)) {
-			$this->db->insert_batch('billing_top', $ArrEditPO);
+		$failed = ($this->db->delete('billing_top') === false);
+		if (!$failed && !empty($ArrEditPO)) {
+			$failed = ($this->db->insert_batch('billing_top', $ArrEditPO) === false);
 		}
-
-		if (!empty($ArrEditPOHist)) {
-			$this->db->insert_batch('hist_billing_top', $ArrEditPOHist);
+		if (!$failed && !empty($ArrEditPOHist)) {
+			$failed = ($this->db->insert_batch('hist_billing_top', $ArrEditPOHist) === false);
 		}
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
+		if ($failed || $this->db->trans_status() === false) {
 			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save data failed. Please try again later ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save data success. Thanks ...',
-				'status'	=> 1
-			);
-			history('Edit PO custom TOP : ' . $data['no_po']);
+			echo json_encode($bad);
+			return array('reason' => 'write_failed');
 		}
-		echo json_encode($Arr_Data);
+		if ($this->db->trans_commit() === false) {
+			$this->db->trans_rollback();
+			echo json_encode($bad);
+			return array('reason' => 'commit_failed');
+		}
+		history('Edit PO custom TOP : ' . $no_po);
+		echo json_encode($ok);
+		return array('id' => (string)$no_po, 'row_count' => count($ArrEditPO));
 	}
 
 	public function insert_tracking_pr($tipe_dokumen, $no_dokumen, $aksi, $keterangan = '')
