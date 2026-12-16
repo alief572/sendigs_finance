@@ -89,12 +89,14 @@ class Request_pr_stok extends Admin_Controller
 
   public function data_side_approval_pr_material()
   {
+    $this->guard(array($this->viewPermission));
     $this->request_pr_stok_model->data_side_approval_pr_material();
     $this->recordAudit('Mencari daftar approval PR Stok', 1, array());
   }
 
   public function add()
   {
+    $this->guard(array($this->addPermission));
     $data = [
       'category' => $this->db->get_where('accessories_category', array('deleted_date' => NULL))->result_array()
     ];
@@ -105,6 +107,7 @@ class Request_pr_stok extends Admin_Controller
 
   public function add_new()
   {
+    $this->guard(array($this->addPermission));
     $data = [
       'category' => $this->db->get_where('accessories_category', array('deleted_date' => NULL))->result_array()
     ];
@@ -115,18 +118,22 @@ class Request_pr_stok extends Admin_Controller
 
   public function server_side_reorder_point()
   {
+    $this->guard(array($this->viewPermission));
     $this->request_pr_stok_model->get_data_json_reorder_point();
     $this->recordAudit('Mencari reorder point', 1, array());
   }
 
   public function server_side_reorder_point_new()
   {
+    $this->guard(array($this->viewPermission));
     $this->request_pr_stok_model->server_side_reorder_point_new();
     $this->recordAudit('Mencari reorder point baru', 1, array());
   }
 
   public function clear_update_reorder($id_category)
   {
+    $this->guard(array($this->addPermission));
+    if (!$this->isAjaxPost()) return $this->reject('Metode tidak diizinkan.');
     $data = $this->input->post();
     $tgl_now = date('Y-m-d');
     $tgl_next_month = date('Y-m-' . '20', strtotime('+1 month', strtotime($tgl_now)));
@@ -165,6 +172,7 @@ class Request_pr_stok extends Admin_Controller
 
   public function save_reorder_change()
   {
+    $this->guard(array($this->addPermission));
     $data = $this->input->post();
 
     $id_material  = $data['id_material'];
@@ -219,6 +227,7 @@ class Request_pr_stok extends Admin_Controller
 
   public function save_reorder_all()
   {
+    $this->guard(array($this->addPermission));
     $data = $this->input->post();
 
     $Ym         = date('ym');
@@ -230,12 +239,13 @@ class Request_pr_stok extends Admin_Controller
     $urut2      = sprintf('%05s', $urutan2);
     $so_number      = "P" . $Ym . $urut2;
 
-    $id_category     = $data['category'];
+    $id_category     = $data['category'] ?? '';
+    if (!is_scalar($id_category) || !in_array((string)($data['tingkat_pr'] ?? ''), array('', '1', '2'), true)) return $this->reject('Data pengajuan tidak valid.');
 
 
     // $getraw_materials   = $this->db->get_where('accessories', array('id_category' => $id_category, 'deleted_date' => NULL, 'status' => '1', 'request >' => 0))->result_array();
 
-    $getraw_materials = $this->db->query('SELECT a.* FROM accessories a WHERE a.id_category = "' . $id_category . '" AND a.deleted_date IS NULL AND a.status = "1" AND (a.request_pack > 0)')->result_array();
+    $getraw_materials = $this->db->query('SELECT a.* FROM accessories a WHERE a.id_category = ' . $this->db->escape($id_category) . ' AND a.deleted_date IS NULL AND a.status = "1" AND (a.request_pack > 0)')->result_array();
 
     $ArrSaveDetail = [];
     $SUM = 0;
@@ -273,9 +283,10 @@ class Request_pr_stok extends Admin_Controller
       'created_date'    => $this->datetime,
       'booking_by'      => $this->id_user,
       'booking_date'    => $this->datetime,
-      'tingkat_pr' => $data['tingkat_pr'],
-      'nilai_budget' => $data['nilai_budget'],
-      'nilai_pengajuan' => $data['nilai_pengajuan']
+      'tingkat_pr' => $data['tingkat_pr'] ?? null,
+      // Dihitung ulang di server: angka dari browser bisa diubah sebelum dikirim.
+      'nilai_budget' => $this->budgetValue($id_category),
+      'nilai_pengajuan' => $this->requestValue($id_category)
     );
 
     // print_r($ArrSaveHeader);
@@ -320,6 +331,7 @@ class Request_pr_stok extends Admin_Controller
 
   public function save_reorder_change_date()
   {
+    $this->guard(array($this->addPermission));
     $data = $this->input->post();
 
     $tanggal         = $data['tanggal'];
@@ -355,6 +367,8 @@ class Request_pr_stok extends Admin_Controller
 
   public function detail_planning($so_number = null)
   {
+    $this->guard($this->readerPermissions());
+    if (!$this->readable($so_number)) return $this->missing();
     $header     = $this->db
       ->select('a.*, b.due_date, c.nm_customer')
       ->join('so_internal b', 'a.so_number=b.so_number', 'left')
@@ -398,6 +412,8 @@ class Request_pr_stok extends Admin_Controller
 
   public function edit_planning($so_number = null)
   {
+    $this->guard(array($this->managePermission));
+    if (!$this->writableDocument($so_number)) return $this->missing();
     $header     = $this->db
       ->select('a.*, b.due_date, c.nm_customer')
       ->join('so_internal b', 'a.so_number=b.so_number', 'left')
@@ -422,7 +438,7 @@ class Request_pr_stok extends Admin_Controller
 
     $this->db->select('a.*');
     $this->db->from('accessories a');
-    $this->db->where('(SELECT COUNT(aa.id) FROM material_planning_base_on_produksi_detail aa WHERE aa.so_number = "' . $so_number . '" AND aa.id_material = a.id) <', 1);
+    $this->db->where('(SELECT COUNT(aa.id) FROM material_planning_base_on_produksi_detail aa WHERE aa.so_number = ' . $this->db->escape($so_number) . ' AND aa.id_material = a.id) <', 1);
     $list_stok_non_pr = $this->db->get()->result_array();
 
     if (empty($header)) {
@@ -447,6 +463,11 @@ class Request_pr_stok extends Admin_Controller
 
   public function process_update_all()
   {
+    $this->guard(array($this->managePermission));
+    $doc = $this->writableDocument($this->input->post('so_number'));
+    if (!$doc) return $this->reject('Dokumen PR Stok tidak ditemukan.');
+    if ($this->isProcessed($doc)) return $this->reject('PR sudah ditutup atau sudah diproses, tidak bisa diubah.');
+    if (!$this->validDetail($doc, $this->input->post('detail'))) return $this->reject('Daftar item tidak valid.');
     $data       = $this->input->post();
     $detail      = $data['detail'];
     $so_number  = $data['so_number'];
@@ -467,29 +488,9 @@ class Request_pr_stok extends Admin_Controller
         'no_rev' => ($get_pr->no_rev + 1),
         'tgl_dibutuhkan' => $data['tgl_dibutuhkan'],
         'tingkat_pr' => $data['tingkat_pr'],
-        'keterangan_1' => $data['keterangan_1'],
-        'keterangan_2' => $data['keterangan_2'],
-        'keterangan_3' => $data['keterangan_3'],
-        'app_1' => null,
-        'app_2' => null,
-        'app_3' => null,
-        'sts_reject1' => null,
-        'sts_reject2' => null,
-        'sts_reject3' => null,
-        'app_1_by' => null,
-        'app_1_date' => null,
-        'app_2_by' => null,
-        'app_2_date' => null,
-        'app_3_by' => null,
-        'app_3_date' => null,
-        'sts_reject1_by' => null,
-        'sts_reject1_date' => null,
-        'sts_reject2_by' => null,
-        'sts_reject2_date' => null,
-        'sts_reject3_by' => null,
-        'sts_reject3_date' => null,
-        'rejected' => null,
-        'app_post' => null
+        'keterangan_1' => $data['keterangan_1'] ?? '',
+        'keterangan_2' => $data['keterangan_2'] ?? '',
+        'keterangan_3' => $data['keterangan_3'] ?? '',
       ],
       [
         'so_number' => $so_number
@@ -498,6 +499,7 @@ class Request_pr_stok extends Admin_Controller
     if (!empty($ArrUpdate)) {
       $this->db->update_batch('material_planning_base_on_produksi_detail', $ArrUpdate, 'id');
     }
+    $this->resetApproval($so_number);
     $completed = $this->db->trans_complete();
 
     if ($completed === false || $this->db->trans_status() === FALSE) {
@@ -521,6 +523,8 @@ class Request_pr_stok extends Admin_Controller
 
   public function auto_update_rutin()
   {
+    $this->guard(array($this->addPermission));
+    if (!$this->isAjaxPost()) return $this->reject('Metode tidak diizinkan.');
     $data = $this->input->post();
     $category_awal = $this->uri->segment(3);
     $tgl_now = date('Y-m-d');
@@ -584,6 +588,8 @@ class Request_pr_stok extends Admin_Controller
 
   public function PrintH2($id_pr)
   {
+    $this->guard($this->readerPermissions());
+    if (!$this->readable($id_pr)) return $this->missing();
     $header = $this->request_pr_stok_model->getPRStockHeader($id_pr);
     $detail = $this->request_pr_stok_model->getPRStockDetail($id_pr);
 
@@ -604,18 +610,24 @@ class Request_pr_stok extends Admin_Controller
 
   public function edit_detail()
   {
+    $this->guard(array($this->managePermission));
+    $doc = $this->itemDocument($this->input->post('id'));
+    if (!$doc) return $this->reject('Dokumen PR Stok tidak ditemukan.');
+    if ($this->isProcessed($doc)) return $this->reject('PR sudah ditutup atau sudah diproses, tidak bisa diubah.');
+    if (!$this->isNumber($this->input->post('qty'))) return $this->reject('Qty tidak valid.');
     $post = $this->input->post();
 
     $this->db->trans_begin();
 
     $ArrUpdate = [
-      'propose_purchase' => $post['qty'],
-      'note' => $post['notes']
+      'propose_purchase' => str_replace(',', '', $post['qty']),
+      'note' => $post['notes'] ?? ''
     ];
 
     // print_r($ArrUpdate);
 
     $this->db->update('material_planning_base_on_produksi_detail', $ArrUpdate, ['id' => $post['id']]);
+    $this->resetApproval($doc->so_number);
 
     if ($this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
@@ -632,11 +644,16 @@ class Request_pr_stok extends Admin_Controller
 
   public function del_detail()
   {
+    $this->guard(array($this->managePermission));
+    $doc = $this->itemDocument($this->input->post('id'));
+    if (!$doc) return $this->reject('Dokumen PR Stok tidak ditemukan.');
+    if ($this->isProcessed($doc)) return $this->reject('PR sudah ditutup atau sudah diproses, tidak bisa diubah.');
     $id = $this->input->post('id');
 
     $this->db->trans_begin();
 
     $this->db->delete('material_planning_base_on_produksi_detail', ['id' => $id]);
+    $this->resetApproval($doc->so_number);
 
     if ($this->db->trans_status() === false) {
       $this->db->trans_rollback();
@@ -655,6 +672,8 @@ class Request_pr_stok extends Admin_Controller
 
   public function refresh_pr_detail()
   {
+    $this->guard(array($this->managePermission));
+    if (!$this->writableDocument($this->input->post('so_number'))) return $this->missing();
     $post = $this->input->post();
     $so_number = $post['so_number'];
 
@@ -685,7 +704,7 @@ class Request_pr_stok extends Admin_Controller
       if ($propose > 0) {
         $hasil .= "<tr>";
         $hasil .= "<td class='text-center'>" . $key . "</td>";
-        $hasil .= "	<td class='text-left'>" . $value['nm_material'] . "
+        $hasil .= "	<td class='text-left'>" . html_escape($value['nm_material']) . "
             
             </td>";
         $hasil .= "<td class='text-right min_stok'>" . number_format($value['min_stok'], 2) . "</td>";
@@ -694,7 +713,7 @@ class Request_pr_stok extends Admin_Controller
         if ($value['status_app'] == 'N') {
           $hasil .= "<td align='center'>";
           $hasil .= "<input type='hidden' name='detail[" . $key . "][id]' value='" . $value['id'] . "'>";
-          $hasil .= "<input type='text' name='detail[" . $key . "][qty]' class='form-control input-sm text-center qty_pr_" . $value['id'] . " autoNumeric2' style='width:100px;' value='" . $propose . "'>";
+          $hasil .= "<input type='text' name='detail[" . $key . "][qty]' class='form-control input-sm text-center qty_pr_" . $value['id'] . " autoNumeric2' style='width:100px;' value='" . html_escape($propose) . "'>";
           $hasil .= "</td>";
           $hasil .= "<td class='text-center'><span class='badge bg-blue text-bold'>Waiting Process</span></td>";
         }
@@ -706,7 +725,7 @@ class Request_pr_stok extends Admin_Controller
           $hasil .= "<td class='text-center'>" . number_format($propose, 2) . "</td>";
           $hasil .= "<td class='text-center'><span class='badge bg-red text-bold'>Rejected</span></td>";
         }
-        $hasil .= "<td class='text-center'><input type='text' class='form-control notes_" . $value['id'] . "' name='detail[" . $key . "][note]' value='" . $value['note'] . "'></td>";
+        $hasil .= "<td class='text-center'><input type='text' class='form-control notes_" . $value['id'] . "' name='detail[" . $key . "][note]' value='" . html_escape($value['note']) . "'></td>";
         $hasil .= '<td class="text-center">
             <button type="button" class="btn btn-sm btn-warning edit_detail" data-id="' . $value['id'] . '"><i class="fa fa-edit"></i></button>
             <button type="button" class="btn btn-sm btn-danger del_detail" data-id="' . $value['id'] . '"><i class="fa fa-trash"></i></button>
@@ -721,6 +740,11 @@ class Request_pr_stok extends Admin_Controller
 
   public function add_stok()
   {
+    $this->guard(array($this->managePermission));
+    $doc = $this->writableDocument($this->input->post('so_number'));
+    if (!$doc) return $this->reject('Dokumen PR Stok tidak ditemukan.');
+    if ($this->isProcessed($doc)) return $this->reject('PR sudah ditutup atau sudah diproses, tidak bisa diubah.');
+    if (!$this->isNumber($this->input->post('qty'))) return $this->reject('Qty tidak valid.');
     $post = $this->input->post();
     $get_material = $this->db->get_where('accessories', ['id' => $post['id']])->row();
 
@@ -732,9 +756,9 @@ class Request_pr_stok extends Admin_Controller
     $ArrData = [
       'so_number' => $post['so_number'],
       'id_material' => $post['id'],
-      'propose_purchase' => $post['qty'],
+      'propose_purchase' => str_replace(',', '', $post['qty']),
       'status_app' => 'N',
-      'note' => $post['notes'],
+      'note' => $post['notes'] ?? '',
       'price_ref' => $price_ref
     ];
     $insert = $this->db->insert('material_planning_base_on_produksi_detail', $ArrData);
@@ -744,6 +768,7 @@ class Request_pr_stok extends Admin_Controller
       echo json_encode(array('status' => 0, 'msg' => 'Gagal menyimpan material.'));
       return;
     }
+    $this->resetApproval($doc->so_number);
 
     if ($this->db->trans_status() === FALSE) {
       $this->db->trans_rollback();
@@ -767,6 +792,7 @@ class Request_pr_stok extends Admin_Controller
 
   public function check_inputed_qty_stock()
   {
+    $this->guard(array($this->viewPermission));
     $get_data = $this->db->query('
       SELECT
         id
@@ -784,6 +810,8 @@ class Request_pr_stok extends Admin_Controller
 
   public function close_pr_modal()
   {
+    $this->guard(array($this->deletePermission));
+    if (!$this->writableDocument($this->input->post('so_number'))) return $this->missing();
     $so_number = $this->input->post('so_number');
 
     $get_no_pr = $this->db->get_where('material_planning_base_on_produksi', ['so_number' => $so_number])->row();
@@ -801,6 +829,8 @@ class Request_pr_stok extends Admin_Controller
 
   public function close_pr()
   {
+    $this->guard(array($this->deletePermission));
+    if (!$this->writableDocument($this->input->post('so_number'))) return $this->reject('Dokumen PR Stok tidak ditemukan.');
     $so_number = $this->input->post('so_number');
     $close_pr_reason = $this->input->post('close_pr_reason');
 
@@ -827,51 +857,173 @@ class Request_pr_stok extends Admin_Controller
 
   public function hitung_budget()
   {
-    $category = $this->input->post('category');
-
-    $this->db->select('a.kebutuhan_month, a.price_reference');
-    $this->db->from('budget_rutin_detail a');
-    $this->db->join('accessories b', 'b.id = a.id_barang');
-    $this->db->where('b.id_category', $category);
-    $get_hitung_budget = $this->db->get()->result();
-
-    $nilai_budget = 0;
-    foreach ($get_hitung_budget as $item_budget) {
-      $nilai_budget += ($item_budget->kebutuhan_month * $item_budget->price_reference);
-    }
-
-    $response = [
-      'nilai_budget' => $nilai_budget
-    ];
-
-    echo json_encode($response);
+    $this->guard(array($this->addPermission));
+    echo json_encode(['nilai_budget' => $this->budgetValue($this->input->post('category'))]);
     $this->recordAudit('Menghitung budget PR Stok', 1, array());
   }
 
   public function hitung_pengajuan()
   {
-    $category = $this->input->post('category');
+    $this->guard(array($this->addPermission));
+    echo json_encode(['nilai_pengajuan' => $this->requestValue($this->input->post('category'))]);
+    $this->recordAudit('Menghitung pengajuan PR Stok', 1, array());
+  }
 
+  private function budgetValue($category)
+  {
+    $this->db->select('a.kebutuhan_month, a.price_reference');
+    $this->db->from('budget_rutin_detail a');
+    $this->db->join('accessories b', 'b.id = a.id_barang');
+    $this->db->where('b.id_category', $category);
+    $total = 0;
+    foreach ($this->db->get()->result() as $item) {
+      $total += ($item->kebutuhan_month * $item->price_reference);
+    }
+    return $total;
+  }
+
+  private function requestValue($category)
+  {
     $this->db->select('a.request, a.price_ref_use, b.price_reference');
     $this->db->from('accessories a');
     $this->db->join('budget_rutin_detail b', 'b.id_barang = a.id', 'left');
     $this->db->where('a.id_category', $category);
     $this->db->where('a.request >', 0);
-    $get_hitung_pengajuan = $this->db->get()->result();
-
-    $nilai_pengajuan = 0;
-    foreach ($get_hitung_pengajuan as $item) {
-      $price_ref = $item->price_reference ?? $item->price_ref_use;
-      $nilai_pengajuan += ($item->request * $price_ref);
+    $total = 0;
+    foreach ($this->db->get()->result() as $item) {
+      $total += ($item->request * ($item->price_reference ?? $item->price_ref_use));
     }
-
-    $response = [
-      'nilai_pengajuan' => $nilai_pengajuan
-    ];
-
-    echo json_encode($response);
-    $this->recordAudit('Menghitung pengajuan PR Stok', 1, array());
+    return $total;
   }
+
+  private function guard($permissions)
+  {
+    foreach ($permissions as $permission) {
+      if (has_permission($permission)) return;
+    }
+    $this->recordAudit('Akses PR Stok ditolak', 0, array('outcome' => 'permission_denied'));
+    $this->auth->restrict($permissions[0]);
+  }
+
+  /** Modul lain yang menautkan detail/cetak PR Stok. */
+  private function viewerPermissions()
+  {
+    return array('Approval_PR_Stock.View', 'Approval_PR_Stok_Head.View', 'Approval_PR_Stock_Cost_Control.View',
+      'Approval_PR_Stock_Management.View', 'Approval_Non_PO.View', 'Closed_PR.View');
+  }
+
+  private function readerPermissions()
+  {
+    return array_merge(array($this->viewPermission), $this->viewerPermissions());
+  }
+
+  /** Hanya dokumen PR Stok: tabelnya dipakai bersama PR Material. */
+  private function document($so_number)
+  {
+    if (!is_string($so_number) || $so_number === '') return null;
+    return $this->db->get_where('material_planning_base_on_produksi', array('so_number' => $so_number, 'category' => 'pr stok'))->row();
+  }
+
+  private function owns($doc)
+  {
+    return $this->auth->is_admin() || (string)$doc->created_by === (string)$this->auth->user_id();
+  }
+
+  private function readable($so_number)
+  {
+    $doc = $this->document($so_number);
+    if (!$doc) return false;
+    foreach ($this->viewerPermissions() as $permission) {
+      if (has_permission($permission)) return true;
+    }
+    return $this->owns($doc);
+  }
+
+  private function writableDocument($so_number)
+  {
+    $doc = $this->document($so_number);
+    return ($doc && $this->owns($doc)) ? $doc : null;
+  }
+
+  private function itemDocument($id)
+  {
+    if (!is_scalar($id) || $id === '') return null;
+    $item = $this->db->get_where('material_planning_base_on_produksi_detail', array('id' => $id))->row();
+    return $item ? $this->writableDocument($item->so_number) : null;
+  }
+
+  private function detailIds($so_number)
+  {
+    return array_column($this->db->get_where('material_planning_base_on_produksi_detail', array('so_number' => $so_number))->result_array(), 'id');
+  }
+
+  private function isNumber($value)
+  {
+    return is_scalar($value) && is_numeric(str_replace(',', '', (string)$value));
+  }
+
+  private function validDetail($doc, $detail)
+  {
+    if (!is_array($detail) || empty($detail)) return false;
+    $owned = array_map('strval', $this->detailIds($doc->so_number));
+    foreach ($detail as $row) {
+      if (!isset($row['id'], $row['qty']) || !is_scalar($row['id']) || !in_array((string)$row['id'], $owned, true) || !$this->isNumber($row['qty'])) return false;
+    }
+    return true;
+  }
+
+  /** PR yang ditutup atau sudah menjadi PO, kasbon, atau non-PO tidak boleh berubah. */
+  private function isProcessed($doc)
+  {
+    if (!empty($doc->close_pr)) return true;
+    $no_pr = isset($doc->no_pr) ? $doc->no_pr : '';
+    if ($no_pr !== '' && $no_pr !== null) {
+      $links = array('tr_purchase_order' => array('no_pr' => $no_pr), 'tr_pr_detail_kasbon' => array('no_pr' => $no_pr),
+        'tr_kasbon' => array('id_pr' => $no_pr), 'tr_pr_non_po' => array('no_pr' => $no_pr, 'jenis_pr' => 'pr stock'));
+      foreach ($links as $table => $where) {
+        if ($this->db->get_where($table, $where)->num_rows() > 0) return true;
+      }
+    }
+    $ids = $this->detailIds($doc->so_number);
+    if (!$ids) return false;
+    $this->db->where_in('idpr', $ids);
+    $this->db->where("(tipe IS NULL OR tipe = '')", null, false);
+    return $this->db->get('dt_trans_po')->num_rows() > 0;
+  }
+
+  /** Item berubah: semua approval dihapus dan PR harus disetujui ulang dari Head. */
+  private function resetApproval($so_number)
+  {
+    $header = array('rejected' => null, 'app_post' => null);
+    foreach (array('1', '2', '3') as $level) {
+      foreach (array('app_' . $level, 'sts_reject' . $level) as $column) {
+        $header[$column] = null;
+        $header[$column . '_by'] = null;
+        $header[$column . '_date'] = null;
+      }
+    }
+    $this->db->update('material_planning_base_on_produksi', $header, array('so_number' => $so_number));
+    $this->db->update('material_planning_base_on_produksi_detail',
+      array('status_app' => 'N', 'app_by' => null, 'app_date' => null, 'propose_rev' => null), array('so_number' => $so_number));
+  }
+
+  private function isAjaxPost()
+  {
+    return $this->input->method() === 'post' && $this->input->is_ajax_request();
+  }
+
+  private function reject($message)
+  {
+    $this->recordAudit('PR Stok ditolak', 0, array('outcome' => 'rejected'));
+    echo json_encode(array('status' => 0, 'pesan' => $message, 'msg' => $message));
+  }
+
+  private function missing()
+  {
+    $this->recordAudit('Dokumen PR Stok tidak ditemukan', 0, array('outcome' => 'not_found'));
+    echo 'Dokumen PR Stok tidak ditemukan.';
+  }
+
   private function auditMetadata()
   {
     $data = array();

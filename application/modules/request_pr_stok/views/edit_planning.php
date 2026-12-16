@@ -50,14 +50,14 @@ if (!empty($header)) {
 <div class="box box-primary">
 	<div class="box-body">
 		<form id="data-form" method="post" autocomplete="off"><br>
-			<input type="hidden" name='so_number' id='so_number' value='<?= $header[0]['so_number']; ?>'>
+			<input type="hidden" name='so_number' id='so_number' value='<?= html_escape($header[0]['so_number']) ?>'>
 			<div class="form-group row">
 				<div class="col-md-12">
 					<table class='table' width='70%'>
 						<tr>
 							<td width='20%'>No Request / SO</td>
 							<td width='1%'>:</td>
-							<td width='29%'><?= $header[0]['so_number']; ?></td>
+							<td width='29%'><?= html_escape($header[0]['so_number']) ?></td>
 							<td width='20%'></td>
 							<td width='1%'></td>
 							<td width='29%'></td>
@@ -65,7 +65,7 @@ if (!empty($header)) {
 						<tr>
 							<td>No. PR</td>
 							<td>:</td>
-							<td><?= $header[0]['no_pr']; ?></td>
+							<td><?= html_escape($header[0]['no_pr']) ?></td>
 							<td></td>
 							<td></td>
 							<td></td>
@@ -73,7 +73,7 @@ if (!empty($header)) {
 						<tr>
 							<td>Customer</td>
 							<td>:</td>
-							<td><?= $header[0]['nm_customer']; ?></td>
+							<td><?= html_escape($header[0]['nm_customer']) ?></td>
 							<td></td>
 							<td></td>
 							<td></td>
@@ -84,7 +84,7 @@ if (!empty($header)) {
 						<tr>
 							<td>Tgl Dibutuhkan</td>
 							<td>:</td>
-							<td><input type="date" name="tgl_dibutuhkan" id="" class="form-control form-control-sm" value="<?= $header[0]['tgl_dibutuhkan'] ?>"></td>
+							<td><input type="date" name="tgl_dibutuhkan" id="" class="form-control form-control-sm" value="<?= html_escape($header[0]['tgl_dibutuhkan']) ?>"></td>
 							<td></td>
 							<td></td>
 							<td></td>
@@ -126,10 +126,10 @@ if (!empty($header)) {
 									<?= $tgl_appre_1 ?>
 								</td>
 								<td>
-									<input type="text" name="reject_reason1" id="" class="form-control" value="<?= $alasan_reject1 ?>" readonly>
+									<input type="text" name="reject_reason1" id="" class="form-control" value="<?= html_escape($alasan_reject1) ?>" readonly>
 								</td>
 								<td>
-									<input type="text" name="keterangan_1" id="" class="form-control" value="<?= $keterangan_1 ?>">
+									<input type="text" name="keterangan_1" id="" class="form-control" value="<?= html_escape($keterangan_1) ?>">
 								</td>
 							</tr>
 							<tr>
@@ -141,10 +141,10 @@ if (!empty($header)) {
 									<?= $tgl_appre_2 ?>
 								</td>
 								<td>
-									<input type="text" name="reject_reason2" id="" class="form-control" value="<?= $alasan_reject2 ?>" readonly>
+									<input type="text" name="reject_reason2" id="" class="form-control" value="<?= html_escape($alasan_reject2) ?>" readonly>
 								</td>
 								<td>
-									<input type="text" name="keterangan_2" id="" class="form-control" value="<?= $keterangan_2 ?>">
+									<input type="text" name="keterangan_2" id="" class="form-control" value="<?= html_escape($keterangan_2) ?>">
 								</td>
 							</tr>
 							<tr>
@@ -156,10 +156,10 @@ if (!empty($header)) {
 									<?= $tgl_appre_3 ?>
 								</td>
 								<td>
-									<input type="text" name="reject_reason3" id="" class="form-control" value="<?= $alasan_reject3 ?>" readonly>
+									<input type="text" name="reject_reason3" id="" class="form-control" value="<?= html_escape($alasan_reject3) ?>" readonly>
 								</td>
 								<td>
-									<input type="text" name="keterangan_3" id="" class="form-control" value="<?= $keterangan_3 ?>">
+									<input type="text" name="keterangan_3" id="" class="form-control" value="<?= html_escape($keterangan_3) ?>">
 								</td>
 							</tr>
 						</tbody>
@@ -185,7 +185,7 @@ if (!empty($header)) {
 							foreach ($list_stok_non_pr as $item) {
 								echo '<tr>';
 								echo '<td class="text-center">' . $no . '</td>';
-								echo '<td>' . $item['stock_name'] . '</td>';
+								echo '<td>' . html_escape($item['stock_name']) . '</td>';
 								echo '<td class="text-right">' . number_format($item['min_stok'], 2) . '</td>';
 								echo '<td class="text-right">' . number_format($item['max_stok'], 2) . '</td>';
 								echo '<td class="text-right">' . number_format(0, 2) . '</td>';
@@ -233,7 +233,7 @@ if (!empty($header)) {
 								if ($propose > 0) {
 									echo "<tr>";
 									echo "<td class='text-center'>" . $key . "</td>";
-									echo "	<td class='text-left'>" . $value['stock_name'] . "</td>";
+									echo "	<td class='text-left'>" . html_escape($value['stock_name']) . "</td>";
 									echo "<td class='text-right min_stok'>" . number_format($value['min_stok'], 2) . "</td>";
 									echo "<td class='text-right max_stok'>" . number_format($value['max_stok'], 2) . "</td>";
 									echo "<td class='text-right min_order'>" . number_format(0, 2) . "</td>";
@@ -254,7 +254,7 @@ if (!empty($header)) {
 									}
 
 									echo "<td>";
-									echo "<input type='text' class='form-control input-sm notes_" . $value['id'] . "' name='detail[" . $key . "][notes]' value='" . $value['note'] . "'>";
+									echo "<input type='text' class='form-control input-sm notes_" . $value['id'] . "' name='detail[" . $key . "][notes]' value='" . html_escape($value['note']) . "'>";
 									echo "</td>";
 									echo "<td class='text-center'>";
 									echo "<button type='button' class='btn btn-sm btn-warning edit_detail edit_detail_" . $value['id'] . "' data-key='" . $key . "' data-id='" . $value['id'] . "' style='margin-right: 0.5em;'><i class='fa fa-pencil'></i></button>";

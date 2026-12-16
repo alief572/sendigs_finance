@@ -1,8 +1,8 @@
 <div class="col-md-12">
-    <input type="hidden" name="so_number" value="<?= $so_number ?>">
+    <input type="hidden" name="so_number" value="<?= html_escape($so_number) ?>">
     <div class="form-group">
         <label for="">No. PR</label>
-        <input type="text" name="" id="" class="form-control form-control-sm" value="<?= $no_pr ?>" readonly>
+        <input type="text" name="" id="" class="form-control form-control-sm" value="<?= html_escape($no_pr) ?>" readonly>
     </div>
     <div class="form-group">
         <label for="">Closing PR Reason</label>

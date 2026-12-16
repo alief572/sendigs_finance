@@ -152,7 +152,7 @@
 		<tr>
 			<td width="45%">No. PR </td>
 			<td style="text-align: center;">:</td>
-			<td><?= $header->no_pr ?></td>
+			<td><?= html_escape($header->no_pr) ?></td>
 		</tr>
 		<tr>
 			<td width="45%">Tanggal PR</td>
@@ -193,11 +193,11 @@
 				$no++;
 				echo '<tr>';
 				echo '<td style="text-align: center;">' . $no . '</td>';
-				echo '<td style="text-align: left;">' . $row->stock_name . ' - <b>(' . $row->no_coa . ' - ' . strtoupper((string) $row->nm_coa) . ')</b></td>';
-				echo '<td style="text-align: left;">' . $row->spec . '</td>';
-				echo '<td style="text-align: left;">' . $row->nm_category . '</td>';
+				echo '<td style="text-align: left;">' . html_escape($row->stock_name) . ' - <b>(' . html_escape($row->no_coa) . ' - ' . html_escape(strtoupper((string) $row->nm_coa)) . ')</b></td>';
+				echo '<td style="text-align: left;">' . html_escape($row->spec) . '</td>';
+				echo '<td style="text-align: left;">' . html_escape($row->nm_category) . '</td>';
 				echo '<td style="text-align: right;">' . number_format(($row->qty_stock / $row->konversi)) . '</td>';
-				echo '<td style="text-align: center;">' . $row->satuan . '</td>';
+				echo '<td style="text-align: center;">' . html_escape($row->satuan) . '</td>';
 				echo '<td style="text-align: right;">' . number_format(($row->qty_kebutuhan / $row->konversi)) . '</td>';
 				echo '<td style="text-align: right;">' . number_format(($row->propose_purchase / $row->konversi)) . '</td>';
 				echo '<td style="text-align: right;">' . number_format($row->price_ref, 2) . '</td>';

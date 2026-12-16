@@ -389,8 +389,8 @@ $ENABLE_DELETE  = has_permission('PR_Stok.Delete');
 						$get_stok_data = $this->db->get()->row();
 
 						if (!empty($get_stok_data)) {
-							$nm_detail = $nm_detail . '<div class="item-line">' . $get_stok_data->stock_name . '</div>';
-							$qty_detail = $qty_detail . '<div class="qty-line">' . number_format($item->propose_purchase, 2) . ' ' . ucfirst($get_stok_data->code) . '</div>';
+							$nm_detail = $nm_detail . '<div class="item-line">' . html_escape($get_stok_data->stock_name) . '</div>';
+							$qty_detail = $qty_detail . '<div class="qty-line">' . number_format($item->propose_purchase, 2) . ' ' . html_escape(ucfirst($get_stok_data->code)) . '</div>';
 						}
 					}
 
@@ -414,12 +414,12 @@ $ENABLE_DELETE  = has_permission('PR_Stok.Delete');
 
 					echo '<tr>';
 					echo '<td class="text-center">' . $no . '</td>';
-					echo '<td><span class="no-pr">' . strtoupper($row->no_pr) . '</span></td>';
-					echo '<td><span class="kat">' . strtoupper($kategori_pr) . '</span></td>';
+					echo '<td><span class="no-pr">' . html_escape(strtoupper($row->no_pr)) . '</span></td>';
+					echo '<td><span class="kat">' . html_escape(strtoupper($kategori_pr)) . '</span></td>';
 					echo '<td>' . $nm_detail . '</td>';
 					echo '<td>' . $qty_detail . '</td>';
 					echo '<td>' . date('d F Y', strtotime($row->tgl_dibutuhkan)) . '</td>';
-					echo '<td class="text-center pic">' . ($row->request_by ?? '-') . '</td>';
+					echo '<td class="text-center pic">' . html_escape(($row->request_by ?? '-')) . '</td>';
 					echo '<td class="text-center">' . $row->request_date . '</td>';
 					echo '<td class="progress-cell">' . render_pr_progress_cell('stock', $row) . '</td>';
 

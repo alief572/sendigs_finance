@@ -33,7 +33,7 @@ if (!empty($header)) {
 <div class="box box-primary">
 	<div class="box-body">
 		<form id="data-form" method="post" autocomplete="off"><br>
-			<input type="hidden" name='so_number' id='so_number' value='<?= $header[0]['so_number']; ?>'>
+			<input type="hidden" name='so_number' id='so_number' value='<?= html_escape($header[0]['so_number']) ?>'>
 			<input type="hidden" name="tingkat_approval" id="tingkat_approval" value="<?= $tingkat_approval ?>">
 			<div class="form-group row">
 				<div class="col-md-12">
@@ -41,7 +41,7 @@ if (!empty($header)) {
 						<tr>
 							<td width='20%'>No. Request/SO</td>
 							<td width='1%'>:</td>
-							<td width='29%'><?= $header[0]['so_number']; ?></td>
+							<td width='29%'><?= html_escape($header[0]['so_number']) ?></td>
 							<td width='20%'>Due Date SO</td>
 							<td width='1%'>:</td>
 							<td width='29%'><?= $due_date; ?></td>
@@ -49,7 +49,7 @@ if (!empty($header)) {
 						<tr>
 							<td>No. PR</td>
 							<td>:</td>
-							<td><?= $header[0]['no_pr']; ?></td>
+							<td><?= html_escape($header[0]['no_pr']) ?></td>
 							<td>Tgl Dibutuhkan</td>
 							<td>:</td>
 							<td><?= $tgl_dibutuhkan; ?></td>
@@ -57,7 +57,7 @@ if (!empty($header)) {
 						<tr>
 							<td>Customer</td>
 							<td>:</td>
-							<td><?= $header[0]['nm_customer']; ?></td>
+							<td><?= html_escape($header[0]['nm_customer']) ?></td>
 							<td>Tingkat PR</td>
 							<td>:</td>
 							<td><?= ($header[0]['tingkat_pr'] == 2) ? 'Urgent' : 'Normal' ?></td>
@@ -85,10 +85,10 @@ if (!empty($header)) {
 									<?= $tgl_appre_3 ?>
 								</td>
 								<td>
-									<input type="text" name="reject_reason3" id="" class="form-control" value="<?= $alasan_reject3 ?>" readonly>
+									<input type="text" name="reject_reason3" id="" class="form-control" value="<?= html_escape($alasan_reject3) ?>" readonly>
 								</td>
 								<td>
-									<input type="text" name="keterangan_3" id="" class="form-control" value="<?= $keterangan_3 ?>">
+									<input type="text" name="keterangan_3" id="" class="form-control" value="<?= html_escape($keterangan_3) ?>">
 								</td>
 							</tr>
 						</tbody>
@@ -122,7 +122,7 @@ if (!empty($header)) {
 							$grand_total_price = 0;
 							foreach ($detail as $key => $value) {
 								$key++;
-								$nm_material 	= $value['nm_material'] . ' - <b>(' . $value['no_coa'] . ' - ' . $value['nm_coa'] . ')</b>';
+								$nm_material 	= html_escape($value['nm_material']) . ' - <b>(' . html_escape($value['no_coa']) . ' - ' . html_escape($value['nm_coa']) . ')</b>';
 								$stock_free 	= $value['stock_free'];
 								$use_stock 		= $value['use_stock'];
 								$sisa_free 		= $stock_free - $use_stock;
