@@ -32,6 +32,72 @@ class Purchase_request extends Admin_Controller
 
 		date_default_timezone_set('Asia/Bangkok');
 	}
+	private function beginAudit($method)
+	{
+		if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
+			return $this->module_audit_recorder->begin('purchase_order/purchase_request', $method, array('data' => array()), array('id', 'reason', 'outcome'));
+		}
+		return false;
+	}
+
+	private function completeAudit($message, $status, $data = array())
+	{
+		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
+			return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+		}
+		return false;
+	}
+
+	private function auditedWrite($method, $label, $permission, $run)
+	{
+		$this->beginAudit($method);
+		if (!has_permission($permission)) $this->completeAudit('Akses purchase_request ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+		$this->auth->restrict($permission);
+		try {
+			$result = $this->$run();
+		} catch (Throwable $e) {
+			$this->db->trans_rollback();
+			$this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+			throw $e;
+		}
+		$data = array();
+		if (isset($result['id']) && $this->validId($result['id'])) $data['id'] = (string)$result['id'];
+		if (!empty($result['reason'])) {
+			$rejected = in_array($result['reason'], array('invalid_input', 'not_found'), true);
+			$data['reason'] = $result['reason'];
+			$data['outcome'] = $rejected ? 'rejected' : 'failed';
+			$this->completeAudit($label . ($rejected ? ' ditolak' : ' gagal'), 0, $data);
+			return;
+		}
+		$data['outcome'] = 'success';
+		$this->completeAudit($label, 1, $data);
+	}
+
+	/** Commit atau rollback, lalu balas kontrak JSON lama {pesan, [code], status}. */
+	private function endWrite($okMessage, $failMessage, $extra, $id)
+	{
+		$reason = null;
+		if ($this->db->trans_status() === false) $reason = 'write_failed';
+		elseif (!$this->db->trans_commit()) $reason = 'commit_failed';
+		if ($reason !== null) $this->db->trans_rollback();
+		echo json_encode(array('pesan' => $reason === null ? $okMessage : $failMessage) + $extra + array('status' => $reason === null ? 1 : 0));
+		return array('reason' => $reason, 'id' => $id);
+	}
+
+	private function rejectWrite($reason)
+	{
+		if ($reason !== 'begin_failed') $this->output->set_status_header($reason === 'not_found' ? 404 : 400);
+		echo json_encode(array('pesan' => $reason === 'not_found' ? 'Data tidak ditemukan.' : 'Gagal Save Item. Thanks ...', 'status' => 0));
+		return array('reason' => $reason);
+	}
+
+	/** Nilai POST: tanpa kutip/backslash, maksimum 64 karakter. */
+	private function validId($value)
+	{
+		return is_scalar($value) && strlen((string)$value) <= 64 && preg_match('/^[^\'"\\\\]+$/', (string)$value) === 1;
+	}
+
 	public function index()
 	{
 		$this->auth->restrict($this->viewPermission);
@@ -411,8 +477,14 @@ class Purchase_request extends Admin_Controller
 	}
 	public function delDetail()
 	{
-		$this->auth->restrict($this->deletePermission);
+		$this->auditedWrite(__FUNCTION__, 'Hapus dimensi', $this->deletePermission, 'runDelDetail');
+	}
+
+	private function runDelDetail()
+	{
 		$id = $this->input->post('id');
+		if (!$this->validId($id)) return $this->rejectWrite('invalid_input');
+		if (!$this->db->get_where('ms_dimensi', array('id_dimensi' => $id))->row()) return $this->rejectWrite('not_found');
 		// print_r($id);
 		// exit();
 		$data = [
@@ -420,52 +492,30 @@ class Purchase_request extends Admin_Controller
 			'deleted_by' 	=> $this->auth->user_id()
 		];
 
-		$this->db->trans_begin();
+		if (!$this->db->trans_begin()) return $this->rejectWrite('begin_failed');
 		$this->db->where('id_dimensi', $id)->update("ms_dimensi", $data);
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		return $this->endWrite('Success Save Item. Thanks ...', 'Gagal Save Item. Thanks ...', array(), $id);
 	}
 
 	public function Approved()
 	{
-		$this->auth->restrict($this->deletePermission);
+		$this->auditedWrite(__FUNCTION__, 'Approve PR', $this->deletePermission, 'runApproved');
+	}
+
+	private function runApproved()
+	{
 		$id = $this->input->post('id');
+		if (!$this->validId($id)) return $this->rejectWrite('invalid_input');
+		if (!$this->db->get_where('tr_purchase_request', array('no_pr' => $id))->row()) return $this->rejectWrite('not_found');
 		$data = [
 			'status' 		=> '2',
 		];
 
-		$this->db->trans_begin();
+		if (!$this->db->trans_begin()) return $this->rejectWrite('begin_failed');
 		$this->db->where('no_pr', $id)->update("tr_purchase_request", $data);
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Approve P.R. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Approve P.R. Thanks ...',
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		return $this->endWrite('Success Approve P.R. Thanks ...', 'Gagal Approve P.R. Thanks ...', array(), $id);
 	}
 	function get_inven2()
 	{
@@ -496,9 +546,15 @@ class Purchase_request extends Admin_Controller
 	}
 	public function saveNewPenawaran()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan penawaran baru', $this->addPermission, 'runSaveNewPenawaran');
+	}
+
+	private function runSaveNewPenawaran()
+	{
 		$post = $this->input->post();
-		$this->db->trans_begin();
+		if (!$this->validId($post['no_penawaran'] ?? null)) return $this->rejectWrite('invalid_input');
+		if (!is_numeric($post['harga_penawaran'] ?? null) || !isset($post['kurs_terpakai'])) return $this->rejectWrite('invalid_input');
+		if (!$this->db->trans_begin()) return $this->rejectWrite('begin_failed');
 		$hariini = date('Y-m-d');
 		$sepuluh_hari = mktime(0, 0, 0, date('n'), date('j') - 10, date('Y'));
 		$tendays = date("Y-m-d", $sepuluh_hari);
@@ -517,17 +573,22 @@ class Purchase_request extends Admin_Controller
 		$kurs_terpakai = $post['kurs_terpakai'];
 		if ($kurs_terpakai == 'spot') {
 			$kurs	= $this->db->query("SELECT * FROM mata_uang WHERE kode = 'IDR' ")->result();
-			$nominal = $kurs[0]->kurs;
+			$nominal = $kurs[0]->kurs ?? null;
 		} elseif ($kurs_terpakai == '10') {
 			$kurs	= $this->db->query("SELECT AVG(nominal) as nominal FROM perubahan_kurs WHERE tanggal_ubah BETWEEN  '$tendays' AND '$hariini' AND kode_kurs='IDR' ")->result();
-			$nominal = $kurs[0]->nominal;
+			$nominal = $kurs[0]->nominal ?? null;
 		} elseif ($kurs_terpakai == '30') {
 			$kurs	= $this->db->query("SELECT AVG(nominal) as nominal FROM perubahan_kurs WHERE MONTH(tanggal_ubah) =  '$blnkmrn' AND YEAR(tanggal_ubah) = '$yearkemaren' AND kode_kurs='IDR' ")->result();
-			$nominal = $kurs[0]->nominal;
+			$nominal = $kurs[0]->nominal ?? null;
 		} else {
 			$noinal = '1';
 		}
 		$code = $post['no_penawaran'];
+		// Kurs tidak tersedia atau jenis kurs tidak dikenal: dulu pembagian dengan nol/null (fatal).
+		if (empty($nominal) || !is_numeric($nominal)) {
+			$this->db->trans_rollback();
+			return $this->rejectWrite('invalid_input');
+		}
 		$dolar = $post['harga_penawaran'] / $nominal;
 		$data = [
 			'id_child_penawaran'	=> $code,
@@ -555,29 +616,18 @@ class Purchase_request extends Admin_Controller
 		//Add Data
 		$this->db->insert('child_penawaran', $data);
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $code,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $code,
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		return $this->endWrite('Success Save Item. invenThanks ...', 'Gagal Save Item. Thanks ...', array('code' => $code), $code);
 	}
 
 
 	public function SaveNew()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan PR baru', $this->addPermission, 'runSaveNew');
+	}
+
+	// Selalu fatal: Pr_model::generate_code() butuh argumen. Sengaja tidak dihidupkan.
+	private function runSaveNew()
+	{
 		$post = $this->input->post();
 		$code = $this->Pr_model->generate_code();
 		$no_surat = $this->Pr_model->BuatNomor();
@@ -670,14 +720,21 @@ class Purchase_request extends Admin_Controller
 		}
 
 		echo json_encode($status);
+		return array('reason' => $status['status'] == 1 ? null : 'write_failed');
 	}
 	public function SaveEditHeader()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan edit header penawaran', $this->addPermission, 'runSaveEditHeader');
+	}
+
+	private function runSaveEditHeader()
+	{
 		$post = $this->input->post();
+		if (!$this->validId(($post['no_penawaran'] ?? null))) return $this->rejectWrite('invalid_input');
+		if (!$this->db->get_where('tr_penawaran', array('no_penawaran' => ($post['no_penawaran'] ?? null)))->row()) return $this->rejectWrite('not_found');
 		$code		= $post['no_penawaran'];
 		$no_surat	= $post['no_surat'];
-		$this->db->trans_begin();
+		if (!$this->db->trans_begin()) return $this->rejectWrite('begin_failed');
 		$data = [
 			'no_surat'				=> $no_surat,
 			'tgl_penawaran'			=> date('Y-m-d'),
@@ -698,30 +755,21 @@ class Purchase_request extends Admin_Controller
 		//Add Data
 		$this->db->where('no_penawaran', $code)->update("tr_penawaran", $data);
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $code,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $code,
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		return $this->endWrite('Success Save Item. invenThanks ...', 'Gagal Save Item. Thanks ...', array('code' => $code), $code);
 	}
 	public function saveEditPenawaran()
 	{
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
+		$this->auditedWrite(__FUNCTION__, 'Simpan edit penawaran', $this->addPermission, 'runSaveEditPenawaran');
+	}
 
-		$this->db->trans_begin();
+	private function runSaveEditPenawaran()
+	{
+		$post = $this->input->post();
+		if (!is_numeric($post['harga_penawaran'] ?? null) || !isset($post['kurs_terpakai'])) return $this->rejectWrite('invalid_input');
+		if (!$this->validId(($post['id_child_penawaran'] ?? null))) return $this->rejectWrite('invalid_input');
+		if (!$this->db->get_where('child_penawaran', array('id_child_penawaran' => ($post['id_child_penawaran'] ?? null)))->row()) return $this->rejectWrite('not_found');
+
+		if (!$this->db->trans_begin()) return $this->rejectWrite('begin_failed');
 		$hariini = date('Y-m-d');
 		$sepuluh_hari = mktime(0, 0, 0, date('n'), date('j') - 10, date('Y'));
 		$tendays = date("Y-m-d", $sepuluh_hari);
@@ -740,17 +788,22 @@ class Purchase_request extends Admin_Controller
 		$kurs_terpakai = $post['kurs_terpakai'];
 		if ($kurs_terpakai == 'spot') {
 			$kurs	= $this->db->query("SELECT * FROM mata_uang WHERE kode = 'IDR' ")->result();
-			$nominal = $kurs[0]->kurs;
+			$nominal = $kurs[0]->kurs ?? null;
 		} elseif ($kurs_terpakai == '10') {
 			$kurs	= $this->db->query("SELECT AVG(nominal) as nominal FROM perubahan_kurs WHERE tanggal_ubah BETWEEN  '$tendays' AND '$hariini' AND kode_kurs='IDR' ")->result();
-			$nominal = $kurs[0]->nominal;
+			$nominal = $kurs[0]->nominal ?? null;
 		} elseif ($kurs_terpakai == '30') {
 			$kurs	= $this->db->query("SELECT AVG(nominal) as nominal FROM perubahan_kurs WHERE MONTH(tanggal_ubah) =  '$blnkmrn' AND YEAR(tanggal_ubah) = '$yearkemaren' AND kode_kurs='IDR' ")->result();
-			$nominal = $kurs[0]->nominal;
+			$nominal = $kurs[0]->nominal ?? null;
 		} else {
 			$noinal = '1';
 		}
 		$id = $post['id_child_penawaran'];
+		// Kurs tidak tersedia atau jenis kurs tidak dikenal: dulu pembagian dengan nol/null (fatal).
+		if (empty($nominal) || !is_numeric($nominal)) {
+			$this->db->trans_rollback();
+			return $this->rejectWrite('invalid_input');
+		}
 		$dolar = $post['harga_penawaran'] / $nominal;
 		$data = [
 			'id_category3'			=> $post['id_category3'],
@@ -774,51 +827,32 @@ class Purchase_request extends Admin_Controller
 		//Add Data
 		$this->db->where('id_child_penawaran', $id)->update("child_penawaran", $data);
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $id_bentuk,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $id_bentuk,
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		return $this->endWrite('Success Save Item. invenThanks ...', 'Gagal Save Item. Thanks ...', array('code' => null), $id);
 	}
 	public function deletePenawaran()
 	{
-		$this->auth->restrict($this->deletePermission);
+		$this->auditedWrite(__FUNCTION__, 'Hapus penawaran', $this->deletePermission, 'runDeletePenawaran');
+	}
+
+	private function runDeletePenawaran()
+	{
 		$id = $this->input->post('id');
-		$this->db->trans_begin();
+		if (!$this->validId($id)) return $this->rejectWrite('invalid_input');
+		if (!$this->db->get_where('child_penawaran', array('id_child_penawaran' => $id))->row()) return $this->rejectWrite('not_found');
+		if (!$this->db->trans_begin()) return $this->rejectWrite('begin_failed');
 		$this->db->delete('child_penawaran', array('id_child_penawaran' => $id));
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		return $this->endWrite('Success Save Item. Thanks ...', 'Gagal Save Item. Thanks ...', array(), $id);
 	}
 
 	public function saveEditInventory()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan edit inventori', $this->addPermission, 'runSaveEditInventory');
+	}
+
+	// Selalu fatal: Pr_model::generate_id() tidak ada. Sengaja tidak dihidupkan.
+	private function runSaveEditInventory()
+	{
 		$session = $this->session->userdata('app_session');
 		$code = $this->Pr_model->generate_id();
 		$this->db->trans_begin();
@@ -924,6 +958,7 @@ class Purchase_request extends Admin_Controller
 		}
 
 		echo json_encode($status);
+		return array('reason' => $status['status'] == 1 ? null : 'write_failed');
 	}
 	function get_compotition_new()
 	{
@@ -1017,7 +1052,12 @@ class Purchase_request extends Admin_Controller
 	}
 	public function saveEditInventorylama()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan edit inventori (lama)', $this->addPermission, 'runSaveEditInventorylama');
+	}
+
+	// Selalu fatal: Pr_model::generate_id() tidak ada. Sengaja tidak dihidupkan.
+	private function runSaveEditInventorylama()
+	{
 		$session = $this->session->userdata('app_session');
 		$code = $this->Pr_model->generate_id();
 		$this->db->trans_begin();
@@ -1117,10 +1157,16 @@ class Purchase_request extends Admin_Controller
 		}
 
 		echo json_encode($status);
+		return array('reason' => $status['status'] == 1 ? null : 'write_failed');
 	}
 	public function saveEditInventoryOld()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan edit inventori (old)', $this->addPermission, 'runSaveEditInventoryOld');
+	}
+
+	// Selalu fatal: Pr_model::generate_id() tidak ada. Sengaja tidak dihidupkan.
+	private function runSaveEditInventoryOld()
+	{
 		$session = $this->session->userdata('app_session');
 		$code = $this->Pr_model->generate_id();
 		$this->db->trans_begin();
@@ -1219,6 +1265,7 @@ class Purchase_request extends Admin_Controller
 		}
 
 		echo json_encode($status);
+		return array('reason' => $status['status'] == 1 ? null : 'write_failed');
 	}
 
 	function get_compotition()
