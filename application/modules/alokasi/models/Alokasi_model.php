@@ -177,6 +177,7 @@ class Alokasi_model extends BF_Model
         ];
 
         echo json_encode($response);
+        return count($hasil);
     }
 
     public function get_transaction_for_split($id)
@@ -228,8 +229,10 @@ class Alokasi_model extends BF_Model
             return false;
         }
 
-        // Begin DB transaction
-        $this->db->trans_start();
+        // Begin DB transaction (hasil begin dan commit diperiksa; gagal berarti tidak ada yang tersimpan)
+        if ($this->db->trans_begin() === false) {
+            return false;
+        }
 
         // Insert each split record into tr_alokasi_split
         foreach ($splits as $split) {
@@ -275,9 +278,12 @@ class Alokasi_model extends BF_Model
         ];
         $this->db->insert('log_alokasi_history', $log_data);
 
-        $this->db->trans_complete();
-
         if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return false;
+        }
+        if ($this->db->trans_commit() === false) {
+            $this->db->trans_rollback();
             return false;
         }
 

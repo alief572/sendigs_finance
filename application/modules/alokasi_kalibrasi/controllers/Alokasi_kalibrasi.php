@@ -15,25 +15,73 @@ class Alokasi_kalibrasi extends Admin_Controller
         $this->load->model(array('Alokasi_kalibrasi/Alokasi_kalibrasi_model'));
     }
 
+    /** Audit Trail Fase 6: scope opt-in per endpoint; metadata dibatasi ke id, jumlah, reason dan outcome. */
+    private function beginAudit($method)
+    {
+        if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
+            return $this->module_audit_recorder->begin('alokasi_kalibrasi', $method, array('data' => array()),
+                array('id', 'id_header', 'row_count', 'selected_count', 'reason', 'outcome'));
+        }
+        return false;
+    }
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
+            return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+        }
+        return false;
+    }
+
+    private function auditRestrict($permission)
+    {
+        if (!has_permission($permission)) $this->completeAudit('Akses alokasi_kalibrasi ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permission);
+    }
+
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $this->db->select('a.*, b.nama_bank');
+            $this->db->from('ms_bank a');
+            $this->db->join('list_bank b', 'b.id = a.bank');
+            $this->db->where('a.deleted', '0');
+            $get_bank = $this->db->get()->result_array();
 
-        $this->db->select('a.*, b.nama_bank');
-        $this->db->from('ms_bank a');
-        $this->db->join('list_bank b', 'b.id = a.bank');
-        $this->db->where('a.deleted', '0');
-        $get_bank = $this->db->get()->result_array();
-
-        $data['data_bank'] = $get_bank;
-        $this->template->title('Alokasi Kalibrasi');
-        $this->template->render('index', $data);
+            $data['data_bank'] = $get_bank;
+            $this->template->title('Alokasi Kalibrasi');
+            $this->template->render('index', $data);
+            $this->completeAudit('Membuka alokasi_kalibrasi index', 1, array('outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Membuka alokasi_kalibrasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
     }
 
     public function upload_rekening_koran()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->addPermission);
+        try {
+            $this->processUploadRekeningKoran();
+        } catch (Throwable $e) {
+            $this->completeAudit('Upload rekening koran kalibrasi gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function processUploadRekeningKoran()
+    {
         $post = $this->input->post();
         $this->load->helper('file');
+
+        if (empty($_FILES['upload_csv'])) {
+            $this->completeAudit('Upload rekening koran kalibrasi tanpa file', 0, array('reason' => 'no_file', 'outcome' => 'rejected'));
+            return;
+        }
 
         if (!empty($_FILES['upload_csv'])) {
             $config['upload_path']   = './uploads/rekening_koran';
@@ -47,7 +95,8 @@ class Alokasi_kalibrasi extends Admin_Controller
                 $fileData = $this->upload->data();
                 $filePath = $fileData['full_path'];
 
-                $csvData = array_map("str_getcsv", file($filePath));
+                // $escape eksplisit (nilai default lama: satu backslash): str_getcsv tanpa argumen itu deprecated sejak PHP 8.4.
+                $csvData = array_map(function ($line) { return str_getcsv($line, ',', '"', '\\'); }, file($filePath));
                 // $header = array_shift($csvData); // remove and store header
 
                 $id_header = $this->Alokasi_kalibrasi_model->generate_id();
@@ -221,11 +270,24 @@ class Alokasi_kalibrasi extends Admin_Controller
                     'created_date' => date('Y-m-d H:i:s')
                 ];
 
-                $this->db->trans_begin();
+                // Tanpa baris transaksi tidak ada yang ditulis (insert_batch dengan array kosong adalah error CI).
+                if (empty($arr_detail)) {
+                    @unlink($filePath);
+                    echo json_encode(['status' => 0, 'msg' => 'Tidak ada baris transaksi pada file.']);
+                    $this->completeAudit('Upload rekening koran kalibrasi ditolak', 0, array('reason' => 'empty_file', 'outcome' => 'rejected'));
+                    return;
+                }
+
+                if ($this->db->trans_begin() === false) {
+                    echo json_encode(['status' => 0, 'msg' => 'Upload rekening koran error !']);
+                    $this->completeAudit('Upload rekening koran kalibrasi gagal', 0, array('id_header' => $id_header, 'reason' => 'begin_failed', 'outcome' => 'failed'));
+                    return;
+                }
 
                 $insert_header = $this->db->insert('tr_alokasi', $arr_header);
                 if (!$insert_header) {
                     $this->db->trans_rollback();
+                    $this->completeAudit('Upload rekening koran kalibrasi gagal', 0, array('id_header' => $id_header, 'reason' => 'write_failed', 'outcome' => 'failed'));
 
                     print_r($this->db->error($insert_header));
                     exit;
@@ -234,19 +296,26 @@ class Alokasi_kalibrasi extends Admin_Controller
                 $insert_detail = $this->db->insert_batch('tr_alokasi_detail', $arr_detail);
                 if (!$insert_detail) {
                     $this->db->trans_rollback();
+                    $this->completeAudit('Upload rekening koran kalibrasi gagal', 0, array('id_header' => $id_header, 'reason' => 'write_failed', 'outcome' => 'failed'));
 
                     print_r($this->db->error($insert_detail));
                     exit;
                 }
 
+                $reason = null;
                 if ($this->db->trans_status() === false) {
                     $this->db->trans_rollback();
+                    $reason = 'transaction_failed';
+                } elseif ($this->db->trans_commit() === false) {
+                    // Sukses hanya bila commit benar-benar berhasil.
+                    $this->db->trans_rollback();
+                    $reason = 'commit_failed';
+                }
 
+                if ($reason !== null) {
                     $valid = 0;
                     $msg = 'Upload rekening koran error !';
                 } else {
-                    $this->db->trans_commit();
-
                     $valid = 1;
                     $msg = 'Upload rekening koran berhasil !';
                 }
@@ -255,7 +324,13 @@ class Alokasi_kalibrasi extends Admin_Controller
                     'status' => $valid,
                     'msg' => $msg
                 ]);
+                if ($reason !== null) {
+                    $this->completeAudit('Upload rekening koran kalibrasi gagal', 0, array('id_header' => $id_header, 'row_count' => count($arr_detail), 'reason' => $reason, 'outcome' => 'failed'));
+                } else {
+                    $this->completeAudit('Upload rekening koran kalibrasi berhasil', 1, array('id_header' => $id_header, 'row_count' => count($arr_detail), 'outcome' => 'committed'));
+                }
             } else {
+                $this->completeAudit('Upload rekening koran kalibrasi gagal', 0, array('reason' => 'upload_failed', 'outcome' => 'failed'));
                 print_r($this->upload->display_errors());
                 exit;
             }
@@ -263,6 +338,19 @@ class Alokasi_kalibrasi extends Admin_Controller
     }
 
     public function get_bank_sesuai_alokasi()
+    {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $count = $this->printBankSesuaiAlokasi();
+            $this->completeAudit('Memuat transaksi terakhir bank alokasi kalibrasi', 1, array('row_count' => $count, 'outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat transaksi terakhir bank alokasi kalibrasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function printBankSesuaiAlokasi()
     {
         $bank = $this->input->post('bank');
 
@@ -275,14 +363,15 @@ class Alokasi_kalibrasi extends Admin_Controller
                         aa.*
                     FROM tr_alokasi_detail aa
                     WHERE
-                        aa.tipe_bank = "' . $bank . '"
+                        aa.tipe_bank = ?
                     ORDER BY aa.id DESC
                     LIMIT 3
                 ) AS sub
             ORDER BY sub.id ASC
         ';
 
-        $sql = $this->db->query($query)->result_array();
+        // Nilai bank di-bind (sebelumnya digabung ke string SQL).
+        $sql = $this->db->query($query, array($bank))->result_array();
 
         $hasil = '';
 
@@ -305,13 +394,31 @@ class Alokasi_kalibrasi extends Admin_Controller
         }
 
         echo $hasil;
+        return count($sql);
     }
 
     public function get_alokasi_detail()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $this->printAlokasiDetail();
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat detail alokasi kalibrasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function printAlokasiDetail()
+    {
         $post = $this->input->post();
 
-        $id = $post['id'];
+        $id = $post['id'] ?? '';
+        if (!is_scalar($id) || trim((string)$id) === '') {
+            echo json_encode(['status' => 0, 'msg' => 'ID tidak valid', 'id' => '', 'data' => []]);
+            $this->completeAudit('Memuat detail alokasi kalibrasi ditolak', 0, array('reason' => 'invalid_id', 'outcome' => 'rejected'));
+            return;
+        }
 
         $this->db->select('a.*');
         $this->db->from('tr_alokasi_detail a');
@@ -394,11 +501,30 @@ class Alokasi_kalibrasi extends Admin_Controller
             'id' => $id,
             'data' => $hasil
         ]);
+        $this->completeAudit('Memuat detail alokasi kalibrasi', 1, array('id' => (string)$id, 'row_count' => count($hasil), 'outcome' => 'rendered'));
     }
 
     public function save_alokasi()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->addPermission);
+        try {
+            $this->processSaveAlokasi();
+        } catch (Throwable $e) {
+            $this->completeAudit('Simpan alokasi kalibrasi gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function processSaveAlokasi()
+    {
         $post = $this->input->post();
+
+        if (!isset($post['id']) || !is_scalar($post['id']) || trim((string)$post['id']) === '') {
+            echo json_encode(['status' => 0, 'msg' => 'Save Failed !']);
+            $this->completeAudit('Simpan alokasi kalibrasi ditolak', 0, array('reason' => 'invalid_id', 'outcome' => 'rejected'));
+            return;
+        }
 
         $this->db->select('a.*');
         $this->db->from('tr_alokasi_detail a');
@@ -422,18 +548,31 @@ class Alokasi_kalibrasi extends Admin_Controller
             }
         }
 
-        $this->db->update_batch('tr_alokasi_detail', $arr_detail, 'id');
+        // Tanpa pilihan baru tidak ada yang ditulis (update_batch kosong adalah error CI).
+        if (empty($arr_detail)) {
+            echo json_encode(['status' => 1, 'msg' => 'Save Success !']);
+            $this->completeAudit('Simpan alokasi kalibrasi tanpa perubahan', 1, array('id' => (string)$post['id'], 'selected_count' => 0, 'outcome' => 'no_change'));
+            return;
+        }
 
-        if ($this->db->trans_status() === false) {
+        $reason = null;
+        if ($this->db->trans_begin() === false) {
+            $reason = 'begin_failed';
+        } elseif ($this->db->update_batch('tr_alokasi_detail', $arr_detail, 'id') === false || $this->db->trans_status() === false) {
             $this->db->trans_rollback();
+            $reason = 'write_failed';
+        } elseif ($this->db->trans_commit() === false) {
+            // Sukses hanya bila commit benar-benar berhasil.
+            $this->db->trans_rollback();
+            $reason = 'commit_failed';
+        }
 
+        if ($reason !== null) {
             $json = [
                 'status' => 0,
                 'msg' => 'Save Failed !'
             ];
         } else {
-            $this->db->trans_commit();
-
             $this->Alokasi_kalibrasi_model->update_alokasi_header($post['id']);
             $json = [
                 'status' => 1,
@@ -442,23 +581,50 @@ class Alokasi_kalibrasi extends Admin_Controller
         }
 
         echo json_encode($json);
+        if ($reason !== null) {
+            $this->completeAudit('Simpan alokasi kalibrasi gagal', 0, array('id' => (string)$post['id'], 'selected_count' => count($arr_detail), 'reason' => $reason, 'outcome' => 'failed'));
+        } else {
+            $this->completeAudit('Simpan alokasi kalibrasi berhasil', 1, array('id' => (string)$post['id'], 'selected_count' => count($arr_detail), 'outcome' => 'committed'));
+        }
     }
 
     public function get_jenis_bank()
     {
-        $bank = $this->input->post('bank');
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $bank = $this->input->post('bank');
 
-        $get_bank = $this->db->get_where('ms_bank', ['id' => $bank])->row_array();
+            $get_bank = $this->db->get_where('ms_bank', ['id' => $bank])->row_array();
 
-        $response = [
-            'jenis_bank' => $get_bank['bank']
-        ];
+            if (empty($get_bank)) {
+                echo json_encode(['jenis_bank' => null]);
+                $this->completeAudit('Bank alokasi kalibrasi tidak ditemukan', 0, array('reason' => 'not_found', 'outcome' => 'rejected'));
+                return;
+            }
 
-        echo json_encode($response);
+            $response = [
+                'jenis_bank' => $get_bank['bank']
+            ];
+
+            echo json_encode($response);
+            $this->completeAudit('Memuat jenis bank alokasi kalibrasi', 1, array('outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat jenis bank alokasi kalibrasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
     }
 
     public function get_alokasi()
     {
-        $this->Alokasi_kalibrasi_model->get_alokasi();
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $count = $this->Alokasi_kalibrasi_model->get_alokasi();
+            $this->completeAudit('Memuat daftar alokasi kalibrasi', 1, array('row_count' => (int)$count, 'outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat daftar alokasi kalibrasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
     }
 }

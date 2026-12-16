@@ -107,6 +107,8 @@ class Alokasi_kalibrasi_model extends BF_Model
         ];
 
         echo json_encode($response);
+        // Jumlah baris halaman ini, dicatat controller pada audit.
+        return count($hasil);
     }
 
     public function update_alokasi_header($id)

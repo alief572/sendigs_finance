@@ -87,6 +87,8 @@ class ListingTemplate {
 }
 function log_message($level, $message) { checkListing(strpos($message, 'SECRET') === false, 'Error log excludes raw input'); }
 function show_error($message, $status) { $GLOBALS['listingError'] = array($message, $status); }
+// Dipakai helper audit controller (Fase 6); mengikuti izin fixture agar jalur ditolak tetap teruji.
+function has_permission($permission) { global $controller; return !isset($controller) || $controller->auth->allowed; }
 foreach (array('pengembalian_kasbon'=>3,'mutasi'=>4,'transaksi_bank'=>5,'pembayaran'=>6) as $suffix=>$kind) {
     $class = 'Alokasi_' . $suffix;
     require dirname(__DIR__, 2) . '/alokasi_' . $suffix . '/controllers/' . $class . '.php';
