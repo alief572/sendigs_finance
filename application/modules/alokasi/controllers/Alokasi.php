@@ -15,26 +15,74 @@ class Alokasi extends Admin_Controller
         $this->load->model(array('Alokasi/Alokasi_model'));
     }
 
+    /** Audit Trail Fase 6: scope opt-in per endpoint; metadata dibatasi ke id, jumlah, reason dan outcome. */
+    private function beginAudit($method)
+    {
+        if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
+            return $this->module_audit_recorder->begin('alokasi', $method, array('data' => array()),
+                array('id', 'id_header', 'row_count', 'selected_count', 'split_count', 'affected_count', 'deleted_header', 'reason', 'outcome'));
+        }
+        return false;
+    }
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
+            return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+        }
+        return false;
+    }
+
+    private function auditRestrict($permission)
+    {
+        if (!has_permission($permission)) $this->completeAudit('Akses alokasi ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permission);
+    }
+
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $this->db->select('a.*, b.nama_bank');
+            $this->db->from('ms_bank a');
+            $this->db->join('list_bank b', 'b.id = a.bank');
+            $this->db->where('a.deleted', '0');
+            $get_bank = $this->db->get()->result_array();
 
-        $this->db->select('a.*, b.nama_bank');
-        $this->db->from('ms_bank a');
-        $this->db->join('list_bank b', 'b.id = a.bank');
-        $this->db->where('a.deleted', '0');
-        $get_bank = $this->db->get()->result_array();
-
-        $data['data_bank'] = $get_bank;
-        $data['is_admin'] = $this->auth->is_admin();
-        $this->template->title('Alokasi');
-        $this->template->render('index', $data);
+            $data['data_bank'] = $get_bank;
+            $data['is_admin'] = $this->auth->is_admin();
+            $this->template->title('Alokasi');
+            $this->template->render('index', $data);
+            $this->completeAudit('Membuka alokasi index', 1, array('outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Membuka alokasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
     }
 
     public function upload_rekening_koran()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->addPermission);
+        try {
+            $this->processUploadRekeningKoran();
+        } catch (Throwable $e) {
+            $this->completeAudit('Upload rekening koran gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function processUploadRekeningKoran()
+    {
         $post = $this->input->post();
         $this->load->helper('file');
+
+        if (empty($_FILES['upload_csv'])) {
+            $this->completeAudit('Upload rekening koran tanpa file', 0, array('reason' => 'no_file', 'outcome' => 'rejected'));
+            return;
+        }
 
         if (!empty($_FILES['upload_csv'])) {
             $config['upload_path']   = './uploads/rekening_koran';
@@ -78,6 +126,7 @@ class Alokasi extends Admin_Controller
                         'periode_to' => $periode_to,
                         'account_no' => $account_no,
                     ]);
+                    $this->completeAudit('Preview upload rekening koran', 1, array('row_count' => count($arr_detail), 'outcome' => 'preview'));
                     return;
                 }
 
@@ -86,6 +135,7 @@ class Alokasi extends Admin_Controller
                 if (empty($arr_detail) || $errors) {
                     @unlink($filePath);
                     echo json_encode(['status' => 0, 'msg' => empty($arr_detail) ? 'Tidak ada baris transaksi pada file.' : 'Ada baris yang tidak valid; tidak ada yang disimpan.']);
+                    $this->completeAudit('Upload rekening koran ditolak', 0, array('reason' => empty($arr_detail) ? 'empty_file' : 'invalid_rows', 'outcome' => 'rejected'));
                     return;
                 }
                 foreach ($arr_detail as $k => $d) {
@@ -108,11 +158,16 @@ class Alokasi extends Admin_Controller
                     'created_date' => date('Y-m-d H:i:s')
                 ];
 
-                $this->db->trans_begin();
+                if ($this->db->trans_begin() === false) {
+                    echo json_encode(['status' => 0, 'msg' => 'Upload rekening koran error !', 'id_header' => $id_header]);
+                    $this->completeAudit('Upload rekening koran gagal', 0, array('id_header' => $id_header, 'reason' => 'begin_failed', 'outcome' => 'failed'));
+                    return;
+                }
 
                 $insert_header = $this->db->insert('tr_alokasi', $arr_header);
                 if (!$insert_header) {
                     $this->db->trans_rollback();
+                    $this->completeAudit('Upload rekening koran gagal', 0, array('id_header' => $id_header, 'reason' => 'write_failed', 'outcome' => 'failed'));
 
                     print_r($this->db->error($insert_header));
                     exit;
@@ -122,6 +177,7 @@ class Alokasi extends Admin_Controller
                     $insert_det = $this->db->insert('tr_alokasi_detail', $detail);
                     if (!$insert_det) {
                         $this->db->trans_rollback();
+                        $this->completeAudit('Upload rekening koran gagal', 0, array('id_header' => $id_header, 'reason' => 'write_failed', 'outcome' => 'failed'));
                         print_r($this->db->error($insert_det));
                         exit;
                     }
@@ -140,19 +196,26 @@ class Alokasi extends Admin_Controller
                     $insert_log = $this->db->insert('log_alokasi_history', $log_data);
                     if (!$insert_log) {
                         $this->db->trans_rollback();
+                        $this->completeAudit('Upload rekening koran gagal', 0, array('id_header' => $id_header, 'reason' => 'write_failed', 'outcome' => 'failed'));
                         print_r($this->db->error($insert_log));
                         exit;
                     }
                 }
 
+                $reason = null;
                 if ($this->db->trans_status() === false) {
                     $this->db->trans_rollback();
+                    $reason = 'transaction_failed';
+                } elseif ($this->db->trans_commit() === false) {
+                    // Sukses hanya bila commit benar-benar berhasil.
+                    $this->db->trans_rollback();
+                    $reason = 'commit_failed';
+                }
 
+                if ($reason !== null) {
                     $valid = 0;
                     $msg = 'Upload rekening koran error !';
                 } else {
-                    $this->db->trans_commit();
-
                     $valid = 1;
                     $msg = 'Upload rekening koran berhasil !';
                 }
@@ -162,7 +225,13 @@ class Alokasi extends Admin_Controller
                     'msg' => $msg,
                     'id_header' => $id_header
                 ]);
+                if ($reason !== null) {
+                    $this->completeAudit('Upload rekening koran gagal', 0, array('id_header' => $id_header, 'row_count' => count($arr_detail), 'reason' => $reason, 'outcome' => 'failed'));
+                } else {
+                    $this->completeAudit('Upload rekening koran berhasil', 1, array('id_header' => $id_header, 'row_count' => count($arr_detail), 'outcome' => 'committed'));
+                }
             } else {
+                $this->completeAudit('Upload rekening koran gagal', 0, array('reason' => 'upload_failed', 'outcome' => 'failed'));
                 print_r($this->upload->display_errors());
                 exit;
             }
@@ -172,9 +241,21 @@ class Alokasi extends Admin_Controller
     /** Insert 1 baris alokasi manual; hanya admin (dicek di server, bukan hanya disembunyikan di view). */
     public function save_manual_alokasi()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->addPermission);
+        try {
+            $this->processSaveManualAlokasi();
+        } catch (Throwable $e) {
+            $this->completeAudit('Alokasi manual gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function processSaveManualAlokasi()
+    {
         if (!$this->auth->is_admin()) {
             echo json_encode(['status' => 0, 'msg' => 'Hanya admin yang dapat menambah alokasi manual.']);
+            $this->completeAudit('Alokasi manual ditolak', 0, array('reason' => 'admin_only', 'outcome' => 'denied'));
             return;
         }
 
@@ -182,6 +263,7 @@ class Alokasi extends Admin_Controller
         $bank = $this->db->get_where('ms_bank', ['id' => $post['bank'] ?? '', 'deleted' => '0'])->row_array();
         if (empty($bank)) {
             echo json_encode(['status' => 0, 'msg' => 'Bank tidak ditemukan.']);
+            $this->completeAudit('Alokasi manual ditolak', 0, array('reason' => 'bank_not_found', 'outcome' => 'rejected'));
             return;
         }
 
@@ -190,12 +272,17 @@ class Alokasi extends Admin_Controller
         list($row, $errors) = Rekening_koran_parser::manual_row($post, $bank, $id_header, $this->auth->user_id());
         if ($errors) {
             echo json_encode(['status' => 0, 'msg' => implode('; ', $errors)]);
+            $this->completeAudit('Alokasi manual ditolak', 0, array('reason' => 'invalid_input', 'outcome' => 'rejected'));
             return;
         }
 
         $user = $this->auth->user_id();
         $now = date('Y-m-d H:i:s');
-        $this->db->trans_begin();
+        if ($this->db->trans_begin() === false) {
+            echo json_encode(['status' => 0, 'msg' => 'Gagal menyimpan alokasi manual.']);
+            $this->completeAudit('Alokasi manual gagal', 0, array('id_header' => $id_header, 'reason' => 'begin_failed', 'outcome' => 'failed'));
+            return;
+        }
         $ok = $this->db->insert('tr_alokasi', [
             'id' => $id_header,
             'tipe_bank' => $bank['id'],
@@ -225,33 +312,54 @@ class Alokasi extends Admin_Controller
         if (!$ok || $this->db->trans_status() === false) {
             $this->db->trans_rollback();
             echo json_encode(['status' => 0, 'msg' => 'Gagal menyimpan alokasi manual.']);
+            $this->completeAudit('Alokasi manual gagal', 0, array('id_header' => $id_header, 'reason' => 'write_failed', 'outcome' => 'failed'));
             return;
         }
-        $this->db->trans_commit();
+        if ($this->db->trans_commit() === false) {
+            $this->db->trans_rollback();
+            echo json_encode(['status' => 0, 'msg' => 'Gagal menyimpan alokasi manual.']);
+            $this->completeAudit('Alokasi manual gagal', 0, array('id_header' => $id_header, 'reason' => 'commit_failed', 'outcome' => 'failed'));
+            return;
+        }
         echo json_encode(['status' => 1, 'msg' => 'Alokasi manual berhasil ditambahkan.', 'id_header' => $id_header]);
+        $this->completeAudit('Alokasi manual berhasil', 1, array('id_header' => $id_header, 'row_count' => 1, 'outcome' => 'committed'));
     }
 
     public function get_bank_sesuai_alokasi()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $count = $this->printBankSesuaiAlokasi();
+            $this->completeAudit('Memuat transaksi terakhir bank alokasi', 1, array('row_count' => $count, 'outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat transaksi terakhir bank alokasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function printBankSesuaiAlokasi()
+    {
         $bank = $this->input->post('bank');
 
+        // Nilai bank di-bind (sebelumnya digabung ke string SQL).
         $query = '
-            SELECT 
+            SELECT
                 sub.*
             FROM
                 (
-                    SELECT 
+                    SELECT
                         aa.*
                     FROM tr_alokasi_detail aa
                     WHERE
-                        aa.tipe_bank = "' . $bank . '"
+                        aa.tipe_bank = ?
                     ORDER BY aa.id DESC
                     LIMIT 3
                 ) AS sub
             ORDER BY sub.id ASC
         ';
 
-        $sql = $this->db->query($query)->result_array();
+        $sql = $this->db->query($query, array($bank))->result_array();
 
         $hasil = '';
 
@@ -274,13 +382,31 @@ class Alokasi extends Admin_Controller
         }
 
         echo $hasil;
+        return count($sql);
     }
 
     public function get_alokasi_detail()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $this->printAlokasiDetail();
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat detail alokasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function printAlokasiDetail()
+    {
         $post = $this->input->post();
 
-        $id = $post['id'];
+        $id = $post['id'] ?? '';
+        if (!is_scalar($id) || trim((string)$id) === '') {
+            echo json_encode(['status' => 0, 'msg' => 'ID tidak valid', 'id' => '', 'data' => []]);
+            $this->completeAudit('Memuat detail alokasi ditolak', 0, array('reason' => 'invalid_id', 'outcome' => 'rejected'));
+            return;
+        }
 
         $this->db->select('a.*');
         $this->db->from('tr_alokasi_detail a');
@@ -370,11 +496,30 @@ class Alokasi extends Admin_Controller
             'id' => $id,
             'data' => $hasil
         ]);
+        $this->completeAudit('Memuat detail alokasi', 1, array('id' => (string)$id, 'row_count' => count($hasil), 'outcome' => 'rendered'));
     }
 
     public function save_alokasi()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->addPermission);
+        try {
+            $this->processSaveAlokasi();
+        } catch (Throwable $e) {
+            $this->completeAudit('Simpan alokasi gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function processSaveAlokasi()
+    {
         $post = $this->input->post();
+
+        if (!isset($post['id']) || !is_scalar($post['id']) || trim((string)$post['id']) === '') {
+            echo json_encode(['status' => 0, 'msg' => 'Save Failed !']);
+            $this->completeAudit('Simpan alokasi ditolak', 0, array('reason' => 'invalid_id', 'outcome' => 'rejected'));
+            return;
+        }
 
         $this->db->select('a.*');
         $this->db->from('tr_alokasi_detail a');
@@ -398,18 +543,31 @@ class Alokasi extends Admin_Controller
             }
         }
 
-        $this->db->update_batch('tr_alokasi_detail', $arr_detail, 'id');
+        // Tanpa pilihan baru tidak ada yang ditulis (update_batch kosong adalah error CI).
+        if (empty($arr_detail)) {
+            echo json_encode(['status' => 1, 'msg' => 'Save Success !']);
+            $this->completeAudit('Simpan alokasi tanpa perubahan', 1, array('id' => (string)$post['id'], 'selected_count' => 0, 'outcome' => 'no_change'));
+            return;
+        }
 
-        if ($this->db->trans_status() === false) {
+        $reason = null;
+        if ($this->db->trans_begin() === false) {
+            $reason = 'begin_failed';
+        } elseif ($this->db->update_batch('tr_alokasi_detail', $arr_detail, 'id') === false || $this->db->trans_status() === false) {
             $this->db->trans_rollback();
+            $reason = 'write_failed';
+        } elseif ($this->db->trans_commit() === false) {
+            // Sukses hanya bila commit benar-benar berhasil.
+            $this->db->trans_rollback();
+            $reason = 'commit_failed';
+        }
 
+        if ($reason !== null) {
             $json = [
                 'status' => 0,
                 'msg' => 'Save Failed !'
             ];
         } else {
-            $this->db->trans_commit();
-
             $this->Alokasi_model->update_alokasi_header($post['id']);
             $json = [
                 'status' => 1,
@@ -418,27 +576,66 @@ class Alokasi extends Admin_Controller
         }
 
         echo json_encode($json);
+        if ($reason !== null) {
+            $this->completeAudit('Simpan alokasi gagal', 0, array('id' => (string)$post['id'], 'selected_count' => count($arr_detail), 'reason' => $reason, 'outcome' => 'failed'));
+        } else {
+            $this->completeAudit('Simpan alokasi berhasil', 1, array('id' => (string)$post['id'], 'selected_count' => count($arr_detail), 'outcome' => 'committed'));
+        }
     }
 
     public function get_jenis_bank()
     {
-        $bank = $this->input->post('bank');
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $bank = $this->input->post('bank');
 
-        $get_bank = $this->db->get_where('ms_bank', ['id' => $bank])->row_array();
+            $get_bank = $this->db->get_where('ms_bank', ['id' => $bank])->row_array();
 
-        $response = [
-            'jenis_bank' => $get_bank['bank']
-        ];
+            if (empty($get_bank)) {
+                echo json_encode(['jenis_bank' => null]);
+                $this->completeAudit('Bank tidak ditemukan', 0, array('reason' => 'not_found', 'outcome' => 'rejected'));
+                return;
+            }
 
-        echo json_encode($response);
+            $response = [
+                'jenis_bank' => $get_bank['bank']
+            ];
+
+            echo json_encode($response);
+            $this->completeAudit('Memuat jenis bank', 1, array('outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat jenis bank gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
     }
 
     public function get_alokasi()
     {
-        $this->Alokasi_model->get_alokasi();
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $count = $this->Alokasi_model->get_alokasi();
+            $this->completeAudit('Memuat daftar alokasi', 1, array('row_count' => (int)$count, 'outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat daftar alokasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
     }
 
     public function get_alokasi_split_detail()
+    {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $this->printAlokasiSplitDetail();
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat detail split gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function printAlokasiSplitDetail()
     {
         $id = $this->input->post('id');
 
@@ -449,6 +646,7 @@ class Alokasi extends Admin_Controller
                 'status' => 0,
                 'msg' => 'Data transaksi tidak ditemukan'
             ]);
+            $this->completeAudit('Detail split tidak ditemukan', 0, array('reason' => 'not_found', 'outcome' => 'rejected'));
             return;
         }
 
@@ -469,11 +667,23 @@ class Alokasi extends Admin_Controller
             'reference_no' => $data['reference_no'],
             'bank' => $this->bank_name($data)
         ]);
+        $this->completeAudit('Memuat detail split alokasi', 1, array('id' => (string)$data['id'], 'outcome' => 'rendered'));
     }
 
     public function get_open_kwitansi_deposit()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $this->printOpenKwitansiDeposit();
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat kwitansi deposit gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function printOpenKwitansiDeposit()
+    {
         $list = array();
         if ($this->db->field_exists('no_kwitansi', 'tr_alokasi_split')) {
             $this->load->model('kwitansi_deposit/Kwitansi_deposit_model');
@@ -492,49 +702,60 @@ class Alokasi extends Admin_Controller
             }
         }
         echo json_encode(array('status' => 1, 'data' => $list));
+        $this->completeAudit('Memuat kwitansi deposit terbuka', 1, array('row_count' => count($list), 'outcome' => 'rendered'));
     }
 
     public function save_split_alokasi()
+    {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->addPermission);
+        try {
+            $this->processSaveSplitAlokasi();
+        } catch (Throwable $e) {
+            $this->completeAudit('Simpan split alokasi gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function rejectSplit($msg, $reason)
+    {
+        echo json_encode(['status' => 0, 'msg' => $msg]);
+        $this->completeAudit('Simpan split alokasi ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+    }
+
+    private function processSaveSplitAlokasi()
     {
         $id = $this->input->post('id');
         $splits = $this->input->post('splits');
 
         // Validate id not empty
-        if (empty($id)) {
-            echo json_encode([
-                'status' => 0,
-                'msg' => 'ID transaksi tidak boleh kosong'
-            ]);
+        if (empty($id) || !is_scalar($id)) {
+            $this->rejectSplit('ID transaksi tidak boleh kosong', 'invalid_id');
             return;
         }
 
         // Validate splits not empty
         if (empty($splits) || !is_array($splits)) {
-            echo json_encode([
-                'status' => 0,
-                'msg' => 'Data alokasi tidak boleh kosong'
-            ]);
+            $this->rejectSplit('Data alokasi tidak boleh kosong', 'empty_splits');
             return;
         }
 
         // Validate each split row
         foreach ($splits as $split) {
+            if (!is_array($split)) {
+                $this->rejectSplit('Data alokasi tidak valid', 'invalid_splits');
+                return;
+            }
             $jenis = isset($split['jenis_alokasi']) ? intval($split['jenis_alokasi']) : 0;
             $nominal = isset($split['nominal']) ? floatval($split['nominal']) : 0;
 
             if ($jenis < 1 || $jenis > 8) {
-                echo json_encode([
-                    'status' => 0,
-                    'msg' => 'Semua baris harus memiliki jenis alokasi'
-                ]);
+                $this->rejectSplit('Semua baris harus memiliki jenis alokasi', 'invalid_jenis');
                 return;
             }
 
             if ($nominal <= 0) {
-                echo json_encode([
-                    'status' => 0,
-                    'msg' => 'Nominal harus lebih besar dari 0'
-                ]);
+                $this->rejectSplit('Nominal harus lebih besar dari 0', 'invalid_nominal');
                 return;
             }
         }
@@ -548,12 +769,12 @@ class Alokasi extends Admin_Controller
                 continue;
             }
             if (isset($usedKwitansi[$noKwitansi])) {
-                echo json_encode(['status' => 0, 'msg' => 'Kwitansi deposit ' . $noKwitansi . ' dipilih lebih dari satu kali']);
+                $this->rejectSplit('Kwitansi deposit ' . $noKwitansi . ' dipilih lebih dari satu kali', 'duplicate_kwitansi');
                 return;
             }
             $open = $this->db->get_where('tr_kwitansi_deposit', ['no_kwitansi' => $noKwitansi, 'status' => 'MENUNGGU_PEMBAYARAN'])->row_array();
             if (!$open) {
-                echo json_encode(['status' => 0, 'msg' => 'Kwitansi deposit ' . $noKwitansi . ' tidak ditemukan atau sudah lunas']);
+                $this->rejectSplit('Kwitansi deposit ' . $noKwitansi . ' tidak ditemukan atau sudah lunas', 'kwitansi_unavailable');
                 return;
             }
             $usedKwitansi[$noKwitansi] = true;
@@ -564,10 +785,7 @@ class Alokasi extends Admin_Controller
         $transaction = $this->Alokasi_model->get_transaction_for_split($id);
 
         if (!$transaction) {
-            echo json_encode([
-                'status' => 0,
-                'msg' => 'Data transaksi tidak ditemukan'
-            ]);
+            $this->rejectSplit('Data transaksi tidak ditemukan', 'not_found');
             return;
         }
 
@@ -581,10 +799,7 @@ class Alokasi extends Admin_Controller
         }
 
         if (abs($total_split - $nominal_transaksi) > 0.01) {
-            echo json_encode([
-                'status' => 0,
-                'msg' => 'Total nominal harus sama dengan total transaksi'
-            ]);
+            $this->rejectSplit('Total nominal harus sama dengan total transaksi', 'total_mismatch');
             return;
         }
 
@@ -605,20 +820,35 @@ class Alokasi extends Admin_Controller
                 'status' => 1,
                 'msg' => 'Alokasi tersimpan.' . ($drafts ? ' Draft ' . implode(' dan ', $drafts) . ' siap diproses di menu Penerimaan Piutang.' : '')
             ]);
+            $this->completeAudit('Simpan split alokasi berhasil', 1, array('id' => (string)$id, 'split_count' => count($splits), 'outcome' => 'committed'));
         } else {
             echo json_encode([
                 'status' => 0,
                 'msg' => 'Penyimpanan gagal, silakan coba lagi'
             ]);
+            $this->completeAudit('Simpan split alokasi gagal', 0, array('id' => (string)$id, 'split_count' => count($splits), 'reason' => 'save_failed', 'outcome' => 'failed'));
         }
     }
 
     public function get_view_split_alokasi()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $this->printViewSplitAlokasi();
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat split alokasi gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function printViewSplitAlokasi()
+    {
         $id = $this->input->post('id');
 
-        if (empty($id)) {
+        if (empty($id) || !is_scalar($id)) {
             echo json_encode(['status' => 0, 'msg' => 'ID tidak valid']);
+            $this->completeAudit('Memuat split alokasi ditolak', 0, array('reason' => 'invalid_id', 'outcome' => 'rejected'));
             return;
         }
 
@@ -630,6 +860,7 @@ class Alokasi extends Admin_Controller
 
         if (!$transaction) {
             echo json_encode(['status' => 0, 'msg' => 'Data transaksi tidak ditemukan']);
+            $this->completeAudit('Memuat split alokasi ditolak', 0, array('reason' => 'not_found', 'outcome' => 'rejected'));
             return;
         }
 
@@ -638,6 +869,7 @@ class Alokasi extends Admin_Controller
 
         if (empty($split_data)) {
             echo json_encode(['status' => 0, 'msg' => 'Data split tidak ditemukan']);
+            $this->completeAudit('Memuat split alokasi ditolak', 0, array('reason' => 'split_not_found', 'outcome' => 'rejected'));
             return;
         }
 
@@ -685,6 +917,7 @@ class Alokasi extends Admin_Controller
             'bank' => $this->bank_name($transaction),
             'splits' => $splits
         ]);
+        $this->completeAudit('Memuat split alokasi', 1, array('id' => (string)$id, 'row_count' => count($splits), 'outcome' => 'rendered'));
     }
 
     /** Nama bank rekening koran ("BCA Bank STM") dari tr_alokasi_detail.jenis_bank/tipe_bank; '-' bila tidak ada. */
@@ -698,25 +931,49 @@ class Alokasi extends Admin_Controller
 
     public function review_upload($id_header)
     {
-        $id_header = str_replace('-O-', '/', $id_header);
-        $this->auth->restrict($this->viewPermission);
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $id_header = str_replace('-O-', '/', $id_header);
 
-        $data['id_header'] = $id_header;
-        $this->template->title('Review Upload Alokasi');
-        $this->template->render('review_upload', $data);
+            $data['id_header'] = $id_header;
+            $this->template->title('Review Upload Alokasi');
+            $this->template->render('review_upload', $data);
+            $this->completeAudit('Membuka review upload alokasi', 1, array('outcome' => 'rendered'));
+        } catch (Throwable $e) {
+            $this->completeAudit('Membuka review upload alokasi gagal', 0, array('reason' => 'render_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
     }
 
     public function get_pending_alokasi()
     {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $this->printPendingAlokasi();
+        } catch (Throwable $e) {
+            $this->completeAudit('Memuat alokasi pending gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function printPendingAlokasi()
+    {
         $id_header = $this->input->post('id_header');
-        
+        if (empty($id_header) || !is_scalar($id_header)) {
+            echo json_encode(['data' => []]);
+            $this->completeAudit('Memuat alokasi pending ditolak', 0, array('reason' => 'invalid_id', 'outcome' => 'rejected'));
+            return;
+        }
+
         $this->db->select('a.id, a.keterangan, a.tanggal_transaksi, a.nominal_debit, a.nominal_kredit, a.saldo, a.reference_no, b.nama_bank, c.rekening, c.nama');
         $this->db->from('tr_alokasi_detail a');
         $this->db->join('list_bank b', 'b.id = a.jenis_bank', 'left');
         $this->db->join('ms_bank c', 'c.id = a.tipe_bank', 'left');
         $this->db->where('a.id_header', $id_header);
         $this->db->where('a.status_approval', 'pending');
-        
+
         $get_data = $this->db->get()->result_array();
 
         $hasil = [];
@@ -742,51 +999,184 @@ class Alokasi extends Admin_Controller
         }
 
         echo json_encode(['data' => $hasil]);
+        $this->completeAudit('Memuat alokasi pending', 1, array('row_count' => count($hasil), 'outcome' => 'rendered'));
+    }
+
+    /** ids: array ID scalar tidak kosong, atau null bila tidak diberikan; false bila bentuknya salah. */
+    private function pendingIds($ids)
+    {
+        if (empty($ids)) {
+            return null;
+        }
+        if (!is_array($ids)) {
+            return false;
+        }
+        $clean = array();
+        foreach ($ids as $one) {
+            if (!is_scalar($one) || trim((string)$one) === '') {
+                return false;
+            }
+            $clean[] = (string)$one;
+        }
+        return array_values(array_unique($clean));
+    }
+
+    private function rejectPending($label, $reason, $msg = 'Data tidak valid')
+    {
+        echo json_encode(['status' => 0, 'msg' => $msg]);
+        $this->completeAudit($label . ' ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+    }
+
+    /** Menutup transaksi pending: sukses hanya bila commit berhasil. Mengembalikan alasan gagal atau null. */
+    private function finishPendingTransaction()
+    {
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return 'write_failed';
+        }
+        if ($this->db->trans_commit() === false) {
+            $this->db->trans_rollback();
+            return 'commit_failed';
+        }
+        return null;
     }
 
     public function approve_data()
     {
-        $ids = $this->input->post('ids');
-        $id_header = $this->input->post('id_header');
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->managePermission);
+        try {
+            $this->processApproveData();
+        } catch (Throwable $e) {
+            $this->completeAudit('Approve alokasi gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
 
-        if (!empty($ids) && is_array($ids)) {
-            $this->db->where_in('id', $ids);
-            $this->db->update('tr_alokasi_detail', ['status_approval' => 'approved']);
-        } else if (!empty($id_header)) {
-            $this->db->where('id_header', $id_header);
-            $this->db->where('status_approval', 'pending');
-            $this->db->update('tr_alokasi_detail', ['status_approval' => 'approved']);
+    private function processApproveData()
+    {
+        $ids = $this->pendingIds($this->input->post('ids'));
+        $id_header = $this->input->post('id_header');
+        if ($ids === false || (!empty($id_header) && !is_scalar($id_header))) {
+            $this->rejectPending('Approve alokasi', 'invalid_input');
+            return;
+        }
+        if ($ids === null && empty($id_header)) {
+            $this->rejectPending('Approve alokasi', 'invalid_input', 'Pilih data terlebih dahulu');
+            return;
         }
 
+        if ($this->db->trans_begin() === false) {
+            echo json_encode(['status' => 0, 'msg' => 'Data gagal diapprove!']);
+            $this->completeAudit('Approve alokasi gagal', 0, array('reason' => 'begin_failed', 'outcome' => 'failed'));
+            return;
+        }
+        // Hanya baris pending yang boleh disetujui; baris lain (sudah approved/di-split) tidak disentuh.
+        if ($ids !== null) {
+            $this->db->where_in('id', $ids);
+        } else {
+            $this->db->where('id_header', $id_header);
+        }
+        $this->db->where('status_approval', 'pending');
+        $this->db->update('tr_alokasi_detail', ['status_approval' => 'approved']);
+        $affected = (int)$this->db->affected_rows();
+
+        $reason = $this->finishPendingTransaction();
+        if ($reason !== null) {
+            echo json_encode(['status' => 0, 'msg' => 'Data gagal diapprove!']);
+            $this->completeAudit('Approve alokasi gagal', 0, array('affected_count' => 0, 'reason' => $reason, 'outcome' => 'failed'));
+            return;
+        }
+        if ($affected < 1) {
+            echo json_encode(['status' => 0, 'msg' => 'Tidak ada data pending yang dapat diapprove.']);
+            $this->completeAudit('Approve alokasi tanpa data pending', 0, array('affected_count' => 0, 'reason' => 'not_pending_or_missing', 'outcome' => 'rejected'));
+            return;
+        }
         echo json_encode(['status' => 1, 'msg' => 'Data berhasil diapprove!']);
+        $this->completeAudit('Approve alokasi berhasil', 1, array('affected_count' => $affected, 'outcome' => 'committed'));
     }
 
     public function delete_pending_data()
     {
-        $ids = $this->input->post('ids');
-        $id_header = $this->input->post('id_header');
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->deletePermission);
+        try {
+            $this->processDeletePendingData();
+        } catch (Throwable $e) {
+            $this->completeAudit('Hapus alokasi pending gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
 
-        if (!empty($ids) && is_array($ids)) {
+    private function processDeletePendingData()
+    {
+        $ids = $this->pendingIds($this->input->post('ids'));
+        $id_header = $this->input->post('id_header');
+        if ($ids === false || (!empty($id_header) && !is_scalar($id_header))) {
+            $this->rejectPending('Hapus alokasi pending', 'invalid_input');
+            return;
+        }
+        if ($ids === null && empty($id_header)) {
+            $this->rejectPending('Hapus alokasi pending', 'invalid_input', 'Pilih data terlebih dahulu');
+            return;
+        }
+
+        if ($this->db->trans_begin() === false) {
+            echo json_encode(['status' => 0, 'msg' => 'Data gagal dihapus!']);
+            $this->completeAudit('Hapus alokasi pending gagal', 0, array('reason' => 'begin_failed', 'outcome' => 'failed'));
+            return;
+        }
+        // Hanya baris pending yang boleh dihapus.
+        $deleted_header = false;
+        if ($ids !== null) {
             $this->db->where_in('id', $ids);
+            $this->db->where('status_approval', 'pending');
             $this->db->delete('tr_alokasi_detail');
-        } else if (!empty($id_header)) {
+            $affected = (int)$this->db->affected_rows();
+        } else {
             $this->db->where('id_header', $id_header);
             $this->db->where('status_approval', 'pending');
             $this->db->delete('tr_alokasi_detail');
-            
+            $affected = (int)$this->db->affected_rows();
+
             // Delete header if all details are deleted
             $this->db->where('id_header', $id_header);
             $count = $this->db->count_all_results('tr_alokasi_detail');
-            if ($count == 0) {
+            if ($affected > 0 && $count == 0) {
                 $this->db->where('id', $id_header);
                 $this->db->delete('tr_alokasi');
+                $deleted_header = true;
             }
         }
 
+        $reason = $this->finishPendingTransaction();
+        if ($reason !== null) {
+            echo json_encode(['status' => 0, 'msg' => 'Data gagal dihapus!']);
+            $this->completeAudit('Hapus alokasi pending gagal', 0, array('affected_count' => 0, 'reason' => $reason, 'outcome' => 'failed'));
+            return;
+        }
+        if ($affected < 1) {
+            echo json_encode(['status' => 0, 'msg' => 'Tidak ada data pending yang dapat dihapus.']);
+            $this->completeAudit('Hapus alokasi pending tanpa data pending', 0, array('affected_count' => 0, 'reason' => 'not_pending_or_missing', 'outcome' => 'rejected'));
+            return;
+        }
         echo json_encode(['status' => 1, 'msg' => 'Data berhasil dihapus!']);
+        $this->completeAudit('Hapus alokasi pending berhasil', 1, array('affected_count' => $affected, 'deleted_header' => $deleted_header, 'outcome' => 'committed'));
     }
 
     public function update_pending_data()
+    {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->managePermission);
+        try {
+            $this->processUpdatePendingData();
+        } catch (Throwable $e) {
+            $this->completeAudit('Revisi alokasi pending gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+    }
+
+    private function processUpdatePendingData()
     {
         $id = $this->input->post('id');
         $keterangan = $this->input->post('keterangan');
@@ -794,16 +1184,51 @@ class Alokasi extends Admin_Controller
         $nominal_kredit = $this->input->post('nominal_kredit');
         $reference_no = $this->input->post('reference_no');
 
+        foreach (array($id, $keterangan, $nominal_debit, $nominal_kredit, $reference_no) as $field) {
+            if ($field !== null && !is_scalar($field)) {
+                $this->rejectPending('Revisi alokasi pending', 'invalid_input');
+                return;
+            }
+        }
+        $debit = str_replace(',', '', (string)$nominal_debit);
+        $kredit = str_replace(',', '', (string)$nominal_kredit);
+        if (empty($id) || trim((string)$keterangan) === '' || ($debit !== '' && !is_numeric($debit)) || ($kredit !== '' && !is_numeric($kredit))
+            || (float)$debit < 0 || (float)$kredit < 0) {
+            $this->rejectPending('Revisi alokasi pending', 'invalid_input');
+            return;
+        }
+
         $data = [
             'keterangan' => $keterangan,
-            'nominal_debit' => str_replace(',', '', $nominal_debit),
-            'nominal_kredit' => str_replace(',', '', $nominal_kredit),
+            'nominal_debit' => $debit === '' ? 0 : $debit,
+            'nominal_kredit' => $kredit === '' ? 0 : $kredit,
             'reference_no' => $reference_no
         ];
 
+        // Hanya baris pending yang boleh direvisi. Keberadaan dicek dulu karena UPDATE tanpa perubahan nilai melaporkan 0 baris.
+        $pending = $this->db->get_where('tr_alokasi_detail', ['id' => $id, 'status_approval' => 'pending'])->row_array();
+        if (empty($pending)) {
+            echo json_encode(['status' => 0, 'msg' => 'Data pending tidak ditemukan.']);
+            $this->completeAudit('Revisi alokasi pending tanpa data pending', 0, array('affected_count' => 0, 'reason' => 'not_pending_or_missing', 'outcome' => 'rejected'));
+            return;
+        }
+
+        if ($this->db->trans_begin() === false) {
+            echo json_encode(['status' => 0, 'msg' => 'Data gagal direvisi!']);
+            $this->completeAudit('Revisi alokasi pending gagal', 0, array('reason' => 'begin_failed', 'outcome' => 'failed'));
+            return;
+        }
         $this->db->where('id', $id);
+        $this->db->where('status_approval', 'pending');
         $this->db->update('tr_alokasi_detail', $data);
 
+        $reason = $this->finishPendingTransaction();
+        if ($reason !== null) {
+            echo json_encode(['status' => 0, 'msg' => 'Data gagal direvisi!']);
+            $this->completeAudit('Revisi alokasi pending gagal', 0, array('affected_count' => 0, 'reason' => $reason, 'outcome' => 'failed'));
+            return;
+        }
         echo json_encode(['status' => 1, 'msg' => 'Data berhasil direvisi!']);
+        $this->completeAudit('Revisi alokasi pending berhasil', 1, array('id' => (string)$id, 'affected_count' => 1, 'outcome' => 'committed'));
     }
 }
