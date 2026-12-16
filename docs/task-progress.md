@@ -1,3 +1,15 @@
+# Keamanan PR Departemen `non_rutin` — 16 Desember 2026
+
+- **Status**: fase 0-4 selesai lokal; belum di-commit/push/deploy. Tanpa migrasi.
+- **File**: `non_rutin` controller, model, `views/add|add_finance|index|print_pengajuan_non_rutin.php`, `tests/Security_test.php`.
+- **Keputusan**: seperti di rencana. Tambahan: approve Management mensyaratkan Finance sudah approve; `add_finance` hanya untuk approval; View/Print juga dibuka untuk `Approval_Non_PO.View`, `Closed_PR.View`, `List_Outstanding_PR.View`; Close tidak diblokir untuk PR yang sudah diproses.
+- **Validasi**: `Security_test.php` 71 pemeriksaan PASS; `php -l` bersih. DB dan browser tidak diuji.
+- **Sebelum deploy**: cek pemegang `PR_Departemen.*` dan `Approval_PR_Depart*`.
+- **Terbuka**: CSRF global; daftar Cost Control lama kini menolak PR yang sudah diisi Finance; `server_side` approval Head/Cost Control belum dibatasi departemen di aksi approve.
+- **Langkah berikutnya**: review user, lalu commit bila diminta.
+
+---
+
 # Keamanan PR Stok (`request_pr_stok`, `app_pr_stock`) — 16 Desember 2026
 
 - **Status**: selesai lokal dan tervalidasi; belum di-commit/push/deploy. Tanpa migrasi.

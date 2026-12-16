@@ -453,11 +453,6 @@ $ENABLE_DELETE  = has_permission('PR_Departemen.Delete');
 
 		DataTables();
 
-		if ($.fn.chosen) {
-			$('.search_depart').chosen({
-				width: '250px',
-			});
-		}
 	});
 
 	$(document).on('click', '.close_pr_modal', function() {
@@ -561,30 +556,6 @@ $ENABLE_DELETE  = has_permission('PR_Departemen.Delete');
 						icon: 'warning'
 					});
 				}
-			},
-			error: function(result) {
-				Swal.fire({
-					title: 'Error !',
-					text: 'Please try again later !',
-					icon: 'error'
-				});
-			}
-		});
-	});
-
-	$(document).on('click', '.search_btn', function() {
-		var search_depart = $('.search_depart').val();
-
-		$.ajax({
-			url: siteurl + active_controller + 'search_by_depart',
-			type: 'POST',
-			data: {
-				'depart': search_depart
-			},
-			cache: false,
-			success: function(result) {
-				$('.col_table').html(result);
-				DataTables();
 			},
 			error: function(result) {
 				Swal.fire({
