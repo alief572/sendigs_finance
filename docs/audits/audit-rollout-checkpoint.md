@@ -1,6 +1,70 @@
 # Checkpoint rollout Audit Trail
 
-## Terbaru — Fase 7 SELESAI (138/138 endpoint), batch 15, 16 Desember 2026
+## Terbaru — Fase 8 SELESAI (127/127 endpoint), 16 Desember 2026
+
+Fase 0-8 selesai. Batch 16 = 10 penulis `purchase_order/Purchase_request.php`. 16 tes Fase 8 PASS di PHP 8.5.12. Migrasi grant 001 belum dijalankan; belum di-commit. Berikutnya Fase 9 hanya jika diminta. [Penutupan Fase 8](phase-8-completion.md).
+
+## Sebelumnya — Fase 8 batch 15 SELESAI (117/127 endpoint), 16 Desember 2026
+
+`purchase_order_payment` 16/16. `save_invoice`: data tersimpan identik; `Batch15_audit_test.php` 80 PASS di PHP 8.5.12. Upload lampiran dibatasi jenisnya. Berikutnya batch 16 (penutup Fase 8) hanya jika diminta. [Laporan batch 15](phase-8-purchase-order-batch-15.md).
+
+## Sebelumnya — Fase 8 batch 14 SELESAI (116/127 endpoint), 16 Desember 2026
+
+`purchase_order_payment` 15/16. `Batch14_audit_test.php` 69 PASS di PHP 8.5.12; tanpa migrasi. Berikutnya batch 15 (`save_invoice`) hanya jika diminta. [Laporan batch 14](phase-8-purchase-order-batch-14.md).
+
+## Sebelumnya — Fase 8 batch 13 SELESAI (109/127 endpoint), 16 Desember 2026
+
+`closed_po` 2/2, `purchase_order_payment` 8/16 (baca, izin View). `Batch13_audit_test.php` 112 PASS di PHP 8.5.12; tanpa migrasi. Berikutnya batch 14 hanya jika diminta. [Laporan batch 13](phase-8-purchase-order-batch-13.md).
+
+## Sebelumnya — Fase 8 batch 12 SELESAI (99/127 endpoint), 16 Desember 2026
+
+`approval_po` 10/10. `Batch12_audit_test.php` 107 PASS di PHP 8.5.12; tanpa migrasi. Berikutnya batch 13 (`closed_po`, `purchase_order_payment`) hanya jika diminta. [Laporan batch 12](phase-8-purchase-order-batch-12.md).
+
+## Sebelumnya — Fase 8 batch 11 SELESAI (89/127 endpoint), 16 Desember 2026
+
+`purchase_order` 89/89 selesai. `saveEditInventory*` hanya dibungkus audit (tetap fatal). `Batch11_audit_test.php` 12 PASS, batch 1-10 PASS di PHP 8.5.12. Berikutnya batch 12 (`approval_po`) hanya jika diminta. [Laporan batch 11](phase-8-purchase-order-batch-11.md).
+
+## Sebelumnya — Fase 8 batch 10 SELESAI (86/127 endpoint), 16 Desember 2026
+
+`purchase_order` 86/89. Simpan/revisi PO; data tersimpan identik dengan sebelumnya. `Batch10_audit_test.php` 49 PASS, batch 1-9 PASS. Berikutnya batch 11 hanya jika diminta. [Laporan batch 10](phase-8-purchase-order-batch-10.md).
+
+## Sebelumnya — Fase 8 batch 9 SELESAI (83/127 endpoint), 16 Desember 2026
+
+`purchase_order` 83/89. Batch 9 = 6 penulis; izin lama dipertahankan. `Batch9_audit_test.php` 77 PASS, batch 1-8 PASS. Berikutnya batch 10 (`SaveNew`, `SaveEditPO`, `SaveEdit`) hanya jika diminta. [Laporan batch 9](phase-8-purchase-order-batch-9.md).
+
+## Sebelumnya — Fase 8 batch 8 SELESAI (77/127 endpoint), 16 Desember 2026
+
+`purchase_order` 77/89. Penulis pertama: izin mengikuti tombol UI, transaksi terperiksa, migrasi grant 001 belum dijalankan. `Batch8_audit_test.php` 68 PASS, batch 1-7 PASS. Berikutnya batch 9 hanya jika diminta. [Laporan batch 8](phase-8-purchase-order-batch-8.md).
+
+## Sebelumnya — Fase 8 batch 7 SELESAI (70/127 endpoint), 16 Desember 2026
+
+`purchase_order` 70/89; seluruh endpoint bacanya selesai. `Batch7_audit_test.php` 89 PASS, batch 1-6 PASS di PHP 8.5.12/7.4.33. Berikutnya batch 8 (penulis pertama + migrasi grant) hanya jika diminta. [Laporan batch 7](phase-8-purchase-order-batch-7.md).
+
+## Sebelumnya — Fase 8 batch 6 SELESAI (60/127 endpoint), 16 Desember 2026
+
+`purchase_order` 60/89. Batch 6 = 10 lookup; `CariMin*` izin View gabungan, lainnya `Purchase_Order.View`. `Batch6_audit_test.php` 93 PASS, batch 1-5 PASS di PHP 8.5.12/7.4.33. Berikutnya batch 7 hanya jika diminta. [Laporan batch 6](phase-8-purchase-order-batch-6.md).
+
+## Sebelumnya — Fase 8 batch 5 SELESAI (50/127 endpoint), 16 Desember 2026
+
+`purchase_order` 50/89. Batch 5 = 10 lookup; izin View gabungan, `CariIdBentuk`/`CariSupplier` hanya `Purchase_Order.View`. `Batch5_audit_test.php` 92 PASS, batch 1-4 PASS di PHP 8.5.12/7.4.33. Berikutnya batch 6 hanya jika diminta. [Laporan batch 5](phase-8-purchase-order-batch-5.md).
+
+## Sebelumnya — Fase 8 batch 4 SELESAI (40/127 endpoint), 16 Desember 2026
+
+`purchase_order` 40/89. Batch 4 = 10 lookup form PO; izin View dari Purchase_Order/Approval_PO/Closed_PO/Incoming (juga batch 3). `Batch4_audit_test.php` 108 PASS, batch 1-3 PASS di PHP 8.5.12/7.4.33. Berikutnya batch 5 hanya jika diminta. [Laporan batch 4](phase-8-purchase-order-batch-4.md).
+
+## Sebelumnya — Fase 8 batch 3 SELESAI (30/127 endpoint), 16 Desember 2026
+
+`purchase_order` 30/89. Batch 3 = cetak `PrintH2`/`PrintH3` (Manage) dan 8 lookup form PO (`Purchase_Order.View` atau `Approval_PO.View`); kutip 400; nilai pantulan di-escape. `Batch3_audit_test.php` 72 PASS, batch 1-2 PASS di PHP 8.5.12/7.4.33. Berikutnya batch 4 hanya jika diminta. [Laporan batch 3](phase-8-purchase-order-batch-3.md).
+
+## Sebelumnya — Fase 8 batch 2 SELESAI (20/127 endpoint), 16 Desember 2026
+
+`purchase_order` 20/89. Batch 2 = 10 endpoint baca/cetak; View/Manage; nilai berkutip 400; data tidak ada 404. `Batch2_audit_test.php` 66 PASS dan batch 1 58 PASS di PHP 8.5.12/7.4.33. Berikutnya batch 3 hanya jika diminta. [Laporan batch 2](phase-8-purchase-order-batch-2.md).
+
+## Sebelumnya — Fase 8 batch 1 SELESAI (10/127 endpoint), 16 Desember 2026
+
+Fase 0-7 selesai. Fase 8 (127 endpoint, 16 batch): `purchase_order` 10/89 (halaman baca, izin View; `edit` baru berizin; ID berkutip 400, data tidak ada 404). `Batch1_audit_test.php` 58 skenario PASS di PHP 8.5.12 dan 7.4.33. Berikutnya batch 2 hanya jika diminta. [Laporan batch 1](phase-8-purchase-order-batch-1.md).
+
+## Sebelumnya — Fase 7 SELESAI (138/138 endpoint), batch 15, 16 Desember 2026
 
 Fase 0-7 selesai (494 endpoint). Fase 7: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 72/72 dalam 15 batch. Batch 15 = 8 endpoint penutup (`approval_po`, `server_side_purchase_order_approve`, `modal_approval_po`, `repeat_po`, `server_side_repeat_po`, `query_data_json_repeat_po`, `repeat_po_process`, `view_tracking_pr`). Berikutnya Fase 8 (Purchase Order) hanya jika diminta.
 

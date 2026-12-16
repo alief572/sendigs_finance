@@ -32,9 +32,68 @@ class Closed_po extends Admin_Controller
 
         date_default_timezone_set('Asia/Bangkok');
     }
+    private function beginAudit($method)
+    {
+        if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
+            return $this->module_audit_recorder->begin('closed_po', $method, array('data' => array()), array('id', 'reason', 'outcome'));
+        }
+        return false;
+    }
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
+            return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+        }
+        return false;
+    }
+
+    /**
+     * Endpoint baca: izin View, isi dijalankan di method render*, hasil dicatat satu kali.
+     * Render yang mengembalikan 'reason' ditolak: 'invalid_input' = 400, lainnya 404 (AJAX: tanpa body).
+     */
+    private function auditedPage($method, $label, $render, $args = array(), $ajax = true)
+    {
+        $this->beginAudit($method);
+        if (!has_permission($this->viewPermission)) $this->completeAudit('Akses closed_po ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($this->viewPermission);
+        try {
+            $meta = call_user_func_array(array($this, $render), $args);
+        } catch (Throwable $e) {
+            $this->completeAudit('Membuka ' . $label . ' gagal', 0, array('reason' => ($e instanceof Error) ? 'exception' : 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+        $data = array('outcome' => 'rendered');
+        if (isset($meta['id']) && $this->validId($meta['id'])) $data['id'] = (string)$meta['id'];
+        if (isset($meta['reason'])) {
+            $data['outcome'] = 'rejected';
+            $data['reason'] = $meta['reason'];
+            $this->completeAudit('Membuka ' . $label . ' ditolak', 0, $data);
+            $code = ($meta['reason'] === 'invalid_input') ? 400 : 404;
+            if ($ajax) {
+                $this->output->set_status_header($code);
+                return;
+            }
+            show_error($code === 400 ? 'Permintaan tidak valid.' : 'Data tidak ditemukan.', $code);
+            return;
+        }
+        $this->completeAudit('Membuka ' . $label, 1, $data);
+    }
+
+    /** Nilai dari URL/POST: tanpa kutip/backslash karena beberapa query lama menggabungkannya ke SQL. */
+    private function validId($value)
+    {
+        return is_scalar($value) && strlen((string)$value) <= 64 && preg_match('/^[^\'"\\\\]+$/', (string)$value) === 1;
+    }
+
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->auditedPage(__FUNCTION__, 'daftar closed PO', 'renderIndex', array(), false);
+    }
+
+    private function renderIndex()
+    {
         $session = $this->session->userdata('app_session');
         $this->template->page_icon('fa fa-users');
 
@@ -67,15 +126,22 @@ class Closed_po extends Admin_Controller
         $this->template->render('index');
     }
 
-    public function view_po($no_po)
+    public function view_po($no_po = null)
     {
+        $this->auditedPage(__FUNCTION__, 'detail closed PO', 'renderViewPo', array($no_po), false);
+    }
+
+    private function renderViewPo($no_po)
+    {
+        if (!$this->validId($no_po)) return array('reason' => 'invalid_input');
         $session = $this->session->userdata('app_session');
-        $getparam = explode(";", $_GET['param']);
+        $getparam = explode(";", (string)($_GET['param'] ?? ''));
 
         // print_r($no_po);
         // exit;
 
         $get_po = $this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row();
+        if (!$get_po) return array('reason' => 'not_found', 'id' => $no_po);
 
         // $getso = $this->Pr_model->get_where_in('so_number', $getparam, 'material_planning_base_on_produksi');
         // $getitemso = $this->Pr_model->get_where_in('so_number', $getparam, 'material_planning_base_on_produksi_detail');
@@ -189,7 +255,7 @@ class Closed_po extends Admin_Controller
         $num_top = count($list_top);
 
         $nm_depart = [];
-        $get_nm_depart = $this->db->query("SELECT nama FROM ms_department WHERE id IN ('" . str_replace(",", "','", $get_po->id_dept) . "')")->result();
+        $get_nm_depart = $this->db->query("SELECT nama FROM ms_department WHERE id IN ('" . str_replace(",", "','", (string)$get_po->id_dept) . "')")->result();
         if (!empty($get_nm_depart)) {
             foreach ($get_nm_depart as $item_depart) {
                 $nm_depart[] = strtoupper($item_depart->nama);
@@ -224,5 +290,6 @@ class Closed_po extends Admin_Controller
         $this->template->set('results', $data);
         $this->template->title('Detail Purchase Order');
         $this->template->render('view_po');
+        return array('id' => $no_po);
     }
 }

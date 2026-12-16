@@ -86,16 +86,16 @@ class Approval_po_model extends BF_Model
 
       $nestedData   = array();
       $nestedData[]  = "<div align='center'>" . $nomor . "</div>";
-      $nestedData[]  = "<div align='center'>" . $row['no_surat'] . "</div>";
+      $nestedData[]  = "<div align='center'>" . htmlspecialchars((string)$row['no_surat'], ENT_QUOTES, 'UTF-8') . "</div>";
       $nestedData[]  = "<div align='center'>" . date('d F Y', strtotime($row['tanggal'])) . "</div>";
-      $nestedData[]  = "<div align='center'>" . $row['nm_lengkap'] . "</div>";
-      $nestedData[]  = "<div align='center'>" . $row['dibuat_tgl'] . "</div>";
+      $nestedData[]  = "<div align='center'>" . htmlspecialchars((string)$row['nm_lengkap'], ENT_QUOTES, 'UTF-8') . "</div>";
+      $nestedData[]  = "<div align='center'>" . htmlspecialchars((string)$row['dibuat_tgl'], ENT_QUOTES, 'UTF-8') . "</div>";
       // $nestedData[]  = "<div align='center'>
       //   <a href='approval_po/po_approval/" . $row['no_po'] . "' class='btn btn-sm btn-success'><i class='fa fa-check'></i></a>
       //   <button type='button' class='btn btn-sm btn-info view' data-no_pr='" . $row['so_number'] . "'><i class='fa fa-eye'></i></button>
       //   </td></div>";
       $nestedData[]  = "<div align='center'>
-        <a href='approval_po/po_approval/" . $row['no_po'] . "' class='btn btn-sm btn-success'><i class='fa fa-check'></i></a>
+        <a href='approval_po/po_approval/" . htmlspecialchars((string)$row['no_po'], ENT_QUOTES, 'UTF-8') . "' class='btn btn-sm btn-success'><i class='fa fa-check'></i></a>
         </td></div>";
 
       $data[] = $nestedData;
@@ -155,7 +155,7 @@ class Approval_po_model extends BF_Model
     );
 
     // $sql .= " ORDER BY  " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-    $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+    $sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
     $data['query'] = $this->db->query($sql);
     return $data;

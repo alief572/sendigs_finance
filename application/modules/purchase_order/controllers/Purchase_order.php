@@ -36,9 +36,77 @@ class Purchase_order extends Admin_Controller
 
 		$this->hris = $this->load->database('hris', true);
 	}
+	private function beginAudit($method)
+	{
+		if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
+			return $this->module_audit_recorder->begin('purchase_order', $method, array('data' => array()), array('id', 'row_count', 'reason', 'outcome'));
+		}
+		return false;
+	}
+
+	private function completeAudit($message, $status, $data = array())
+	{
+		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
+			return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+		}
+		return false;
+	}
+
+	private function auditRestrict($permission)
+	{
+		if (!has_permission($permission)) $this->completeAudit('Akses purchase_order ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+		$this->auth->restrict($permission);
+	}
+
+	/**
+	 * Endpoint halaman baca: izin (default View), render dijalankan di method render*, hasil dicatat satu kali.
+	 * Render yang mengembalikan 'reason' dianggap ditolak: 'invalid_input' = 400, lainnya 404
+	 * (AJAX: hanya status HTTP tanpa body).
+	 */
+	private function auditedPage($method, $label, $render, $args = array(), $id = null, $options = array())
+	{
+		$this->beginAudit($method);
+		$this->auditRestrict(isset($options['permission']) ? $options['permission'] : $this->viewPermission);
+		$obLevel = ob_get_level();
+		try {
+			$meta = call_user_func_array(array($this, $render), $args);
+		} catch (Throwable $e) {
+			while (ob_get_level() > $obLevel) ob_end_clean();
+			$this->completeAudit('Membuka ' . $label . ' gagal', 0, array('reason' => ($e instanceof Error) ? 'exception' : 'query_failed', 'outcome' => 'failed'));
+			throw $e;
+		}
+		$data = array('outcome' => 'rendered');
+		if ($id !== null && $this->validId($id)) $data['id'] = (string)$id;
+		if (is_array($meta) && isset($meta['row_count'])) $data['row_count'] = (int)$meta['row_count'];
+		if (is_array($meta) && !empty($meta['reason'])) {
+			$data['outcome'] = 'rejected';
+			$data['reason'] = $meta['reason'];
+			$this->completeAudit('Membuka ' . $label . ' ditolak', 0, $data);
+			$code = ($meta['reason'] === 'invalid_input') ? 400 : 404;
+			if (!empty($options['ajax'])) {
+				$this->output->set_status_header($code);
+				return;
+			}
+			show_error($code === 400 ? 'Permintaan tidak valid.' : 'Data tidak ditemukan.', $code);
+			return;
+		}
+		$this->completeAudit('Membuka ' . $label, 1, $data);
+	}
+
+	/** ID dari URL: tanpa kutip/backslash karena beberapa halaman lama menggabungkannya ke SQL. */
+	private function validId($value)
+	{
+		return is_scalar($value) && strlen((string)$value) <= 64 && preg_match('/^[^\'"\\\\]+$/', (string)$value) === 1;
+	}
+
 	public function index()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'daftar purchase order', 'renderIndex');
+	}
+
+	private function renderIndex()
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-users');
 		$data = $this->db->query("
@@ -104,11 +172,16 @@ class Purchase_order extends Admin_Controller
 		$this->template->set('list_no_incoming', $link_no_incoming);
 		$this->template->title('Purchase Order');
 		$this->template->render('index');
+		return array('row_count' => count($data));
 	}
 
 	public function add()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'form purchase order', 'renderAdd');
+	}
+
+	private function renderAdd()
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
 		$aktif = 'active';
@@ -133,6 +206,12 @@ class Purchase_order extends Admin_Controller
 
 	public function edit($no_po)
 	{
+		$this->auditedPage(__FUNCTION__, 'form edit purchase order', 'renderEdit', array($no_po), $no_po);
+	}
+
+	private function renderEdit($no_po)
+	{
+		if (!$this->validId($no_po)) return array('reason' => 'invalid_input');
 		$session = $this->session->userdata('app_session');
 		// $getparam = explode(";", $_GET['param']);
 
@@ -140,6 +219,7 @@ class Purchase_order extends Admin_Controller
 		// exit;
 
 		$get_po = $this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row();
+		if (!$get_po) return array('reason' => 'not_found');
 
 		$getso = $this->Pr_model->get_where_in('so_number', $no_po, 'material_planning_base_on_produksi');
 		// $getitemso = $this->Pr_model->get_where_in('so_number', $getparam, 'material_planning_base_on_produksi_detail');
@@ -354,13 +434,19 @@ class Purchase_order extends Admin_Controller
 	public function Lihat()
 	{
 		$id = $this->uri->segment(3);
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'detail purchase order', 'renderLihat', array($id), $id, array('ajax' => true));
+	}
+
+	private function renderLihat($id)
+	{
+		if (!$this->validId($id)) return array('reason' => 'invalid_input');
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
 		$aktif = 'active';
 		$deleted = '0';
 		$comp	= $this->db->query("select a.*, b.nominal as nominal_harga FROM ms_compotition as a inner join child_history_lme as b on b.id_compotition=a.id_compotition where a.deleted='0' and b.status='0' ")->result();
 		$head = $this->db->query("SELECT a.*, b.name_suplier as suplier FROM tr_purchase_order as a INNER JOIN master_supplier as b on a.id_suplier = b.id_suplier  WHERE a.no_po = '$id' ")->result();
+		if (empty($head)) return array('reason' => 'not_found');
 		$detail = $this->db->query("SELECT a.*, b.nama  FROM dt_trans_po a
 		INNER JOIN ms_inventory_category3 b ON a.idmaterial = b.id_category3
 		WHERE no_po = '$id' ")->result();
@@ -385,7 +471,11 @@ class Purchase_order extends Admin_Controller
 	}
 	public function add_pr()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'form penawaran dari PR', 'renderAdd_pr');
+	}
+
+	private function renderAdd_pr()
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
 		$aktif = 'active';
@@ -402,7 +492,12 @@ class Purchase_order extends Admin_Controller
 		$this->template->title('Add Penawaran');
 		$this->template->render('Addpr');
 	}
-	function CariKurs()
+	public function CariKurs()
+	{
+		$this->auditedPage(__FUNCTION__, 'info kurs', 'renderCariKurs', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariKurs()
 	{
 
 		$loi	= $_GET['loi'];
@@ -448,19 +543,37 @@ class Purchase_order extends Admin_Controller
 	}
 	public function PrintHeader1($id)
 	{
-		$this->auth->restrict($this->managePermission);
+		$this->auditedPage(__FUNCTION__, 'cetak penawaran', 'renderPrintHeader1', array(), $this->uri->segment(3), array('permission' => $this->managePermission));
+	}
+
+	private function renderPrintHeader1()
+	{
 		$id = $this->uri->segment(3);
+		if (!$this->validId($id)) return array('reason' => 'invalid_input');
 		$data['header'] = $this->Pr_model->getHeaderPenawaran($id);
+		if (empty($data['header'])) return array('reason' => 'not_found');
 		$data['detail']  = $this->Pr_model->PrintDetail($id);
 		$this->load->view('PrintHeader', $data);
 	}
 	public function PrintHeader($id)
 	{
+		$this->auditedPage(__FUNCTION__, 'cetak penawaran PDF', 'renderPrintHeader', array(), $this->uri->segment(3), array('permission' => $this->managePermission));
+	}
+
+	private function renderPrintHeader()
+	{
 		ob_clean();
 		ob_start();
-		$this->auth->restrict($this->managePermission);
 		$id = $this->uri->segment(3);
+		if (!$this->validId($id)) {
+			ob_end_clean();
+			return array('reason' => 'invalid_input');
+		}
 		$data['header'] = $this->Pr_model->getHeaderPenawaran($id);
+		if (empty($data['header'])) {
+			ob_end_clean();
+			return array('reason' => 'not_found');
+		}
 		$data['detail']  = $this->Pr_model->PrintDetail($id);
 		$this->load->view('PrintHeader', $data);
 		$html = ob_get_contents();
@@ -474,7 +587,11 @@ class Purchase_order extends Admin_Controller
 	}
 	public function EditHeader($id)
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'header penawaran', 'renderEditHeader', array($id), $id);
+	}
+
+	private function renderEditHeader($id)
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
 		$aktif = 'active';
@@ -496,7 +613,11 @@ class Purchase_order extends Admin_Controller
 	public function detail()
 	{
 		$id = $this->uri->segment(3);
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'detail penawaran', 'renderDetail', array($id), $id);
+	}
+
+	private function renderDetail($id)
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-users');
 		$deleted = '0';
@@ -513,7 +634,11 @@ class Purchase_order extends Admin_Controller
 
 	public function editPenawaran($id)
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'form edit penawaran', 'renderEditPenawaran', array($id), $id);
+	}
+
+	private function renderEditPenawaran($id)
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
 		$penawaran = $this->Pr_model->get_data('child_penawaran', 'id_child_penawaran', $id);
@@ -531,10 +656,16 @@ class Purchase_order extends Admin_Controller
 
 	public function View($id)
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'view PR dari purchase order', 'renderView', array($id), $id);
+	}
+
+	private function renderView($id)
+	{
+		if (!$this->validId($id)) return array('reason' => 'invalid_input');
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
 		$header = $this->db->query("SELECT * FROM tr_purchase_request WHERE no_pr = '$id' ")->result();
+		if (empty($header)) return array('reason' => 'not_found');
 		$detail = $this->db->query("SELECT * FROM dt_trans_pr WHERE no_pr = '$id' ")->result();
 
 		$nm_depart = [];
@@ -564,7 +695,11 @@ class Purchase_order extends Admin_Controller
 
 	public function viewPenawaran($id)
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'view penawaran', 'renderViewPenawaran', array($id), $id);
+	}
+
+	private function renderViewPenawaran($id)
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
 		$penawaran = $this->Pr_model->get_data('child_penawaran', 'id_child_penawaran', $id);
@@ -580,7 +715,11 @@ class Purchase_order extends Admin_Controller
 
 	public function viewBentuk($id)
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'view bentuk', 'renderViewBentuk', array($id), null, array('ajax' => true));
+	}
+
+	private function renderViewBentuk($id)
+	{
 		$id 	= $this->input->post('id');
 		$bentuk = $this->db->get_where('ms_bentuk', array('id_bentuk' => $id))->result();
 		$dimensi = $this->Bentuk_model->getDimensi($id);
@@ -595,7 +734,11 @@ class Purchase_order extends Admin_Controller
 
 	public function addPenawaran($id)
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'form penawaran', 'renderAddPenawaran', array($id), $id);
+	}
+
+	private function renderAddPenawaran($id)
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
 		$headpenawaran = $this->Pr_model->get_data('tr_penawaran', 'no_penawaran', $id);
@@ -609,12 +752,19 @@ class Purchase_order extends Admin_Controller
 		$this->template->render('AddPenawaran');
 	}
 
-	function AddMaterial()
+	public function AddMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'baris material', 'renderAddMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderAddMaterial()
 	{
 		$loop		= $_GET['jumlah'] + 1;
 		$id_suplier	= $_GET['id_suplier'];
+		if (!$this->safeSql($id_suplier)) return array('reason' => 'invalid_input');
 		$loi 		= $_GET['loi'];
 		$material 	= $this->db->query("SELECT * FROM dt_trans_pr WHERE suplier = '$id_suplier'  ")->result();
+		$total = count($material); // $material ditimpa oleh foreach di bawah
 
 		if ($loi == 'Import') {
 			echo "
@@ -702,11 +852,18 @@ class Purchase_order extends Admin_Controller
 			</tr>
 		";
 		}
+		return array('row_count' => $total);
 	}
 
-	function AddMaterial_Direct()
+	public function AddMaterial_Direct()
+	{
+		$this->auditedPage(__FUNCTION__, 'material dari PR', 'renderAddMaterial_Direct', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderAddMaterial_Direct()
 	{
 		$no_pr		= $this->input->post('no_pr');
+		if (!$this->safeSql($no_pr)) return array('reason' => 'invalid_input');
 		$loi 		= $this->input->post('loi');
 		$material 	= $this->db->query("SELECT * FROM dt_trans_pr WHERE no_pr = '$no_pr'")->result_array();
 		$datemin 	= $this->db->query("SELECT MIN(tanggal) AS tanggal FROM dt_trans_pr WHERE no_pr = '$no_pr'")->result();
@@ -768,30 +925,37 @@ class Purchase_order extends Admin_Controller
 		];
 
 		echo json_encode($data);
+		return array('row_count' => count($material));
 	}
 
 
 
-	function LockMatrial()
+	public function LockMatrial()
+	{
+		$this->auditedPage(__FUNCTION__, 'baris material terkunci', 'renderLockMatrial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderLockMatrial()
 	{
 		$loop = $_GET['id'];
-		$idpr = $_GET['idpr'];
-		$idmaterial = $_GET['idmaterial'];
-		$namamaterial = $_GET['namaterial'];
-		$description = $_GET['description'];
-		$qty = $_GET['qty'];
-		$width = $_GET['width'];
-		$alloyprice = $_GET['alloyprice'];
-		$fabcost = $_GET['fabcost'];
-		$ratelme = $_GET['ratelme'];
-		$totalwidth = $_GET['totalwidth'];
-		$hargasatuan = $_GET['hargasatuan'];
-		$panjang = $_GET['panjang'];
-		$lebar = $_GET['lebar'];
-		$diskon = $_GET['diskon'];
-		$pajak = $_GET['pajak'];
-		$jumlahharga = $_GET['jumlahharga'];
-		$note = $_GET['note'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
+		$idpr = $this->escHtml($_GET['idpr']);
+		$idmaterial = $this->escHtml($_GET['idmaterial']);
+		$namamaterial = $this->escHtml($_GET['namaterial']);
+		$description = $this->escHtml($_GET['description']);
+		$qty = $this->escHtml($_GET['qty']);
+		$width = $this->escHtml($_GET['width']);
+		$alloyprice = $this->escHtml($_GET['alloyprice']);
+		$fabcost = $this->escHtml($_GET['fabcost']);
+		$ratelme = $this->escHtml($_GET['ratelme']);
+		$totalwidth = $this->escHtml($_GET['totalwidth']);
+		$hargasatuan = $this->escHtml($_GET['hargasatuan']);
+		$panjang = $this->escHtml($_GET['panjang']);
+		$lebar = $this->escHtml($_GET['lebar']);
+		$diskon = $this->escHtml($_GET['diskon']);
+		$pajak = $this->escHtml($_GET['pajak']);
+		$jumlahharga = $this->escHtml($_GET['jumlahharga']);
+		$note = $this->escHtml($_GET['note']);
 		echo "
 		<td hidden><input readonly 	type='text' 	value='" . $idpr . "'				class='form-control' id='dt_idpr_" . $loop . "' 	required name='dt[" . $loop . "][idpr]' ></td>		
 		<td hidden><input readonly 	type='text' 	value='" . $idmaterial . "'			class='form-control' id='dt_idmaterial_" . $loop . "' 	required name='dt[" . $loop . "][idmaterial]' ></td>		
@@ -823,9 +987,15 @@ class Purchase_order extends Admin_Controller
 		<td><button type='button' class='btn btn-sm btn-danger' title='Hapus Data' data-role='qtip' onClick='return CancelItem($loop);'><i class='fa fa-close'></i></button></td>
 		";
 	}
-	function CariPrice()
+	public function CariPrice()
+	{
+		$this->auditedPage(__FUNCTION__, 'harga material', 'renderCariPrice', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariPrice()
 	{
 		$dt_idmaterial = $_GET['dt_idmaterial'];
+		if (!$this->safeSql($dt_idmaterial)) return array('reason' => 'invalid_input');
 		$dt_ratelme = $_GET['dt_ratelme'];
 		$hariini 		= date('Y-m-d');
 		$satu_hari 		= mktime(0, 0, 0, date('n'), date('j') - 1, date('Y'));
@@ -902,7 +1072,12 @@ class Purchase_order extends Admin_Controller
 		}
 	}
 
-	function CariPPN()
+	public function CariPPN()
+	{
+		$this->auditedPage(__FUNCTION__, 'hitung PPN', 'renderCariPPN', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariPPN()
 	{
 		$harga = $_GET['harga'];
 		// $cari		= $this->db->query("select persen FROM ppn")->row();
@@ -911,11 +1086,17 @@ class Purchase_order extends Admin_Controller
 
 		echo "" . $ppnbarang . "";
 	}
-	function HitungHarga()
+	public function HitungHarga()
+	{
+		$this->auditedPage(__FUNCTION__, 'hitung harga', 'renderHitungHarga', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderHitungHarga()
 	{
 		$dt_hargasatuan = $_GET['dt_hargasatuan'];
 		$dt_qty = $_GET['dt_qty'];
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$dt_weight = $_GET['dt_width'];
 		// $isi =  $dt_hargasatuan*$dt_qty;
 		$isi =  $dt_hargasatuan * $dt_weight;
@@ -924,28 +1105,52 @@ class Purchase_order extends Admin_Controller
 		// exit;
 		echo "<input type='text' value='" . $isi . "' 	class='form-control' id='dt_jumlahharga_" . $loop . "' 	required name='dt[" . $loop . "][jumlahharga]' >";
 	}
-	function UbahImport()
+	public function UbahImport()
 	{
-		$loi = $_GET['loi'];
+		$this->auditedPage(__FUNCTION__, 'pilihan lokal/import', 'renderUbahImport', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderUbahImport()
+	{
+		$loi = $this->escHtml($_GET['loi']);
 		echo "<input type='text' readonly value='" . $loi . "' class='form-control' id='loi'  required name='loi' readonly placeholder=''>";
 	}
-	function TotalWeight()
+	public function TotalWeight()
+	{
+		$this->auditedPage(__FUNCTION__, 'hitung total lebar', 'renderTotalWeight', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderTotalWeight()
 	{
 		$dt_width = $_GET['dt_width'];
 		$dt_qty = $_GET['dt_qty'];
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$isi =  $dt_width * $dt_qty;
 		echo "<input type='text' value='" . $isi . "' 	class='form-control' id='dt_totalwidth_" . $loop . "' 	required name='dt[" . $loop . "][totalwidth]' >";
 	}
-	function CariIdMaterial()
+	public function CariIdMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'id material PR', 'renderCariIdMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariIdMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->idmaterial;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->idmaterial);
 		echo "<input readonly type='text' value='" . $isi . "' 	class='form-control' id='dt_idmaterial_" . $loop . "' 	required name='dt[" . $loop . "][idmaterial]' >";
+		return array('row_count' => count($material));
 	}
-	function HitungUP()
+	public function HitungUP()
+	{
+		$this->auditedPage(__FUNCTION__, 'hitung unit price', 'renderHitungUP', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderHitungUP()
 	{
 		$alloyprice = str_replace(",", "", $_GET['alloyprice']);
 		$fabcost = $_GET['fabcost'];
@@ -965,7 +1170,12 @@ class Purchase_order extends Admin_Controller
 		}
 		echo "" . $total . "";
 	}
-	function Hitjumlah()
+	public function Hitjumlah()
+	{
+		$this->auditedPage(__FUNCTION__, 'hitung jumlah harga', 'renderHitjumlah', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderHitjumlah()
 	{
 		$alloyprice = str_replace(",", "", $_GET['alloyprice']);
 		$fabcost = str_replace(",", "", $_GET['fabcost']);
@@ -999,39 +1209,76 @@ class Purchase_order extends Admin_Controller
 
 		echo "" . $jumlah . "";
 	}
-	function CariNamaMaterial()
+	public function CariNamaMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'nama material PR', 'renderCariNamaMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariNamaMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->nama_material;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->nama_material);
 		echo "<input readonly type='text' value='" . $isi . "' 	class='form-control' id='dt_namamaterial_" . $loop . "' 	required name='dt[" . $loop . "][namamaterial]' >";
+		return array('row_count' => count($material));
 	}
-	function CariDescripitionMaterial()
+	public function CariDescripitionMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'keterangan material PR', 'renderCariDescripitionMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariDescripitionMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->keterangan;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->keterangan);
 		echo "<input  type='text' value='" . $isi . "' 	class='form-control' id='dt_description_" . $loop . "' 	required name='dt[" . $loop . "][description]' >";
+		return array('row_count' => count($material));
 	}
-	function CariPanjangMaterial()
+	public function CariPanjangMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'panjang material PR', 'renderCariPanjangMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariPanjangMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->length;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->length);
 		echo "<input  type='text' value='" . $isi . "' 	class='form-control' id='dt_panjang_" . $loop . "' 	required name='dt[" . $loop . "][panjang]' >";
+		return array('row_count' => count($material));
 	}
-	function CariLebarMaterial()
+	public function CariLebarMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'lebar material PR', 'renderCariLebarMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariLebarMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->width;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->width);
 		echo "<input  type='text' value='" . $isi . "' 	class='form-control' id='dt_lebar_" . $loop . "' 	required name='dt[" . $loop . "][lebar]' >";
+		return array('row_count' => count($material));
 	}
-	function FormInputKurs()
+	public function FormInputKurs()
+	{
+		$this->auditedPage(__FUNCTION__, 'form kurs', 'renderFormInputKurs', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderFormInputKurs()
 	{
 		$loi = $_GET['loi'];
 		$hariini = date('Y-m-d');
@@ -1080,66 +1327,125 @@ class Purchase_order extends Admin_Controller
 		";
 		}
 	}
-	function CariQtyMaterial()
+	public function CariQtyMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'qty material PR', 'renderCariQtyMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariQtyMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->qty;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->qty);
 		echo "<input  type='text' value='" . $isi . "' 	class='form-control' id='dt_qty_" . $loop . "' onkeyup='HitungHarga(" . $loop . ")' 	required name='dt[" . $loop . "][qty]' >";
+		return array('row_count' => count($material));
 	}
-	function CariweightMaterial()
+	public function CariweightMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'berat material PR', 'renderCariweightMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariweightMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->width;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->width);
 		echo "<input  type='text' value='" . $isi . "' 	class='form-control' id='dt_width_" . $loop . "' onkeyup='HitungHarga(" . $loop . ")' 	required name='dt[" . $loop . "][width]' >";
+		return array('row_count' => count($material));
 	}
-	function CariTweightMaterial()
+	public function CariTweightMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'total berat material PR', 'renderCariTweightMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariTweightMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->totalweight;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->totalweight);
 		echo "<input  type='text' value='" . $isi . "' 	class='form-control' id='dt_totalwidth_" . $loop . "' onkeyup='HitungHarga(" . $loop . ")' 	required name='dt[" . $loop . "][totalwidth]' >";
+		return array('row_count' => count($material));
 	}
-	function CariWidthMaterial()
+	public function CariWidthMaterial()
+	{
+		$this->auditedPage(__FUNCTION__, 'lebar material PR', 'renderCariWidthMaterial', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariWidthMaterial()
 	{
 		$idpr = $_GET['idpr'];
+		if (!$this->safeSql($idpr)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$material = $this->db->query("SELECT * FROM dt_trans_pr WHERE id_dt_pr = '$idpr'  ")->result();
-		$isi = $material[0]->width;
+		$isi = empty($material) ? '' : $this->escHtml($material[0]->width);
 		echo "<input  type='text' value='" . $isi . "' 	class='form-control' id='dt_width_" . $loop . "' onkeyup='HitungHarga(" . $loop . ")' 	required name='dt[" . $loop . "][width]' >";
+		return array('row_count' => count($material));
 	}
-	function CariIdBentuk()
+	public function CariIdBentuk()
+	{
+		$this->auditedPage(__FUNCTION__, 'bentuk material', 'renderCariIdBentuk', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderCariIdBentuk()
 	{
 		$id_category3 = $_GET['idmaterial'];
+		if (!$this->safeSql($id_category3)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$kategory3	= $this->db->query("SELECT * FROM ms_inventory_category3 WHERE id_category3 = '$id_category3' ")->result();
-		$id_bentuk = $kategory3[0]->id_bentuk;
+		$id_bentuk = empty($kategory3) ? '' : $this->escHtml($kategory3[0]->id_bentuk);
 		echo "<input readonly type='text' class='form-control' value='" . $id_bentuk . "' id='dt_idbentuk_" . $loop . "' required name='dt[" . $loop . "][idbentuk]' >";
+		return array('row_count' => count($kategory3));
 	}
-	function CariSupplier()
+	public function CariSupplier()
+	{
+		$this->auditedPage(__FUNCTION__, 'supplier material', 'renderCariSupplier', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderCariSupplier()
 	{
 		$id_category3 = $_GET['idmaterial'];
+		if (!$this->safeSql($id_category3)) return array('reason' => 'invalid_input');
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$supplier	= $this->db->query("SELECT a.*, b.name_suplier as supname FROM child_inven_suplier as a INNER JOIN master_supplier as b on a.id_suplier = b.id_suplier WHERE a.id_category3 = '$id_category3' ")->result();
+		$total = count($supplier); // $supplier ditimpa oleh foreach di bawah
 		echo "<select class='form-control' id='dt_suplier_" . $loop . "' name='dt[" . $loop . "][suplier]'>
 		<option value=''>--Pilih--</option>";
 		foreach ($supplier as $supplier) {
-			echo "<option value='" . $supplier->id_suplier . "'>" . $supplier->supname . "</option>";
+			echo "<option value='" . $this->escHtml($supplier->id_suplier) . "'>" . $this->escHtml($supplier->supname) . "</option>";
 		}
 		echo "</select>";
+		return array('row_count' => $total);
 	}
-	function CariTHarga()
+	public function CariTHarga()
+	{
+		$this->auditedPage(__FUNCTION__, 'total harga', 'renderCariTHarga', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariTHarga()
 	{
 		$hargatotal = str_replace(',', '', $_GET['hargatotal']);
 		$jumlahharga = str_replace(',', '', $_GET['jumlahharga']);
 		$isi = number_format($hargatotal + $jumlahharga);
 		echo "<input readonly type='text' value='" . $isi . "' class='form-control' id='hargatotal'  onkeyup required name='hargatotal' >";
 	}
-	function CariTDiskon()
+	public function CariTDiskon()
+	{
+		$this->auditedPage(__FUNCTION__, 'total diskon', 'renderCariTDiskon', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariTDiskon()
 	{
 		$diskontotal = str_replace(',', '', $_GET['diskontotal']);
 		$diskon = str_replace(',', '', $_GET['diskon']) / 100;
@@ -1148,7 +1454,12 @@ class Purchase_order extends Admin_Controller
 		$isi = number_format($val1 + $diskontotal);
 		echo "<input readonly type='text' value='" . $isi . "' class='form-control' id='diskontotal'  onkeyup required name='diskontotal' >";
 	}
-	function CariTPajak()
+	public function CariTPajak()
+	{
+		$this->auditedPage(__FUNCTION__, 'total pajak', 'renderCariTPajak', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariTPajak()
 	{
 		$taxtotal = str_replace(',', '', $_GET['taxtotal']);
 		$pajak = str_replace(',', '', $_GET['pajak']) / 100;
@@ -1157,7 +1468,12 @@ class Purchase_order extends Admin_Controller
 		$isi = number_format($val1 + $taxtotal);
 		echo "<input readonly type='text' value='" . $isi . "' class='form-control' id='taxtotal'  onkeyup required name='taxtotal' >";
 	}
-	function CariTSum()
+	public function CariTSum()
+	{
+		$this->auditedPage(__FUNCTION__, 'subtotal', 'renderCariTSum', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariTSum()
 	{
 		$taxtotal = str_replace(',', '', $_GET['taxtotal']);
 		$pajak = str_replace(',', '', $_GET['pajak']) / 100;
@@ -1173,14 +1489,24 @@ class Purchase_order extends Admin_Controller
 		$isi = number_format($isi1 - $isi2 + $isi3);
 		echo "<input readonly type='text' value='" . $isi . "' class='form-control' id='subtotal'  onkeyup required name='subtotal' >";
 	}
-	function CariMinHarga()
+	public function CariMinHarga()
+	{
+		$this->auditedPage(__FUNCTION__, 'pengurangan total harga', 'renderCariMinHarga', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariMinHarga()
 	{
 		$hargatotal = str_replace(',', '', $_GET['hargatotal']);
 		$jumlahharga = str_replace(',', '', $_GET['jumlahharga']);
 		$isi = number_format($hargatotal - $jumlahharga);
 		echo "<input readonly type='text' value='" . $isi . "' class='form-control' id='hargatotal'  onkeyup required name='hargatotal' >";
 	}
-	function CariMinDiskon()
+	public function CariMinDiskon()
+	{
+		$this->auditedPage(__FUNCTION__, 'pengurangan diskon', 'renderCariMinDiskon', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariMinDiskon()
 	{
 		$diskontotal = str_replace(',', '', $_GET['diskontotal']);
 		$diskon = str_replace(',', '', $_GET['diskon']) / 100;
@@ -1189,7 +1515,12 @@ class Purchase_order extends Admin_Controller
 		$isi = number_format($val1 - $diskontotal);
 		echo "<input readonly type='text' value='" . $isi . "' class='form-control' id='diskontotal'  onkeyup required name='diskontotal' >";
 	}
-	function CariMinPajak()
+	public function CariMinPajak()
+	{
+		$this->auditedPage(__FUNCTION__, 'pengurangan pajak', 'renderCariMinPajak', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariMinPajak()
 	{
 		$taxtotal = str_replace(',', '', $_GET['taxtotal']);
 		$pajak = str_replace(',', '', $_GET['pajak']) / 100;
@@ -1198,7 +1529,12 @@ class Purchase_order extends Admin_Controller
 		$isi = number_format($taxtotal - $val1);
 		echo "<input readonly type='text' value='" . $isi . "' class='form-control' id='taxtotal'  onkeyup required name='taxtotal' >";
 	}
-	function CariMinSum()
+	public function CariMinSum()
+	{
+		$this->auditedPage(__FUNCTION__, 'pengurangan subtotal', 'renderCariMinSum', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariMinSum()
 	{
 		$taxtotal = str_replace(',', '', $_GET['taxtotal']);
 		$pajak = str_replace(',', '', $_GET['pajak']) / 100;
@@ -1214,55 +1550,96 @@ class Purchase_order extends Admin_Controller
 		$isi = number_format($isi1 - $isi2 + $isi3);
 		echo "<input readonly type='text' value='" . $isi . "' class='form-control' id='subtotal'  onkeyup required name='subtotal' >";
 	}
-	function HitungTwight()
+	public function HitungTwight()
+	{
+		$this->auditedPage(__FUNCTION__, 'hitung total berat', 'renderHitungTwight', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderHitungTwight()
 	{
 		$loop = $_GET['id'];
+		if (!is_string($loop) || !ctype_digit($loop)) return array('reason' => 'invalid_input');
 		$dt_qty = $_GET['dt_qty'];
 		$dt_weight = $_GET['dt_weight'];
 		$totalweight = $dt_qty * $dt_weight;
 		echo "<input type='number' value='" . $totalweight . "' class='form-control' id='dt_totalweight_$loop' 	required name='dt[$loop][totalweight]' >";
 	}
-	function getsales()
+	public function getsales()
+	{
+		$this->auditedPage(__FUNCTION__, 'sales customer', 'renderGetsales', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGetsales()
 	{
 		$id_customer = $_GET['id_customer'];
+		if (!$this->safeSql($id_customer)) return array('reason' => 'invalid_input');
 		$kategory3	= $this->db->query("SELECT * FROM master_customers WHERE id_customer = '$id_customer' ")->result();
-		$id_karyawan = $kategory3[0]->id_karyawan;
+		$id_karyawan = empty($kategory3) ? '' : $kategory3[0]->id_karyawan;
 		$karyawan	= $this->db->query("SELECT * FROM ms_karyawan WHERE id_karyawan = '$id_karyawan' ")->result();
-		$nama_karyawan = $karyawan[0]->nama_karyawan;
+		$nama_karyawan = empty($karyawan) ? '' : $this->escHtml($karyawan[0]->nama_karyawan);
+		$id_karyawan = $this->escHtml($id_karyawan);
 		echo "	<div class='col-md-8' hidden>
 					<input type='text' class='form-control' id='nama_sales' value='$id_karyawan' required name='nama_sales' readonly placeholder='Sales Marketing'>
 				</div>
 				<div class='col-md-8'>
 					<input type='text' class='form-control' id='id_sales' value='$nama_karyawan'  required name='id_sales' readonly placeholder='Sales Marketing'>
 				</div>";
+		return array('row_count' => count($karyawan));
 	}
-	function getpic()
+	public function getpic()
+	{
+		$this->auditedPage(__FUNCTION__, 'PIC customer', 'renderGetpic', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGetpic()
 	{
 		$id_customer = $_GET['id_customer'];
+		if (!$this->safeSql($id_customer)) return array('reason' => 'invalid_input');
 		$kategory3	= $this->db->query("SELECT * FROM child_customer_pic WHERE id_customer = '$id_customer' ")->result();
 		echo "<select id='pic_customer' name='pic_customer' class='form-control select' required>
 				<option value=''>--Pilih--</option>";
 		foreach ($kategory3 as $pic) {
-			echo "<option value='$pic->name_pic'>$pic->name_pic</option>";
+			$name = $this->escHtml($pic->name_pic);
+			echo "<option value='$name'>$name</option>";
 		}
 		echo "</select>";
+		return array('row_count' => count($kategory3));
 	}
 
-	function cari_thickness()
+	public function cari_thickness()
+	{
+		$this->auditedPage(__FUNCTION__, 'thickness material', 'renderCari_thickness', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderCari_thickness()
 	{
 		$id_category3 = $_GET['id_category3'];
+		if (!$this->safeSql($id_category3)) return array('reason' => 'invalid_input');
 		$kategory3	= $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$id_category3' ")->result();
-		$thickness = $kategory3[0]->nilai_dimensi;
+		$thickness = empty($kategory3) ? '' : $this->escHtml($kategory3[0]->nilai_dimensi);
 		echo "<input type='text' class='form-control' readonly id='thickness' value='$thickness' required name='thickness' placeholder='Bentuk Material'>";
+		return array('row_count' => count($kategory3));
 	}
-	function cari_density()
+	public function cari_density()
+	{
+		$this->auditedPage(__FUNCTION__, 'density material', 'renderCari_density', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderCari_density()
 	{
 		$id_category3 = $_GET['id_category3'];
+		if (!$this->safeSql($id_category3)) return array('reason' => 'invalid_input');
 		$kategory3	= $this->db->query("SELECT * FROM ms_inventory_category3 WHERE id_category3 = '$id_category3' ")->result();
-		$density = $kategory3[0]->density;
+		$density = empty($kategory3) ? '' : $this->escHtml($kategory3[0]->density);
 		echo "<input type='text' class='form-control' readonly id='density' value='$density' required name='density' placeholder='Bentuk Material'>";
+		return array('row_count' => count($kategory3));
 	}
-	function hitung_komisi()
+	public function hitung_komisi()
+	{
+		$this->auditedPage(__FUNCTION__, 'hitung komisi', 'renderHitung_komisi', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderHitung_komisi()
 	{
 		$bottom = $_GET['bottom'];
 		$komisi = $_GET['bottom'] * $_GET['komisi'] / 100;
@@ -1270,38 +1647,70 @@ class Purchase_order extends Admin_Controller
 		$hasil = $bottom + $komisi + $profit;
 		echo "<input type='text' class='form-control' value='$hasil' id='harga_penawaran'  required name='harga_penawaran' placeholder='Bentuk Material'>";
 	}
-	function carimsprofit()
+	public function carimsprofit()
+	{
+		$this->auditedPage(__FUNCTION__, 'profit material', 'renderCarimsprofit', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderCarimsprofit()
 	{
 		$density = $_GET['density'];
 		$inven1 = $_GET['inven1'];
+		if (!$this->safeSql($inven1)) return array('reason' => 'invalid_input');
 		$thickness = $_GET['thickness'];
 		$width = $_GET['width'];
 		$berat = $_GET['forecast'];
+		if (!$this->safeSql($berat)) return array('reason' => 'invalid_input');
 		$maxprofit	= $this->db->query("SELECT max(maksimum) as maximum FROM ms_profit_material WHERE alloy = '$inven1' ")->result();
-		$nilaimax = $maxprofit[0]->maximum;
+		$nilaimax = empty($maxprofit) ? null : $maxprofit[0]->maximum;
 
 		if ($berat > $nilaimax) {
 			$profitaa	= $this->db->query("SELECT * FROM ms_profit_material WHERE alloy = '$inven1' AND minimum < '$berat' AND maksimum  IS NULL   ")->result();
-			$nilai_profit = $profitaa[0]->profit;
+			$nilai_profit = empty($profitaa) ? '' : $this->escHtml($profitaa[0]->profit);
 			$aaa = 'huhu';
 		} else {
 			$profitaa	= $this->db->query("SELECT * FROM ms_profit_material WHERE  alloy = '$inven1' AND minimum < '$berat' AND maksimum >= '$berat'  ")->result();
-			$nilai_profit = $profitaa[0]->profit;
+			$nilai_profit = empty($profitaa) ? '' : $this->escHtml($profitaa[0]->profit);
 			$aaa = 'hihi';
 		}
 		echo "$nilai_profit %";
+		return array('row_count' => count($profitaa));
 	}
-	function cari_inven1()
+	public function cari_inven1()
+	{
+		$this->auditedPage(__FUNCTION__, 'kategori material', 'renderCari_inven1', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderCari_inven1()
 	{
 		$id_category3 = $_GET['id_category3'];
+		if (!$this->safeSql($id_category3)) return array('reason' => 'invalid_input');
 		$kategory3	= $this->db->query("SELECT * FROM ms_inventory_category3 WHERE id_category3 = '$id_category3' ")->result();
-		$inven1 = $kategory3[0]->id_category1;
+		$inven1 = empty($kategory3) ? '' : $this->escHtml($kategory3[0]->id_category1);
 		echo "<input type='text' class='form-control' id='inven1' value='$inven1'  required name='inven1' placeholder='Bentuk Material'>";
+		return array('row_count' => count($kategory3));
 	}
+	/** Alasan penolakan untuk penulis berbasis satu ID: null bila boleh lanjut. */
+	private function writeTarget($id, $table = null, $column = null)
+	{
+		if ($id === null) return 'invalid_input';
+		if ($table !== null && !$this->db->get_where($table, array($column => $id))->row()) return 'not_found';
+		return null;
+	}
+
 	public function delDetail()
 	{
-		$this->auth->restrict($this->deletePermission);
-		$id = $this->input->post('id');
+		$this->auditedWrite(__FUNCTION__, 'Menghapus dimensi', $this->deletePermission, 'runDelDetail');
+	}
+
+	private function runDelDetail()
+	{
+		$id = $this->postText('id');
+		$reason = $this->writeTarget($id, 'ms_dimensi', 'id_dimensi');
+		if ($reason) {
+			echo json_encode(array('pesan' => 'Gagal Save Item. Thanks ...', 'status' => 0));
+			return array('id' => $id, 'reason' => $reason);
+		}
 		// print_r($id);
 		// exit();
 		$data = [
@@ -1309,68 +1718,67 @@ class Purchase_order extends Admin_Controller
 			'deleted_by' 	=> $this->auth->user_id()
 		];
 
-		$this->db->trans_begin();
-		$this->db->where('id_dimensi', $id)->update("ms_dimensi", $data);
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		$failed = $this->transact(function () use ($id, $data) {
+			return $this->db->where('id_dimensi', $id)->update("ms_dimensi", $data);
+		});
+		echo json_encode(array('pesan' => $failed ? 'Gagal Save Item. Thanks ...' : 'Success Save Item. Thanks ...', 'status' => $failed ? 0 : 1));
+		return $failed ? array('id' => $id, 'reason' => $failed) : array('id' => $id);
 	}
 
 	public function Approved()
 	{
-		$this->auth->restrict($this->deletePermission);
-		$id = $this->input->post('id');
+		$this->auditedWrite(__FUNCTION__, 'Menyetujui PO', $this->deletePermission, 'runApproved');
+	}
+
+	private function runApproved()
+	{
+		$id = $this->postText('id');
+		$reason = $this->writeTarget($id, 'tr_purchase_order', 'no_po');
+		if ($reason) {
+			echo json_encode(array('pesan' => 'Gagal Approve P.R. Thanks ...', 'status' => 0));
+			return array('id' => $id, 'reason' => $reason);
+		}
 		$data = [
 			'status' 		=> '2',
 		];
 
-		$this->db->trans_begin();
-		$this->db->where('no_po', $id)->update("tr_purchase_order", $data);
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Approve P.R. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Approve P.R. Thanks ...',
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		$failed = $this->transact(function () use ($id, $data) {
+			return $this->db->where('no_po', $id)->update("tr_purchase_order", $data);
+		});
+		echo json_encode(array('pesan' => $failed ? 'Gagal Approve P.R. Thanks ...' : 'Success Approve P.R. Thanks ...', 'status' => $failed ? 0 : 1));
+		return $failed ? array('id' => $id, 'reason' => $failed) : array('id' => $id);
 	}
-	function get_inven2()
+	public function get_inven2()
+	{
+		$this->auditedPage(__FUNCTION__, 'pilihan kategori 2', 'renderGet_inven2', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGet_inven2()
 	{
 		$inventory_1 = $_GET['inventory_1'];
+		if (!$this->safeSql($inventory_1)) return array('reason' => 'invalid_input');
 		$data = $this->Pr_model->level_2($inventory_1);
 		echo "<select id='inventory_2' name='hd1[1][inventory_2]' class='form-control onchange='get_inv3()'  input-sm select2'>";
 		echo "<option value=''>--Pilih--</option>";
 		foreach ($data as $key => $st) :
+			$st = clone $st;
+			$st->id_category1 = $this->escHtml($st->id_category1);
+			$st->nama = $this->escHtml($st->nama);
 			echo "<option value='$st->id_category1' set_select('inventory_2', $st->id_category1, isset($data->id_category1) && $data->id_category1 == $st->id_category1)>$st->nama
                     </option>";
 		endforeach;
 		echo "</select>";
+		return array('row_count' => count($data));
 	}
-	function get_inven3()
+	public function get_inven3()
+	{
+		$this->auditedPage(__FUNCTION__, 'pilihan kategori 3', 'renderGet_inven3', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGet_inven3()
 	{
 		$inventory_2 = $_GET['inventory_2'];
+		if (!$this->safeSql($inventory_2)) return array('reason' => 'invalid_input');
 		$data = $this->Pr_model->level_3($inventory_2);
 
 		// print_r($data);
@@ -1378,16 +1786,29 @@ class Purchase_order extends Admin_Controller
 		echo "<select id='inventory_3' name='hd1[1][inventory_3]' class='form-control input-sm select2'>";
 		echo "<option value=''>--Pilih--</option>";
 		foreach ($data as $key => $st) :
+			$st = clone $st;
+			$st->id_category2 = $this->escHtml($st->id_category2);
+			$st->nama = $this->escHtml($st->nama);
 			echo "<option value='$st->id_category2' set_select('inventory_3', $st->id_category2, isset($data->id_category2) && $data->id_category2 == $st->id_category2)>$st->nama
                     </option>";
 		endforeach;
 		echo "</select>";
+		return array('row_count' => count($data));
 	}
 	public function saveNewPenawaran()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Menambah item penawaran', $this->addPermission, 'runSaveNewPenawaran');
+	}
+
+	private function runSaveNewPenawaran()
+	{
 		$post = $this->input->post();
-		$this->db->trans_begin();
+		$code = $this->postText('no_penawaran');
+		$reason = $this->writeTarget($code);
+		if ($reason) {
+			echo json_encode(array('pesan' => 'Gagal Save Item. Thanks ...', 'code' => $code, 'status' => 0));
+			return array('id' => $code, 'reason' => $reason);
+		}
 		$hariini = date('Y-m-d');
 		$sepuluh_hari = mktime(0, 0, 0, date('n'), date('j') - 10, date('Y'));
 		$tendays = date("Y-m-d", $sepuluh_hari);
@@ -1416,7 +1837,11 @@ class Purchase_order extends Admin_Controller
 		} else {
 			$nominal = '1';
 		}
-		$code = $post['no_penawaran'];
+		// Kurs kosong/nol atau harga bukan angka tidak boleh menghasilkan harga dolar.
+		if (!isset($nominal) || !is_numeric($nominal) || $nominal <= 0 || !is_numeric($post['harga_penawaran'])) {
+			echo json_encode(array('pesan' => 'Gagal Save Item. Thanks ...', 'code' => $code, 'status' => 0));
+			return array('id' => $code, 'reason' => 'invalid_input');
+		}
 		$dolar = $post['harga_penawaran'] / $nominal;
 		$data = [
 			'id_child_penawaran'	=> $code,
@@ -1442,38 +1867,67 @@ class Purchase_order extends Admin_Controller
 			'created_by'			=> $this->auth->user_id()
 		];
 		//Add Data
-		$this->db->insert('child_penawaran', $data);
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $code,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $code,
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		$failed = $this->transact(function () use ($code, $data) {
+			return $this->db->insert('child_penawaran', $data);
+		});
+		echo json_encode(array('pesan' => $failed ? 'Gagal Save Item. Thanks ...' : 'Success Save Item. invenThanks ...', 'code' => $code, 'status' => $failed ? 0 : 1));
+		return $failed ? array('id' => $code, 'reason' => $failed) : array('id' => $code);
 	}
 
 
+	/** Form PO: baris item wajib berupa array; idpr/tipe_pr ikut disambung ke SQL. */
+	private function validPoItems($items, $checkSql)
+	{
+		if (!is_array($items) || empty($items)) return false;
+		foreach ($items as $item) {
+			if (!is_array($item)) return false;
+			if ($checkSql && (!$this->safeSql($item['idpr'] ?? null) || !$this->safeSql($item['tipe_pr'] ?? null))) return false;
+		}
+		return true;
+	}
+
+	/** Respons gagal simpan PO (bentuk sama dengan sebelumnya) beserta hasil auditnya. */
+	private function failSave($code, $id, $reason)
+	{
+		$message = ($reason === 'qty_exceeded') ? 'Maaf, ada PO Qty yang melebihi Qty PR !' : 'Gagal Save Item. Thanks ...';
+		echo json_encode(array('pesan' => $message, 'code' => $code, 'status' => 0));
+		return array('id' => $id, 'reason' => $reason);
+	}
+
+	/** Akhir transaksi simpan PO: null bila commit berhasil, selain itu sudah di-rollback. */
+	private function endSave($qtyExceeded)
+	{
+		$reason = null;
+		if ($qtyExceeded) {
+			$reason = 'qty_exceeded';
+		} elseif ($this->db->trans_status() === false) {
+			$reason = 'write_failed';
+		} elseif (!$this->db->trans_commit()) {
+			$reason = 'commit_failed';
+		}
+		if ($reason) $this->db->trans_rollback();
+		return $reason;
+	}
+
 	public function SaveNew()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Membuat purchase order', $this->addPermission, 'runSaveNew');
+	}
+
+	private function runSaveNew()
+	{
 		$post = $this->input->post();
+		if (!$this->validPoItems($post['dt'] ?? null, true) || !is_string($post['tanggal'] ?? null) || $post['tanggal'] === '') {
+			return $this->failSave(null, null, 'invalid_input');
+		}
 
 		$tgl  = $post['tanggal'];
 		$code = $this->Pr_model->generate_code($tgl);
 		$no_surat = $this->Pr_model->BuatNomor($tgl);
 
-		$this->db->trans_start();
+		if (!$this->db->trans_begin()) {
+			return $this->failSave($code, $code, 'begin_failed');
+		}
 
 		$po_pr_depart = 0;
 		$po_pr_asset = 0;
@@ -1718,8 +2172,8 @@ class Purchase_order extends Admin_Controller
 		if (count($countDept) > 0) {
 			$update_rutin_non_planning = $this->db->where_in('no_pengajuan', explode(',', $post['so_number']))->update('rutin_non_planning_header', ['po_number' => $code, 'po_date' => date('Y-m-d')]);
 			if (!$update_rutin_non_planning) {
-				print_r($this->db->error($update_rutin_non_planning));
-				exit;
+				$this->db->trans_rollback();
+					return $this->failSave($code, $code, 'write_failed');
 			}
 		}
 
@@ -1748,49 +2202,45 @@ class Purchase_order extends Admin_Controller
 						'created_on' => date('Y-m-d H:i:s')
 					]);
 					if (!$insert_top) {
-						print_r($this->db->error($insert_top));
-						exit;
+						$this->db->trans_rollback();
+					return $this->failSave($code, $code, 'write_failed');
 					}
 				}
 			}
 		}
 		// exit;
 
-		if ($this->db->trans_status() === FALSE || $valid_qty == '0') {
-			// print_r($this->db->trans_status());
-			// exit;
-			$this->db->trans_rollback();
-			$msg = 'Gagal Save Item. Thanks ...';
-			if ($valid_qty == '0') {
-				$msg = 'Maaf, ada PO Qty yang melebihi Qty PR !';
-			}
-			$status	= array(
-				'pesan'		=> $msg,
-				'code' => $code,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $code,
-				'status'	=> 1
-			);
+		$reason = $this->endSave($valid_qty == '0');
+		if ($reason) {
+			return $this->failSave($code, $code, $reason);
 		}
-
-		echo json_encode($status);
+		echo json_encode(array('pesan' => 'Success Save Item. invenThanks ...', 'code' => $code, 'status' => 1));
+		return array('id' => $code, 'row_count' => count($_POST['dt']));
 	}
 
 	public function SaveEditPO()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Merevisi purchase order', $this->addPermission, 'runSaveEditPO');
+	}
+
+	private function runSaveEditPO()
+	{
 		$post = $this->input->post();
+		if (!$this->validPoItems($post['dt'] ?? null, true) || !is_string($post['tanggal'] ?? null) || $post['tanggal'] === ''
+			|| !is_string($post['no_po'] ?? null) || $post['no_po'] === '') {
+			return $this->failSave(null, null, 'invalid_input');
+		}
+		if (!$this->db->get_where('tr_purchase_order', ['no_po' => $post['no_po']])->row()) {
+			return $this->failSave(null, $post['no_po'], 'not_found');
+		}
 
 		$tgl  = $post['tanggal'];
 		$code = $this->Pr_model->generate_code($tgl);
 		$no_surat = $this->Pr_model->BuatNomor($tgl);
 
-		$this->db->trans_begin();
+		if (!$this->db->trans_begin()) {
+			return $this->failSave($code, $post['no_po'], 'begin_failed');
+		}
 
 		$get_po = $this->db->get_where('tr_purchase_order', ['no_po' => $post['no_po']])->row();
 
@@ -1901,43 +2351,41 @@ class Purchase_order extends Admin_Controller
 						'created_on' => date('Y-m-d H:i:s')
 					]);
 					if (!$insert_top) {
-						print_r($this->db->error($insert_top));
-						exit;
+						$this->db->trans_rollback();
+					return $this->failSave($code, $post['no_po'], 'write_failed');
 					}
 				}
 			}
 		}
 
-		if ($this->db->trans_status() === FALSE || $valid_qty == '0') {
-			$this->db->trans_rollback();
-			$msg = 'Gagal Save Item. Thanks ...';
-			if ($valid_qty == '0') {
-				$msg = 'Maaf, ada PO Qty yang melebihi Qty PR !';
-			}
-			$status	= array(
-				'pesan'		=> $msg,
-				'code' => $code,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $code,
-				'status'	=> 1
-			);
+		$reason = $this->endSave($valid_qty == '0');
+		if ($reason) {
+			return $this->failSave($code, $post['no_po'], $reason);
 		}
-
-		echo json_encode($status);
+		echo json_encode(array('pesan' => 'Success Save Item. invenThanks ...', 'code' => $code, 'status' => 1));
+		return array('id' => $post['no_po'], 'row_count' => count($_POST['dt']));
 	}
 
 	public function SaveEdit()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Mengubah purchase order', $this->addPermission, 'runSaveEdit');
+	}
+
+	private function runSaveEdit()
+	{
 		$post = $this->input->post();
+		if (!$this->validPoItems($post['dt'] ?? null, false) || !is_string($post['tanggal'] ?? null) || $post['tanggal'] === ''
+			|| !is_string($post['no_po'] ?? null) || $post['no_po'] === '') {
+			return $this->failSave(null, null, 'invalid_input');
+		}
+		if (!$this->db->get_where('tr_purchase_order', ['no_po' => $post['no_po']])->row()) {
+			return $this->failSave(null, $post['no_po'], 'not_found');
+		}
 		$code = $post['no_po'];
 		$no_surat =  $post['no_surat'];
-		$this->db->trans_begin();
+		if (!$this->db->trans_begin()) {
+			return $this->failSave($code, $post['no_po'], 'begin_failed');
+		}
 		$data = [
 			'no_po'				=> $code,
 			'no_surat'			=> $no_surat,
@@ -1988,31 +2436,32 @@ class Purchase_order extends Admin_Controller
 			);
 			$this->db->insert('dt_trans_po', $dt);
 		}
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $code,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $code,
-				'status'	=> 1
-			);
+		$reason = $this->endSave(false);
+		if ($reason) {
+			return $this->failSave($code, $post['no_po'], $reason);
 		}
-
-		echo json_encode($status);
+		echo json_encode(array('pesan' => 'Success Save Item. invenThanks ...', 'code' => $code, 'status' => 1));
+		return array('id' => $post['no_po'], 'row_count' => count($_POST['dt']));
 	}
 	public function PrintH()
 	{
+		$this->auditedPage(__FUNCTION__, 'cetak purchase order PDF', 'renderPrintH', array(), $this->uri->segment(3), array('permission' => $this->managePermission));
+	}
+
+	private function renderPrintH()
+	{
 		ob_clean();
 		ob_start();
-		$this->auth->restrict($this->managePermission);
 		$id = $this->uri->segment(3);
+		if (!$this->validId($id)) {
+			ob_end_clean();
+			return array('reason' => 'invalid_input');
+		}
 		$data['header'] = $this->db->query("SELECT a.*, b.name_suplier as name_suplier, b.address_office as address_office,b.id_negara as negara, b.telephone as telephone,b.fax as fax FROM tr_purchase_order as a INNER JOIN master_supplier as b on a.id_suplier = b.id_suplier WHERE a.no_po = '" . $id . "' ")->result();
+		if (empty($data['header'])) {
+			ob_end_clean();
+			return array('reason' => 'not_found');
+		}
 		$data['detail']  = $this->db->query("SELECT * FROM dt_trans_po WHERE no_po = '" . $id . "' ")->result();
 		$data['detailsum'] = $this->db->query("SELECT AVG(width) as totalwidth, AVG(qty) as totalqty FROM dt_trans_po WHERE no_po = '" . $id . "' ")->result();
 		$this->load->view('print', $data);
@@ -2026,13 +2475,46 @@ class Purchase_order extends Admin_Controller
 		$html2pdf->Output('Penawran.pdf', 'I');
 	}
 
+	/** Nilai request yang digabung ke SQL: tolak kutip/backslash (boleh kosong). */
+	private function safeSql($value)
+	{
+		return $value === null || (is_scalar($value) && strpbrk((string)$value, '\'"\\') === false);
+	}
+
+	/** Nilai request yang dipantulkan ke HTML. */
+	private function escHtml($value)
+	{
+		return is_scalar($value) ? htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8') : '';
+	}
+
+	/** Lookup form PO juga dipakai halaman approval PO, closed PO, dan incoming: view modul itu ikut diterima. */
+	private function lookupPermission()
+	{
+		foreach (array($this->viewPermission, 'Approval_PO.View', 'Closed_PO.View', 'Incoming.View') as $permission) {
+			if (has_permission($permission)) return $permission;
+		}
+		return $this->viewPermission;
+	}
+
 	public function PrintH2()
+	{
+		$this->auditedPage(__FUNCTION__, 'cetak purchase order PDF', 'renderPrintH2', array(), $this->uri->segment(3), array('permission' => $this->managePermission));
+	}
+
+	private function renderPrintH2()
 	{
 		ob_clean();
 		ob_start();
-		$this->auth->restrict($this->managePermission);
 		$id = $this->uri->segment(3);
+		if (!$this->validId($id)) {
+			ob_end_clean();
+			return array('reason' => 'invalid_input');
+		}
 		$data['header'] = $this->db->query("SELECT a.*, a.id_suplier, b.nama as nm_supp, b.address as alamat, c.name as country_name, b.contact as nm_pic, b.telp as hp, b.email as email_pic, b.fax FROM tr_purchase_order as a LEFT JOIN material_planning_base_on_produksi x ON x.po_number = a.no_po LEFT JOIN new_supplier b ON b.kode_supplier = a.id_suplier LEFT JOIN country_all c ON c.iso3 = b.id_country WHERE a.no_po = '" . $id . "' ")->result();
+		if (empty($data['header'])) {
+			ob_end_clean();
+			return array('reason' => 'not_found');
+		}
 		// print_r($data['header'][0]->tipe);
 		// exit;
 		if ($data['header'][0]->tipe !== '' && $data['header'][0]->tipe !== null) {
@@ -2224,22 +2706,37 @@ class Purchase_order extends Admin_Controller
 
 	public function PrintH3($id)
 	{
+		$this->auditedPage(__FUNCTION__, 'cetak purchase order', 'renderPrintH3', array($id), $id, array('permission' => $this->managePermission));
+	}
+
+	private function renderPrintH3($id)
+	{
+		if (!$this->validId($id)) return array('reason' => 'invalid_input');
 
 		$data = [
 			'header' 	=> $this->db->query("SELECT a.*, b.name_suplier as name_suplier, b.address_office as address_office,b.id_negara as negara, b.telephone as telephone,b.fax as fax FROM tr_purchase_order as a INNER JOIN master_supplier as b on a.id_suplier = b.id_suplier WHERE a.no_po = '" . $id . "' ")->result(),
 			'detail'  	=> $this->db->query("SELECT * FROM dt_trans_po WHERE no_po = '" . $id . "' ")->result(),
 			'detailsum' => $this->db->query("SELECT AVG(width) as totalwidth, AVG(qty) as totalqty FROM dt_trans_po WHERE no_po = '" . $id . "' ")->result()
 		];
+		if (empty($data['header'])) return array('reason' => 'not_found');
 		$this->load->view('print3', $data);
 	}
 
 	public function SaveEditHeader()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Menyimpan header penawaran', $this->addPermission, 'runSaveEditHeader');
+	}
+
+	private function runSaveEditHeader()
+	{
 		$post = $this->input->post();
-		$code		= $post['no_penawaran'];
+		$code = $this->postText('no_penawaran');
+		$reason = $this->writeTarget($code, 'tr_penawaran', 'no_penawaran');
+		if ($reason) {
+			echo json_encode(array('pesan' => 'Gagal Save Item. Thanks ...', 'code' => $code, 'status' => 0));
+			return array('id' => $code, 'reason' => $reason);
+		}
 		$no_surat	= $post['no_surat'];
-		$this->db->trans_begin();
 		$data = [
 			'no_surat'				=> $no_surat,
 			'tgl_penawaran'			=> date('Y-m-d'),
@@ -2258,32 +2755,27 @@ class Purchase_order extends Admin_Controller
 			'created_by'			=> $this->auth->user_id()
 		];
 		//Add Data
-		$this->db->where('no_penawaran', $code)->update("tr_penawaran", $data);
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $code,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $code,
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		$failed = $this->transact(function () use ($code, $data) {
+			return $this->db->where('no_penawaran', $code)->update("tr_penawaran", $data);
+		});
+		echo json_encode(array('pesan' => $failed ? 'Gagal Save Item. Thanks ...' : 'Success Save Item. invenThanks ...', 'code' => $code, 'status' => $failed ? 0 : 1));
+		return $failed ? array('id' => $code, 'reason' => $failed) : array('id' => $code);
 	}
 	public function saveEditPenawaran()
 	{
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
+		$this->auditedWrite(__FUNCTION__, 'Menyimpan item penawaran', $this->addPermission, 'runSaveEditPenawaran');
+	}
 
-		$this->db->trans_begin();
+	private function runSaveEditPenawaran()
+	{
+		$post = $this->input->post();
+		$id = $this->postText('id_child_penawaran');
+		$reason = $this->writeTarget($id, 'child_penawaran', 'id_child_penawaran');
+		if ($reason) {
+			echo json_encode(array('pesan' => 'Gagal Save Item. Thanks ...', 'code' => null, 'status' => 0));
+			return array('id' => $id, 'reason' => $reason);
+		}
+
 		$hariini = date('Y-m-d');
 		$sepuluh_hari = mktime(0, 0, 0, date('n'), date('j') - 10, date('Y'));
 		$tendays = date("Y-m-d", $sepuluh_hari);
@@ -2312,7 +2804,11 @@ class Purchase_order extends Admin_Controller
 		} else {
 			$noinal = '1';
 		}
-		$id = $post['id_child_penawaran'];
+		// Kurs kosong/nol atau harga bukan angka tidak boleh menghasilkan harga dolar.
+		if (!isset($nominal) || !is_numeric($nominal) || $nominal <= 0 || !is_numeric($post['harga_penawaran'])) {
+			echo json_encode(array('pesan' => 'Gagal Save Item. Thanks ...', 'code' => null, 'status' => 0));
+			return array('id' => $id, 'reason' => 'invalid_input');
+		}
 		$dolar = $post['harga_penawaran'] / $nominal;
 		$data = [
 			'id_category3'			=> $post['id_category3'],
@@ -2334,53 +2830,40 @@ class Purchase_order extends Admin_Controller
 			'created_by'			=> $this->auth->user_id()
 		];
 		//Add Data
-		$this->db->where('id_child_penawaran', $id)->update("child_penawaran", $data);
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $id_bentuk,
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $id_bentuk,
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($status);
+		$failed = $this->transact(function () use ($id, $data) {
+			return $this->db->where('id_child_penawaran', $id)->update("child_penawaran", $data);
+		});
+		echo json_encode(array('pesan' => $failed ? 'Gagal Save Item. Thanks ...' : 'Success Save Item. invenThanks ...', 'code' => null, 'status' => $failed ? 0 : 1));
+		return $failed ? array('id' => $id, 'reason' => $failed) : array('id' => $id);
 	}
 	public function deletePenawaran()
 	{
-		$this->auth->restrict($this->deletePermission);
-		$id = $this->input->post('id');
-		$this->db->trans_begin();
-		$this->db->delete('child_penawaran', array('id_child_penawaran' => $id));
+		$this->auditedWrite(__FUNCTION__, 'Menghapus item penawaran', $this->deletePermission, 'runDeletePenawaran');
+	}
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
+	private function runDeletePenawaran()
+	{
+		$id = $this->postText('id');
+		$reason = $this->writeTarget($id, 'child_penawaran', 'id_child_penawaran');
+		if ($reason) {
+			echo json_encode(array('pesan' => 'Gagal Save Item. Thanks ...', 'status' => 0));
+			return array('id' => $id, 'reason' => $reason);
 		}
-
-		echo json_encode($status);
+		$failed = $this->transact(function () use ($id) {
+			return $this->db->delete('child_penawaran', array('id_child_penawaran' => $id));
+		});
+		echo json_encode(array('pesan' => $failed ? 'Gagal Save Item. Thanks ...' : 'Success Save Item. Thanks ...', 'status' => $failed ? 0 : 1));
+		return $failed ? array('id' => $id, 'reason' => $failed) : array('id' => $id);
 	}
 
 	public function saveEditInventory()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan edit inventori', $this->addPermission, 'runSaveEditInventory');
+	}
+
+	// Selalu fatal: Pr_model::generate_id() tidak ada. Sengaja tidak dihidupkan.
+	private function runSaveEditInventory()
+	{
 		$session = $this->session->userdata('app_session');
 		$code = $this->Pr_model->generate_id();
 		$this->db->trans_begin();
@@ -2486,15 +2969,25 @@ class Purchase_order extends Admin_Controller
 		}
 
 		echo json_encode($status);
+		return array('reason' => $status['status'] == 1 ? null : 'write_failed');
 	}
-	function get_compotition_new()
+	public function get_compotition_new()
+	{
+		$this->auditedPage(__FUNCTION__, 'komposisi material', 'renderGet_compotition_new', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGet_compotition_new()
 	{
 		$inventory_2 = $_GET['inventory_2'];
+		if (!$this->safeSql($inventory_2)) return array('reason' => 'invalid_input');
 		$comp = $this->Pr_model->compotition($inventory_2);
 		$numb = 0;
 		// print_r($data);
 		// exit();
 		foreach ($comp as $key => $cmp) : $numb++;
+			$cmp = clone $cmp;
+			$cmp->id_compotition = $this->escHtml($cmp->id_compotition);
+			$cmp->name_compotition = $this->escHtml($cmp->name_compotition);
 			echo "<tr>
 					  <td hidden align='left'>
 					  <input type='text' name='compo[$numb][id_compotition]' readonly class='form-control'  value='$cmp->id_compotition'>
@@ -2509,15 +3002,25 @@ class Purchase_order extends Admin_Controller
                     </tr>";
 		endforeach;
 		echo "</select>";
+		return array('row_count' => count($comp));
 	}
-	function get_dimensi()
+	public function get_dimensi()
+	{
+		$this->auditedPage(__FUNCTION__, 'dimensi bentuk', 'renderGet_dimensi', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGet_dimensi()
 	{
 		$id_bentuk = $_GET['id_bentuk'];
+		if (!$this->safeSql($id_bentuk)) return array('reason' => 'invalid_input');
 		$dim = $this->Pr_model->bentuk($id_bentuk);
 		$numb = 0;
 		// print_r($data);
 		// exit();
 		foreach ($dim as $key => $ensi) : $numb++;
+			$ensi = clone $ensi;
+			$ensi->id_dimensi = $this->escHtml($ensi->id_dimensi);
+			$ensi->nm_dimensi = $this->escHtml($ensi->nm_dimensi);
 			echo "<tr>
 					  <td align='left' hidden>
 					  <input type='text' name='dimens[$numb][id_dimensi]' readonly class='form-control'  value='$ensi->id_dimensi'>
@@ -2531,15 +3034,25 @@ class Purchase_order extends Admin_Controller
                     </tr>";
 		endforeach;
 		echo "</select>";
+		return array('row_count' => count($dim));
 	}
-	function get_compotition_old()
+	public function get_compotition_old()
+	{
+		$this->auditedPage(__FUNCTION__, 'komposisi material lama', 'renderGet_compotition_old', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGet_compotition_old()
 	{
 		$inventory_2 = $_GET['inventory_2'];
+		if (!$this->safeSql($inventory_2)) return array('reason' => 'invalid_input');
 		$comp = $this->Pr_model->compotition_edit($inventory_2);
 		$numb = 0;
 		// print_r($data);
 		// exit();
 		foreach ($comp as $key => $cmp) : $numb++;
+			$cmp = clone $cmp;
+			$cmp->id_compotition = $this->escHtml($cmp->id_compotition);
+			$cmp->name_compotition = $this->escHtml($cmp->name_compotition);
 			echo "<tr>
 					  <td hidden align='left'>
 					  <input type='text' name='compo[$numb][id_compotition]' readonly class='form-control'  value='$cmp->id_compotition'>
@@ -2554,10 +3067,17 @@ class Purchase_order extends Admin_Controller
                     </tr>";
 		endforeach;
 		echo "</select>";
+		return array('row_count' => count($comp));
 	}
-	function get_dimensi_old()
+	public function get_dimensi_old()
+	{
+		$this->auditedPage(__FUNCTION__, 'dimensi bentuk lama', 'renderGet_dimensi_old', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGet_dimensi_old()
 	{
 		$id_bentuk = $_GET['id_bentuk'];
+		if (!$this->safeSql($id_bentuk)) return array('reason' => 'invalid_input');
 		$dim = $this->Pr_model->bentuk_edit($id_bentuk);
 		$numb = 0;
 		// print_r($data);
@@ -2576,10 +3096,16 @@ class Purchase_order extends Admin_Controller
                     </tr>";
 		endforeach;
 		echo "</select>";
+		return array('row_count' => count($dim));
 	}
 	public function saveEditInventorylama()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan edit inventori (lama)', $this->addPermission, 'runSaveEditInventorylama');
+	}
+
+	// Selalu fatal: Pr_model::generate_id() tidak ada. Sengaja tidak dihidupkan.
+	private function runSaveEditInventorylama()
+	{
 		$session = $this->session->userdata('app_session');
 		$code = $this->Pr_model->generate_id();
 		$this->db->trans_begin();
@@ -2679,10 +3205,16 @@ class Purchase_order extends Admin_Controller
 		}
 
 		echo json_encode($status);
+		return array('reason' => $status['status'] == 1 ? null : 'write_failed');
 	}
 	public function saveEditInventoryOld()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->auditedWrite(__FUNCTION__, 'Simpan edit inventori (old)', $this->addPermission, 'runSaveEditInventoryOld');
+	}
+
+	// Selalu fatal: Pr_model::generate_id() tidak ada. Sengaja tidak dihidupkan.
+	private function runSaveEditInventoryOld()
+	{
 		$session = $this->session->userdata('app_session');
 		$code = $this->Pr_model->generate_id();
 		$this->db->trans_begin();
@@ -2781,16 +3313,26 @@ class Purchase_order extends Admin_Controller
 		}
 
 		echo json_encode($status);
+		return array('reason' => $status['status'] == 1 ? null : 'write_failed');
 	}
 
-	function get_compotition()
+	public function get_compotition()
+	{
+		$this->auditedPage(__FUNCTION__, 'komposisi material', 'renderGet_compotition', array(), null, array('ajax' => true, 'permission' => $this->viewPermission));
+	}
+
+	private function renderGet_compotition()
 	{
 		$inventory_2 = $_GET['inventory_2'];
+		if (!$this->safeSql($inventory_2)) return array('reason' => 'invalid_input');
 		$comp = $this->Pr_model->compotition($inventory_2);
 		$numb = 0;
 		// print_r($data);
 		// exit();
 		foreach ($comp as $key => $cmp) : $numb++;
+			$cmp = clone $cmp;
+			$cmp->id_compotition = $this->escHtml($cmp->id_compotition);
+			$cmp->name_compotition = $this->escHtml($cmp->name_compotition);
 			echo "<tr>
 					  <td hidden align='left'>
 					  <input type='text' name='compo[$numb][id_compotition]' readonly class='form-control'  value='$cmp->id_compotition'>
@@ -2805,14 +3347,21 @@ class Purchase_order extends Admin_Controller
                     </tr>";
 		endforeach;
 		echo "</select>";
+		return array('row_count' => count($comp));
 	}
 
-	function CariLokasi()
+	public function CariLokasi()
+	{
+		$this->auditedPage(__FUNCTION__, 'lokasi supplier', 'renderCariLokasi', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderCariLokasi()
 	{
 
 		$supplier	= $_GET['supplier'];
+		if (!$this->safeSql($supplier)) return array('reason' => 'invalid_input');
 		$GetSupp = $this->db->query("SELECT a.* FROM master_supplier as a  WHERE a.id_suplier = '$supplier' ")->result();
-		$lokasi = $GetSupp[0]->suplier_location;
+		$lokasi = empty($GetSupp) ? '' : $GetSupp[0]->suplier_location;
 
 		if ($lokasi == 'international') {
 			echo "<option value='Import' selected>Import</option>
@@ -2821,9 +3370,15 @@ class Purchase_order extends Admin_Controller
 			echo "<option value='Import'>Import</option>
 	      <option value='Lokal' selected >Lokal</option>";
 		};
+		return array('row_count' => count($GetSupp));
 	}
 
 	public function getDateExp()
+	{
+		$this->auditedPage(__FUNCTION__, 'tanggal kebutuhan PR', 'renderGetDateExp', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderGetDateExp()
 	{
 		$id_pr 			= $this->input->post('id_pr');
 		// print_r($expect_tanggal);
@@ -2835,23 +3390,30 @@ class Purchase_order extends Admin_Controller
 			->result();
 		$expTgl			= date('Y-m-d', strtotime($expect_tanggal));
 
-		$minimal	= $result[0]->tanggal;
+		$minimal	= (empty($result) ? null : $result[0]->tanggal);
 		if (!empty($expect_tanggal)) {
 			if ($expTgl < $minimal and $expTgl > date('Y-m-d')) {
 				$minimal	= $expTgl;
 			}
 		} else {
-			$minimal	= $result[0]->tanggal;
+			$minimal	= (empty($result) ? null : $result[0]->tanggal);
 		}
 		$ArrJson	= array(
 			'minimal' => date('d-M-Y', strtotime($minimal))
 		);
 		echo json_encode($ArrJson);
+		return array('row_count' => count($result));
 	}
 
 	public function getPR()
 	{
+		$this->auditedPage(__FUNCTION__, 'pilihan PR supplier', 'renderGetPR', array(), null, array('ajax' => true, 'permission' => $this->lookupPermission()));
+	}
+
+	private function renderGetPR()
+	{
 		$id_suplier = $this->input->post('id_suplier');
+		if (!$this->safeSql($id_suplier)) return array('reason' => 'invalid_input');
 
 		$no_po 		= (!empty($this->input->post('no_po'))) ? $this->input->post('no_po') : 0;
 
@@ -2885,7 +3447,7 @@ class Purchase_order extends Admin_Controller
 		$option 	= "<option value='0'>Pilih PR</option>";
 		foreach ($data as $key => $value) {
 			$sel = ($npo == $value['no_pr']) ? 'selected' : '';
-			$option .= "<option value='" . $value['no_pr'] . "'>" . $value['no_surat'] . "</option>";
+			$option .= "<option value='" . $this->escHtml($value['no_pr']) . "'>" . $this->escHtml($value['no_surat']) . "</option>";
 		}
 
 		$dataArr = [
@@ -2893,13 +3455,18 @@ class Purchase_order extends Admin_Controller
 		];
 
 		echo json_encode($dataArr);
+		return array('row_count' => count($data));
 	}
 
 
 
 	public function addPurchaseOrder($filter_status = null)
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->auditedPage(__FUNCTION__, 'daftar PR untuk purchase order', 'renderAddPurchaseOrder', array($filter_status), null);
+	}
+
+	private function renderAddPurchaseOrder($filter_status = null)
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-users');
 		$customer = $this->Pr_model->get_data('customer');
@@ -2918,12 +3485,21 @@ class Purchase_order extends Admin_Controller
 		}
 		$this->template->title('Purchase Order');
 		$this->template->render('index_pr');
+		return array('row_count' => count($data));
 	}
 
 	public function proses()
 	{
+		$this->auditedPage(__FUNCTION__, 'form input purchase order', 'renderProses');
+	}
+
+	private function renderProses()
+	{
 		$session = $this->session->userdata('app_session');
-		$getparam = explode(";", $_GET['param']);
+		$param = isset($_GET['param']) ? $_GET['param'] : null;
+		// Nilai param disambung ke SQL: tolak kosong, bukan string, atau berisi kutip/backslash.
+		if (!is_string($param) || preg_match('/^[^\'"\\\\]+$/', $param) !== 1) return array('reason' => 'invalid_input');
+		$getparam = explode(";", $param);
 
 		$getso = $this->Pr_model->get_where_in('so_number', $getparam, 'material_planning_base_on_produksi');
 		// $getitemso = $this->Pr_model->get_where_in('so_number', $getparam, 'material_planning_base_on_produksi_detail');
@@ -3070,91 +3646,156 @@ class Purchase_order extends Admin_Controller
 		$this->template->set('results', $data);
 		$this->template->title('Input Purchase Order');
 		$this->template->render('add_purchaseorder');
+		return array('row_count' => count($getitemso));
+	}
+
+	/**
+	 * Endpoint tulis: izin, method run* menulis dan mengeluarkan respons, hasil dicatat satu kali setelahnya.
+	 * run* mengembalikan array: kosong/outcome = berhasil, 'reason' = gagal atau ditolak.
+	 */
+	private function auditedWrite($method, $label, $permission, $run)
+	{
+		$this->beginAudit($method);
+		$this->auditRestrict($permission);
+		try {
+			$result = $this->$run();
+		} catch (Throwable $e) {
+			$this->db->trans_rollback();
+			$this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+			throw $e;
+		}
+		$data = array();
+		if (isset($result['id']) && $this->validId($result['id'])) $data['id'] = (string)$result['id'];
+		if (isset($result['row_count'])) $data['row_count'] = (int)$result['row_count'];
+		if (!empty($result['reason'])) {
+			$rejected = in_array($result['reason'], array('invalid_input', 'not_found', 'qty_exceeded'), true);
+			$data['reason'] = $result['reason'];
+			$data['outcome'] = $rejected ? 'rejected' : 'failed';
+			$this->completeAudit($label . ($rejected ? ' ditolak' : ' gagal'), 0, $data);
+			return;
+		}
+		$data['outcome'] = isset($result['outcome']) ? $result['outcome'] : 'success';
+		$this->completeAudit($label, 1, $data);
+	}
+
+	/** Menjalankan penulisan dalam satu transaksi terperiksa. Mengembalikan null atau kode kegagalan. */
+	private function transact($write)
+	{
+		if (!$this->db->trans_begin()) return 'begin_failed';
+		try {
+			$ok = $write();
+		} catch (Throwable $e) {
+			$this->db->trans_rollback();
+			throw $e;
+		}
+		if (!$ok || $this->db->trans_status() === false) {
+			$this->db->trans_rollback();
+			return 'write_failed';
+		}
+		if (!$this->db->trans_commit()) {
+			$this->db->trans_rollback();
+			return 'commit_failed';
+		}
+		return null;
+	}
+
+	/** Nilai POST wajib: string tidak kosong. */
+	private function postText($key)
+	{
+		$value = $this->input->post($key);
+		return (is_string($value) && trim($value) !== '') ? $value : null;
+	}
+
+	private function rejectWrite($reason)
+	{
+		$this->output->set_status_header($reason === 'not_found' ? 404 : 400);
+		return array('reason' => $reason);
 	}
 
 	public function po_input_notes()
 	{
-		$post = $this->input->post();
+		$this->auditedWrite(__FUNCTION__, 'Menyimpan catatan PO', $this->managePermission, 'runPo_input_notes');
+	}
 
-		$this->db->trans_begin();
+	private function runPo_input_notes()
+	{
+		$no_po = $this->postText('no_po');
+		$notes = $this->input->post('notes');
+		if ($no_po === null || !is_string($notes)) return $this->rejectWrite('invalid_input');
+		if (!$this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row()) return $this->rejectWrite('not_found');
 
-		$this->db->update('tr_purchase_order', [
-			'note' => $post['notes']
-		], [
-			'no_po' => $post['no_po']
-		]);
-
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-		} else {
-			$this->db->trans_commit();
-		}
+		$failed = $this->transact(function () use ($no_po, $notes) {
+			return $this->db->update('tr_purchase_order', ['note' => $notes], ['no_po' => $no_po]);
+		});
+		return $failed ? array('id' => $no_po, 'reason' => $failed) : array('id' => $no_po);
 	}
 
 	public function add_checked_pr()
 	{
-		$no_pr = $this->input->post('no_pr');
+		$this->auditedWrite(__FUNCTION__, 'Memilih PR untuk PO', $this->managePermission, 'runAdd_checked_pr');
+	}
+
+	private function runAdd_checked_pr()
+	{
+		$no_pr = $this->postText('no_pr');
 		$tipe_pr = $this->input->post('tipe_pr');
+		if ($no_pr === null || !is_string($tipe_pr)) return $this->rejectWrite('invalid_input');
 
+		$id_user = $this->auth->user_id();
+		$get_checked_pr = $this->db->get_where('tr_po_checked_pr', ['no_pr' => $no_pr, 'id_user' => $id_user])->result();
+		if (count($get_checked_pr) > 0) return array('id' => $no_pr, 'outcome' => 'unchanged');
 
-
-		$get_checked_pr = $this->db->get_where('tr_po_checked_pr', ['no_pr' => $no_pr, 'id_user' => $this->auth->user_id()])->result();
-
-		if (count($get_checked_pr) < 1) {
-			$this->db->trans_begin();
-
-			$this->db->insert('tr_po_checked_pr', [
-				'no_pr' => $no_pr,
-				'id_user' => $this->auth->user_id(),
-				'tipe_pr' => $tipe_pr
-			]);
-
-			if ($this->db->trans_status() === false) {
-				$this->db->trans_rollback();
-			} else {
-				$this->db->trans_commit();
-			}
-		}
+		$failed = $this->transact(function () use ($no_pr, $id_user, $tipe_pr) {
+			return $this->db->insert('tr_po_checked_pr', ['no_pr' => $no_pr, 'id_user' => $id_user, 'tipe_pr' => $tipe_pr]);
+		});
+		return $failed ? array('id' => $no_pr, 'reason' => $failed) : array('id' => $no_pr, 'row_count' => 1);
 	}
 
 	public function del_checked_pr()
 	{
-		$no_pr = $this->input->post('no_pr');
+		$this->auditedWrite(__FUNCTION__, 'Membatalkan pilihan PR', $this->managePermission, 'runDel_checked_pr');
+	}
 
-		$this->db->trans_begin();
+	private function runDel_checked_pr()
+	{
+		$no_pr = $this->postText('no_pr');
+		if ($no_pr === null) return $this->rejectWrite('invalid_input');
 
-		$this->db->delete('tr_po_checked_pr', ['no_pr' => $no_pr, 'id_user' => $this->auth->user_id()]);
-
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-		} else {
-			$this->db->trans_commit();
-		}
+		$affected = 0;
+		$failed = $this->transact(function () use ($no_pr, &$affected) {
+			$ok = $this->db->delete('tr_po_checked_pr', ['no_pr' => $no_pr, 'id_user' => $this->auth->user_id()]);
+			if ($ok) $affected = $this->db->affected_rows();
+			return $ok;
+		});
+		return $failed ? array('id' => $no_pr, 'reason' => $failed) : array('id' => $no_pr, 'row_count' => $affected);
 	}
 
 	public function clear_checked_pr()
 	{
-		$id_user = $this->auth->user_id();
+		$this->auditedWrite(__FUNCTION__, 'Mengosongkan pilihan PR', $this->managePermission, 'runClear_checked_pr');
+	}
 
-		$this->db->delete('tr_po_checked_pr', ['id_user' => $this->auth->user_id()]);
-
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-			$valid = 0;
-			$msg = "Checked PR has not been removed !";
-		} else {
-			$this->db->trans_commit();
-			$valid = 1;
-			$msg = "Checked PR has been removed !";
-		}
-
+	private function runClear_checked_pr()
+	{
+		$affected = 0;
+		$failed = $this->transact(function () use (&$affected) {
+			$ok = $this->db->delete('tr_po_checked_pr', ['id_user' => $this->auth->user_id()]);
+			if ($ok) $affected = $this->db->affected_rows();
+			return $ok;
+		});
 		echo json_encode([
-			'status' => $valid,
-			'pesan' => $msg
+			'status' => $failed ? 0 : 1,
+			'pesan' => $failed ? "Checked PR has not been removed !" : "Checked PR has been removed !"
 		]);
+		return $failed ? array('reason' => $failed) : array('row_count' => $affected);
 	}
 
 	public function process_do()
+	{
+		$this->auditedPage(__FUNCTION__, 'daftar PR terpilih', 'renderProcessDo', array(), null, array('ajax' => true));
+	}
+
+	private function renderProcessDo()
 	{
 		$id_user = $this->auth->user_id();
 
@@ -3175,6 +3816,7 @@ class Purchase_order extends Admin_Controller
 			}
 		}
 
+		$total = count($list_id); // $list_id diubah menjadi string di bawah
 		if (count($list_id) < 1) {
 			$list_id = 0;
 		} else {
@@ -3184,10 +3826,17 @@ class Purchase_order extends Admin_Controller
 		echo json_encode([
 			'list_id' => $list_id
 		]);
+		return array('row_count' => $total);
 	}
 
 	public function view_po($no_po)
 	{
+		$this->auditedPage(__FUNCTION__, 'view purchase order', 'renderView_po', array($no_po), $no_po);
+	}
+
+	private function renderView_po($no_po)
+	{
+		if (!$this->validId($no_po)) return array('reason' => 'invalid_input');
 		$session = $this->session->userdata('app_session');
 		// $getparam = explode(";", $_GET['param']);
 
@@ -3195,6 +3844,7 @@ class Purchase_order extends Admin_Controller
 		// exit;
 
 		$get_po = $this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row();
+		if (!$get_po) return array('reason' => 'not_found');
 
 		$getso = $this->Pr_model->get_where_in('so_number', $no_po, 'material_planning_base_on_produksi');
 		// $getitemso = $this->Pr_model->get_where_in('so_number', $getparam, 'material_planning_base_on_produksi_detail');
@@ -3427,6 +4077,11 @@ class Purchase_order extends Admin_Controller
 
 	public function add_top_po()
 	{
+		$this->auditedPage(__FUNCTION__, 'baris TOP purchase order', 'renderAdd_top_po', array(), null, array('ajax' => true));
+	}
+
+	private function renderAdd_top_po()
+	{
 		$get_top_group = $this->db->get_where('list_help', ['group_by' => 'top', 'sts' => 'Y'])->result();
 
 		$list_top_group = '';
@@ -3441,9 +4096,15 @@ class Purchase_order extends Admin_Controller
 
 	public function close_po_modal()
 	{
+		$this->auditedPage(__FUNCTION__, 'form close purchase order', 'renderClose_po_modal', array(), null, array('ajax' => true));
+	}
+
+	private function renderClose_po_modal()
+	{
 		$no_po = $this->input->post('no_po');
 
 		$get_no_surat = $this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row();
+		if (!$get_no_surat) return array('reason' => 'not_found');
 
 		$this->template->set('no_po', $no_po);
 		$this->template->set('no_surat', $get_no_surat->no_surat);
@@ -3452,27 +4113,25 @@ class Purchase_order extends Admin_Controller
 
 	public function close_po()
 	{
-		$post = $this->input->post();
+		$this->auditedWrite(__FUNCTION__, 'Menutup PO', $this->deletePermission, 'runClose_po');
+	}
 
-		$this->db->trans_start();
-
-		$data_update = [
-			'close_po' => 1,
-			'close_po_desc' => $post['close_po_reason']
-		];
-
-		$this->db->update('tr_purchase_order', $data_update, ['no_po' => $post['no_po']]);
-
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-			$valid = 0;
+	private function runClose_po()
+	{
+		$no_po = $this->postText('no_po');
+		$reason = $this->postText('close_po_reason');
+		$result = array('id' => $no_po);
+		if ($no_po === null || $reason === null) {
+			$result['reason'] = 'invalid_input';
+		} elseif (!$this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row()) {
+			$result['reason'] = 'not_found';
 		} else {
-			$this->db->trans_commit();
-			$valid = 1;
+			$failed = $this->transact(function () use ($no_po, $reason) {
+				return $this->db->update('tr_purchase_order', ['close_po' => 1, 'close_po_desc' => $reason], ['no_po' => $no_po]);
+			});
+			if ($failed) $result['reason'] = $failed;
 		}
-
-		echo json_encode([
-			'status' => $valid
-		]);
+		echo json_encode(['status' => empty($result['reason']) ? 1 : 0]);
+		return $result;
 	}
 }

@@ -2178,7 +2178,7 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 27,
+                    "line": 144,
                     "hooks": [
                         {
                             "hook": "history",
@@ -2187,20 +2187,24 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "data_side_approval_pr_material",
-                    "line": 37,
+                    "line": 156,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "approval_planning",
-                    "line": 42,
+                    "line": 174,
                     "hooks": [
                         {
                             "hook": "history",
@@ -2209,20 +2213,24 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "detail_planning",
-                    "line": 145,
+                    "line": 284,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "process_approval_satuan",
-                    "line": 181,
+                    "line": 295,
                     "hooks": [
                         {
                             "hook": "history",
@@ -2231,12 +2239,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "process_approval_all",
-                    "line": 223,
+                    "line": 326,
                     "hooks": [
                         {
                             "hook": "history",
@@ -2245,40 +2255,50 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "View",
-                    "line": 263,
+                    "line": 359,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "po_approval",
-                    "line": 288,
+                    "line": 389,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "approve_po_process",
-                    "line": 536,
+                    "line": 643,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "reject_po_process",
-                    "line": 566,
+                    "line": 653,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 }
             ],
             "endpoint_count": 10,
@@ -2298,12 +2318,12 @@
             "classification": "partial",
             "rollout": {
                 "phase": 8,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "9d6ff70b2463d401a47decf0729cfbc94d0cd0cb7c28db35ddb76444de353a65",
+                "status": "selesai (10/10)",
+                "controller_sha256_at_checkpoint": "57b98d1ac56b0975276f256b982d51a3531d9a67941069ac22b1276523914fd8",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 12,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "data_side_approval_pr_material",
@@ -2316,11 +2336,17 @@
                             "approve_po_process",
                             "reject_po_process"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "approval_po/tests/Batch12_audit_test.php 107 skenario PASS di PHP 8.5.12 (RED 0 event sebelum perubahan); PHP 7.4.33, DB, browser tidak diuji"
+                        ],
+                        "changed_files": [
+                            "application/modules/approval_po/controllers/Approval_po.php",
+                            "application/modules/approval_po/models/Approval_po_model.php",
+                            "application/modules/approval_po/tests/Batch12_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Batch 12: izin per endpoint (View/Manage/Add), validasi id milik induk, transaksi terperiksa."
             }
         },
         {
@@ -3628,19 +3654,23 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 35,
+                    "line": 90,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "view_po",
-                    "line": 70,
+                    "line": 129,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 }
             ],
             "endpoint_count": 2,
@@ -3653,21 +3683,26 @@
             "classification": "none",
             "rollout": {
                 "phase": 8,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "a02c661b97a44dc4b3382bb026055026f957f005d50d0be67552fbeed2ea50ab",
+                "status": "selesai (2/2)",
+                "controller_sha256_at_checkpoint": "294a82a568dce04a666f6ba0426b9707462cc3026e4fdf529aa6a6e6a5f6195f",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 13,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "view_po"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order_payment/tests/Batch13_audit_test.php 112 skenario PASS di PHP 8.5.12 (RED 0 event sebelum perubahan); PHP 7.4.33, DB, browser tidak diuji"
+                        ],
+                        "changed_files": [
+                            "application/modules/closed_po/controllers/Closed_po.php",
+                            "application/modules/purchase_order_payment/tests/Batch13_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Batch 13: endpoint baca; izin View, validasi input, data tidak ada 404."
             }
         },
         {
@@ -12060,877 +12095,986 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 39,
+                    "line": 103,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "add",
-                    "line": 109,
+                    "line": 178,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "edit",
-                    "line": 134,
+                    "line": 207,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "Lihat",
-                    "line": 354,
+                    "line": 434,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "add_pr",
-                    "line": 386,
+                    "line": 472,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariKurs",
-                    "line": 405,
+                    "line": 495,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "PrintHeader1",
-                    "line": 449,
+                    "line": 544,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "PrintHeader",
-                    "line": 457,
+                    "line": 558,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "EditHeader",
-                    "line": 475,
+                    "line": 588,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "detail",
-                    "line": 496,
+                    "line": 613,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "editPenawaran",
-                    "line": 514,
+                    "line": 635,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "View",
-                    "line": 532,
+                    "line": 657,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "viewPenawaran",
-                    "line": 565,
+                    "line": 696,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "viewBentuk",
-                    "line": 581,
+                    "line": 716,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "addPenawaran",
-                    "line": 596,
+                    "line": 735,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "AddMaterial",
-                    "line": 612,
+                    "line": 755,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "AddMaterial_Direct",
-                    "line": 707,
+                    "line": 858,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "LockMatrial",
-                    "line": 775,
+                    "line": 933,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariPrice",
-                    "line": 826,
+                    "line": 990,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariPPN",
-                    "line": 905,
+                    "line": 1075,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "HitungHarga",
-                    "line": 914,
+                    "line": 1089,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "UbahImport",
-                    "line": 927,
+                    "line": 1108,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "TotalWeight",
-                    "line": 932,
+                    "line": 1118,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariIdMaterial",
-                    "line": 940,
+                    "line": 1132,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "HitungUP",
-                    "line": 948,
+                    "line": 1148,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "Hitjumlah",
-                    "line": 968,
+                    "line": 1173,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariNamaMaterial",
-                    "line": 1002,
+                    "line": 1212,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariDescripitionMaterial",
-                    "line": 1010,
+                    "line": 1228,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariPanjangMaterial",
-                    "line": 1018,
+                    "line": 1244,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariLebarMaterial",
-                    "line": 1026,
+                    "line": 1260,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "FormInputKurs",
-                    "line": 1034,
+                    "line": 1276,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariQtyMaterial",
-                    "line": 1083,
+                    "line": 1330,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariweightMaterial",
-                    "line": 1091,
+                    "line": 1346,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariTweightMaterial",
-                    "line": 1099,
+                    "line": 1362,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariWidthMaterial",
-                    "line": 1107,
+                    "line": 1378,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariIdBentuk",
-                    "line": 1115,
+                    "line": 1394,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariSupplier",
-                    "line": 1123,
+                    "line": 1410,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariTHarga",
-                    "line": 1135,
+                    "line": 1431,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariTDiskon",
-                    "line": 1142,
+                    "line": 1443,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariTPajak",
-                    "line": 1151,
+                    "line": 1457,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariTSum",
-                    "line": 1160,
+                    "line": 1471,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariMinHarga",
-                    "line": 1176,
+                    "line": 1492,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariMinDiskon",
-                    "line": 1183,
+                    "line": 1504,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariMinPajak",
-                    "line": 1192,
+                    "line": 1518,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariMinSum",
-                    "line": 1201,
+                    "line": 1532,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "HitungTwight",
-                    "line": 1217,
+                    "line": 1553,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "getsales",
-                    "line": 1225,
+                    "line": 1567,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "getpic",
-                    "line": 1239,
+                    "line": 1589,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "cari_thickness",
-                    "line": 1251,
+                    "line": 1609,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "cari_density",
-                    "line": 1258,
+                    "line": 1623,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "hitung_komisi",
-                    "line": 1265,
+                    "line": 1637,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "carimsprofit",
-                    "line": 1273,
+                    "line": 1650,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "cari_inven1",
-                    "line": 1294,
+                    "line": 1679,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "delDetail",
-                    "line": 1301,
+                    "line": 1701,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "Approved",
-                    "line": 1332,
+                    "line": 1728,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_inven2",
-                    "line": 1359,
+                    "line": 1751,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_inven3",
-                    "line": 1371,
+                    "line": 1773,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "saveNewPenawaran",
-                    "line": 1386,
+                    "line": 1798,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "SaveNew",
-                    "line": 1467,
+                    "line": 1912,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "SaveEditPO",
-                    "line": 1784,
+                    "line": 2221,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "SaveEdit",
-                    "line": 1934,
+                    "line": 2369,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "PrintH",
-                    "line": 2009,
+                    "line": 2446,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "PrintH2",
-                    "line": 2029,
+                    "line": 2499,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "PrintH3",
-                    "line": 2225,
+                    "line": 2707,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "SaveEditHeader",
-                    "line": 2236,
+                    "line": 2725,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "saveEditPenawaran",
-                    "line": 2281,
+                    "line": 2764,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "deletePenawaran",
-                    "line": 2357,
+                    "line": 2839,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "saveEditInventory",
-                    "line": 2381,
+                    "line": 2859,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_compotition_new",
-                    "line": 2490,
+                    "line": 2974,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_dimensi",
-                    "line": 2513,
+                    "line": 3007,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_compotition_old",
-                    "line": 2535,
+                    "line": 3039,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_dimensi_old",
-                    "line": 2558,
+                    "line": 3072,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "saveEditInventorylama",
-                    "line": 2580,
+                    "line": 3101,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "saveEditInventoryOld",
-                    "line": 2683,
+                    "line": 3210,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_compotition",
-                    "line": 2786,
+                    "line": 3319,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "CariLokasi",
-                    "line": 2810,
+                    "line": 3353,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "getDateExp",
-                    "line": 2826,
+                    "line": 3376,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "getPR",
-                    "line": 2852,
+                    "line": 3408,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "addPurchaseOrder",
-                    "line": 2900,
+                    "line": 3463,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "proses",
-                    "line": 2923,
+                    "line": 3491,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "po_input_notes",
-                    "line": 3075,
+                    "line": 3715,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "add_checked_pr",
-                    "line": 3094,
+                    "line": 3733,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "del_checked_pr",
-                    "line": 3120,
+                    "line": 3754,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "clear_checked_pr",
-                    "line": 3135,
+                    "line": 3773,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "process_do",
-                    "line": 3157,
+                    "line": 3793,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "view_po",
-                    "line": 3189,
+                    "line": 3832,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "add_top_po",
-                    "line": 3428,
+                    "line": 4078,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "close_po_modal",
-                    "line": 3442,
+                    "line": 4097,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "close_po",
-                    "line": 3453,
+                    "line": 4114,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 9
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 }
             ],
             "endpoint_count": 89,
             "hook_endpoint_count": 0,
             "no_hook_endpoints": [
-                "index",
-                "add",
-                "edit",
-                "Lihat",
-                "add_pr",
-                "CariKurs",
-                "PrintHeader1",
-                "PrintHeader",
-                "EditHeader",
-                "detail",
-                "editPenawaran",
-                "View",
-                "viewPenawaran",
-                "viewBentuk",
-                "addPenawaran",
-                "AddMaterial",
-                "AddMaterial_Direct",
-                "LockMatrial",
-                "CariPrice",
-                "CariPPN",
-                "HitungHarga",
-                "UbahImport",
-                "TotalWeight",
-                "CariIdMaterial",
-                "HitungUP",
-                "Hitjumlah",
-                "CariNamaMaterial",
-                "CariDescripitionMaterial",
-                "CariPanjangMaterial",
-                "CariLebarMaterial",
-                "FormInputKurs",
-                "CariQtyMaterial",
-                "CariweightMaterial",
-                "CariTweightMaterial",
-                "CariWidthMaterial",
-                "CariIdBentuk",
-                "CariSupplier",
-                "CariTHarga",
-                "CariTDiskon",
-                "CariTPajak",
-                "CariTSum",
-                "CariMinHarga",
-                "CariMinDiskon",
-                "CariMinPajak",
-                "CariMinSum",
-                "HitungTwight",
-                "getsales",
-                "getpic",
-                "cari_thickness",
-                "cari_density",
-                "hitung_komisi",
-                "carimsprofit",
-                "cari_inven1",
-                "delDetail",
-                "Approved",
-                "get_inven2",
-                "get_inven3",
-                "saveNewPenawaran",
-                "SaveNew",
-                "SaveEditPO",
-                "SaveEdit",
-                "PrintH",
-                "PrintH2",
-                "PrintH3",
-                "SaveEditHeader",
-                "saveEditPenawaran",
-                "deletePenawaran",
                 "saveEditInventory",
-                "get_compotition_new",
-                "get_dimensi",
-                "get_compotition_old",
-                "get_dimensi_old",
                 "saveEditInventorylama",
-                "saveEditInventoryOld",
-                "get_compotition",
-                "CariLokasi",
-                "getDateExp",
-                "getPR",
-                "addPurchaseOrder",
-                "proses",
-                "po_input_notes",
-                "add_checked_pr",
-                "del_checked_pr",
-                "clear_checked_pr",
-                "process_do",
-                "view_po",
-                "add_top_po",
-                "close_po_modal",
-                "close_po"
+                "saveEditInventoryOld"
             ],
             "no_hook_write_endpoints": [
-                "delDetail",
-                "Approved",
-                "saveNewPenawaran",
-                "SaveNew",
-                "SaveEditPO",
-                "SaveEdit",
-                "SaveEditHeader",
-                "saveEditPenawaran",
-                "deletePenawaran",
                 "saveEditInventory",
                 "saveEditInventorylama",
-                "saveEditInventoryOld",
-                "po_input_notes",
-                "add_checked_pr",
-                "del_checked_pr",
-                "clear_checked_pr",
-                "close_po"
+                "saveEditInventoryOld"
             ],
             "classification": "none",
             "rollout": {
                 "phase": 8,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "210b93cba81c72733070a1326a284ab96bed79e06eb9907954207ef50f0dc5cb",
+                "status": "selesai (89/89)",
+                "controller_sha256_at_checkpoint": "68a995b43c3cae80ea3d0c75f6df31de7ca13834b5952281ff8b936937c412d0",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "add",
                             "edit",
                             "Lihat",
                             "add_pr",
-                            "CariKurs",
-                            "PrintHeader1",
-                            "PrintHeader",
                             "EditHeader",
-                            "detail"
+                            "detail",
+                            "editPenawaran",
+                            "View",
+                            "viewPenawaran"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order/tests/Batch1_audit_test.php 58 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch1_audit_test.php"
+                        ]
                     },
                     {
                         "batch": 2,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
-                            "editPenawaran",
-                            "View",
-                            "viewPenawaran",
                             "viewBentuk",
                             "addPenawaran",
+                            "addPurchaseOrder",
+                            "proses",
+                            "view_po",
+                            "add_top_po",
+                            "close_po_modal",
+                            "PrintHeader1",
+                            "PrintHeader",
+                            "PrintH"
+                        ],
+                        "checks": [
+                            "purchase_order/tests/Batch2_audit_test.php 66 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1 58 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch2_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 3,
+                        "status": "selesai",
+                        "endpoints": [
+                            "PrintH2",
+                            "PrintH3",
+                            "CariKurs",
                             "AddMaterial",
                             "AddMaterial_Direct",
                             "LockMatrial",
                             "CariPrice",
-                            "CariPPN"
+                            "CariPPN",
+                            "HitungHarga",
+                            "UbahImport"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order/tests/Batch3_audit_test.php 72 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1 58 dan Batch2 66 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch3_audit_test.php"
+                        ]
                     },
                     {
-                        "batch": 3,
-                        "status": "belum dikerjakan",
+                        "batch": 4,
+                        "status": "selesai",
                         "endpoints": [
-                            "HitungHarga",
-                            "UbahImport",
                             "TotalWeight",
                             "CariIdMaterial",
                             "HitungUP",
@@ -12938,17 +13082,22 @@
                             "CariNamaMaterial",
                             "CariDescripitionMaterial",
                             "CariPanjangMaterial",
-                            "CariLebarMaterial"
+                            "CariLebarMaterial",
+                            "FormInputKurs",
+                            "CariQtyMaterial"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order/tests/Batch4_audit_test.php 108 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-3 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch4_audit_test.php"
+                        ]
                     },
                     {
-                        "batch": 4,
-                        "status": "belum dikerjakan",
+                        "batch": 5,
+                        "status": "selesai",
                         "endpoints": [
-                            "FormInputKurs",
-                            "CariQtyMaterial",
                             "CariweightMaterial",
                             "CariTweightMaterial",
                             "CariWidthMaterial",
@@ -12956,17 +13105,22 @@
                             "CariSupplier",
                             "CariTHarga",
                             "CariTDiskon",
-                            "CariTPajak"
+                            "CariTPajak",
+                            "CariTSum",
+                            "CariMinHarga"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order/tests/Batch5_audit_test.php 92 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-4 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch5_audit_test.php"
+                        ]
                     },
                     {
-                        "batch": 5,
-                        "status": "belum dikerjakan",
+                        "batch": 6,
+                        "status": "selesai",
                         "endpoints": [
-                            "CariTSum",
-                            "CariMinHarga",
                             "CariMinDiskon",
                             "CariMinPajak",
                             "CariMinSum",
@@ -12974,84 +13128,115 @@
                             "getsales",
                             "getpic",
                             "cari_thickness",
-                            "cari_density"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 6,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
+                            "cari_density",
                             "hitung_komisi",
-                            "carimsprofit",
-                            "cari_inven1",
-                            "delDetail",
-                            "Approved",
-                            "get_inven2",
-                            "get_inven3",
-                            "saveNewPenawaran",
-                            "SaveNew",
-                            "SaveEditPO"
+                            "carimsprofit"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order/tests/Batch6_audit_test.php 93 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-5 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch6_audit_test.php"
+                        ]
                     },
                     {
                         "batch": 7,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
-                            "SaveEdit",
-                            "PrintH",
-                            "PrintH2",
-                            "PrintH3",
-                            "SaveEditHeader",
-                            "saveEditPenawaran",
-                            "deletePenawaran",
-                            "saveEditInventory",
+                            "cari_inven1",
+                            "get_inven2",
+                            "get_inven3",
                             "get_compotition_new",
-                            "get_dimensi"
+                            "get_dimensi",
+                            "get_compotition_old",
+                            "get_dimensi_old",
+                            "get_compotition",
+                            "CariLokasi",
+                            "getDateExp"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order/tests/Batch7_audit_test.php 89 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-6 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch7_audit_test.php"
+                        ]
                     },
                     {
                         "batch": 8,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
-                            "get_compotition_old",
-                            "get_dimensi_old",
-                            "saveEditInventorylama",
-                            "saveEditInventoryOld",
-                            "get_compotition",
-                            "CariLokasi",
-                            "getDateExp",
                             "getPR",
-                            "addPurchaseOrder",
-                            "proses"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 9,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
+                            "process_do",
                             "po_input_notes",
                             "add_checked_pr",
                             "del_checked_pr",
                             "clear_checked_pr",
-                            "process_do",
-                            "view_po",
-                            "add_top_po",
-                            "close_po_modal",
                             "close_po"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order/tests/Batch8_audit_test.php 68 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-7 PASS; audit_trail Recorder/Logger/Legacy PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch8_audit_test.php",
+                            "application/modules/purchase_order/migrations/001_grant_purchase_order_add_manage_delete.sql"
+                        ]
+                    },
+                    {
+                        "batch": 9,
+                        "status": "selesai",
+                        "endpoints": [
+                            "delDetail",
+                            "Approved",
+                            "saveNewPenawaran",
+                            "SaveEditHeader",
+                            "saveEditPenawaran",
+                            "deletePenawaran"
+                        ],
+                        "checks": [
+                            "purchase_order/tests/Batch9_audit_test.php 77 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-8 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch9_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 10,
+                        "status": "selesai",
+                        "endpoints": [
+                            "SaveNew",
+                            "SaveEditPO",
+                            "SaveEdit"
+                        ],
+                        "checks": [
+                            "purchase_order/tests/Batch10_audit_test.php 49 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-9 PASS; data tersimpan identik dengan controller lama"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch10_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 11,
+                        "status": "selesai",
+                        "endpoints": [
+                            "saveEditInventory",
+                            "saveEditInventorylama",
+                            "saveEditInventoryOld"
+                        ],
+                        "checks": [
+                            "purchase_order/tests/Batch11_audit_test.php 12 skenario PASS di PHP 8.5.12 (RED 0 event sebelum perubahan); Batch1-10 PASS; PHP 7.4.33 tidak diuji"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order/controllers/Purchase_order.php",
+                            "application/modules/purchase_order/tests/Batch11_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Batch 11: saveEditInventory* hanya dibungkus audit; tetap fatal (Pr_model::generate_id tidak ada), tidak menulis data."
             }
         },
         {
@@ -13073,131 +13258,163 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 48,
+                    "line": 163,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "checkbx",
-                    "line": 65,
+                    "line": 184,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "req_app",
-                    "line": 145,
+                    "line": 270,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "req_inc_app",
-                    "line": 664,
+                    "line": 797,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "view",
-                    "line": 774,
+                    "line": 918,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "view_inc",
-                    "line": 800,
+                    "line": 952,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "save_invoice",
-                    "line": 874,
+                    "line": 1034,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "search_inc",
-                    "line": 1292,
+                    "line": 1489,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "search_dp",
-                    "line": 1436,
+                    "line": 1641,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "search_pro",
-                    "line": 1604,
+                    "line": 1816,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "search_ret",
-                    "line": 1771,
+                    "line": 1990,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "check_list_inc",
-                    "line": 1938,
+                    "line": 2164,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "check_invoice",
-                    "line": 2023,
+                    "line": 2254,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "clear_checked_invoice",
-                    "line": 2059,
+                    "line": 2277,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "checkCheckedInv",
-                    "line": 2077,
+                    "line": 2290,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "rec_invoice_btn",
-                    "line": 2084,
+                    "line": 2302,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 }
             ],
             "endpoint_count": 16,
@@ -13228,12 +13445,12 @@
             "classification": "none",
             "rollout": {
                 "phase": 8,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "6b3d5e56da61bb26dda1b43a8ef2ef856f21a553ed540da60b5fd38e5f2a24db",
+                "status": "selesai (16/16)",
+                "controller_sha256_at_checkpoint": "579a03ce950f2d66093575c1cdc9835de6bfd1d53368052cf73fe033f0d27406",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 13,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "checkbx",
@@ -13241,30 +13458,53 @@
                             "req_inc_app",
                             "view",
                             "view_inc",
-                            "save_invoice",
-                            "search_inc",
-                            "search_dp",
-                            "search_pro"
+                            "check_list_inc",
+                            "checkCheckedInv"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order_payment/tests/Batch13_audit_test.php 112 skenario PASS di PHP 8.5.12 (RED 0 event sebelum perubahan); PHP 7.4.33, DB, browser tidak diuji"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order_payment/controllers/Purchase_order_payment.php",
+                            "application/modules/purchase_order_payment/tests/Batch13_audit_test.php"
+                        ]
                     },
                     {
-                        "batch": 2,
-                        "status": "belum dikerjakan",
+                        "batch": 14,
+                        "status": "selesai",
                         "endpoints": [
+                            "search_inc",
+                            "search_dp",
+                            "search_pro",
                             "search_ret",
-                            "check_list_inc",
                             "check_invoice",
                             "clear_checked_invoice",
-                            "checkCheckedInv",
                             "rec_invoice_btn"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_order_payment/tests/Batch14_audit_test.php 69 skenario PASS di PHP 8.5.12 (RED 0 event sebelum perubahan); Batch13 PASS; PHP 7.4.33, DB, browser tidak diuji"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order_payment/controllers/Purchase_order_payment.php",
+                            "application/modules/purchase_order_payment/tests/Batch14_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 15,
+                        "status": "selesai",
+                        "endpoints": [
+                            "save_invoice"
+                        ],
+                        "checks": [
+                            "purchase_order_payment/tests/Batch15_audit_test.php 80 skenario PASS di PHP 8.5.12 (RED 0 event sebelum perubahan); data tersimpan identik dengan controller lama di 6 varian; Batch13-14 PASS; PHP 7.4.33, DB, browser tidak diuji"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_order_payment/controllers/Purchase_order_payment.php",
+                            "application/modules/purchase_order_payment/tests/Batch15_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Batch 15: save_invoice izin Add, validasi sebelum upload/transaksi, print_r/exit diganti rollback; data tersimpan tidak berubah."
             }
         },
         {
@@ -17127,10 +17367,10 @@
     "rollout": {
         "schema_version": 1,
         "updated_at_wib": "2026-12-16",
-        "current_phase": 7,
-        "phase_status": "selesai (138/138 endpoint)",
-        "next_phase": 8,
-        "next_module": "purchase_order",
+        "current_phase": 8,
+        "phase_status": "selesai (117/117 manifest + 10 penulis purchase_order/Purchase_request.php)",
+        "next_phase": 9,
+        "next_module": "non_rutin",
         "next_batch": 1,
         "maximum_endpoints_per_batch": 10,
         "phases": [
@@ -17254,13 +17494,17 @@
             {
                 "phase": 8,
                 "title": "Purchase Order",
-                "status": "belum dikerjakan",
+                "status": "selesai",
                 "modules": [
                     "purchase_order",
                     "approval_po",
                     "purchase_order_payment",
                     "closed_po"
-                ]
+                ],
+                "completed_endpoints": 117,
+                "total_endpoints": 117,
+                "remaining_endpoints": 0,
+                "note": "Selesai 127/127: 117 endpoint manifest + 10 penulis purchase_order/controllers/Purchase_request.php (batch 16, tidak ada di manifest). Lihat docs/audits/phase-8-completion.md."
             },
             {
                 "phase": 9,
@@ -18317,6 +18561,212 @@
                 "Seluruh tes Fase 7 (17 file) PASS di PHP 8.5.12 dan 7.4.33: purchase_request Batch1-6 (58/68/98/103/142/8), ros Batch6 78 dan Batch7 103, metode_pembelian Batch7 53, Batch8 187, Batch9 191, Batch10 202, Batch11 254, Batch12 155, Batch13 99, Batch14 260, Batch15 144",
                 "audit_trail 7 suite, alokasi Batch1/Batch2/Penampung, alokasi_kalibrasi Batch2/Batch3 PASS",
                 "Seluruh *audit_test.php lintas modul: 45 PASS, 4 gagal di luar Fase 7 (request_mutasi Batch1-3 fixture PHP 8.5; pengajuan_rutin Batch1), sama dengan baseline Fase 6"
+            ]
+        },
+        "phase_8_batch_1_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-1.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "index",
+                    "add",
+                    "edit",
+                    "Lihat",
+                    "add_pr",
+                    "EditHeader",
+                    "detail",
+                    "editPenawaran",
+                    "View",
+                    "viewPenawaran"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch1_audit_test.php 58 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan)"
+            ]
+        },
+        "phase_8_batch_2_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-2.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "viewBentuk",
+                    "addPenawaran",
+                    "addPurchaseOrder",
+                    "proses",
+                    "view_po",
+                    "add_top_po",
+                    "close_po_modal",
+                    "PrintHeader1",
+                    "PrintHeader",
+                    "PrintH"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch2_audit_test.php 66 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1 58 PASS"
+            ]
+        },
+        "phase_8_batch_3_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-3.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "PrintH2",
+                    "PrintH3",
+                    "CariKurs",
+                    "AddMaterial",
+                    "AddMaterial_Direct",
+                    "LockMatrial",
+                    "CariPrice",
+                    "CariPPN",
+                    "HitungHarga",
+                    "UbahImport"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch3_audit_test.php 72 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1 58 dan Batch2 66 PASS"
+            ]
+        },
+        "phase_8_batch_4_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-4.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "TotalWeight",
+                    "CariIdMaterial",
+                    "HitungUP",
+                    "Hitjumlah",
+                    "CariNamaMaterial",
+                    "CariDescripitionMaterial",
+                    "CariPanjangMaterial",
+                    "CariLebarMaterial",
+                    "FormInputKurs",
+                    "CariQtyMaterial"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch4_audit_test.php 108 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-3 PASS"
+            ]
+        },
+        "phase_8_batch_5_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-5.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "CariweightMaterial",
+                    "CariTweightMaterial",
+                    "CariWidthMaterial",
+                    "CariIdBentuk",
+                    "CariSupplier",
+                    "CariTHarga",
+                    "CariTDiskon",
+                    "CariTPajak",
+                    "CariTSum",
+                    "CariMinHarga"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch5_audit_test.php 92 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-4 PASS"
+            ]
+        },
+        "phase_8_batch_6_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-6.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "CariMinDiskon",
+                    "CariMinPajak",
+                    "CariMinSum",
+                    "HitungTwight",
+                    "getsales",
+                    "getpic",
+                    "cari_thickness",
+                    "cari_density",
+                    "hitung_komisi",
+                    "carimsprofit"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch6_audit_test.php 93 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-5 PASS"
+            ]
+        },
+        "phase_8_batch_7_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-7.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "cari_inven1",
+                    "get_inven2",
+                    "get_inven3",
+                    "get_compotition_new",
+                    "get_dimensi",
+                    "get_compotition_old",
+                    "get_dimensi_old",
+                    "get_compotition",
+                    "CariLokasi",
+                    "getDateExp"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch7_audit_test.php 89 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-6 PASS"
+            ]
+        },
+        "phase_8_batch_8_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-8.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "getPR",
+                    "process_do",
+                    "po_input_notes",
+                    "add_checked_pr",
+                    "del_checked_pr",
+                    "clear_checked_pr",
+                    "close_po"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch8_audit_test.php 68 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-7 PASS; audit_trail Recorder/Logger/Legacy PASS"
+            ]
+        },
+        "phase_8_batch_9_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-9.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "delDetail",
+                    "Approved",
+                    "saveNewPenawaran",
+                    "SaveEditHeader",
+                    "saveEditPenawaran",
+                    "deletePenawaran"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch9_audit_test.php 77 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-8 PASS"
+            ]
+        },
+        "phase_8_batch_10_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-8-purchase-order-batch-10.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_order": [
+                    "SaveNew",
+                    "SaveEditPO",
+                    "SaveEdit"
+                ]
+            },
+            "tests": [
+                "purchase_order/tests/Batch10_audit_test.php 49 skenario PASS di PHP 8.5.12 dan 7.4.33 (RED 0 event sebelum perubahan); Batch1-9 PASS; data tersimpan identik dengan controller lama"
             ]
         }
     }

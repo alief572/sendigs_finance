@@ -24,11 +24,130 @@ class Approval_po extends Admin_Controller
     $this->hris = $this->load->database('hris', true);
   }
 
+  private function beginAudit($method)
+  {
+    if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+    if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
+      return $this->module_audit_recorder->begin('approval_po', $method, array('data' => array()), array('id', 'row_count', 'reason', 'outcome'));
+    }
+    return false;
+  }
+
+  private function completeAudit($message, $status, $data = array())
+  {
+    if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
+      return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+    }
+    return false;
+  }
+
+  private function auditRestrict($permission)
+  {
+    if (!has_permission($permission)) $this->completeAudit('Akses approval_po ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+    $this->auth->restrict($permission);
+  }
+
+  /** Halaman baca. Render yang mengembalikan 'reason' ditolak: 'invalid_input' = 400, lainnya 404. */
+  private function auditedPage($method, $label, $render, $args = array(), $id = null, $ajax = false)
+  {
+    $this->beginAudit($method);
+    $this->auditRestrict($this->viewPermission);
+    try {
+      $meta = call_user_func_array(array($this, $render), $args);
+    } catch (Throwable $e) {
+      $this->completeAudit('Membuka ' . $label . ' gagal', 0, array('reason' => ($e instanceof Error) ? 'exception' : 'query_failed', 'outcome' => 'failed'));
+      throw $e;
+    }
+    $data = array('outcome' => 'rendered');
+    if ($this->validId($id)) $data['id'] = (string)$id;
+    if (isset($meta['reason'])) {
+      $data['outcome'] = 'rejected';
+      $data['reason'] = $meta['reason'];
+      $this->completeAudit('Membuka ' . $label . ' ditolak', 0, $data);
+      $code = ($meta['reason'] === 'invalid_input') ? 400 : 404;
+      if ($ajax) {
+        $this->output->set_status_header($code);
+        return;
+      }
+      show_error($code === 400 ? 'Permintaan tidak valid.' : 'Data tidak ditemukan.', $code);
+      return;
+    }
+    $this->completeAudit('Membuka ' . $label, 1, $data);
+  }
+
+  private function auditedWrite($method, $label, $permission, $run)
+  {
+    $this->beginAudit($method);
+    $this->auditRestrict($permission);
+    try {
+      $result = $this->$run();
+    } catch (Throwable $e) {
+      $this->db->trans_rollback();
+      $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+      throw $e;
+    }
+    $data = array();
+    if (isset($result['id']) && $this->validId($result['id'])) $data['id'] = (string)$result['id'];
+    if (isset($result['row_count'])) $data['row_count'] = (int)$result['row_count'];
+    if (!empty($result['reason'])) {
+      $rejected = in_array($result['reason'], array('invalid_input', 'not_found'), true);
+      $data['reason'] = $result['reason'];
+      $data['outcome'] = $rejected ? 'rejected' : 'failed';
+      $this->completeAudit($label . ($rejected ? ' ditolak' : ' gagal'), 0, $data);
+      return;
+    }
+    $data['outcome'] = 'success';
+    $this->completeAudit($label, 1, $data);
+  }
+
+  /** Menjalankan penulisan dalam satu transaksi terperiksa. Mengembalikan null atau kode kegagalan. */
+  private function transact($write)
+  {
+    if (!$this->db->trans_begin()) return 'begin_failed';
+    if (!$write() || $this->db->trans_status() === false) {
+      $this->db->trans_rollback();
+      return 'write_failed';
+    }
+    if (!$this->db->trans_commit()) {
+      $this->db->trans_rollback();
+      return 'commit_failed';
+    }
+    return null;
+  }
+
+  /** ID dari URL/POST: tanpa kutip/backslash karena beberapa query lama menggabungkannya ke SQL. */
+  private function validId($value)
+  {
+    return is_scalar($value) && strlen((string)$value) <= 64 && preg_match('/^[^\'"\\\\]+$/', (string)$value) === 1;
+  }
+
+  private function rejectWrite($reason)
+  {
+    $this->output->set_status_header($reason === 'not_found' ? 404 : 400);
+    echo json_encode(array('pesan' => $reason === 'not_found' ? 'Data tidak ditemukan.' : 'Data tidak valid.', 'status' => 0));
+    return array('reason' => $reason);
+  }
+
+  private function respond($reason, $okMessage, $failMessage, $extra, $id, $rows = null)
+  {
+    echo json_encode(array('pesan' => $reason === null ? $okMessage : $failMessage, 'status' => $reason === null ? 1 : 0) + $extra);
+    return array('reason' => $reason, 'id' => $id, 'row_count' => $rows);
+  }
+
+  /** Id item planning yang benar-benar milik SO tersebut. */
+  private function planningIds($so_number)
+  {
+    $rows = $this->db->get_where('material_planning_base_on_produksi_detail', array('so_number' => $so_number))->result_array();
+    return array_map('strval', array_column($rows, 'id'));
+  }
+
   public function index()
   {
-    $this->auth->restrict($this->viewPermission);
-    $session  = $this->session->userdata('app_session');
+    $this->auditedPage(__FUNCTION__, 'daftar approval PO', 'renderIndex');
+  }
 
+  private function renderIndex()
+  {
     history("View index approval pr material");
     $this->template->title('Approval PO');
     $this->template->render('index');
@@ -36,18 +155,48 @@ class Approval_po extends Admin_Controller
 
   public function data_side_approval_pr_material()
   {
+    $this->auditedPage(__FUNCTION__, 'data approval PO', 'renderDataSide', array(), null, true);
+  }
+
+  private function renderDataSide()
+  {
+    $r = $_REQUEST;
+    $number = function ($v) { return is_scalar($v) && ctype_digit((string)$v); };
+    if (!isset($r['search']['value'], $r['order'][0]['column'], $r['order'][0]['dir'], $r['start'], $r['length'], $r['draw'])
+      || !is_string($r['search']['value']) || !in_array($r['order'][0]['dir'], array('asc', 'desc'), true)
+      || !$number($r['start']) || !$number($r['length']) || (int)$r['length'] < 1 || !$number($r['draw'])) {
+      return array('reason' => 'invalid_input');
+    }
+    $_REQUEST += array('product' => '0', 'costcenter' => '0');
     $this->Approval_po_model->data_side_approval_pr_material();
   }
 
   public function approval_planning($so_number = null)
   {
     if ($this->input->post()) {
-      $data         = $this->input->post();
-      $session      = $this->session->userdata('app_session');
+      $this->auditedWrite(__FUNCTION__, 'Simpan approval planning material', $this->managePermission, 'runSavePlanning');
+    } else {
+      $this->auditedPage(__FUNCTION__, 'approval planning material', 'renderPlanning', array($so_number), $so_number);
+    }
+  }
 
-      $so_number        = $data['so_number'];
+  private function runSavePlanning()
+  {
+      $data         = $this->input->post();
+      $so_number        = $data['so_number'] ?? null;
+      $items = $data['detail'] ?? array();
+      if (!$this->validId($so_number) || !is_array($items)) return $this->rejectWrite('invalid_input');
+      if (!$this->db->get_where('material_planning_base_on_produksi', array('so_number' => $so_number))->row()) return $this->rejectWrite('not_found');
+      $owned = $this->planningIds($so_number);
+      foreach ($items as $item) {
+        if (!isset($item['id'], $item['stock_free'], $item['min_stok'], $item['max_stok'], $item['use_stock'], $item['propose'])
+          || !in_array((string)$item['id'], $owned, true)
+          || !is_numeric(str_replace(',', '', $item['use_stock'])) || !is_numeric(str_replace(',', '', $item['propose']))) {
+          return $this->rejectWrite('invalid_input');
+        }
+      }
       $tgl_dibutuhkan    = (!empty($data['tgl_dibutuhkan'])) ? date('Y-m-d', strtotime($data['tgl_dibutuhkan'])) : NULL;
-      $detail            = $data['detail'];
+      $detail            = $items;
 
 
       $ArrPlanningDetail = [];
@@ -75,74 +224,27 @@ class Approval_po extends Admin_Controller
         'tgl_dibutuhkan'  => $tgl_dibutuhkan,
         'qty_use_stok'  => $SUM_USE,
         'qty_propose'  => $SUM_PROPOSE,
-        'updated_by'      => $this->id_user,
-        'updated_date'    => $this->datetime
+        'updated_by'      => $this->id_user ?? null,
+        'updated_date'    => $this->datetime ?? null
       );
 
-      // print_r($ArrBOMDetail);
-      // exit;
-
-      $this->db->trans_start();
-      $this->db->where('so_number', $so_number);
-      $this->db->update('material_planning_base_on_produksi', $ArrHeader);
-
-      if (!empty($ArrPlanningDetail)) {
-        $this->db->update_batch('material_planning_base_on_produksi_detail', $ArrPlanningDetail, 'id');
-      }
-      $this->db->trans_complete();
-
-      if ($this->db->trans_status() === FALSE) {
-        $this->db->trans_rollback();
-        $Arr_Data  = array(
-          'pesan'    => 'Save gagal disimpan ...',
-          'status'  => 0
-        );
-      } else {
-        $this->db->trans_commit();
-        $Arr_Data  = array(
-          'pesan'    => 'Save berhasil disimpan. Thanks ...',
-          'status'  => 1
-        );
-        history("Create material planning  : " . $so_number);
-      }
-      echo json_encode($Arr_Data);
-    } else {
-      $header     = $this->db
-        ->select('a.*, b.due_date, c.nm_customer')
-        ->join('so_internal b', 'a.so_number=b.so_number', 'left')
-        ->join('customer c', 'a.id_customer=c.id_customer', 'left')
-        ->get_where(
-          'material_planning_base_on_produksi a',
-          array(
-            'a.so_number' => $so_number
-          )
-        )
-        ->result_array();
-      $detail     = $this->db
-        ->select('a.*, b.max_stok, b.min_stok')
-        ->join('new_inventory_4 b', 'a.id_material=b.code_lv4', 'left')
-        ->get_where(
-          'material_planning_base_on_produksi_detail a',
-          array(
-            'a.so_number' => $so_number
-          )
-        )
-        ->result_array();
-
-      $data = [
-        'so_number' => $so_number,
-        'header' => $header,
-        'detail' => $detail,
-        'GET_LEVEL4'   => get_inventory_lv4(),
-        'GET_STOK_PUSAT' => getStokMaterial(1)
-      ];
-
-      $this->template->title('Approval PR - ' . $so_number);
-      $this->template->render('approval_planning', $data);
-    }
+      $reason = $this->transact(function () use ($so_number, $ArrHeader, $ArrPlanningDetail) {
+        $this->db->where('so_number', $so_number);
+        if (!$this->db->update('material_planning_base_on_produksi', $ArrHeader)) return false;
+        // update_batch mengembalikan jumlah baris terdampak; 0 (data sama) bukan kegagalan.
+        return empty($ArrPlanningDetail) || $this->db->update_batch('material_planning_base_on_produksi_detail', $ArrPlanningDetail, 'id') !== false;
+      });
+      if ($reason === null) history("Create material planning  : " . $so_number);
+      return $this->respond($reason, 'Save berhasil disimpan. Thanks ...', 'Save gagal disimpan ...', array(), $so_number, count($ArrPlanningDetail));
   }
 
-  public function detail_planning($so_number = null)
+  private function renderPlanning($so_number)
+  {
+    if (!$this->validId($so_number)) return array('reason' => 'invalid_input');
+    return $this->renderPlanningPage($so_number, 'approval_planning', 'Approval PR - ');
+  }
+
+  private function renderPlanningPage($so_number, $view, $title)
   {
     $header     = $this->db
       ->select('a.*, b.due_date, c.nm_customer')
@@ -155,6 +257,7 @@ class Approval_po extends Admin_Controller
         )
       )
       ->result_array();
+    if (empty($header)) return array('reason' => 'not_found');
     $detail     = $this->db
       ->select('a.*, b.max_stok, b.min_stok')
       ->join('new_inventory_4 b', 'a.id_material=b.code_lv4', 'left')
@@ -174,98 +277,96 @@ class Approval_po extends Admin_Controller
       'GET_STOK_PUSAT' => getStokMaterial(1)
     ];
 
-    $this->template->title('Detail PR - ' . $so_number);
-    $this->template->render('detail_planning', $data);
+    $this->template->title($title . $so_number);
+    $this->template->render($view, $data);
+  }
+
+  public function detail_planning($so_number = null)
+  {
+    $this->auditedPage(__FUNCTION__, 'detail planning material', 'renderDetailPlanning', array($so_number), $so_number);
+  }
+
+  private function renderDetailPlanning($so_number)
+  {
+    if (!$this->validId($so_number)) return array('reason' => 'invalid_input');
+    return $this->renderPlanningPage($so_number, 'detail_planning', 'Detail PR - ');
   }
 
   public function process_approval_satuan()
   {
+    $this->auditedWrite(__FUNCTION__, 'Proses approval item PR material', $this->managePermission, 'runApprovalSatuan');
+  }
+
+  private function runApprovalSatuan()
+  {
     $data       = $this->input->post();
-    $id          = $data['id'];
-    $action      = $data['action'];
-    $so_number  = $data['so_number'];
-    $pr_rev      = $data['pr_rev'];
+    $id          = $data['id'] ?? null;
+    $action      = $data['action'] ?? null;
+    $so_number  = $data['so_number'] ?? null;
+    $pr_rev      = $data['pr_rev'] ?? null;
+    if (!$this->validId($id) || !$this->validId($so_number) || !in_array($action, array('approve', 'reject'), true)
+      || ($action === 'approve' && !is_numeric(str_replace(',', '', (string)$pr_rev)))) return $this->rejectWrite('invalid_input');
+    if (!in_array((string)$id, $this->planningIds($so_number), true)) return $this->rejectWrite('not_found');
 
     $ArrHeader = array(
       'propose_rev'  => ($action == 'approve') ? $pr_rev : NULL,
       'status_app'  => ($action == 'approve') ? 'Y' : 'D',
-      'app_by'      => $this->id_user,
-      'app_date'    => $this->datetime
+      'app_by'      => $this->id_user ?? null,
+      'app_date'    => $this->datetime ?? null
     );
 
-    // print_r($ArrBOMDetail);
-    // exit;
-
-    $this->db->trans_start();
-    $this->db->where('id', $id);
-    $this->db->update('material_planning_base_on_produksi_detail', $ArrHeader);
-    $this->db->trans_complete();
-
-    if ($this->db->trans_status() === FALSE) {
-      $this->db->trans_rollback();
-      $Arr_Data  = array(
-        'pesan'    => 'Process Failed !',
-        'status'  => 0,
-        'so_number'  => $so_number
-      );
-    } else {
-      $this->db->trans_commit();
-      $Arr_Data  = array(
-        'pesan'    => 'Process Success !',
-        'status'  => 1,
-        'so_number'  => $so_number
-      );
-      history($action . " satuan pr material  : " . $id);
-    }
-    echo json_encode($Arr_Data);
+    $reason = $this->transact(function () use ($id, $ArrHeader) {
+      $this->db->where('id', $id);
+      return (bool)$this->db->update('material_planning_base_on_produksi_detail', $ArrHeader);
+    });
+    if ($reason === null) history($action . " satuan pr material  : " . $id);
+    return $this->respond($reason, 'Process Success !', 'Process Failed !', array('so_number' => $so_number), $id);
   }
 
   public function process_approval_all()
   {
+    $this->auditedWrite(__FUNCTION__, 'Approve PR material', $this->managePermission, 'runApprovalAll');
+  }
+
+  private function runApprovalAll()
+  {
     $data       = $this->input->post();
-    $check      = $data['check'];
-    $so_number  = $data['so_number'];
+    $check      = $data['check'] ?? null;
+    $so_number  = $data['so_number'] ?? null;
+    if (!$this->validId($so_number) || !is_array($check) || empty($check)) return $this->rejectWrite('invalid_input');
+    $owned = $this->planningIds($so_number);
+    if (empty($owned)) return $this->rejectWrite('not_found');
 
     $ArrUpdate = [];
     foreach ($check as $key => $value) {
+      if (!$this->validId($value) || !in_array((string)$value, $owned, true)) return $this->rejectWrite('invalid_input');
+      $propose = str_replace(',', '', (string)($data['pr_rev_' . $value] ?? ''));
+      if (!is_numeric($propose)) return $this->rejectWrite('invalid_input');
       $ArrUpdate[$key]['id'] = $value;
-      $ArrUpdate[$key]['propose_rev'] = str_replace(',', '', $data['pr_rev_' . $value]);
+      $ArrUpdate[$key]['propose_rev'] = $propose;
       $ArrUpdate[$key]['status_app'] = 'Y';
-      $ArrUpdate[$key]['app_by'] = $this->id_user;
-      $ArrUpdate[$key]['app_date'] = $this->datetime;
+      $ArrUpdate[$key]['app_by'] = $this->id_user ?? null;
+      $ArrUpdate[$key]['app_date'] = $this->datetime ?? null;
     }
 
-    $this->db->trans_start();
-    if (!empty($ArrUpdate)) {
-      $this->db->update_batch('material_planning_base_on_produksi_detail', $ArrUpdate, 'id');
-    }
-    $this->db->trans_complete();
-
-    if ($this->db->trans_status() === FALSE) {
-      $this->db->trans_rollback();
-      $Arr_Data  = array(
-        'pesan'    => 'Process Failed !',
-        'status'  => 0,
-        'so_number'  => $so_number
-      );
-    } else {
-      $this->db->trans_commit();
-      $Arr_Data  = array(
-        'pesan'    => 'Process Success !',
-        'status'  => 1,
-        'so_number'  => $so_number
-      );
-      history("Approve pr material  : " . $so_number);
-    }
-    echo json_encode($Arr_Data);
+    $reason = $this->transact(function () use ($ArrUpdate) {
+      return $this->db->update_batch('material_planning_base_on_produksi_detail', $ArrUpdate, 'id') !== false;
+    });
+    if ($reason === null) history("Approve pr material  : " . $so_number);
+    return $this->respond($reason, 'Process Success !', 'Process Failed !', array('so_number' => $so_number), $so_number, count($ArrUpdate));
   }
 
-  public function View($id)
+  public function View($id = null)
   {
-    $this->auth->restrict($this->viewPermission);
-    $session = $this->session->userdata('app_session');
+    $this->auditedPage(__FUNCTION__, 'detail PR material', 'renderView', array($id), $id);
+  }
+
+  private function renderView($id)
+  {
+    if (!$this->validId($id)) return array('reason' => 'invalid_input');
     $this->template->page_icon('fa fa-pencil');
     $header = $this->db->query("SELECT a.*, c.nm_customer, b.nm_lengkap AS nama_user FROM material_planning_base_on_produksi a LEFT JOIN users b ON b.id_user = a.booking_by LEFT JOIN customer c ON c.id_customer = a.id_customer WHERE a.so_number = '$id' ")->result();
+    if (empty($header)) return array('reason' => 'not_found');
     $detail     = $this->db
       ->select('a.*, b.nama as nm_product, b.max_stok, b.min_stok')
       ->join('new_inventory_4 b', 'a.id_material=b.code_lv4', 'left')
@@ -285,9 +386,16 @@ class Approval_po extends Admin_Controller
     $this->template->render('View');
   }
 
-  public function po_approval($no_po)
+  public function po_approval($no_po = null)
   {
-    $session = $this->session->userdata('app_session');
+    $this->auditedPage(__FUNCTION__, 'form approval PO', 'renderPoApproval', array($no_po), $no_po);
+  }
+
+  private function renderPoApproval($no_po)
+  {
+    if (!$this->validId($no_po)) return array('reason' => 'invalid_input');
+    $header_po = $this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row();
+    if (!$header_po) return array('reason' => 'not_found');
     // $getparam = explode(";", $_GET['param']);
 
     // $getso = $this->Pr_model->get_where_in('so_number', $getparam, 'material_planning_base_on_produksi');
@@ -497,7 +605,6 @@ class Approval_po extends Admin_Controller
 
     // $matauang = $this->db->get_where('matauang')->result();
 
-    $header_po = $this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row();
     $data_department = $this->hris->select('if(name IS NULL, "", name) as nm_department')->get_where('departments', ['id' => $header_po->id_dept])->row();
 
     $get_nm_depart = $this->hris->query("SELECT a.name as nama FROM departments a JOIN companies b ON b.id = a.company_id WHERE a.id IN ('" . str_replace(",", "','", $header_po->id_dept) . "')")->result();
@@ -535,61 +642,37 @@ class Approval_po extends Admin_Controller
 
   public function approve_po_process()
   {
-    // $this->auth->restrict($this->addPermission);
-    $post = $this->input->post();
+    $this->auditedWrite(__FUNCTION__, 'Approve purchase order', $this->addPermission, 'runApprovePo');
+  }
 
-    $code = $this->Pr_model->generate_code($post['tanggal']);
-
-    $this->db->trans_begin();
-
-    $this->db->update('tr_purchase_order', ['status' => 2], ['no_po' => $post['no_po']]);
-
-    if ($this->db->trans_status() === FALSE) {
-      $this->db->trans_rollback();
-      $status  = array(
-        'pesan'    => 'Approved process has been failed !',
-        'code' => '0',
-        'status'  => 0
-      );
-    } else {
-      $this->db->trans_commit();
-      $status  = array(
-        'pesan'    => 'PO has been Approved !',
-        'code' => $code,
-        'status'  => 1
-      );
-    }
-
-    echo json_encode($status);
+  private function runApprovePo()
+  {
+    return $this->setPoStatus(array('status' => 2), 'PO has been Approved !', 'Approved process has been failed !');
   }
 
   public function reject_po_process()
   {
-    $this->auth->restrict($this->addPermission);
-    $post = $this->input->post();
+    $this->auditedWrite(__FUNCTION__, 'Reject purchase order', $this->addPermission, 'runRejectPo');
+  }
 
-    $code = $this->Pr_model->generate_code($post['tanggal']);
+  private function runRejectPo()
+  {
+    $reject = $this->input->post('reject_reason');
+    if (!is_string($reject)) return $this->rejectWrite('invalid_input');
+    return $this->setPoStatus(array('status' => 1, 'reject_reason' => $reject), 'PO has been Rejected !', 'Rejected process has been failed !');
+  }
 
-    $this->db->trans_begin();
+  private function setPoStatus($data, $okMessage, $failMessage)
+  {
+    $no_po = $this->input->post('no_po');
+    $tanggal = $this->input->post('tanggal');
+    if (!$this->validId($no_po) || !$this->validId($tanggal)) return $this->rejectWrite('invalid_input');
+    if (!$this->db->get_where('tr_purchase_order', array('no_po' => $no_po))->row()) return $this->rejectWrite('not_found');
 
-    $this->db->update('tr_purchase_order', ['status' => 1, 'reject_reason' => $post['reject_reason']], ['no_po' => $post['no_po']]);
-
-    if ($this->db->trans_status() === FALSE) {
-      $this->db->trans_rollback();
-      $status  = array(
-        'pesan'    => 'Rejected process has been failed !',
-        'code' => '0',
-        'status'  => 0
-      );
-    } else {
-      $this->db->trans_commit();
-      $status  = array(
-        'pesan'    => 'PO has been Rejected !',
-        'code' => $code,
-        'status'  => 1
-      );
-    }
-
-    echo json_encode($status);
+    $code = $this->Pr_model->generate_code($tanggal);
+    $reason = $this->transact(function () use ($no_po, $data) {
+      return (bool)$this->db->update('tr_purchase_order', $data, ['no_po' => $no_po]);
+    });
+    return $this->respond($reason, $okMessage, $failMessage, array('code' => $reason === null ? $code : '0'), $no_po);
   }
 }
