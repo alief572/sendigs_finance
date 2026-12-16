@@ -12,7 +12,7 @@ $tingkat_pr     = (!empty($header)) ? $header[0]->tingkat_pr : '';
 $bank_name      = (!empty($header)) ? $header[0]->bank_name : '';
 $bank_account_no   = (!empty($header)) ? $header[0]->bank_account_no : '';
 $bank_account_name = (!empty($header)) ? $header[0]->bank_account_name : '';
-$nm_pembuat     = (!empty($header)) ? $header[0]->nm_pembuat : '';
+$nm_pembuat     = (!empty($header)) ? html_escape($header[0]->nm_pembuat) : '';
 $tgl_dibuat     = (!empty($header) && !empty($header[0]->created_date)) ? date('d-M-Y', strtotime($header[0]->created_date)) : '-';
 
 $docs_list = [];
@@ -28,11 +28,11 @@ if (!empty($upload_spk)) {
 // Detail Approval
 $alasan_reject1 = (!empty($header)) ? $header[0]->reject_reason1 : '';
 $alasan_reject2 = (!empty($header)) ? $header[0]->reject_reason2 : '';
-$alasan_reject3 = (!empty($header)) ? $header[0]->reject_reason3 : '';
+$alasan_reject3 = (!empty($header)) ? html_escape($header[0]->reject_reason3) : '';
 
 $keterangan_1   = (!empty($header)) ? $header[0]->keterangan_1 : '';
 $keterangan_2   = (!empty($header)) ? $header[0]->keterangan_2 : '';
-$keterangan_3   = (!empty($header)) ? $header[0]->keterangan_3 : '';
+$keterangan_3   = (!empty($header)) ? html_escape($header[0]->keterangan_3) : '';
 
 $status1        = '';
 $tgl_appre_1    = '';
@@ -246,8 +246,8 @@ $disabled3 = ($approve == 'view') ? 'readonly' : '';
                             <div class="file-list" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:4px;">
                                 <?php foreach ($docs_list as $doc_file) { ?>
                                     <span class="badge file-item-badge" style="background:#3c8dbc; padding:6px 10px; font-size:11px; font-weight:normal; border-radius:3px; display:inline-flex; align-items:center; gap:6px;">
-                                        <a href="<?= base_url('assets/pr/' . $doc_file); ?>" target="_blank" style="color:#fff; text-decoration:none;" title="Buka / Download">
-                                            <i class="fa fa-file"></i> <?= $doc_file; ?>
+                                        <a href="<?= html_escape(base_url('assets/pr/' . $doc_file)); ?>" target="_blank" style="color:#fff; text-decoration:none;" title="Buka / Download">
+                                            <i class="fa fa-file"></i> <?= html_escape($doc_file); ?>
                                         </a>
                                         <input type="hidden" name="existing_docs[]" value="<?= htmlspecialchars($doc_file); ?>">
                                         <?php if (empty($approve)) { ?>
@@ -355,12 +355,12 @@ $disabled3 = ($approve == 'view') ? 'readonly' : '';
                             echo "<tr class='header_" . $nomor . "'>";
                             echo "<td align='center'>" . $nomor . "<input type='hidden' name='detail[" . $nomor . "][id]' value='" . ($valx['id'] ?? '') . "'></td>";
                             echo "<td align='left'>
-                                <textarea class='form-control input-md nm_barang_" . $nomor . "' name='detail[" . $nomor . "][nm_barang]' " . $disabled3 . ">" . strtoupper($valx['nm_barang']) . "</textarea>
+                                <textarea class='form-control input-md nm_barang_" . $nomor . "' name='detail[" . $nomor . "][nm_barang]' " . $disabled3 . ">" . html_escape(strtoupper($valx['nm_barang'])) . "</textarea>
                             </td>";
                             echo "<td align='left'>
-                                <textarea class='form-control input-md spec_" . $nomor . "' name='detail[" . $nomor . "][spec]' " . $disabled3 . ">" . strtoupper($valx['spec']) . "</textarea>
+                                <textarea class='form-control input-md spec_" . $nomor . "' name='detail[" . $nomor . "][spec]' " . $disabled3 . ">" . html_escape(strtoupper($valx['spec'])) . "</textarea>
                             </td>";
-                            echo "<td align='left'><input type='text' " . $disabled2 . " id='qty_" . $nomor . "' name='detail[" . $nomor . "][qty]' class='form-control input-md text-right autoNumeric2 sum_tot qty_" . $nomor . "' value='" . $valx['qty'] . "'></td>";
+                            echo "<td align='left'><input type='text' " . $disabled2 . " id='qty_" . $nomor . "' name='detail[" . $nomor . "][qty]' class='form-control input-md text-right autoNumeric2 sum_tot qty_" . $nomor . "' value='" . html_escape($valx['qty']) . "'></td>";
                             echo "<td align='left'>
                                 <select name='detail[" . $nomor . "][satuan]' class='form-control wajib satuan_" . $nomor . "' " . $disabled2 . " required>";
                             echo "<option value=''>Pilih</option>";
@@ -393,11 +393,11 @@ $disabled3 = ($approve == 'view') ? 'readonly' : '';
                             }
                             echo "</td>";
 
-                            echo "<td align='left'><input type='text' " . $disabled2 . " id='harga_" . $nomor . "' name='detail[" . $nomor . "][harga]' class='form-control input-md text-right maskM sum_tot harga_" . $nomor . "' value='" . $valx['harga'] . "' data-decimal='.' data-thousand='' data-precision='0' data-allow-zero=''></td>";
+                            echo "<td align='left'><input type='text' " . $disabled2 . " id='harga_" . $nomor . "' name='detail[" . $nomor . "][harga]' class='form-control input-md text-right maskM sum_tot harga_" . $nomor . "' value='" . html_escape($valx['harga']) . "' data-decimal='.' data-thousand='' data-precision='0' data-allow-zero=''></td>";
                             echo "<td align='left'><input type='text' " . $disabled2 . " id='total_harga_" . $nomor . "' name='detail[" . $nomor . "][total_harga]' class='form-control input-md text-right maskM jumlah_all total_harga_" . $nomor . "' value='" . ($valx['qty'] * $valx['harga']) . "' data-decimal='.' data-thousand='' data-precision='0' data-allow-zero='' readonly></td>";
-                            echo "<td align='left'><input type='text' " . $disabled3 . " name='detail[" . $nomor . "][tanggal]' class='form-control input-md text-center datepicker tgl_dibutuhkan tanggal_" . $nomor . "' readonly value='" . strtoupper($valx['tanggal']) . "'></td>";
+                            echo "<td align='left'><input type='text' " . $disabled3 . " name='detail[" . $nomor . "][tanggal]' class='form-control input-md text-center datepicker tgl_dibutuhkan tanggal_" . $nomor . "' readonly value='" . html_escape(strtoupper($valx['tanggal'])) . "'></td>";
                             echo "<td align='left'>
-                                <textarea class='form-control input-md keterangan_" . $nomor . "' name='detail[" . $nomor . "][keterangan]' " . $disabled3 . ">" . strtoupper($valx['keterangan']) . "</textarea>
+                                <textarea class='form-control input-md keterangan_" . $nomor . "' name='detail[" . $nomor . "][keterangan]' " . $disabled3 . ">" . html_escape(strtoupper($valx['keterangan'])) . "</textarea>
                             </td>";
                             if (empty($approve)) {
                                 echo "<td align='center'><button type='button' class='btn btn-sm btn-warning edit_detail edit_detail_" . $nomor . "' data-id='" . $valx['id'] . "' data-nomor='" . $nomor . "' style='margin-right:0.5em;'><i class='fa fa-pencil'></i></button><button type='button' class='btn btn-sm btn-danger delPart' title='Delete Part'><i class='fa fa-close'></i></button></td>";
@@ -469,7 +469,7 @@ $disabled3 = ($approve == 'view') ? 'readonly' : '';
                         <?php foreach ($docs_list as $doc_item) :
                             $ext = strtolower(pathinfo($doc_item, PATHINFO_EXTENSION));
                             $file_path = 'assets/pr/' . $doc_item;
-                            $file_url = base_url($file_path);
+                            $file_url = html_escape(base_url($file_path));
                             if (file_exists($file_path)) :
                         ?>
                             <div class="col-md-6" style="margin-bottom:15px;">
@@ -489,7 +489,7 @@ $disabled3 = ($approve == 'view') ? 'readonly' : '';
                                             <div style="padding:40px 0;">
                                                 <i class="fa fa-file-text-o fa-4x text-muted"></i>
                                                 <p style="margin-top:10px; font-weight:600; color:#555;"><?= htmlspecialchars($doc_item) ?></p>
-                                                <a href="<?= $file_url ?>" target="_blank" class="btn btn-sm btn-info"><i class="fa fa-download"></i> Download File (<?= strtoupper($ext) ?>)</a>
+                                                <a href="<?= $file_url ?>" target="_blank" class="btn btn-sm btn-info"><i class="fa fa-download"></i> Download File (<?= html_escape(strtoupper($ext)) ?>)</a>
                                             </div>
                                         <?php endif; ?>
                                     </div>

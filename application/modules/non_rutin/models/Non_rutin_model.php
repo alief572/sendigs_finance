@@ -12,154 +12,23 @@ class Non_rutin_model extends BF_Model
         $this->hris = $this->load->database('hris', true);
     }
 
-    public function get_data_json_non_rutin()
+    // Nilai DataTables yang masuk ke ORDER BY dan LIMIT tidak boleh mentah
+    private function safe_request()
     {
+        $request = $_REQUEST;
+        $column = (int) ($request['order'][0]['column'] ?? 0);
+        $dir = $request['order'][0]['dir'] ?? '';
+        $length = (int) ($request['length'] ?? 10);
 
-        $requestData    = $_REQUEST;
-        $fetch            = $this->query_data_json_non_rutin(
-            $requestData['tanda'],
-            $requestData['search']['value'],
-            $requestData['order'][0]['column'],
-            $requestData['order'][0]['dir'],
-            $requestData['start'],
-            $requestData['length']
-        );
-        $totalData        = $fetch['totalData'];
-        $totalFiltered    = $fetch['totalFiltered'];
-        $query            = $fetch['query'];
+        $request['order'] = [['column' => in_array($column, [0, 1, 2], true) ? $column : 0, 'dir' => $dir === 'asc' ? 'asc' : 'desc']];
+        $request['start'] = max(0, (int) ($request['start'] ?? 0));
+        $request['length'] = $length > 0 ? min($length, 1000) : 1000;
+        $request['draw'] = (int) ($request['draw'] ?? 0);
+        $request['tanda'] = is_string($request['tanda'] ?? null) ? $request['tanda'] : '';
+        $search = $request['search']['value'] ?? '';
+        $request['search'] = ['value' => is_string($search) ? $search : ''];
 
-        $data    = array();
-        $urut1  = 1;
-        $urut2  = 0;
-        foreach ($query->result_array() as $row) {
-            $total_data     = $totalData;
-            $start_dari     = $requestData['start'];
-            $asc_desc       = $requestData['order'][0]['dir'];
-            if ($asc_desc == 'asc') {
-                $nomor = $urut1 + $start_dari;
-            }
-            if ($asc_desc == 'desc') {
-                $nomor = ($total_data - $start_dari) - $urut2;
-            }
-
-            $tanda = $requestData['tanda'];
-
-            $nestedData     = array();
-            $nestedData[]    = "<div align='center'>" . $nomor . "</div>";
-            $no_pr = (!empty($row['no_pr'])) ? $row['no_pr'] : "<span class='text-red' title='No Pengajuan'>" . $row['no_pengajuan'] . "</span>";
-            $nestedData[]    = "<div align='left'>" . $no_pr . "</div>";
-            $nestedData[]    = "<div align='left'>" . strtoupper($row['nama']) . "</div>";
-
-            $list_barang    = $this->db->get_where('rutin_non_planning_detail', array('no_pengajuan' => $row['no_pengajuan']))->result_array();
-            $arr_nmbarang = array();
-            $arr_spec = array();
-            $arr_qty = array();
-            $arr_tanggal = array();
-            $arr_ket = array();
-            foreach ($list_barang as $val => $valx) {
-                $get_satuan = $this->db->get_where('ms_satuan', array('id' => $valx['satuan']))->result();
-                $nm_satuan = (!empty($get_satuan)) ? strtolower($get_satuan[0]->code) : '';
-                $arr_nmbarang[$val] = "&bull; " . strtoupper($valx['nm_barang']);
-                $arr_spec[$val] = "&bull; " . strtoupper($valx['spec']);
-                $arr_qty[$val] = "&bull; " . floatval($valx['qty']) . ' ' . $nm_satuan;
-                $tgl_dibutuhkan = ($valx['tanggal'] <> '0000-00-00' and $valx['tanggal'] != NULL) ? date('d-M-Y', strtotime($valx['tanggal'])) : 'not set';
-                $arr_tanggal[$val] = "&bull; " . $tgl_dibutuhkan;
-                $arr_ket[$val] = "&bull; " . strtoupper($valx['keterangan']);
-            }
-            $dt_nama_barang    = implode("<br>", $arr_nmbarang);
-            $dt_spec    = implode("<br>", $arr_spec);
-            $dt_qty    = implode("<br>", $arr_qty);
-            $dt_tanggal    = implode("<br>", $arr_tanggal);
-            $dt_ket    = implode("<br>", $arr_ket);
-
-            $nestedData[]    = "<div align='left'>" . $dt_nama_barang . "</div>";
-            $nestedData[]    = "<div align='left'>" . $dt_spec . "</div>";
-            $nestedData[]    = "<div align='left'>" . $dt_qty . "</div>";
-            $nestedData[]    = "<div align='left'>" . $dt_tanggal . "</div>";
-            $nestedData[]    = "<div align='left'>" . $dt_ket . "</div>";
-
-            $last_by     = (!empty($row['updated_by'])) ? $row['updated_by'] : $row['created_by'];
-            $last_date = (!empty($row['updated_date'])) ? $row['updated_date'] : $row['created_date'];
-
-            // $nestedData[]	= "<div align='center'>".$last_by."</div>";
-            // $nestedData[]	= "<div align='right'>".date('d-M-Y H:i:s', strtotime($last_date))."</div>";
-
-            if ($row['sts_app'] == 'N') {
-                $warna     = 'blue';
-                $sts     = 'WAITING APPROVAL';
-            } elseif ($row['sts_app'] == 'Y') {
-                $warna     = 'green';
-                $sts     = 'APPROVED';
-            } else {
-                $warna     = 'red';
-                $sts     = 'REJECTED';
-            }
-
-            if (($row['sts_reject1'] !== null || $row['sts_reject2'] !== null || $row['sts_reject3'] !== null) && $row['rejected'] == 1) {
-                $warna = 'red';
-                if ($row['sts_reject3'] == '1') {
-                    $sts = 'Rejected by Management';
-                } elseif ($row['sts_reject1'] == '1' || $row['sts_reject2'] == '1') {
-                    $sts = 'Rejected by Finance';
-                } else {
-                    $sts = 'Rejected';
-                }
-            } else {
-                if ($row['app_3'] == null) {
-                    $warna = 'blue';
-                    $sts = 'Waiting Approval';
-                } else {
-                    if ($row['sts_app'] == 'Y') {
-                        $warna = 'green';
-                        $sts = 'Approved';
-                    }
-                }
-            }
-
-            $nestedData[]    = "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . $sts . "</span></div>";
-            $view        = "<a href='" . base_url('non_rutin/add/' . $row['no_pengajuan'] . '/view') . "' class='btn btn-sm btn-warning' title='View' data-role='qtip'><i class='fa fa-eye'></i></a>";
-            $edit        = "";
-            $approve    = "";
-            $cancel        = "";
-            $print    = "&nbsp;<a href='" . base_url('non_rutin/print_pengajuan_non_rutin/' . $row['no_pengajuan']) . "' target='_blank' class='btn btn-sm btn-success' title='Print'><i class='fa fa-print'></i></a>";
-
-
-            if ($tanda <> 'approval') {
-                // if ($Arr_Akses['update'] == '1') {
-                if ($row['sts_app'] == 'N' || $row['sts_app'] == '') {
-                    $edit    = "&nbsp;<a href='" . base_url('non_rutin/add/' . $row['no_pengajuan']) . "' class='btn btn-sm btn-primary' title='Edit' data-role='qtip'><i class='fa fa-edit'></i></a>";
-                }
-                // }
-            }
-
-            if ($tanda == 'approval') {
-                $view        = "";
-                // if ($Arr_Akses['approve'] == '1') {
-                if ($row['sts_app'] == 'N') {
-                    $approve    = "&nbsp;<a href='" . base_url('non_rutin/add/' . $row['no_pengajuan'] . '/approve') . "' class='btn btn-sm btn-info' title='Approve' data-role='qtip'><i class='fa fa-check'></i></a>";
-                }
-                // }
-            }
-            $nestedData[]    = "<div align='left'>
-									" . $view . "
-                                    " . $edit . "
-									" . $approve . "
-									" . $cancel . "
-									" . $print . "
-									</div>";
-            $data[] = $nestedData;
-            $urut1++;
-            $urut2++;
-        }
-
-        $json_data = array(
-            "draw"                => intval($requestData['draw']),
-            "recordsTotal"        => intval($totalData),
-            "recordsFiltered"     => intval($totalFiltered),
-            "data"                => $data
-        );
-
-        echo json_encode($json_data);
+        return $request;
     }
 
     public function get_data_json_non_rutin_approval_head()
@@ -169,7 +38,7 @@ class Non_rutin_model extends BF_Model
         $ENABLE_VIEW    = has_permission('Approval_PR_Depart_Head.View');
         $ENABLE_DELETE  = has_permission('Approval_PR_Depart_Head.Delete');
 
-        $requestData    = $_REQUEST;
+        $requestData    = $this->safe_request();
         $fetch            = $this->query_data_json_non_rutin_approval_head(
             $requestData['tanda'],
             $requestData['search']['value'],
@@ -202,7 +71,7 @@ class Non_rutin_model extends BF_Model
             $nestedData[]    = "<div align='center'>" . $nomor . "</div>";
             $no_pr = (!empty($row['no_pr'])) ? $row['no_pr'] : "<span class='text-red' title='No Pengajuan'>" . $row['no_pengajuan'] . "</span>";
             $nestedData[]    = "<div align='left'>" . $no_pr . "</div>";
-            $nestedData[]    = "<div align='left'>" . strtoupper($row['nama']) . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape(strtoupper($row['nama'])) . "</div>";
 
             $list_barang    = $this->db->get_where('rutin_non_planning_detail', array('no_pengajuan' => $row['no_pengajuan']))->result_array();
             $arr_nmbarang = array();
@@ -213,12 +82,12 @@ class Non_rutin_model extends BF_Model
             foreach ($list_barang as $val => $valx) {
                 $get_satuan = $this->db->get_where('ms_satuan', array('id' => $valx['satuan']))->result();
                 $nm_satuan = (!empty($get_satuan)) ? strtolower($get_satuan[0]->code) : '';
-                $arr_nmbarang[$val] = "&bull; " . strtoupper($valx['nm_barang']);
-                $arr_spec[$val] = "&bull; " . strtoupper($valx['spec']);
+                $arr_nmbarang[$val] = "&bull; " . html_escape(strtoupper($valx['nm_barang']));
+                $arr_spec[$val] = "&bull; " . html_escape(strtoupper($valx['spec']));
                 $arr_qty[$val] = "&bull; " . floatval($valx['qty']) . ' ' . $nm_satuan;
                 $tgl_dibutuhkan = ($valx['tanggal'] <> '0000-00-00' and $valx['tanggal'] != NULL) ? date('d-M-Y', strtotime($valx['tanggal'])) : 'not set';
                 $arr_tanggal[$val] = "&bull; " . $tgl_dibutuhkan;
-                $arr_ket[$val] = "&bull; " . strtoupper($valx['keterangan']);
+                $arr_ket[$val] = "&bull; " . html_escape(strtoupper($valx['keterangan']));
             }
             $dt_nama_barang    = implode("<br>", $arr_nmbarang);
             $dt_spec    = implode("<br>", $arr_spec);
@@ -311,7 +180,7 @@ class Non_rutin_model extends BF_Model
         $ENABLE_VIEW    = has_permission('Approval_PR_Depart_Cost_Control.View');
         $ENABLE_DELETE  = has_permission('Approval_PR_Depart_Cost_Control.Delete');
 
-        $requestData    = $_REQUEST;
+        $requestData    = $this->safe_request();
         $fetch            = $this->query_data_json_non_rutin_approval_cost_control(
             $requestData['tanda'],
             $requestData['search']['value'],
@@ -344,7 +213,7 @@ class Non_rutin_model extends BF_Model
             $nestedData[]    = "<div align='center'>" . $nomor . "</div>";
             $no_pr = (!empty($row['no_pr'])) ? $row['no_pr'] : "<span class='text-red' title='No Pengajuan'>" . $row['no_pengajuan'] . "</span>";
             $nestedData[]    = "<div align='left'>" . $no_pr . "</div>";
-            $nestedData[]    = "<div align='left'>" . strtoupper($row['nama']) . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape(strtoupper($row['nama'])) . "</div>";
 
             $list_barang    = $this->db->get_where('rutin_non_planning_detail', array('no_pengajuan' => $row['no_pengajuan']))->result_array();
             $arr_nmbarang = array();
@@ -355,12 +224,12 @@ class Non_rutin_model extends BF_Model
             foreach ($list_barang as $val => $valx) {
                 $get_satuan = $this->db->get_where('ms_satuan', array('id' => $valx['satuan']))->result();
                 $nm_satuan = (!empty($get_satuan)) ? strtolower($get_satuan[0]->code) : '';
-                $arr_nmbarang[$val] = "&bull; " . strtoupper($valx['nm_barang']);
-                $arr_spec[$val] = "&bull; " . strtoupper($valx['spec']);
+                $arr_nmbarang[$val] = "&bull; " . html_escape(strtoupper($valx['nm_barang']));
+                $arr_spec[$val] = "&bull; " . html_escape(strtoupper($valx['spec']));
                 $arr_qty[$val] = "&bull; " . floatval($valx['qty']) . ' ' . $nm_satuan;
                 $tgl_dibutuhkan = ($valx['tanggal'] <> '0000-00-00' and $valx['tanggal'] != NULL) ? date('d-M-Y', strtotime($valx['tanggal'])) : 'not set';
                 $arr_tanggal[$val] = "&bull; " . $tgl_dibutuhkan;
-                $arr_ket[$val] = "&bull; " . strtoupper($valx['keterangan']);
+                $arr_ket[$val] = "&bull; " . html_escape(strtoupper($valx['keterangan']));
             }
             $dt_nama_barang    = implode("<br>", $arr_nmbarang);
             $dt_spec    = implode("<br>", $arr_spec);
@@ -453,7 +322,7 @@ class Non_rutin_model extends BF_Model
         $ENABLE_VIEW    = has_permission('Approval_PR_Depart_Management.View');
         $ENABLE_DELETE  = has_permission('Approval_PR_Depart_Management.Delete');
 
-        $requestData    = $_REQUEST;
+        $requestData    = $this->safe_request();
         $tanda          = $requestData['tanda'] ?? 'approval_management';
         $search_value   = (isset($requestData['search']) && is_array($requestData['search'])) ? ($requestData['search']['value'] ?? NULL) : ($requestData['search'] ?? NULL);
         $order_col      = isset($requestData['order'][0]['column']) ? $requestData['order'][0]['column'] : NULL;
@@ -496,7 +365,7 @@ class Non_rutin_model extends BF_Model
                 $this->hris->where('a.id', $row['id_dept']);
                 $get_department = $this->hris->get()->row();
             }
-            $dept_name = (!empty($get_department)) ? strtoupper($get_department->name . ' - ' . $get_department->nm_company) : '-';
+            $dept_name = (!empty($get_department)) ? html_escape(strtoupper($get_department->name . ' - ' . $get_department->nm_company)) : '-';
 
             $nestedData     = array();
             $nestedData[]    = "<div align='center'>" . $nomor . "</div>";
@@ -513,12 +382,12 @@ class Non_rutin_model extends BF_Model
             foreach ($list_barang as $val => $valx) {
                 $get_satuan = $this->db->get_where('ms_satuan', array('id' => $valx['satuan']))->result();
                 $nm_satuan = (!empty($get_satuan)) ? strtolower($get_satuan[0]->code) : '';
-                $arr_nmbarang[$val] = "&bull; " . strtoupper($valx['nm_barang']);
-                $arr_spec[$val] = "&bull; " . strtoupper($valx['spec']);
+                $arr_nmbarang[$val] = "&bull; " . html_escape(strtoupper($valx['nm_barang']));
+                $arr_spec[$val] = "&bull; " . html_escape(strtoupper($valx['spec']));
                 $arr_qty[$val] = "&bull; " . floatval($valx['qty']) . ' ' . $nm_satuan;
                 $tgl_dibutuhkan = ($valx['tanggal'] <> '0000-00-00' and $valx['tanggal'] != NULL) ? date('d-M-Y', strtotime($valx['tanggal'])) : 'not set';
                 $arr_tanggal[$val] = "&bull; " . date('d F Y H:i:s', strtotime($valx['created_date']));
-                $arr_ket[$val] = "&bull; " . strtoupper($valx['keterangan']);
+                $arr_ket[$val] = "&bull; " . html_escape(strtoupper($valx['keterangan']));
             }
             $dt_nama_barang    = implode("<br>", $arr_nmbarang);
             $dt_spec    = implode("<br>", $arr_spec);
@@ -526,10 +395,10 @@ class Non_rutin_model extends BF_Model
             $dt_tanggal    = implode("<br>", $arr_tanggal);
             $dt_ket    = implode("<br>", $arr_ket);
 
-            $nestedData[]    = "<div align='left'>" . $row['project_name'] . "</div>";
-            $nestedData[]    = "<div align='left'>" . $row['nm_lengkap'] . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape($row['project_name']) . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape($row['nm_lengkap']) . "</div>";
             $nestedData[]    = "<div align='left'>" . $dt_tanggal . "</div>";
-            $nestedData[]    = "<div align='left'>" . ucwords(strtolower($row['nm_lengkap'])) . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape(ucwords(strtolower($row['nm_lengkap']))) . "</div>";
             $nestedData[]    = "<div align='left'>" . (!empty($row['created_date']) ? date('d-M-Y', strtotime($row['created_date'])) : '-') . "</div>";
 
             $last_by     = (!empty($row['updated_by'])) ? $row['updated_by'] : $row['created_by'];
@@ -917,54 +786,6 @@ class Non_rutin_model extends BF_Model
         $data['query'] = $this->db->query($sql);
         return $data;
     }
-    public function query_data_json_non_rutin($tanda, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
-    {
-        $is_admin = $this->auth->is_admin();
-        $user_id = $this->auth->user_id();
-
-        $where = "";
-        if ($tanda == 'approval') {
-            $where = "AND a.sts_app = 'N' ";
-        }
-        $where_user = "";
-        if (!$is_admin) {
-            $where_user = "AND a.created_by = '" . $user_id . "' ";
-        }
-        $sql = "
-			SELECT
-				(@row:=@row+1) AS nomor,
-				a.*,
-				b.nama
-			FROM
-				rutin_non_planning_detail z
-				LEFT JOIN rutin_non_planning_header a ON z.no_pengajuan=a.no_pengajuan
-				LEFT JOIN ms_department b ON a.id_dept=b.id,
-				(SELECT @row:=0) r
-		    WHERE 1=1 " . $where . $where_user . " AND a.status_id = 1 AND (
-				a.no_pengajuan LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-				OR a.tanggal LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-				OR a.no_pr LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-				OR b.nama LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-	        )
-			GROUP BY z.no_pengajuan
-		";
-        // echo $sql; exit;
-
-        $data['totalData'] = $this->db->query($sql)->num_rows();
-        $data['totalFiltered'] = $this->db->query($sql)->num_rows();
-        $columns_order_by = array(
-            0 => 'nomor',
-            1 => 'no_pr',
-            2 => 'b.nama'
-        );
-
-        $sql .= " ORDER BY id DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-        $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
-
-        $data['query'] = $this->db->query($sql);
-        return $data;
-    }
-
     public function server_side_non_rutin_approval_finance()
     {
         $ENABLE_ADD     = has_permission('Approval_PR_Department_Finance.Add');
@@ -972,7 +793,7 @@ class Non_rutin_model extends BF_Model
         $ENABLE_VIEW    = has_permission('Approval_PR_Department_Finance.View');
         $ENABLE_DELETE  = has_permission('Approval_PR_Department_Finance.Delete');
 
-        $requestData    = $_REQUEST;
+        $requestData    = $this->safe_request();
         $fetch            = $this->query_data_json_non_rutin_approval_finance(
             $requestData['tanda'],
             $requestData['search']['value'],
@@ -1011,7 +832,7 @@ class Non_rutin_model extends BF_Model
             $nestedData[]    = "<div align='center'>" . $nomor . "</div>";
             $no_pr = (!empty($row['no_pr'])) ? $row['no_pr'] : "<span class='text-red' title='No Pengajuan'>" . $row['no_pengajuan'] . "</span>";
             $nestedData[]    = "<div align='left'>" . $no_pr . "</div>";
-            $nestedData[]    = "<div align='left'>" . strtoupper($get_department->name . ' - ' . $get_department->nm_company) . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape(strtoupper($get_department->name . ' - ' . $get_department->nm_company)) . "</div>";
 
             $list_barang    = $this->db->get_where('rutin_non_planning_detail', array('no_pengajuan' => $row['no_pengajuan']))->result_array();
             $arr_nmbarang = array();
@@ -1022,12 +843,12 @@ class Non_rutin_model extends BF_Model
             foreach ($list_barang as $val => $valx) {
                 $get_satuan = $this->db->get_where('ms_satuan', array('id' => $valx['satuan']))->result();
                 $nm_satuan = (!empty($get_satuan)) ? strtolower($get_satuan[0]->code) : '';
-                $arr_nmbarang[$val] = "&bull; " . strtoupper($valx['nm_barang']);
-                $arr_spec[$val] = "&bull; " . strtoupper($valx['spec']);
+                $arr_nmbarang[$val] = "&bull; " . html_escape(strtoupper($valx['nm_barang']));
+                $arr_spec[$val] = "&bull; " . html_escape(strtoupper($valx['spec']));
                 $arr_qty[$val] = "&bull; " . floatval($valx['qty']) . ' ' . $nm_satuan;
                 $tgl_dibutuhkan = ($valx['tanggal'] <> '0000-00-00' and $valx['tanggal'] != NULL) ? date('d-M-Y', strtotime($valx['tanggal'])) : 'not set';
                 $arr_tanggal[$val] = "&bull; " . date('d F Y H:i:s', strtotime($valx['created_date']));
-                $arr_ket[$val] = "&bull; " . strtoupper($valx['keterangan']);
+                $arr_ket[$val] = "&bull; " . html_escape(strtoupper($valx['keterangan']));
             }
             $dt_nama_barang    = implode("<br>", $arr_nmbarang);
             $dt_spec    = implode("<br>", $arr_spec);
@@ -1035,10 +856,10 @@ class Non_rutin_model extends BF_Model
             $dt_tanggal    = implode("<br>", $arr_tanggal);
             $dt_ket    = implode("<br>", $arr_ket);
 
-            $nestedData[]    = "<div align='left'>" . $row['project_name'] . "</div>";
-            $nestedData[]    = "<div align='left'>" . $row['nm_lengkap'] . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape($row['project_name']) . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape($row['nm_lengkap']) . "</div>";
             $nestedData[]    = "<div align='left'>" . $dt_tanggal . "</div>";
-            $nestedData[]    = "<div align='left'>" . ucwords(strtolower($row['nm_lengkap'])) . "</div>";
+            $nestedData[]    = "<div align='left'>" . html_escape(ucwords(strtolower($row['nm_lengkap']))) . "</div>";
             $nestedData[]    = "<div align='left'>" . (!empty($row['created_date']) ? date('d-M-Y', strtotime($row['created_date'])) : '-') . "</div>";
 
             $last_by     = (!empty($row['updated_by'])) ? $row['updated_by'] : $row['created_by'];
@@ -1251,9 +1072,9 @@ class Non_rutin_model extends BF_Model
                 'no' => $no,
                 'no_pr' => $no_pr_display,
                 'keterangan' => '<div class="proj">' . htmlspecialchars($item->project_name ?? '-') . '</div>',
-                'departemen' => '<div class="dept">' . strtoupper(($item->nm_dept ?? '-') . ' - ' . ($item->nm_company ?? '-')) . '</div>',
+                'departemen' => '<div class="dept">' . html_escape(strtoupper(($item->nm_dept ?? '-') . ' - ' . ($item->nm_company ?? '-'))) . '</div>',
                 'tingkat_pr' => $tingkat_pr,
-                'pic' => $item->nm_lengkap ?? '-',
+                'pic' => html_escape($item->nm_lengkap ?? '-'),
                 'created_date' => date('d M Y H:i', strtotime($item->created_date)),
                 'progress_pr' => $progress_pr,
                 'option' => $options

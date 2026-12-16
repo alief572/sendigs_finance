@@ -52,11 +52,185 @@ class Non_rutin extends Admin_Controller
 	}
 
 	//===============================================================================================================================
+	//=============================================HAK AKSES=========================================================================
+
+	private function findHeader($no_pengajuan)
+	{
+		if (empty($no_pengajuan)) {
+			return null;
+		}
+		return $this->db->get_where('rutin_non_planning_header', ['no_pengajuan' => $no_pengajuan])->row();
+	}
+
+	private function isOwnerOrAdmin($header)
+	{
+		return $this->auth->is_admin() || $header->created_by == $this->auth->user_id();
+	}
+
+	// Sudah jadi kasbon, non-PO, atau PO
+	private function isProcessed($header)
+	{
+		$details = $this->db->get_where('rutin_non_planning_detail', ['no_pengajuan' => $header->no_pengajuan])->result_array();
+		if (!empty($details) && $this->db->where_in('id_detail', array_column($details, 'id'))->get('tr_pr_detail_kasbon')->num_rows() > 0) {
+			return true;
+		}
+		if (empty($header->no_pr)) {
+			return false;
+		}
+		return $this->db->get_where('tr_pr_non_po', ['no_pr' => $header->no_pr, 'jenis_pr' => 'pr departemen'])->num_rows() > 0
+			|| $this->db->get_where('tr_purchase_order', ['no_pr' => $header->no_pr])->num_rows() > 0;
+	}
+
+	private function viewError($header)
+	{
+		if (empty($header)) {
+			return 'Data pengajuan tidak ditemukan.';
+		}
+		if ($this->isOwnerOrAdmin($header)) {
+			return '';
+		}
+		// Approver PR, serta modul lain yang menautkan halaman View/Print PR ini
+		$permissions = [$this->viewPermission1, $this->viewPermission2, $this->viewPermission3, $this->viewPermission4, 'Approval_Non_PO.View', 'Closed_PR.View', 'List_Outstanding_PR.View'];
+		foreach ($permissions as $permission) {
+			if (has_permission($permission)) {
+				return '';
+			}
+		}
+		return 'Anda tidak berhak melihat pengajuan PR ini.';
+	}
+
+	private function createError()
+	{
+		return (has_permission($this->addPermission) || has_permission($this->managePermission)) ? '' : 'Anda tidak berhak membuat atau mengubah PR.';
+	}
+
+	private function editError($header)
+	{
+		if (empty($header)) {
+			return 'Data pengajuan tidak ditemukan.';
+		}
+		if ($this->createError() !== '') {
+			return $this->createError();
+		}
+		if (!$this->isOwnerOrAdmin($header)) {
+			return 'PR hanya bisa diubah oleh pembuatnya.';
+		}
+		if (!empty($header->close_pr)) {
+			return 'PR sudah di-close.';
+		}
+		return $this->isProcessed($header) ? 'PR sudah diproses menjadi PO/kasbon/non-PO.' : '';
+	}
+
+	private function closeError($header)
+	{
+		if (empty($header)) {
+			return 'Data pengajuan tidak ditemukan.';
+		}
+		if (!has_permission($this->deletePermission) || !$this->isOwnerOrAdmin($header)) {
+			return 'Anda tidak berhak menutup PR ini.';
+		}
+		return !empty($header->close_pr) ? 'PR sudah di-close.' : '';
+	}
+
+	// $level: '1' Head, '2' Cost Control, '3' Management/Direktur, 'finance'
+	private function approvalError($header, $level)
+	{
+		$permissions = [
+			'1' => $this->viewPermission1,
+			'2' => $this->viewPermission2,
+			'3' => $this->viewPermission3,
+			'finance' => $this->viewPermission4
+		];
+		if (!isset($permissions[$level])) {
+			return 'Tingkat approval tidak dikenal.';
+		}
+		if (!has_permission($permissions[$level])) {
+			return 'Anda tidak berhak melakukan approval ini.';
+		}
+		if (empty($header)) {
+			return 'Data pengajuan tidak ditemukan.';
+		}
+		$authority = $this->non_rutin_model->check_approval_authority($header->no_pengajuan, $this->auth->user_id());
+		if (empty($authority['status'])) {
+			return $authority['message'];
+		}
+		if (!empty($header->close_pr)) {
+			return 'PR sudah di-close.';
+		}
+		if ($header->rejected == 1) {
+			return 'PR sudah ditolak.';
+		}
+		$done = [
+			'1' => !empty($header->app_1),
+			'2' => !empty($header->app_2),
+			'3' => !empty($header->app_3),
+			'finance' => !empty($header->app_1_by) || !empty($header->app_3)
+		];
+		if ($done[$level]) {
+			return 'PR sudah disetujui pada tahap ini.';
+		}
+		if ($level === '3' && (empty($header->app_1_by) || empty($header->app_2_by))) {
+			return 'PR belum disetujui Finance.';
+		}
+		return $this->isProcessed($header) ? 'PR sudah diproses menjadi PO/kasbon/non-PO.' : '';
+	}
+
+	private function approvalInputError($header, $detail, $sts_app)
+	{
+		if (!in_array($sts_app, ['Y', 'D'], true)) {
+			return 'Pilih Approve atau Reject.';
+		}
+		if (empty($detail) || !is_array($detail)) {
+			return 'Item barang tidak boleh kosong.';
+		}
+		$rows = $this->db->get_where('rutin_non_planning_detail', ['no_pengajuan' => $header->no_pengajuan])->result_array();
+		$ids = array_map('strval', array_column($rows, 'id'));
+		foreach ($detail as $item) {
+			if (!isset($item['id']) || !in_array((string) $item['id'], $ids, true)) {
+				return 'Item barang tidak sesuai dengan PR ini.';
+			}
+		}
+		return '';
+	}
+
+	// Perubahan isi PR membatalkan seluruh approval sebelumnya
+	private function approvalReset()
+	{
+		$reset = ['rejected' => null, 'app_post' => null, 'no_pr' => null, 'sts_app' => 'N'];
+		foreach ([1, 2, 3] as $level) {
+			foreach (['app_%d', 'app_%d_by', 'app_%d_date', 'sts_reject%d', 'sts_reject%d_by', 'sts_reject%d_date'] as $column) {
+				$reset[sprintf($column, $level)] = null;
+			}
+		}
+		return $reset;
+	}
+
+	private function documentList($header)
+	{
+		if (empty($header->document)) {
+			return [];
+		}
+		$files = json_decode($header->document, true);
+		return is_array($files) ? $files : [$header->document];
+	}
+
+	private function respondDenied($message)
+	{
+		echo json_encode(['pesan' => $message, 'status' => 0]);
+	}
+
+	private function redirectDenied($message)
+	{
+		$this->template->set_message($message, 'error');
+		redirect(site_url());
+	}
+
 	//=============================================RUTIN=============================================================================
 	//===============================================================================================================================
 
 	public function index()
 	{
+		$this->auth->restrict($this->viewPermission);
 		$is_admin           = $this->auth->is_admin();
 		$user_id            = $this->auth->user_id();
 		$data_Group			= $this->db->get('groups')->result();
@@ -102,25 +276,25 @@ class Non_rutin extends Admin_Controller
 		$this->template->render('index');
 	}
 
-	public function server_side_non_rutin()
-	{
-		$this->non_rutin_model->get_data_json_non_rutin();
-	}
 	public function server_side_non_rutin_approval_head()
 	{
+		$this->auth->restrict($this->viewPermission1);
 		$this->non_rutin_model->get_data_json_non_rutin_approval_head();
 	}
 	public function server_side_non_rutin_approval_cost_control()
 	{
+		$this->auth->restrict($this->viewPermission2);
 		$this->non_rutin_model->get_data_json_non_rutin_approval_cost_control();
 	}
 	public function server_side_non_rutin_approval_management()
 	{
+		$this->auth->restrict($this->viewPermission3);
 		$this->non_rutin_model->get_data_json_non_rutin_approval_management();
 	}
 
 	public function server_side_non_rutin_approval_finance()
 	{
+		$this->auth->restrict($this->viewPermission4);
 		$this->non_rutin_model->server_side_non_rutin_approval_finance();
 	}
 
@@ -155,6 +329,19 @@ class Non_rutin extends Admin_Controller
 			//approve
 			$sts_app        = (!empty($data['sts_app'])) ? $data['sts_app'] : '';
 			$reason        	= (!empty($data['reason'])) ? $data['reason'] : '';
+
+			$header = $this->findHeader($code_planx);
+			if (!empty($approve)) {
+				$error = $this->approvalError($header, (string) $tingkat_approval) ?: $this->approvalInputError($header, $detail, $sts_app);
+			} elseif ($code_planx === '') {
+				$error = $this->createError();
+			} else {
+				$error = $this->editError($header);
+			}
+			if ($error !== '') {
+				$this->respondDenied($error);
+				return;
+			}
 
 			// Validasi item barang (hanya untuk mode input, bukan approve)
 			if (empty($approve)) {
@@ -248,12 +435,9 @@ class Non_rutin extends Admin_Controller
 			$arr_files = array();
 
 			// 1. Dokumen existing yang dipertahankan saat edit
+			// Hanya dokumen yang memang sudah tercatat di PR ini
 			if (!empty($data['existing_docs']) && is_array($data['existing_docs'])) {
-				foreach ($data['existing_docs'] as $old_file) {
-					if (!empty($old_file)) {
-						$arr_files[] = $old_file;
-					}
-				}
+				$arr_files = array_values(array_intersect($this->documentList($header), $data['existing_docs']));
 			}
 
 			// 2. Upload file baru jika ada
@@ -339,18 +523,6 @@ class Non_rutin extends Admin_Controller
 
 			//header approve
 			if (!empty($approve)) {
-				// Validasi wewenang approval Management (Tingkat 3)
-				if ($tingkat_approval == '3') {
-					$check_auth = $this->non_rutin_model->check_approval_authority($code_plan, $this->auth->user_id());
-					if (isset($check_auth['status']) && !$check_auth['status']) {
-						echo json_encode(array(
-							'pesan'  => $check_auth['message'],
-							'status' => 0
-						));
-						return;
-					}
-				}
-
 				$ArrDetail = array();
 				$ArrDetailPR = array();
 
@@ -530,26 +702,6 @@ class Non_rutin extends Admin_Controller
 						'harga' 		=> $SUM_HARGA,
 						'document' 		=> $file_name,
 						'coa' 		=> NULL,
-						'app_1' => null,
-						'app_2' => null,
-						'app_3' => null,
-						'sts_reject1' => null,
-						'sts_reject2' => null,
-						'sts_reject3' => null,
-						'app_1_by' => null,
-						'app_1_date' => null,
-						'app_2_by' => null,
-						'app_2_date' => null,
-						'app_3_by' => null,
-						'app_3_date' => null,
-						'sts_reject1_by' => null,
-						'sts_reject1_date' => null,
-						'sts_reject2_by' => null,
-						'sts_reject2_date' => null,
-						'sts_reject3_by' => null,
-						'sts_reject3_date' => null,
-						'rejected' => null,
-						'app_post' => null,
 						'keterangan_3' 		=> $data['keterangan_3'],
 						'bank_name' => isset($data['bank_name']) ? $data['bank_name'] : null,
 						'bank_account_no' => isset($data['bank_account_no']) ? $data['bank_account_no'] : null,
@@ -557,7 +709,7 @@ class Non_rutin extends Admin_Controller
 						'updated_by'	=> $this->auth->user_id(),
 						'updated_date'	=> $dateTime,
 						'tingkat_pr' => $data['tingkat_pr']
-					];
+					] + $this->approvalReset();
 				}
 			}
 
@@ -643,14 +795,23 @@ class Non_rutin extends Admin_Controller
 				$tanda 		= ($approve == 'view') ? 'View' : 'Approve';
 			}
 
-			// Validasi wewenang approval Management (Tingkat 3) pada saat membuka form
-			if ($approve == 'approve' && $tingkat_approval == '3') {
-				$check_auth = $this->non_rutin_model->check_approval_authority($id, $this->auth->user_id());
-				if (isset($check_auth['status']) && !$check_auth['status']) {
-					$this->template->set_message($check_auth['message'], 'error');
+			$pr = $this->findHeader($id);
+			if (empty($approve)) {
+				$error = empty($id) ? $this->createError() : $this->editError($pr);
+			} elseif ($approve == 'view') {
+				$error = $this->viewError($pr);
+			} else {
+				$error = $approve == 'approve' ? $this->approvalError($pr, (string) $tingkat_approval) : 'Aksi tidak dikenal.';
+				if ($error !== '' && $this->viewError($pr) === '') {
+					$this->template->set_message($error, 'error');
 					$approve = 'view';
 					$tanda = 'View';
+					$error = '';
 				}
+			}
+			if ($error !== '') {
+				$this->redirectDenied($error);
+				return;
 			}
 
 			$get_coa_pr_dept = $this->db->get_where('coa_expense', ['jenis_pengeluaran' => 'PR Department'])->row();
@@ -732,6 +893,16 @@ class Non_rutin extends Admin_Controller
 			//approve
 			$sts_app        = (!empty($data['sts_app'])) ? $data['sts_app'] : '';
 			$reason        	= (!empty($data['reason'])) ? $data['reason'] : '';
+
+			// Menu Finance hanya untuk approval; simpan dan edit lewat add()
+			$header = $this->findHeader($code_planx);
+			$error = empty($approve)
+				? 'Perubahan PR dilakukan melalui menu PR Departemen.'
+				: ($this->approvalError($header, 'finance') ?: $this->approvalInputError($header, $detail, $sts_app));
+			if ($error !== '') {
+				$this->respondDenied($error);
+				return;
+			}
 
 			// Validasi item barang (hanya untuk mode input, bukan approve)
 			if (empty($approve)) {
@@ -1126,6 +1297,23 @@ class Non_rutin extends Admin_Controller
 				$tanda 		= ($approve == 'view') ? 'View' : 'Approve';
 			}
 
+			$pr = $this->findHeader($id);
+			if ($approve == 'view') {
+				$error = $this->viewError($pr);
+			} else {
+				$error = $approve == 'approve' ? $this->approvalError($pr, 'finance') : 'Aksi tidak dikenal.';
+				if ($error !== '' && $this->viewError($pr) === '') {
+					$this->template->set_message($error, 'error');
+					$approve = 'view';
+					$tanda = 'View';
+					$error = '';
+				}
+			}
+			if ($error !== '') {
+				$this->redirectDenied($error);
+				return;
+			}
+
 			$get_coa_pr_dept = $this->db->get_where('coa_expense', ['jenis_pengeluaran' => 'PR Department'])->row();
 			$coa_pr_dept = (!empty($get_coa_pr_dept->coa)) ? explode(';', $get_coa_pr_dept->coa) : [];
 
@@ -1290,6 +1478,12 @@ class Non_rutin extends Admin_Controller
 		$data_session	= $this->session->userdata;
 		$printby		= $this->auth->user_id();
 
+		$error = $this->viewError($this->findHeader($kode_trans));
+		if ($error !== '') {
+			$this->redirectDenied($error);
+			return;
+		}
+
 		$header 	= $this->db->query("SELECT a.*, c.nm_lengkap as nm_user, approver.nm_lengkap as nm_approver FROM rutin_non_planning_header a LEFT JOIN users c ON c.id_user = a.created_by LEFT JOIN users approver ON approver.id_user = a.app_3_by WHERE a.no_pengajuan='" . $kode_trans . "' ")->result();
 		$detail 	= $this->db->query("SELECT a.*, CONCAT(d.no_perkiraan,' - ',d.nama) as nm_coa FROM rutin_non_planning_detail a LEFT JOIN " . DBACC . ".coa_master d ON d.no_perkiraan = a.coa WHERE a.no_pengajuan='" . $kode_trans . "' ")->result_array();
 		$datacoa 	= $this->db->query("SELECT * FROM coa_category WHERE tipe='NONRUTIN' ")->result_array();
@@ -1355,6 +1549,14 @@ class Non_rutin extends Admin_Controller
 	{
 		$post = $this->input->post();
 
+		$item = empty($post['id']) ? null : $this->db->get_where('rutin_non_planning_detail', ['id' => $post['id']])->row();
+		$header = empty($item) ? null : $this->findHeader($item->no_pengajuan);
+		$error = $this->editError($header);
+		if ($error !== '') {
+			$this->respondDenied($error);
+			return;
+		}
+
 		$this->db->trans_begin();
 
 		$ArrUpdate = [
@@ -1366,7 +1568,11 @@ class Non_rutin extends Admin_Controller
 			'harga' => $post['harga'],
 			'keterangan' => $post['keterangan']
 		];
-		$this->db->update('rutin_non_planning_detail', $ArrUpdate, ['id' => $post['id']]);
+		$this->db->update('rutin_non_planning_detail', $ArrUpdate, ['id' => $item->id]);
+		$this->db->update('rutin_non_planning_header', $this->approvalReset() + [
+			'updated_by' => $this->auth->user_id(),
+			'updated_date' => date('Y-m-d H:i:s')
+		], ['no_pengajuan' => $header->no_pengajuan]);
 
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
@@ -1374,6 +1580,7 @@ class Non_rutin extends Admin_Controller
 		} else {
 			$this->db->trans_commit();
 			$valid = 1;
+			history('Edit item pengajuan budget non rutin ' . $header->no_pengajuan);
 		}
 
 		echo json_encode([
@@ -1381,178 +1588,19 @@ class Non_rutin extends Admin_Controller
 		]);
 	}
 
-	public function search_by_depart()
-	{
-		$is_admin       = $this->auth->is_admin();
-		$user_id        = $this->auth->user_id();
-		$ENABLE_DELETE  = has_permission('PR_Departemen.Delete');
-
-		$depart = $this->input->post('depart');
-
-		// mengambil data department user yang melakukan login via data employee HRIS
-		$get_emp = $this->non_rutin_model->get_employee_hierarchy_info($user_id);
-		$user_dept_id = $get_emp->department_id ?? '';
-
-		$this->db->select('a.*, c.nm_lengkap');
-		$this->db->from('rutin_non_planning_detail z');
-		$this->db->join('rutin_non_planning_header a', 'z.no_pengajuan = a.no_pengajuan', 'left');
-		$this->db->join('users c', 'c.id_user = a.created_by', 'left');
-		$this->db->where('a.status_id', 1);
-		if (!$is_admin) {
-			$this->db->where('a.created_by', $user_id);
-		} else {
-			if ($depart !== '') {
-				$this->db->where('a.id_dept', $depart);
-			}
-		}
-		$this->db->where('a.close_pr', null);
-		$this->db->group_by('z.no_pengajuan');
-		$this->db->order_by('a.created_date', 'DESC');
-
-		$get_list_data = $this->db->get()->result();
-
-		$hasil = '
-			<table class="table table-bordered table-striped" id="my-grid" width="100%">
-					<thead>
-						<tr class="bg-blue">
-							<th class="text-center">#</th>
-							<th class="text-center">No PR</th>
-							<th class="text-center">Departemen</th>
-							<th class="text-center no-sort">Nama Barang/Jasa</th>
-							<th class="text-center no-sort">Spec / Requirement</th>
-							<th class="text-center no-sort" width="7%">Qty</th>
-							<th class="text-center no-sort">Dibutuhkan</th>
-							<th class="text-center no-sort">Keterangan</th>
-							<th class="text-center no-sort">Status</th>
-							<th class="text-center no-sort" width="13%">Option</th>
-						</tr>
-					</thead>
-					<tbody>
-		';
-
-		$no = 1;
-		foreach ($get_list_data as $item) {
-			$hasil .= '<tr>';
-			$hasil .= '<td class="text-center">' . $no . '</td>';
-			if (!empty($item->no_pr)) {
-				$hasil .= '<td>' . $item->no_pr . '</td>';
-			} else {
-				$hasil .= '<td><span class="text-red">' . $item->no_pengajuan . '</span></td>';
-			}
-			$hasil .= '<td>' . strtoupper($item->nama) . '</td>';
-
-			$list_barang    = $this->db->get_where('rutin_non_planning_detail', array('no_pengajuan' => $item->no_pengajuan))->result_array();
-			$arr_nmbarang = array();
-			$arr_spec = array();
-			$arr_qty = array();
-			$arr_tanggal = array();
-			$arr_ket = array();
-			foreach ($list_barang as $val => $valx) {
-				$get_satuan = $this->db->get_where('ms_satuan', array('id' => $valx['satuan']))->result();
-				$nm_satuan = (!empty($get_satuan)) ? strtolower($get_satuan[0]->code) : '';
-				$arr_nmbarang[$val] = "&bull; " . strtoupper($valx['nm_barang']);
-				$arr_spec[$val] = "&bull; " . strtoupper($valx['spec']);
-				$arr_qty[$val] = "&bull; " . floatval($valx['qty']) . ' ' . $nm_satuan;
-				$tgl_dibutuhkan = ($valx['tanggal'] <> '0000-00-00' and $valx['tanggal'] != NULL) ? date('d-M-Y', strtotime($valx['tanggal'])) : 'not set';
-				$arr_tanggal[$val] = "&bull; " . $tgl_dibutuhkan;
-				$arr_ket[$val] = "&bull; " . strtoupper($valx['keterangan']);
-			}
-			$dt_nama_barang    = implode("<br>", $arr_nmbarang);
-			$dt_spec    = implode("<br>", $arr_spec);
-			$dt_qty    = implode("<br>", $arr_qty);
-			$dt_tanggal    = implode("<br>", $arr_tanggal);
-			$dt_ket    = implode("<br>", $arr_ket);
-
-			$hasil .= '<td>' . $dt_nama_barang . '</td>';
-			$hasil .= '<td>' . $dt_spec . '</td>';
-			$hasil .= '<td>' . $dt_qty . '</td>';
-			$hasil .= '<td>' . $dt_tanggal . '</td>';
-			$hasil .= '<td>' . $dt_ket . '</td>';
-
-			$last_by     = (!empty($item->updated_by)) ? $item->updated_by : $item->created_by;
-			$last_date = (!empty($item->updated_date)) ? $item->updated_date : $item->created_date;
-
-			if ($item->sts_app == 'N') {
-				$warna     = 'blue';
-				$sts     = 'WAITING APPROVAL';
-			} elseif ($item->sts_app == 'Y') {
-				$warna     = 'green';
-				$sts     = 'APPROVED';
-			} else {
-				$warna     = 'red';
-				$sts     = 'REJECTED';
-			}
-
-			if (($item->sts_reject1 !== null || $item->sts_reject2 !== null || $item->sts_reject3 !== null) && $item->rejected == 1) {
-				if ($item->sts_reject1 == "1") :
-					$warna = "red";
-					$sts = "Rejected By Head Department";
-				elseif ($item->sts_reject2 == "1") :
-					$warna = "red";
-					$sts = "Rejected By Cost Control";
-				elseif ($item->sts_reject3 == "1") :
-					$warna = "red";
-					$sts = "Rejected By Management";
-				endif;
-			} else {
-				if ($item->app_1 == null && $item->app_2 == null && $item->app_3 == null) :
-					$warna = "blue";
-					$sts = "Waiting Approval Head Department";
-				elseif ($item->app_1 !== null && $item->app_2 == null && $item->app_3 == null) :
-					$warna = "blue";
-					$sts = "Waiting Approval Cost Control";
-				elseif ($item->app_1 !== null && $item->app_2 !== null && $item->app_3 == null) :
-					$warna = "blue";
-					$sts = "Waiting Approval Management";
-				else :
-					if ($item->sts_app == "Y") :
-						$warna = "green";
-						$sts = "Approved";
-					else :
-						$warna = "blue";
-						$sts = "Waiting Approval Head Department";
-					endif;
-				endif;
-			}
-
-			$hasil .= '<td><span class="badge" style="background-color: ' . $warna . '">' . $sts . '</span></td>';
-
-			$view        = "<a href='" . base_url('non_rutin/add/' . $item->no_pengajuan . '/view') . "' class='btn btn-sm btn-warning' title='View' data-role='qtip'><i class='fa fa-eye'></i></a>";
-			$edit        = "";
-			$approve    = "";
-			$cancel        = "";
-			$print    = "&nbsp;<a href='" . base_url('non_rutin/print_pengajuan_non_rutin/' . $item->no_pengajuan) . "' target='_blank' class='btn btn-sm btn-success' title='Print'><i class='fa fa-print'></i></a>";
-
-			if ($item->sts_app == 'N' || $item->sts_app == '') {
-				$edit    = "&nbsp;<a href='" . base_url('non_rutin/add/' . $item->no_pengajuan) . "' class='btn btn-sm btn-primary' title='Edit' data-role='qtip'><i class='fa fa-edit'></i></a>";
-			}
-
-			$close = '';
-			if ($ENABLE_DELETE) {
-				$close = '<button type="button" class="btn btn-sm btn-danger close_pr_modal" data-no_pengajuan="' . $item->no_pengajuan . '" title="Close PR"><i class="fa fa-close"></i></button>';
-			}
-
-			$hasil .= '<td>' . $view . ' ' . $edit . ' ' . $approve . ' ' . $cancel . ' ' . $print . ' ' . $close . '</td>';
-
-			$hasil .= '</tr>';
-
-			$no++;
-		}
-
-		$hasil .= '</tbody>';
-		$hasil .= '</table>';
-
-		echo $hasil;
-	}
-
 	public function close_pr_modal()
 	{
 		$no_pengajuan = $this->input->post('no_pengajuan');
 
-		$get_no_pr = $this->db->get_where('rutin_non_planning_header', ['no_pengajuan' => $no_pengajuan])->row();
+		$header = $this->findHeader($no_pengajuan);
+		$error = $this->closeError($header);
+		if ($error !== '') {
+			echo '<div class="alert alert-danger">' . html_escape($error) . '</div>';
+			return;
+		}
 
-		$this->template->set('no_pr', $get_no_pr->no_pr);
-		$this->template->set('no_pengajuan', $no_pengajuan);
+		$this->template->set('no_pr', $header->no_pr);
+		$this->template->set('no_pengajuan', $header->no_pengajuan);
 		$this->template->render('close_pr_modal');
 	}
 
@@ -1561,9 +1609,16 @@ class Non_rutin extends Admin_Controller
 		$no_pengajuan = $this->input->post('no_pengajuan');
 		$close_pr_reason = $this->input->post('close_pr_reason');
 
+		$header = $this->findHeader($no_pengajuan);
+		$error = $this->closeError($header);
+		if ($error !== '') {
+			$this->respondDenied($error);
+			return;
+		}
+
 		$this->db->trans_start();
 
-		$update_close_pr = $this->db->update('rutin_non_planning_header', ['close_pr' => 1, 'close_pr_desc' => $close_pr_reason], ['no_pengajuan' => $no_pengajuan]);
+		$this->db->update('rutin_non_planning_header', ['close_pr' => 1, 'close_pr_desc' => $close_pr_reason], ['no_pengajuan' => $header->no_pengajuan]);
 
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
@@ -1573,6 +1628,7 @@ class Non_rutin extends Admin_Controller
 			$this->db->trans_commit();
 
 			$valid = 1;
+			history('Close PR non rutin ' . $header->no_pengajuan);
 		}
 
 		echo json_encode([
@@ -1597,6 +1653,7 @@ class Non_rutin extends Admin_Controller
 
 	public function get_data_non_rutin()
 	{
+		$this->auth->restrict($this->viewPermission);
 		$draw = $this->input->get('draw', true);
 		$length = $this->input->get('length', true);
 		$start = $this->input->get('start', true);

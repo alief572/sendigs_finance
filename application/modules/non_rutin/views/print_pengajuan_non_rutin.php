@@ -147,13 +147,13 @@ $nm_department = $get_department->name . ' - ' . $get_department->nm_company;
 			<tr>
 				<td class="mid" width='15%'>Department</td>
 				<td class="mid" width='2%'>:</td>
-				<td class="mid" width='33%'><?= $nm_department; ?></td>
+				<td class="mid" width='33%'><?= html_escape($nm_department); ?></td>
 				<td colspan="3"></td>
 			</tr>
 			<tr>
 				<td class="mid" width='15%'>Requestto</td>
 				<td class="mid" width='2%'>:</td>
-				<td class="mid" width='33%'><?= $header[0]->nm_user; ?></td>
+				<td class="mid" width='33%'><?= html_escape($header[0]->nm_user); ?></td>
 				<td colspan="3"></td>
 			</tr>
 		</thead>
@@ -186,15 +186,15 @@ $nm_department = $get_department->name . ' - ' . $get_department->nm_company;
 					$display_coa = !empty($valx['nm_coa']) ? $valx['nm_coa'] : (!empty($valx['coa']) ? $valx['coa'] : '-');
 					echo "<tr class='header_" . $nomor . "'>";
 					echo "<td align='center'>" . $nomor . "</td>";
-					echo "<td align='left'>" . strtoupper($valx['nm_barang']) . "</td>";
-					echo "<td align='left'>" . strtoupper($valx['spec']) . "</td>";
+					echo "<td align='left'>" . html_escape(strtoupper($valx['nm_barang'])) . "</td>";
+					echo "<td align='left'>" . html_escape(strtoupper($valx['spec'])) . "</td>";
 					echo "<td align='right'>" . number_format($valx['qty'], 2) . "</td>";
 					echo "<td align='center'>" . $nm_satuan . "</td>";
-					echo "<td align='left' style='font-size:9px;'>" . $display_coa . "</td>";
+					echo "<td align='left' style='font-size:9px;'>" . html_escape($display_coa) . "</td>";
 					echo "<td align='right'>" . number_format($valx['harga']) . "</td>";
 					echo "<td align='right'>" . number_format($valx['qty'] * $valx['harga']) . "</td>";
 					echo "<td align='center'>" . $tgl_dibutuhkan . "</td>";
-					echo "<td align='left'>" . strtoupper($valx['keterangan']) . "</td>";
+					echo "<td align='left'>" . html_escape(strtoupper($valx['keterangan'])) . "</td>";
 					echo "</tr>";
 				}
 			}
@@ -221,9 +221,9 @@ $nm_department = $get_department->name . ' - ' . $get_department->nm_company;
 		<tr>
 			<td></td>
 			<td align='center'></td>
-			<td align='center'>(<?= !empty($header[0]->nm_user) ? ucwords(strtolower($header[0]->nm_user)) : '____________________'; ?>)</td>
+			<td align='center'>(<?= !empty($header[0]->nm_user) ? html_escape(ucwords(strtolower($header[0]->nm_user))) : '____________________'; ?>)</td>
 			<td></td>
-			<td align='center'>(<?= !empty($header[0]->nm_approver) ? ucwords(strtolower($header[0]->nm_approver)) : (!empty($header[0]->app_3_date) ? 'Imanuel Iman' : '____________________'); ?>)</td>
+			<td align='center'>(<?= !empty($header[0]->nm_approver) ? html_escape(ucwords(strtolower($header[0]->nm_approver))) : (!empty($header[0]->app_3_date) ? 'Imanuel Iman' : '____________________'); ?>)</td>
 			<td></td>
 		</tr>
 	</table>

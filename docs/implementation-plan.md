@@ -1,3 +1,13 @@
+## Keamanan PR Departemen `non_rutin` (16 Desember 2026)
+
+1. Fase 0: petakan jalur approval dan pemanggil luar View/Print.
+2. Fase 1: paging DataTables lama tersanitasi; endpoint `server_side_non_rutin` dihapus.
+3. Fase 2: izin, kepemilikan, status, dan item per PR di server; edit mereset approval (bergantung fase 0).
+4. Fase 3: escaping view/PDF/daftar approval, validasi `existing_docs`, hapus `search_by_depart`.
+5. Fase 4: `non_rutin/tests/Security_test.php` dan `php -l`. Tanpa migrasi, tanpa uji web/DB.
+
+Keputusan: PR closed/PO/kasbon/non-PO tidak bisa diubah atau diapprove; menyetujui PR sendiri dilarang (kecuali admin); approve cukup View tingkatnya.
+
 ## Urutan daftar Monitoring Piutang (15 Desember 2026)
 
 1. `Piutang_aging::sort_invoice`: tanggal invoice, PT (STM, Sustain, lainnya), nomor urut.
