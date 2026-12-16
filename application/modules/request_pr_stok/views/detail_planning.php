@@ -1,7 +1,7 @@
 <div class="box box-primary">
 	<div class="box-body">
 		<form id="data-form" method="post" autocomplete="off"><br>
-			<input type="hidden" name='so_number' id='so_number' value='<?= $header[0]['so_number']; ?>'>
+			<input type="hidden" name='so_number' id='so_number' value='<?= html_escape($header[0]['so_number']) ?>'>
 			<?php if (($header[0]['sts_reject1'] == '1' || $header[0]['sts_reject2'] == '1' || $header[0]['sts_reject3'] == '1') && $header[0]['rejected'] == 1) : ?>
 				<div class="alert alert-danger" style="margin-bottom: 20px;">
 					<h4><i class="icon fa fa-ban"></i> PR Ditolak!</h4>
@@ -14,7 +14,7 @@
 						<tr>
 							<td width='20%'>No Request / SO</td>
 							<td width='1%'>:</td>
-							<td width='29%'><?= $header[0]['so_number']; ?></td>
+							<td width='29%'><?= html_escape($header[0]['so_number']) ?></td>
 							<td width='20%'></td>
 							<td width='1%'></td>
 							<td width='29%'></td>
@@ -22,7 +22,7 @@
 						<tr>
 							<td>No. PR</td>
 							<td>:</td>
-							<td><?= $header[0]['no_pr']; ?></td>
+							<td><?= html_escape($header[0]['no_pr']) ?></td>
 							<td></td>
 							<td></td>
 							<td></td>
@@ -30,7 +30,7 @@
 						<tr>
 							<td>Customer</td>
 							<td>:</td>
-							<td><?= $header[0]['nm_customer']; ?></td>
+							<td><?= html_escape($header[0]['nm_customer']) ?></td>
 							<td></td>
 							<td></td>
 							<td></td>
@@ -109,7 +109,7 @@
 
 								echo "<tr>";
 								echo "<td class='text-center'>" . $key . "</td>";
-								echo "	<td class='text-left'>" . $value['stock_name'] . " - <b>(" . $value['no_coa'] . " - " . strtoupper((string) $value['nm_coa']) . ")</b>
+								echo "	<td class='text-left'>" . html_escape($value['stock_name']) . " - <b>(" . html_escape($value['no_coa']) . " - " . html_escape(strtoupper((string) $value['nm_coa'])) . ")</b>
 										<input type='hidden' name='detail[" . $key . "][id]' value='" . $value['id'] . "'>
 										</td>";
 								echo "<td class='text-right min_stok'>" . number_format((float) $value['min_stok'], 2) . "</td>";

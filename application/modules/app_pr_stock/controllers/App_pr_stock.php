@@ -83,10 +83,56 @@ class App_pr_stock extends Admin_Controller
     $this->app_pr_stock_model->data_side_approval_pr_material();
   }
 
+  /** Izin View level approval: 1 Head, 2 Cost Control, 3 Management; null bila level tidak dikenal. */
+  private function levelPermission($level)
+  {
+    $map = array('1' => $this->viewPermission1, '2' => $this->viewPermission2, '3' => $this->viewPermission3);
+    return (is_scalar($level) && isset($map[(string)$level])) ? $map[(string)$level] : null;
+  }
+
+  /** Cukup salah satu izin; bila tidak punya satu pun, ditolak lewat restrict(). */
+  private function requireAny($permissions)
+  {
+    foreach ($permissions as $permission) {
+      if (has_permission($permission)) return;
+    }
+    $this->auth->restrict($permissions[0]);
+  }
+
+  private function approverPermissions()
+  {
+    return array($this->viewPermission1, $this->viewPermission2, $this->viewPermission3);
+  }
+
+  private function isStockPr($so_number)
+  {
+    return is_string($so_number) && $so_number !== ''
+      && $this->db->get_where('material_planning_base_on_produksi', array('so_number' => $so_number, 'category' => 'pr stok'))->row() !== null;
+  }
+
+  /** Semua id item harus milik dokumen tersebut. */
+  private function ownsItems($so_number, $ids)
+  {
+    $owned = array_map('strval', array_column($this->db->get_where('material_planning_base_on_produksi_detail', array('so_number' => $so_number))->result_array(), 'id'));
+    foreach ($ids as $id) {
+      if (!is_scalar($id) || !in_array((string)$id, $owned, true)) return false;
+    }
+    return !empty($ids);
+  }
+
+  private function rejectJson($so_number)
+  {
+    echo json_encode(array('pesan' => 'Data tidak valid.', 'status' => 0, 'so_number' => is_scalar($so_number) ? $so_number : null));
+  }
+
   public function approval_planning($so_number = null)
   {
     if ($this->input->post()) {
+      $this->requireAny($this->approverPermissions());
       $data         = $this->input->post();
+      $posted = $data['so_number'] ?? null;
+      $rows = $data['detail'] ?? array();
+      if (!$this->isStockPr($posted) || !is_array($rows) || ($rows && !$this->ownsItems($posted, array_column($rows, 'id')))) return $this->rejectJson($posted);
       $session      = $this->session->userdata('app_session');
 
       $so_number        = $data['so_number'];
@@ -152,6 +198,10 @@ class App_pr_stock extends Admin_Controller
       echo json_encode($Arr_Data);
     } else {
       $tingkat_approval = $this->uri->segment(4);
+      $permission = $this->levelPermission($tingkat_approval);
+      if ($permission === null) return show_error('Level approval tidak valid.', 400);
+      $this->auth->restrict($permission);
+      if (!$this->isStockPr($so_number)) return show_error('Data tidak ditemukan.', 404);
 
       $header     = $this->db
         ->select('a.*, b.due_date, c.nm_customer')
@@ -218,6 +268,8 @@ class App_pr_stock extends Admin_Controller
 
   public function detail_planning($so_number = null)
   {
+    $this->requireAny(array_merge($this->approverPermissions(), array($this->viewPermission)));
+    if (!$this->isStockPr($so_number)) return show_error('Data tidak ditemukan.', 404);
     $header     = $this->db
       ->select('a.*, b.due_date, c.nm_customer')
       ->join('so_internal b', 'a.so_number=b.so_number', 'left')
@@ -275,6 +327,8 @@ class App_pr_stock extends Admin_Controller
     $action      = $data['action'];
     $so_number  = $data['so_number'];
     $pr_rev      = str_replace(',', '', $data['pr_rev']);
+    $this->auth->restrict($this->viewPermission3);
+    if (!in_array($action, array('approve', 'reject'), true) || !$this->isStockPr($so_number) || !$this->ownsItems($so_number, array($id))) return $this->rejectJson($so_number);
 
     $ArrHeader = array(
       'propose_rev'  => ($action == 'approve') ? $pr_rev : NULL,
@@ -313,9 +367,14 @@ class App_pr_stock extends Admin_Controller
   public function process_approval_all()
   {
     $data       = $this->input->post();
-    $check      = $data['check'];
-    $so_number  = $data['so_number'];
-    $tingkat_approval = $data['tingkat_approval'];
+    $check      = $data['check'] ?? array();
+    $so_number  = $data['so_number'] ?? null;
+    $tingkat_approval = $data['tingkat_approval'] ?? null;
+    // Level menentukan nama kolom yang ditulis, jadi harus 1/2/3 dan sesuai izin.
+    $permission = $this->levelPermission($tingkat_approval);
+    if ($permission === null) return $this->rejectJson($so_number);
+    $this->auth->restrict($permission);
+    if (!$this->isStockPr($so_number) || ($tingkat_approval == '3' && (!is_array($check) || !$this->ownsItems($so_number, $check)))) return $this->rejectJson($so_number);
 
     $ArrUpdateHeader = [];
     $ArrUpdate = [];
@@ -338,7 +397,7 @@ class App_pr_stock extends Admin_Controller
         'app_' . $tingkat_approval => 1,
         'app_' . $tingkat_approval . '_by' => $this->auth->user_id(),
         'app_' . $tingkat_approval . '_date' => date('Y-m-d H:i:s'),
-        'keterangan_' . $tingkat_approval => $data['keterangan_' . $tingkat_approval],
+        'keterangan_' . $tingkat_approval => $data['keterangan_' . $tingkat_approval] ?? '',
         'app_post' => ($tingkat_approval == '2') ? 3 : 2
       ];
     endif;
@@ -377,8 +436,12 @@ class App_pr_stock extends Admin_Controller
   {
     $data       = $this->input->post();
     // $check      = $data['check'];
-    $so_number  = $data['so_number'];
-    $tingkat_approval = $data['tingkat_approval'];
+    $so_number  = $data['so_number'] ?? null;
+    $tingkat_approval = $data['tingkat_approval'] ?? null;
+    $permission = $this->levelPermission($tingkat_approval);
+    if ($permission === null) return $this->rejectJson($so_number);
+    $this->auth->restrict($permission);
+    if (!$this->isStockPr($so_number)) return $this->rejectJson($so_number);
 
     $this->db->trans_start();
 
@@ -386,8 +449,8 @@ class App_pr_stock extends Admin_Controller
       'sts_reject' . $tingkat_approval => 1,
       'sts_reject' . $tingkat_approval . '_by' => $this->auth->user_id(),
       'sts_reject' . $tingkat_approval . '_date' => date('Y-m-d H:i:s'),
-      'reject_reason' . $tingkat_approval => $data['reject_reason'],
-      'keterangan_' . $tingkat_approval => $data['keterangan_' . $tingkat_approval],
+      'reject_reason' . $tingkat_approval => $data['reject_reason'] ?? '',
+      'keterangan_' . $tingkat_approval => $data['keterangan_' . $tingkat_approval] ?? '',
       'app_post' => null,
       'rejected' => 1
     ];

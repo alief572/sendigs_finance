@@ -6,14 +6,14 @@ $tgl_dibutuhkan = (!empty($header[0]['tgl_dibutuhkan'])) ? date('d F Y', strtoti
 <div class="box box-primary">
 	<div class="box-body">
 		<form id="data-form" method="post" autocomplete="off"><br>
-			<input type="hidden" name='so_number' id='so_number' value='<?= $header[0]['so_number']; ?>'>
+			<input type="hidden" name='so_number' id='so_number' value='<?= html_escape($header[0]['so_number']) ?>'>
 			<div class="form-group row">
 				<div class="col-md-12">
 					<table class='table' width='70%'>
 						<tr>
 							<td width='20%'>No. Request/SO</td>
 							<td width='1%'>:</td>
-							<td width='29%'><?= $header[0]['so_number']; ?></td>
+							<td width='29%'><?= html_escape($header[0]['so_number']) ?></td>
 							<td width='20%'>Due Date SO</td>
 							<td width='1%'>:</td>
 							<td width='29%'><?= $due_date; ?></td>
@@ -21,7 +21,7 @@ $tgl_dibutuhkan = (!empty($header[0]['tgl_dibutuhkan'])) ? date('d F Y', strtoti
 						<tr>
 							<td>No. PR</td>
 							<td>:</td>
-							<td><?= $header[0]['no_pr']; ?></td>
+							<td><?= html_escape($header[0]['no_pr']) ?></td>
 							<td>Tgl Dibutuhkan</td>
 							<td>:</td>
 							<td><?= $tgl_dibutuhkan; ?></td>
@@ -29,7 +29,7 @@ $tgl_dibutuhkan = (!empty($header[0]['tgl_dibutuhkan'])) ? date('d F Y', strtoti
 						<tr>
 							<td>Customer</td>
 							<td>:</td>
-							<td><?= $header[0]['nm_customer']; ?></td>
+							<td><?= html_escape($header[0]['nm_customer']) ?></td>
 							<td>Tingkat PR</td>
 							<td>:</td>
 							<td><?= ($header[0]['tingkat_pr'] == 2) ? 'Urgent' : 'Normal' ?></td>
@@ -68,7 +68,7 @@ $tgl_dibutuhkan = (!empty($header[0]['tgl_dibutuhkan'])) ? date('d F Y', strtoti
 								$nm_coa = $value['nm_coa'] ?? '';
 
 								$key++;
-								$nm_material 	= $value['nm_material'] . ' - <b>(' . $no_coa . ' - ' . strtoupper($nm_coa) . ')</b>';
+								$nm_material 	= html_escape($value['nm_material']) . ' - <b>(' . html_escape($no_coa) . ' - ' . html_escape(strtoupper((string) $nm_coa)) . ')</b>';
 								$stock_free 	= $value['stock_free'];
 								$use_stock 		= $value['use_stock'];
 								$sisa_free 		= $stock_free - $use_stock;

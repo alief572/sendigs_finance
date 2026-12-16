@@ -85,8 +85,8 @@ class Request_pr_stok_model extends BF_Model
         $get_stok_data = $this->db->get()->row();
 
         if (!empty($get_stok_data)) {
-          $nm_detail = $nm_detail . $get_stok_data->stock_name . '<br>';
-          $qty_detail = $qty_detail . number_format($item->propose_purchase, 2) . ' ' . ucfirst($get_stok_data->code) . '<br>';
+          $nm_detail = $nm_detail . html_escape($get_stok_data->stock_name) . '<br>';
+          $qty_detail = $qty_detail . number_format($item->propose_purchase, 2) . ' ' . html_escape(ucfirst($get_stok_data->code)) . '<br>';
         }
       }
 
@@ -110,8 +110,8 @@ class Request_pr_stok_model extends BF_Model
 
       $nestedData   = array();
       $nestedData[]  = "<div align='center'>" . $nomor . "</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['no_pr']) . "</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($kategori_pr) . "</div>";
+      $nestedData[]  = "<div align='left'>" . html_escape(strtoupper($row['no_pr'])) . "</div>";
+      $nestedData[]  = "<div align='left'>" . html_escape(strtoupper($kategori_pr)) . "</div>";
       $nestedData[] = "<div  align='left'>" . $nm_detail . "</div>";
       $nestedData[] = "<div  align='right'>" . $qty_detail . "</div>";
       $nestedData[] = "<div  align='left'>" . date('d F Y', strtotime($row['tgl_dibutuhkan'])) . "</div>";
@@ -155,7 +155,7 @@ class Request_pr_stok_model extends BF_Model
       }
 
       $nestedData[]    = "<div align='left'><span class='badge' style='background-color: " . $warna . ";'>" . $sts . "</span></div>";
-      $nestedData[]    = "<div align='center'>" . $row['request_by'] . "</div>";
+      $nestedData[]    = "<div align='center'>" . html_escape($row['request_by']) . "</div>";
       $nestedData[]    = "<div align='center'>" . $row['request_date'] . "</div>";
 
       $approve  = "";
@@ -229,8 +229,8 @@ class Request_pr_stok_model extends BF_Model
       4 => 'so_number'
     );
 
-    $sql .= " ORDER BY a.created_date DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-    $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+    $sql .= " ORDER BY a.created_date DESC, " . $this->orderBy($columns_order_by, $column_order, $column_dir) . " ";
+    $sql .= " LIMIT " . $this->limit($limit_start, $limit_length) . " ";
 
     $data['query'] = $this->db->query($sql);
     return $data;
@@ -278,9 +278,9 @@ class Request_pr_stok_model extends BF_Model
 
       $nestedData   = array();
       $nestedData[]  = "<div align='center'>" . $nomor . "</div>";
-      $nestedData[]  = "<div align='left'>" . $row['id_stock'] . "</div>";
-      $nestedData[]  = "<div align='left'>" . $row['stock_name'] . "</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['nama_level1']) . "</div>";
+      $nestedData[]  = "<div align='left'>" . html_escape($row['id_stock']) . "</div>";
+      $nestedData[]  = "<div align='left'>" . html_escape($row['stock_name']) . "</div>";
+      $nestedData[]  = "<div align='left'>" . html_escape(strtoupper($row['nama_level1'])) . "</div>";
 
       $konversi = $row['konversi'];
       $qty_pack = 0;
@@ -323,7 +323,7 @@ class Request_pr_stok_model extends BF_Model
       }
 
       $nestedData[]  = " <div align='left'>
-									        <input type='text' name='purchase' id='purchase_" . $nomor . "' data-id_material='" . $row['id'] . "' data-no='" . $nomor . "' class='form-control input-sm text-right maskM changeSave' style='width:100%;' value='" . $purchase2 . "'>
+									        <input type='text' name='purchase' id='purchase_" . $nomor . "' data-id_material='" . $row['id'] . "' data-no='" . $nomor . "' class='form-control input-sm text-right maskM changeSave' style='width:100%;' value='" . html_escape($purchase2) . "'>
 								        </div>";
       $nestedData[]  = " <div align='center' class='propose_packing'>" . number_format($purchase_packing, 2) . "</div>
                           <script type='text/javascript'>$('.maskM').autoNumeric('init', {mDec: '2', aPad: false});</script>";
@@ -352,7 +352,7 @@ class Request_pr_stok_model extends BF_Model
 
     $product_where = "";
     if ($category != '0') {
-      $product_where = " AND a.id_category = '" . $category . "'";
+      $product_where = " AND a.id_category = " . $this->db->escape($category);
     }
 
     $sql = "SELECT
@@ -382,8 +382,8 @@ class Request_pr_stok_model extends BF_Model
       2 => 'stock_name'
     );
 
-    $sql .= " ORDER BY a.id, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-    $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+    $sql .= " ORDER BY a.id, " . $this->orderBy($columns_order_by, $column_order, $column_dir) . " ";
+    $sql .= " LIMIT " . $this->limit($limit_start, $limit_length) . " ";
 
     $data['query'] = $this->db->query($sql);
     return $data;
@@ -444,7 +444,7 @@ class Request_pr_stok_model extends BF_Model
 
       $nestedData   = array();
       $nestedData[]  = "<div align='center'>" . $nomor . "</div>";
-      $nestedData[]  = "<div align='left'>" . $row['stock_name'] . " - <b>(" . $row['no_coa'] . " - " . strtoupper($row['nm_coa']) . ") </b></div>";
+      $nestedData[]  = "<div align='left'>" . html_escape($row['stock_name']) . " - <b>(" . html_escape($row['no_coa']) . " - " . html_escape(strtoupper((string)$row['nm_coa'])) . ") </b></div>";
 
       $STOCK_WRH    = (!empty($GET_WAREHOUSE_STOCK[$row['id']]['stok'])) ? $GET_WAREHOUSE_STOCK[$row['id']]['stok'] : 0;
       $stock_oke     = (!empty($STOCK_WRH)) ? $STOCK_WRH : 0;
@@ -484,14 +484,14 @@ class Request_pr_stok_model extends BF_Model
 								  </div><script type='text/javascript'>$('.maskM').autoNumeric('init', {mDec: '2', aPad: false});</script>";
 
       $nestedData[]  = "<div align='left'>
-									<select id='satuan_" . $nomor . "' class='chosen_select form-control input-md'><option value='" . $row['id_unit'] . "'>" . strtoupper($unit_sat) . "</option></select>	
+									<select id='satuan_" . $nomor . "' class='chosen_select form-control input-md'><option value='" . $row['id_unit'] . "'>" . html_escape(strtoupper($unit_sat)) . "</option></select>
 									<input type='hidden' name='tanggal_" . $nomor . "' id='tanggal_" . $nomor . "' data-id='" . $row['id'] . "' data-no='" . $nomor . "' class='form-control input-md tgl changeSave' style='width:100%;' readonly value='" . $tgl_next_month . "'></div>";
 
       $unit_packing   = get_name('ms_satuan', 'code', 'id', $row['id_unit_gudang']);
       $unit_pack = ($unit_packing != '0') ? $unit_packing : '';
 
       $nestedData[]  = "<div align='left'>
-									<input type='text' name='info_" . $nomor . "' id='info_" . $nomor . "' data-id='" . $row['id'] . "' data-no='" . $nomor . "' class='form-control input-md changeSave' style='width:100%;' placeholder='- Keterangan -' value='" . $info_pr . "'></div>
+									<input type='text' name='info_" . $nomor . "' id='info_" . $nomor . "' data-id='" . $row['id'] . "' data-no='" . $nomor . "' class='form-control input-md changeSave' style='width:100%;' placeholder='- Keterangan -' value='" . html_escape($info_pr) . "'></div>
 									<style>.tgl{cursor:pointer;}</style>
 									<script type='text/javascript'>
 									$('.chosen_select').select2({width: '100%'});
@@ -528,7 +528,7 @@ class Request_pr_stok_model extends BF_Model
 
     $where_inventory = "";
     if (!empty($category)) {
-      $where_inventory = " AND a.id_category = '" . $category . "' ";
+      $where_inventory = " AND a.id_category = " . $this->db->escape($category) . " ";
     }
 
     $sql = "SELECT
@@ -556,11 +556,23 @@ class Request_pr_stok_model extends BF_Model
       2 => 'stock_name'
     );
 
-    $sql .= " ORDER BY a.id ASC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-    $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+    $sql .= " ORDER BY a.id ASC, " . $this->orderBy($columns_order_by, $column_order, $column_dir) . " ";
+    $sql .= " LIMIT " . $this->limit($limit_start, $limit_length) . " ";
 
     $data['query'] = $this->db->query($sql);
     return $data;
+  }
+
+  /** Kolom urut hanya dari daftar, arah hanya asc/desc. */
+  private function orderBy($columns, $column, $direction)
+  {
+    $name = (is_scalar($column) && isset($columns[$column])) ? $columns[$column] : reset($columns);
+    return $name . ($direction === 'desc' ? ' desc' : ' asc');
+  }
+
+  private function limit($start, $length)
+  {
+    return max(0, (int)$start) . " ," . max(1, (int)$length);
   }
 
   public function getPRStockHeader($id_pr)

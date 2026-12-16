@@ -2,6 +2,21 @@
 
 1. `Piutang_aging::sort_invoice`: tanggal invoice, PT (STM, Sustain, lainnya), nomor urut.
 2. Dipakai di `list_rows` (tabel dan export). Rekap, Follow Up, dashboard tidak diubah.
+3. Tes di `Piutang_aging_test`.
+
+## Nomor voucher BBK tersimpan, urut waktu proses per company per bulan (9 Desember 2026)
+
+> Diubah 15 Desember 2026: bulan BBK mengikuti tanggal bayar; urutan tetap mengikuti proses. Lihat `docs/task-progress.md`.
+
+Rencana lengkap: `C:\Users\Febry\.claude\plans\1-waktu-pembayaran-di-mossy-sifakis-of-d6585fe5-584b-425b-aca2-89f842c6604f.md`. Keputusan user: urutan dan bulan/tahun BBK mengikuti waktu pembayaran diproses (`tr_payment_paid.created_on`), per company, nomor disimpan permanen, berlaku mulai Desember 2026, semua pembayaran ikut (transfer + jalur lama + Payment Hutang Petty Cash), nomor Desember lama boleh berubah, urut 2 digit.
+
+1. Fase 1: migration `pembayaran_material/migrations/002_*` (`tr_bbk_voucher`) + library `Bbk_voucher` + unit test.
+2. Fase 2: penulis nomor di `save_transfer_payment` dan `save_payment` (satu transaksi dengan `tr_payment_paid`, di bawah lock `Payment_reference`). Bergantung pada fase 1.
+3. Fase 3: pembaca `Rp_transfer_record::voucherNo` (tersimpan dulu; diproses sebelum Desember 2026 = hitung lama) dan export Report Pembayaran. Bergantung pada fase 1.
+4. Fase 4: CLI backfill `pembayaran_material/cli/backfill_bbk_2026_12.php` (dry-run default, `--apply`). Eksekusi ke DB nyata hanya dengan izin user.
+5. Fase 5: dokumentasi/checkpoint.
+
+Urutan deploy wajib: migration 002, backfill `--apply`, baru kode penulis.
 
 ## Upgrade development ke PHP 8.5.12, pendekatan patch (3 Desember 2026)
 
@@ -97,6 +112,193 @@ Setiap sub-langkah = 1 batch kecil, update checkpoint setelah selesai.
 - No voucher dihitung saat cetak: berubah bila ada payment transfer yang dihapus di bulan yang sama.
 - Migrasi 012/013 + flag belum aktif di development/production (di luar cakupan, sama seperti rilis `2298698e`).
 - Commit/push hanya bila diminta user; file workspace lain yang belum di-commit tidak ikut.
+
+## Request Payment per transfer (specs `3dee415f`)
+
+1. Siapkan migrasi SQL aditif dan pemeriksaan schema. Implementasikan Atur Pembayaran, grup, rekening, lampiran dan snapshot pajak dari sisi ERP.
+2. Hubungkan Approval dan Record dengan transfer, pertahankan approval per dokumen dan akses saat ini. Validasi subtotal setelah reject, dan riwayat PGJ lama.
+3. Catat Payment per transfer dan buat jurnal staging. Posting lewat Jurnal All. Pertahankan jalur khusus Hutang Petty Cash. Refill boleh digabung sesama Refill dalam satu transfer (keputusan 30 Nov 2026); Refill dicampur kategori lain tetap ditolak.
+4. Lengkapi Plan Cash Flow, cetak lampiran, Record Payment, serta verifikasi lokal alur, migrasi dan workbook. Serahkan SQL dan langkah rilis manual.
+
+### Rilis manual
+
+1. Pilih schema ERP production dan buat backup. Jalankan `request_payment/migrations/012_check_rp_transfer.sql`. Periksa engine InnoDB, tipe PK detail/header INT, `bank_charge` bertanda, dan `admin_charge_bearer`. Jika tabel alias belum ada, jalankan `jurnal_all/migrations/008_payment_reference_aliases.sql` di schema ERP yang sama.
+2. Jalankan `request_payment/migrations/012_create_rp_transfer.sql`, lalu ulangi preflight untuk memeriksa kedua tabel, kolom, dan indeks.
+3. Deploy aplikasi dengan `RP_TRANSFER_ENABLED` belum diaktifkan. Jalankan `013_register_record_payment.sql` untuk sidebar. Skrip memakai permission `Record_Request_Payment.View` yang sudah ada. Output kosong berarti anchor atau permission perlu diperiksa. Verifikasi rekening bank aktif dan COA di tujuan accounting STM, Sustain, Vuca, serta akses Approval, Record dan Payment. Pastikan PHP `fileinfo` aktif dan batas upload PHP serta `max_allowed_packet` mendukung lampiran 5 MB. Maksimal 10 file per pengajuan atau payment, dibatasi juga oleh `post_max_size` di server.
+4. Set `RP_TRANSFER_ENABLED=1` pada lingkungan proses PHP setelah verifikasi. Jika perlu menahan rilis, hapus flag untuk menutup pengajuan baru. Pertahankan kode dan schema untuk menyelesaikan PGJ per transfer yang sudah terbentuk. SQL tidak mengubah histori atau engine yang ada.
+
+### Finalisasi & rilis ke development (disetujui 24 November 2026; F1–F5 selesai, commit `2298698e` di `origin/development`)
+
+Kondisi awal: implementasi fase 1–4 ada di workspace, belum di-commit, dan bercampur dengan pekerjaan lain (voucher repair BK-1026-0002, normalisasi keterangan Payment, piutang/alokasi). Spec satu-satunya `3dee415f` (RP-R-01..35). Migrasi 012/013 baru dijalankan di Docker lokal. Flag `RP_TRANSFER_ENABLED` belum aktif.
+
+Keputusan user (24-Nov-2026):
+- Rilis **hanya ke branch `development`**: push kode saja. Migrasi 012/013 tidak dijalankan di DB development, flag tidak diaktifkan, tidak ada deployment aplikasi, dan tidak ada publikasi ke `main`. Jalur legacy tetap jalan karena dijaga oleh `Rp_transfer::enabled()` dan `Rp_transfer::installed()`.
+- Nominal admin **bebas** (RP-R-31), sesuai kode sekarang. Tidak ada perubahan kode untuk ini.
+
+| Fase | Tujuan | Dependensi | Selesai bila |
+|---|---|---|---|
+| F1 Gap check | Cocokkan kode dengan spec per menu | — | Daftar gap kosong atau sudah ditambal + tes |
+| F2 Regresi | Suite terdampak, flag mati **dan** hidup | F1 | Semua lulus di kedua mode; `installed()=false` teruji |
+| F3 E2E lokal | Satu PGJ lewat seluruh alur di Docker lokal | F2 | 1 BK per transfer, jurnal balance, data legacy tetap |
+| F4 Paket terisolasi | Worktree dari `origin/development`, hanya file/hunk transfer | F3 | Diff hanya file transfer, suite F2 lulus di worktree |
+| F5 Push development | 1 commit ke `origin/development` | F4 | Commit ada di `origin/development`, `origin/main` tidak berubah |
+| F6 Dokumentasi | Rencana + checkpoint | F5 | Hash commit, file paket, hasil tes, TODO tercatat |
+
+Di luar cakupan (TODO rilis berikutnya): migrasi 012/013 di DB development dan production, mapping bank/COA per company oleh IT, grant permission `Record_Request_Payment.View`, letak menu Payment List, aktivasi flag, uji Finance, merge ke `main`, dan file sumber `specs/input/Request Payment/` + `specs/docs/requests.md` yang tidak ada di repo.
+
+**F1 Gap check (baca kode, tanpa rombak):** periksa per menu terhadap ringkasan spec (`specs/docs/request-payment/index.html` bagian "Ringkasan Perubahan"):
+- Request Payment: kolom ADMIN per dokumen hilang hanya pada mode transfer; Atur Pembayaran (gabung/pisah, rekening otomatis untuk 1 dokumen dan kosong untuk gabungan, lampiran tambahan, keterangan finance RP-R-33).
+- Approval: kolom Jumlah Transfer, Rincian Transfer, edit rekening saja dan terkunci setelah simpan, reject per dokumen menghitung ulang transfer, transfer batal bila semua dokumen ditolak.
+- Record: Excel Print per PGJ dan Export beberapa PGJ (filter tanggal diputuskan wajib, status per transfer, kategori; urut STM, Sustain, Vuca; TOTAL per company dan GRAND TOTAL), status Belum/Sebagian/Sudah, Print Dokumen memuat lampiran tambahan.
+- Payment: pilih per transfer, kolom form disamakan, PPh = DPP × tarif, Bank Charge default dari admin dan keterangan wajib bila beda, 1 BK per transfer (RP-R-35), Cr Bank 1x per transfer, baris 0 tidak diposting.
+- Opsional: jalankan `node specs/docs/request-payment/smoke-test.js` (butuh jsdom) sebagai acuan perilaku mockup, bukan kode aplikasi.
+Gap yang ditemukan ditambal sebagai batch kecil dengan tes; jangan ubah fase lain tanpa alasan.
+
+**F2 Regresi (di container PHP, database tes terisolasi; `docker exec -w /var/www/html sendigs_ss php <test_path>`):** `request_payment` (Rp_transfer_test, Batch1–5, Audit_test), `approval_request_payment/Audit_test`, `record_request_payment` (Audit, Tabs*, Items_export, Tabs_client_test.js), `pembayaran_material` (Batch1–2, Selection, Payment_rounding*, Periodic_tax_settlement, View_payment_new, Journal_validator), resolver `jurnal_all`. Uji dengan flag aktif dan tidak aktif; PGJ legacy (admin per dokumen) harus tetap jalan.
+
+**F3 Verifikasi lokal end-to-end (Docker lokal, flag aktif hanya di lokal):** buat 1 PGJ berisi transfer tunggal, transfer gabungan beda kategori, Refill Petty Cash (transfer tersendiri), dan 1 dokumen yang di-reject. Approve → Record (cek Excel) → Payment dengan Bank Charge beda dari admin → posting via Jurnal All. Cek: 1 BK per transfer, jurnal balance, COA sesuai mapping lokal, jumlah baris PGJ/detail/payment/jurnal legacy sama sebelum dan sesudah.
+
+**F4 Paket terisolasi (pola rilis non-consulting 23-Nov):** buat worktree dari `origin/development` (HEAD `0209c580`), misalnya `scratch/publish-rp-transfer-development-<tanggal>`. File transfer murni (termasuk `assets/js/request-payment-transfer.js`) (untracked) masuk utuh: `request_payment/libraries/`, `atur_pembayaran.php`, `transfer_tutorial.php`, migrasi 012/013, `Rp_transfer_test.php`, `record_request_payment/libraries/` dan view `payment_detail`, `print_transfer_document`, `record_payment`, `transfer_export`, `pembayaran_material/libraries/Rp_transfer_payment.php`, `views/transfer_payment.php`. File yang tercampur (controller/model/view Approval, Record, Request_payment, Pembayaran_material, `list_request_payment.php`, `index_payment_new.php`) dipilah per hunk; file tanpa perubahan transfer (`constants.php`, `piutang.php`, `Payment_voucher_repair.php`, `print_cash.php`, `detail_approve*.php`, tes Batch1–2 dan `Selection_fixture` Payment, file voucher-repair/remote, `docs/` bersama, `config/development/database.php`) tidak ikut paket ini. Jalankan ulang suite F2 di worktree untuk memastikan paket berdiri sendiri.
+
+**F5 Push development:** satu commit `feat(request_payment): transfer per PGJ (RP-R-01..35)` ke `origin/development`; `main` tidak disentuh. Setelah itu sinkronkan branch lokal `development` tanpa menimpa perubahan lokal yang belum di-commit. Runbook "Rilis manual" di atas (migrasi, flag, production) **tidak** dijalankan pada rilis ini.
+
+Risiko: pemilahan hunk bisa menyeret atau meninggalkan hunk (dimitigasi dengan tes di worktree); kode berjalan di development tanpa tabel transfer, sehingga jalur legacy bergantung pada `installed()` yang mengembalikan false (wajib teruji di F2); format Excel/jurnal belum dicocokkan dengan file sumber asli.
+
+## Perbaikan lock posting Payment STM (24 November 2026)
+
+1. Perbaiki pembacaan counter di koneksi accounting pemegang lock. Pertahankan routing pemanggil lama dan uji model asli dengan fixture InnoDB/MyISAM dan batas waktu lock.
+2. Rilis patch terisolasi ke main dan development. Verifikasi versi aplikasi yang melayani posting.
+3. Rekonsiliasi BK--1126-0041 secara baca-saja. Jika deployment terverifikasi, request lama berakhir, fingerprint cocok, staging pending dan accounting kosong, ubah satu registry menjadi `failed_safe` dengan advisory lock dan verifikasi commit. User melakukan posting ulang.
+
+## Normalisasi no_transaksi Payment: ID approval -> voucher — 24 November 2026
+
+Status: rencana, belum dieksekusi. Data dari DB remote db_sendigs_ss (206.84.97.107), read-only. Payment Hutang Petty Cash dikecualikan (6 grup).
+
+### Context
+45 grup jurnal Payment di tr_jurnal masih memakai ID approval (payment_approve.id) sebagai no_transaksi, bukan voucher (id_payment): 44 pending, 1 posted; 44 bertanggal Juli-Desember 2025, 1 bertanggal 2026-09. Karena nomor approval dan voucher berbagi pola BK--MMYY-NNNN, kunci ini bertabrakan dengan voucher transaksi lain: pencarian salah sasaran, Payment_reference::inspect memblokir posting ('collision'/'ambiguous'). Tujuan: setiap grup Payment dikunci voucher, nomor lama tercatat di tr_jurnal_payment_reference_aliases, tanpa mengubah nominal/COA/tanggal dan tanpa menulis accounting.
+
+### Alat yang dipakai ulang (tanpa kode baru untuk Batch 1-2)
+- Payment_normalization (libraries/Payment_normalization.php) via controllers/Payment_reference_cli.php `normalize dry-run|apply|verify|rollback`, manifest + backup di luar document root (PAYMENT_MANIFEST).
+- inventory() hanya menandai eligible bila nomor voucher tujuan kosong (baris 105), jadi rantai diurai dengan menjalankan ulang putaran: tiap apply membebaskan nomor untuk putaran berikutnya. Penggabungan beberapa grup ke satu voucher hanya bila company dan tanggal sama (baris 110). run() commit per item dengan cek fingerprint, alias, verifikasi relasi, rollback per item.
+- Prasyarat remote sudah ada: tabel aliases (InnoDB, 1945 alias aktif), tr_jurnal_postings, kolom tgl_posting/posted_by.
+
+### Pembagian 45 grup
+| Batch | Grup | Isi | Syarat |
+|---|---|---|---|
+| 1 | 4 | Tujuan kosong: BK--1125-0035->BK--1125-0019, BK--1025-0025->BK--1225-0001, BK--0926-0123,...->BK--0926-0017 (eligible sekarang); BK--1025-0037->BK--1025-0025 (putaran ke-2) | Tidak ada |
+| 2 | 31 | 7 grup pending yang tujuannya grup POSTED dengan approval & nominal sama (BK--0825-0015, BK--0925-0002, -0003, -0004, -0011, -0023, -0024) + 24 grup rantai yang berujung di ketujuh grup itu (termasuk gabungan BK--0925-0024 <- 4 grup dan BK--0925-0026 <- 2 grup) | Keputusan finance per kasus (user: "tentukan per kasus") |
+| 3 | 10 | Voucher BK-1020111-0725-0031 (4 pending + posted BK--0825-0001 yang dikunci ID approval, isinya KS-2025-00202 yang juga ada di posted BK--0825-0002) + rantai BK--0825-0033; voucher BK-1020112-0725-0001 (2 grup, tanggal & company beda); pasangan BK--0925-0031/BK--0925-0001 (keduanya RQ-2025-00078 Rp500.000, kemungkinan duplikat) + rantai BK--0925-0044 | Keputusan finance; dobel VUCA 101BK2600003/101BK2600005 dicatat saja (keputusan user) |
+
+### Langkah
+0. Persiapan: folder bukti C:/web_dev/backups/payment-normalization-20261124/; pastikan tidak ada posting Payment berjalan (lock payment_reference:write bebas), attempt semua failed_safe/committed.
+1. Batch 1 (tanpa keputusan): normalize dry-run -> periksa manifest (harus 3 eligible) -> apply -> verify. Ulangi dry-run: BK--1025-0037 harus eligible -> apply -> verify. Hasil: 4 grup berkunci voucher.
+2. Batch 2: siapkan lembar keputusan 7 pasangan pending vs posted (dokumen, nominal, company, COA, nomor accounting posted, entri ledger lama) untuk finance.
+   - Bila posted benar: grup pending duplikat dikeluarkan dari staging (arsip + hapus, perlu alat kecil baru dengan backup/rollback; dirancang setelah keputusan). Lalu normalize berulang sampai 24 grup rantai berkunci voucher (rantai terpanjang 9 lompatan, perkiraan 9 putaran).
+   - Bila pending benar: posting lama harus dikoreksi di ledger perusahaan (MyISAM) - rencana terpisah per kasus, tidak dikerjakan dalam batch ini.
+3. Batch 3: lembar keputusan untuk 3 kasus di atas; eksekusi mengikuti keputusan (gabung/split/arsip), lalu normalize.
+4. Penutupan: jalankan ulang klasifikasi (skrip keytype read-only) -> target 0 grup Payment pending berkunci ID approval di luar yang ditahan keputusan; inspectForPosting tidak memunculkan blokir baru; pencarian Jurnal All untuk nomor yang dinormalisasi hanya menampilkan transaksi pemiliknya.
+
+### Verifikasi tiap putaran
+- verify CLI normalisasi (fingerprint & alias sesuai manifest), hitung ulang klasifikasi, inspectForPosting untuk grup yang disentuh, cek tidak ada baris posted (sts=1) yang berubah.
+- Tes lokal yang relevan bila ada perubahan kode: tests/Payment_normalization_test.php, Payment_reference_test.php, Payment_identity_repair_test.php.
+
+### Risiko
+- run() commit per item: kegagalan di tengah meninggalkan sebagian item applied (tercatat di manifest, bisa rollback per item).
+- Data 2025: konfirmasi finance apakah masih akan diposting; normalisasi tetap memperbaiki relasi walau tidak diposting.
+- Refill Pettycash (2 grup berkunci ID approval) belum termasuk; resolver Payment tidak berlaku untuk jenis itu.
+
+## Hotfix performa Jurnal All Batch 2 — 24 November 2026
+
+Status: selesai dan teruji lokal; migration 009 dan deploy menunggu keputusan user. Bukti pada docs/task-progress.md.
+
+1. Prefilter periode di WHERE (HAVING dipertahankan), migration index tr_jurnal(jenis_transaksi,tgl_jurnal), batching fallback javh LIKE dan peta nomor menggantikan loop bersarang.
+2. Ditunda: summary ringan (butuh refactor eligible/enrich), index no_reff di tabel accounting MyISAM (ALTER mengunci; tunggu slow log production).
+
+## Hotfix performa Jurnal All — 24 November 2026
+
+Status: Batch 1 selesai dan teruji lokal; Batch 2 menunggu data production. Rencana lengkap: C:/Users/Febry/.claude/plans/ya-susun-rencana-graceful-dawn.md; bukti pada docs/task-progress.md.
+
+1. Batch 1 (hotfix): lewati lookup GL pada list pending, lepas lock session di endpoint baca, cache get_filters dan perlambat debounce cari.
+2. Batch 2 (setelah slow log, SHOW INDEX/EXPLAIN production): prefilter periode di WHERE dengan HAVING dipertahankan, migration index hanya bila belum ada, batasi fallback javh LIKE di Report, evaluasi summary ringan.
+
+## Reset Follow Up Piutang 018/VSB/2025 — 23 November 2026
+
+Status akhir: seluruh fase selesai. Produksi verified belum_kirim, saldo121.390.000 tetap, satu log reset ID284. Backup/hasil tes pada docs/task-progress.md; tanpa perubahan aplikasi.
+
+1. Cocokkan produksi: invoice00117-INV-V-26/PT Jiaze Material Indonesia/saldo121.390.000, status diterima, tanpa close atau FU/bukti tambahan. Aturan tab memakai Piutang_aging::ar_status.
+2. Backup privat di luar document root; kosongkan hanya field proses AR untuk kembali belum_kirim, pertahankan invoice/saldo/file fisik dan log lama. Tambahkan satu log reset dengan before/after; update+log satu transaksi, fingerprint preview wajib sama.
+3. Jalankan self-check, lint, apply terbatas dan verifikasi exact sesudah commit. Tanpa browser, perubahan aplikasi, push/deployment atau pemisahan batch periodik lanjutan.
+
+## Pemecahan PERIODIK-2026-00234 produksi — 23 November 2026
+
+Status akhir: fase1–3 selesai. Enam no_item PI-2026-00006 sampai PI-2026-00011 diterapkan dan diverifikasi READ ONLY sesudah commit. Hanya no_item detail301–306 serta counter PI2026 (5 menjadi11) berubah; tanpa perubahan aplikasi/view/status. Bukti permanen di C:/web_dev/backups/periodik-00234-20261123-141512; hasil tes dan fingerprint pada docs/task-progress.md.
+
+1. Grounding read-only: verifikasi enam item/total 7.279.535, approval, PGJ, pembayaran, jurnal, view aktif dan engine tabel. Hentikan bila ada transaksi aktif atau sudah dibayar.
+2. Buat alat CLI khusus batch, preview, backup di luar document root, counter PI melalui helper existing, transaksi atomik dan pemeriksaan eksekusi ulang. Pertahankan batch, ID detail dan histori; tanpa PGJ otomatis.
+3. Uji sukses/gagal/rollback/commit/idempotensi pada fixture terisolasi. Apply produksi hanya setelah preview layak, lalu verifikasi exact dan kesiapan Request Payment. Catat bukti serta keterbatasan; tanpa browser, push atau deployment.
+
+## Publikasi pencarian voucher ke development dan main — 18 November 2026
+
+Status akhir: fase 1–3 selesai. Push atomik fast-forward terverifikasi: developmentf80018df9392c49e3d21fcb223cc6e25110ca24e dan main0702733d221358071210c63f33c00c8137928f9d, masing-masing tujuh file. Development lokal sejajar remote, 35 fingerprint file terjaga, dua checkout sementara bersih dihapus. Batas tes main dan bukti hasil pada docs/task-progress.md; runtime/deployment belum diverifikasi.
+
+1. Grounding tip remote, fingerprint workspace, dan siapkan dua checkout detached terisolasi. Paket enam PHP dari diff task dan satu catatan khusus; docs kerja gabungan tidak dipublikasikan. Perbedaan model main di luar filter pencarian dipertahankan.
+2. Jalankan seluruh 14 file tes scoped, lint enam PHP, whitespace, review lima aspek dan tes mutasi dengan pemulihan hash pada masing-masing checkout. Commit hanya tujuh file setelah semua pemeriksaan lulus.
+3. Push kedua commit fast-forward secara atomik, verifikasi ls-remote; selaraskan development lokal tanpa mengubah isi workspace dengan guard fingerprint/index kosong, bersihkan checkout sementara yang bersih dan tutup checkpoint. Tanpa DB bisnis, browser atau deployment manual.
+
+## Pencarian voucher Report Jurnal All — 18 November 2026
+
+Status akhir: fase 1–3 selesai lokal. Filter enam baris, regresi report/list/export dan seluruh fixture query terkait PASS lewat PHP Docker; lint enam PHP dan whitespace PASS. Fixture divisi periodik lama diselaraskan dengan kolom no_item yang sudah dibaca model. Tanpa perubahan DB bisnis, browser, commit/push atau deployment.
+
+1. Grounding selesai: report memakai listing/groups/export pada Jurnal_all_model; pencarian umum mencakup ID approval tersembunyi. READ ONLY membuktikan approval BK--1126-0007 milik voucher posted BK--1126-0015, sedangkan voucher BK--1126-0007 masih pending.
+2. Tambahkan regresi benturan ID/voucher, lalu batasi query nomor BK lengkap pada report tab PAY ke token voucher yang tampil (termasuk daftar voucher legacy). Abaikan kapitalisasi dan spasi tepi; pencarian teks/parsial, tab lain, pending, dan resolver tidak berubah. Nomor dengan kode bank mengikuti format generator BK-{kode_bank}-{my}-{urutan minimal empat digit}.
+3. Selesai: verifikasi tabel, total dan ekspor, histori legacy, tipe pembayaran/refill/hutang, serta regresi query/controller melalui PHP Docker dengan fixture terisolasi. Hasil dan batas akhir tercatat pada bagian task ini di docs/task-progress.md.
+
+## Keterangan jurnal Payment berakhiran voucher + alias — 18 November 2026
+
+- Rencana lengkap: C:/Users/Febry/.claude/plans/tolong-dibuatkan-plan-perbaikan-tingly-lemon.md. Fase A writer (selesai, alias saat simpan), B parametrisasi alat koreksi, C dry-run READ ONLY (rekonsiliasi 288 vs 280 kelompok, gerbang persetujuan), D apply bertahap pending lalu posted+accounting, E verifikasi akhir. Perubahan keputusan: akhiran voucher hanya aman bila alias ditulis (bukti: `jurnal_all/tests/Payment_voucher_suffix_test.php`). Status dan bukti: docs/task-progress.md.
+
+## Pemeriksaan lanjutan kasus serupa Payment — 18 November 2026
+
+Status: selesai, analisis baca-saja. Tidak mengotorisasi koreksi kelompok tambahan.
+
+1. Inventory seluruh Payment dengan resolver aktual; pisahkan nomor legacy, suffix approval lama, dan unresolved. Selesai: 413 kelompok/2.273 baris.
+2. Validasi pending, cocokkan accounting company kelompok posted terpetakan, periksa ulang batch22; tanpa posting. Selesai: 364 kelompok ketidakkonsistenan identitas tanpa pengulangan,15 unresolved terpisah; batch22 tetap bersih dan10 pending ready.
+3. Catat hasil/batas dan checkpoint. Selesai: docs/payment-similar-cases-2026-11-18.md. Perbaikan tambahan dan verifikasi deployment belum diminta.
+
+## Koreksi identitas Payment 10 pending dan 12 posted terkait — 18 November 2026
+
+Status akhir: fase1–4 selesai. Database dikoreksi dan exact verify PASS:71 keterangan staging,15 accounting,80 alias;10 tetap pending siap posting,12 tetap posted. Push atomik development7e94dd8d dan main3e402e13 terverifikasi. Main juga mendapat delegasi native Payment yang merupakan dependensi layanan terlindungi. Runtime/deployment server belum diverifikasi; tidak ada posting dijalankan.
+
+Otorisasi: implementasi koreksi data sesuai plan; tanpa posting/reset/normalisasi kelompok lain. Ganti hanya suffix approval pada keterangan dengan voucher terverifikasi; no_transaksi yang sudah canonical tidak ditulis ulang. Dokumen sumber/rekening/nominal/status/counter tetap.
+
+1. Inventory read-only 22 kelompok, rekonsiliasi rincian accounting, baseline dan backup di luar document root. Sukses: manifest tepat 10 pending + 12 posted, mapping/nominal/anggota valid; baseline perkiraan 70 keterangan staging, 15 accounting.
+2. Alat CLI dry-run/apply/verify/rollback dengan alias lengkap, precondition hash, update berdasarkan ID+nilai lama, transaksi source dan kompensasi MyISAM. Sukses: fixture kegagalan/ulang/rollback lulus, tidak ada pemanggilan posting.
+3. Terapkan manifest tervalidasi per kelompok; setelah accounting berubah, commit source+alias. Commit tidak pasti menghentikan batch untuk rekonsiliasi. Sukses: verifikasi exact before/after, 10 tetap pending dan 12 tetap posted; seluruh kolom selain keterangan/alias tetap.
+4. Sinkronkan filter benturan referensi existing ke main secara terisolasi, regresi dan verifikasi hash remote. Sukses kode: paket terbatas tanpa perubahan workspace lain; verifikasi deployment dipisahkan dari publikasi Git.
+
+## Publikasi perbaikan PPh periodik — 18 November 2026
+
+Status akhir: fase1–3 selesai. Push atomik diverifikasi pada development0d07e248 dan main6640ed65; development lokal diselaraskan, 27 fingerprint file tetap identik. Bukti/cek: scratch/periodic-tax-publication-20261118.json dan scratch/periodic-tax-publication-checks-20261118.json.
+
+1. Grounding tip remote dan paket empat file pada checkout terisolasi development/main; pertahankan seluruh workspace lainnya.
+2. Tes pembayaran/audit dan lint per branch; review lima aspek dan mutation check dengan pemulihan hash file.
+3. Commit paket tepat empat file dan push atomik fast-forward kedua branch tanpa force; verifikasi hash remote dan fingerprint workspace, lalu tutup checkpoint. Tanpa perubahan DB atau deployment manual.
+
+## Perbaikan validasi pelunasan PPh periodik — 18 November 2026
+
+Status akhir: fase1–3 selesai lokal, seluruh regresi fixture terdampak PASS. Bukti dan batas tes DB: `docs/diagnosis-bk-1126-0005-2026-11-18.md`; checkpoint `docs/task-progress.md`.
+
+1. Tes regresi preview/save BK--1126-0005 yang gagal pada kode lama; sertakan manipulasi sumber, nominal, COA, referensi dan duplikasi. Sukses: kegagalan awal membuktikan bug, bukan kegagalan fixture.
+2. Validator membaca dan mengunci detail periodik dari pilihan server; pisahkan debit pokok Hutang PPh21/23 dari kredit potongan tambahan, dengan nominal per payment/COA wajib tepat. Bergantung fase1; sukses: kasus asli lolos tanpa bypass validasi, perubahan sumber/input tetap ditolak sebelum business writes.
+3. Regresi pembayaran/audit, kegagalan query/write/commit/writer audit, lint, review diff dan dokumentasi. Bergantung fase2; sukses: seluruh suite terdampak lulus, checkpoint akhir diperbarui. Tanpa browser, transaksi DB live, migrasi, commit/push atau deployment.
+
+## Investigasi save BK--1126-0005 — 18 November 2026
+
+Ruang lingkup: diagnosis saja, tanpa perubahan kode produksi atau data bisnis.
+
+1. Telusuri form, preview, validasi pajak dan transaksi save. Selesai bila kondisi pemicu pesan teridentifikasi.
+2. Periksa payment dan sumber jurnal dengan transaksi DB READ ONLY; reproduksi validator lokal. Bergantung fase 1; sukses bila data/skenario menjelaskan penolakan meski kontrol nol.
+3. Catat bukti, batas verifikasi dan rekomendasi. Bergantung fase 2; perbarui checkpoint tanpa memperbaiki di luar permintaan.
 
 ## UMKM Non-PKP + card/ekspor tab Invoiced (INV-R-12 s.d. INV-R-25) — 10 November 2026
 
@@ -243,9 +445,21 @@ Acuan: `specs/docs/review-monitoring-piutang/` (fr-nfr.md, use-case.md, mockup, 
 
 Di luar cakupan: write-off, invoice internal, profil surat non-STM, notifikasi, tab Invoiced di Invoicing (INV-FR-02: saat ini hanya tab Konsultasi + Non Konsultasi dengan filter status).
 
+## Pembulatan Payment Bank ke atas — 16 November 2026 (digantikan pendekatan PPh)
+
+Tujuan: payment normal IDR di `pembayaran_material/form_payment_new` dibulatkan sekali per voucher ke rupiah berikutnya (14.000,56 menjadi 14.001,00; beban pembulatan 0,44). Pajak dan nilai dokumen tidak diubah untuk menyerap pembulatan. Tanpa migrasi atau perubahan data historis; selisih dan COA tersimpan dalam jurnal.
+
+1. Fondasi: perhitungan bersama pada model memakai integer sen dan parser validator yang ada; konfigurasi `PAYMENT_ROUNDING_COA` kosong sampai accounting menetapkan akun. Dasar bank = total payment + admin bila ditanggung company; recipient tidak menambah admin. Hutang petty cash dan refill dikecualikan.
+2. Form/preview/simpan: tampilkan Pembulatan, kontrol mengikuti bank hasil ceiling, guard preview terbaru/COA; hitung ulang total dari dokumen dan detail tervalidasi di server sebelum menulis; satu debit pembulatan dengan identitas baris bank pada staging dan jurnal accounting. Validasi kredit bank, deduplikasi pembulatan, jurnal balance, transaksi dan audit dipertahankan.
+3. Verifikasi: tes PHP/JS untuk pecahan/bulat, multi-item, kedua bearer, COA kosong/invalid/valid, manipulasi payload, kegagalan tulis/commit/audit, regresi selection/jurnal/petty cash. PHP lint dan whitespace; tanpa browser atau DB bisnis live.
+
+Kriteria selesai: preview/simpan memakai nominal sama; pembulatan 0,00–0,99; payment berselisih diblokir bila COA belum valid; payment bulat tetap dapat diproses. Checkpoint: `docs/task-progress.md`. Tidak commit/push atau membuat COA otomatis.
+
+Status: ketiga fase selesai terverifikasi dengan fixture PHP/JS lokal. Jurnal accounting normal mengambil baris Payment staging tervalidasi agar pajak/bank/pembulatan identik; baris bank/admin per-item dideduplikasi pada preview. Aktivasi payment pecahan menunggu pengisian COA tetap oleh accounting. Bukti dan keterbatasan pengujian pada checkpoint.
+
 ## Pembulatan PPh per item — 16 November 2026
 
-Menggantikan rancangan pembulatan bank. PPh 23 = ceil((request + PPN) × 2%); PPh 21 = ceil((request + PPN) × 2,5%), per item ke rupiah penuh. Hitung ulang dari jenis saat load, perubahan jenis/PPN, preview, dan simpan; PPh tetap readonly. Pilihan kosong = 0. Parser integer sen dipakai ulang agar batas rupiah tepat; komponen lain tidak dibulatkan.
+Menggantikan pembulatan bank di atas. PPh 23 = ceil(request × 2%); PPh 21 = ceil(request × 2,5%), per item ke rupiah penuh (koreksi pengguna 17 November 2026: PPN tidak masuk dasar kedua PPh). Hitung ulang dari jenis saat load, perubahan jenis/PPN, preview, dan simpan; PPh tetap readonly. Pilihan kosong = 0. Parser integer sen dipakai ulang agar batas rupiah tepat; komponen lain tidak dibulatkan.
 
 1. Fondasi: helper hitung PPh integer dan total payment server, tes per jenis/pecahan/bulat/invalid. Selesai bila perhitungan tepat dan payload PPh berbeda ditolak; kompatibilitas kode legacy dan petty cash dijaga.
 2. Integrasi: sinkronkan form/preview/writer/jurnal; hapus ceiling bank, baris Pembulatan, konfigurasi COA dan field respons khususnya. Pertahankan guard preview, normalisasi bank, deduplikasi bank/admin, balance, commit dan audit. Selesai bila preview sampai accounting memakai PPh/bank identik tanpa COA pembulatan.
@@ -257,6 +471,170 @@ Status: fase 1–3 selesai. PPh form/preview/simpan dan jurnal tersinkron; konfi
 
 Publikasi atas permintaan user: siapkan commit terisolasi dari tip terbaru development dan main, sertakan hanya kode/tes/dokumen PPh dan fixture yang dibutuhkan; jangan ikutkan konfigurasi DB lokal atau perubahan task lain. Verifikasi paket masing-masing branch, lalu push fast-forward tanpa force dan cek hash remote.
 
+Publikasi koreksi dasar PPh 21/23 (17 November 2026): enam file model/form/tes yang berubah dan catatan khusus `docs/pph-payment-base-2026-11-17.md`; validasi checkout development/main, review mutasi rumus, commit terpisah per branch lalu push atomik fast-forward. Bukti hasil dan hash akhir disimpan di checkpoint.
+
+# Pengecualian 20 invoice Follow Up Piutang ? 19 November 2026
+
+Status: fase 1?4 selesai lokal. Verifikasi database baca-saja dan regresi lulus. Tujuh nomor belum diinput oleh pengguna; bukan kegagalan filter dan tidak dibuat otomatis. Belum commit/push/deployment.
+
+1. Grounding dan verifikasi aktual selesai: 13 nomor tersedia dalam 19 baris; tujuh belum diinput. Pengguna mengonfirmasi semua enam baris 228/STM/2026 dan dua baris 230/STM/2026 valid, sehingga syarat awal satu nomor/satu baris diganti pemrosesan per ID. Semua baris ditemukan belum close.
+2. Pengecualian tanggal selesai: daftar tepat 20 nomor dan satu helper dipakai Follow Up/Monitoring; pilihan tahun invoice sejak 2023 dan seluruh bulan dibuka. Invoice lama lain tetap tersaring; aturan Monitoring belum diterima/bersisa tetap.
+3. Histori selesai: periode sebelum Oktober 2026 hanya untuk target, konsisten pada kartu/tabel/ekspor. Tahun awal mengikuti plan/penerimaan target. Tidak membuat plan/FU, membuka close, atau mengubah saldo/jurnal/writer audit.
+4. Validasi selesai: tes target/controller 76, aging 264, ekspor 15, surat 27 asersi; lint sembilan PHP dan sintaks JavaScript tiga view. Query model produksi diverifikasi READ ONLY: 19 baris Follow Up/basis Monitoring, 18 belum diterima + satu lunas belum close, plan dan penerimaan 2026 nol. Matriks/bukti: docs/invoice-follow-up-targets-2026-11-19.json; checkpoint docs/task-progress.md. Tanpa browser.
+
+TODO pengguna: input tujuh nomor yang belum tersedia melalui alur invoice; nomor persis otomatis memenuhi pengecualian. Invoice muncul pada Plan Bayar setelah tanggal plan tersimpan. Publikasi kode belum diminta.
+
+# Actual Plan Tagih: pertahankan tab dan pencarian (21 November 2026)
+
+1. Grounding: telusuri view, endpoint daftar/proses dan filter model. Berhasil bila penyebab reset dan seluruh pemanggil refresh teridentifikasi.
+2. Perbaikan: gunakan satu instance DataTables, pertahankan pencarian/paging saat refresh dan simpan state selama sesi; benahi aktivasi tab macet. Bergantung fase 1; tidak mengubah query atau writer bisnis/audit.
+3. Validasi: tes Node tanpa browser untuk perpindahan tab, refresh proses, filter, pemulihan sesi dan storage gagal; lint PHP, regresi audit modul dan whitespace. Perbarui checkpoint.
+Status: fase 1-3 selesai lokal. Tes client, regresi audit 66 skenario, lint PHP dan whitespace lulus. Tidak ada perubahan backend, browser/DB live, commit/push atau deployment.
+
+Publikasi diminta pengguna ke development dan main. Siapkan tiga file terisolasi dari tip terbaru tiap branch: view, tes client, catatan khusus docs/actual-plan-tagih-state-2026-11-21.md. Pertahankan backend/audit masing-masing branch dan perubahan workspace lain. Validasi paket, commit terpisah, push atomik fast-forward tanpa force, lalu verifikasi hash remote.
+Status publikasi: selesai dan hash remote terverifikasi; development 56499a05, main b13d9aa4. Bukti dan keterbatasan tercatat di docs/task-progress.md; tanpa fase tertunda.
+
+
+# Publikasi urutan modal pembayaran Jurnal All (21 November 2026)
+
+1. Grounding: ambil tip origin/development dan origin/main; bandingkan view serta pastikan paket hanya mencakup pengurutan modal.
+2. Paket: gunakan dua worktree detached bersih pada tip remote; salin view, tes khusus dan catatan task. Pertahankan backend masing-masing branch dan konfigurasi lokal.
+3. Validasi/publikasi: jalankan tes urutan, controller/view, referensi pembayaran, lint dan whitespace pada kedua paket; review diff, commit terpisah lalu push atomik fast-forward tanpa force; verifikasi hash remote dan checkpoint.
+Status: fase 1 selesai; fase 2 aktif. Publikasi diotorisasi pengguna untuk kedua branch.
+
+Status akhir publikasi urutan modal pembayaran: fase 1-3 selesai; kedua commit tiga file dipush atomik dan hash remote terverifikasi. Bukti tes, kegagalan baseline main dan hash lengkap tercatat pada docs/task-progress.md.
+
+## Empat modul penampung alokasi — 21 November 2026
+
+Otorisasi: implementasi empat halaman daftar dan sidebar sesuai rencana; tanpa rollback, jurnal, commit/push, deployment, atau perubahan data bisnis.
+
+1. Fondasi: verifikasi Alokasi Kalibrasi, sumber split, sidebar/permission dan runtime. Buat tes daftar/guard dengan fixture terisolasi. Sukses: tes membuktikan modul belum tersedia.
+2. Modul: empat controller HMVC memakai satu model dan view bersama di modul alokasi (empat konsumen nyata, tanpa menduplikasi query/view). Mapping tetap 3 Pengembalian Kasbon, 4 Mutasi, 5 Transaksi Bank, 6 Pembayaran; route berawalan alokasi_. Tabel/filter mengikuti referensi; nominal split dua desimal. Guard View pada halaman dan endpoint, validasi filter/paging, output teks aman. Tidak mengubah alur penyimpanan.
+3. Sidebar: migrasi idempoten menu dan View permission, setelah menu referensi berdasarkan route. Pertahankan akses efektif referensi; tidak hardcode ID. Uji migrasi pertama/ulang dan anchor hilang pada DB fixture. Terapkan pada DB project hanya bila target terkonfigurasi dapat diverifikasi.
+4. Penutupan: tes seluruh cakupan baru + regresi daftar alokasi/permission, PHP lint, JS syntax/client checks, whitespace. Catat bukti, keterbatasan akses DB dan checkpoint akhir. Tanpa browser sesuai instruksi pengguna.
+
+Status akhir task penampung alokasi (21 November 2026): fase 1–4 selesai. Empat route + model/view bersama + migrasi dan tiga tes tersedia; migrasi sudah commit dan diverifikasi di DB development lokal. Bukti dan daftar pemeriksaan pada docs/alokasi-penampung-2026-11-21.md dan checkpoint akhir docs/task-progress.md. Tidak ada fase implementasi tertunda; browser/deployment server lain tidak termasuk pekerjaan ini.
+
+## Perbaikan UI empat modul penampung alokasi — 21 November 2026
+
+1. Grounding/baseline: baca view bersama, DESIGN.md, tes dan checkpoint. Skill antislop-ui/core mode during dipilih pengguna. Baseline 84 cek PHP dan tes JS PASS. Gunakan halaman kerja finance berfokus tabel, ENERGY 2 / RHYTHM 1 / MOTION 1; slate/navy dan aksen biru dari identitas project, font diwarisi.
+2. UI: perbaiki view bersama + satu stylesheet scoped untuk empat modul. Filter responsif tanggal/bank, tombol Terapkan filter/Reset, tabel rapi dengan angka tabular, label Bahasa Indonesia, jumlah hasil nyata, status loading/kosong/error dan fokus keyboard. Pertahankan endpoint, permission, DB, split amount dan route. Perluas tes perilaku klien/render untuk fitur UI, tanpa browser.
+3. Validasi/penutupan: tes RED/GREEN interaksi UI, render empat route, regresi 84 cek backend, lint/sintaks, contrast numerik, scoping CSS/responsif dan whitespace. Periksa hash backend/migrasi tidak berubah. Catat Delivery Gate dengan batas validasi CLI, tanpa klaim inspeksi browser, perbarui checkpoint.
+
+Status akhir perbaikan UI penampung (21 November 2026): fase 1–3 selesai. View bersama + stylesheet scoped berlaku untuk empat modul; laporan Delivery Gate CLI dan bukti tes di docs/alokasi-penampung-2026-11-21.md. Backend/DB/permission tidak berubah. Validasi visual browser dan deployment tidak termasuk cakupan pengguna.
+
+## Publikasi empat modul penampung ke development dan main — 22 November 2026
+
+Otorisasi: push empat modul, UI bersama, SQL sidebar production dan tes/dokumen task ke kedua branch. Paket tepat 12 file; docs/implementation-plan.md dan docs/task-progress.md merupakan catatan gabungan lokal, tidak dipublikasikan. Tidak menjalankan SQL production atau deploy manual.
+
+1. Grounding: fetch origin/development dan origin/main, manifest 12 sumber, fingerprint perubahan tracked task lain, indeks dan HEAD root. Siapkan checkout detached terisolasi dari tip remote terbaru. Root development divergen (satu commit lokal ekuivalen fix petty cash, remote punya dua commit); jangan menyelaraskan/rewrite branch root dalam task ini.
+2. Salin hanya paket 12 file, review lima aspek dan kompatibilitas loader/aset/permission, jalankan tes scoped serta lint/whitespace pada kedua checkout. Pertahankan perbedaan Alokasi lama antar-branch. Buat commit dari paket terverifikasi masing-masing, tanpa commit gabungan task lain.
+3. Push atomik fast-forward kedua commit, verifikasi ls-remote dan isi commit. Jika remote berubah, rebase paket di checkout terisolasi dan ulangi pemeriksaan terdampak; tanpa force push. Periksa fingerprint/HEAD/index root, bersihkan hanya checkout baru yang bersih dan tutup checkpoint.
+
+Status akhir publikasi penampung (22 November 2026): fase 1–3 selesai. Push atomik fast-forward dan ls-remote terverifikasi: development aae9fbfb4dad698fae04cef2a0050e2438e53346; main 40116190af0eaf579bbb4668f0f9aa7385586d2b. Masing-masing 12 file identik, development18/main16 pemeriksaan PASS. Dua checkout baru sudah dihapus setelah guard path/HEAD/clean status. HEAD/index root, 34 perubahan tracked task lain dan 12 isi sumber tetap; docs gabungan hanya append. Branch root lokal tidak diselaraskan karena riwayat divergen; remote yang diminta sudah selesai. SQL production dan browser/deployment manual tidak dijalankan. Bukti lengkap pada scratch/alokasi-publication-20261122.json dan kedua laporan checks.
+
+
+# Invoice Non Konsultasi versi 3 ? 23 November 2026
+
+Keputusan: alur lengkap mengikuti konsultasi terbaru, empat sales_role konsultasi, hanya invoice baru; invoice lama tidak dikonversi. Item/qty/harga dan batas grand_total penawaran tetap, biaya kirim mengikuti sumber.
+
+1. Fondasi: snapshot invoice_kind=non_consulting + consulting_version=3, pengenal bersama tanpa mengubah is_new konsultasi; simpan atomik header/detail/jurnal/sequence dengan fingerprint, lock, validasi customer/mapping/outstanding, audit sesudah commit. consulting_top_key NULL.
+2. Form: gunakan layout dan kalkulator konsultasi, rincian item mengganti TOP, routing tambah/edit/detail/cetak berdasar versi tersimpan, legacy tetap. PO/faktur wajib, owner dari snapshot, cetak item dan referensi penawaran.
+3. Integrasi: penerimaan, rollback, PPh, posting, company daftar/laporan; legacy terpisah, batch modern mengikuti customer/company sama.
+4. Validasi: kalkulasi PHP/JS; integration DB lokal acak untuk empat pajak/empat sales_role, owner, outstanding, edit guard, tamper, konkurensi/sequence, atomic failure/audit, penerimaan/posting/rollback dan regresi legacy/konsultasi/Vuca. Tanpa browser atau perubahan DB bisnis.
+
+Kriteria selesai: seluruh jalur konsisten, tes terkait lulus, checkpoint diperbarui. Cakupan tidak termasuk koreksi invoice 228/STM/2026 atau 138 id_customer legacy kosong. Database sumber screenshot sudah habis outstanding; gunakan fixture terisolasi. Tidak ada schema baru; rilis lintas modul harus bersama.
+
+Status akhir task Non Konsultasi v3: fase 1?3 dan validasi selesai lokal. Suite fokus gabungan konsultasi/Vuca/non konsultasi PASS 1.050 checks, termasuk SQL company asli. Rincian endpoint/runtime pada docs/invoicing-consulting-manifest.json; hasil dan batas pengujian pada docs/invoice-non-consulting-v3-2026-11-23.md. Tiga kegagalan suite/fixture historis dicatat terpisah; tidak ada migrasi atau perubahan database bisnis.
+
+Publikasi Non Konsultasi v3 selesai ke development saja: 395e204c, 29 file task; main tidak berubah. Verifikasi paket native 1.050 checks dan fingerprint file lokal lulus. Bukti akhir pada checkpoint task-progress.
+
+
+# Penutupan Audit Trail Fase 5 - 23 November 2026
+
+Tujuan: Fase 5 lengkap 28/28 endpoint, tetap mempertahankan pekerjaan lokal lain. Tanpa browser, DB bisnis, migration, commit/push atau fase bisnis berikutnya.
+
+1. Grounding/rebaseline: cocokkan empat controller + model/delegasi dengan manifest; 18 endpoint penerimaan_uang yang sudah selesai tidak diulang implementasinya. Sisa PPh 4, unlocated 3, historical 3. Drift Pengajuan Rutin/Record dicatat sebagai konteks regresi, bukan perluasan implementasi fase 5.
+2. Batch 3a PPh: recorder opt-in lokal sesuai pola project, izin/hasil semua cabang dan metadata aman. Periksa commit penerimaan dan commit create_jurnal terpisah, return boolean model, catat partial bila penerimaan sudah commit tetapi jurnal gagal. Sukses hanya setelah kedua commit. Tes RED/GREEN controller+recorder asli, upload/exit/commit/writer failure serta tipe invoice berbeda.
+3. Batch 3b/c: instrumentasi unlocated dan historical, izin dan input AJAX; model read mengembalikan jumlah baris tanpa mengganti JSON; rollback unlocated mengembalikan hasil commit yang diperiksa. Tes cabang valid/invalid/missing/query/write/commit/denied dan isolasi audit writer.
+4. Penutupan: tes nyata model/transaksi terisolasi, seluruh suite fase 5 serta seluruh suite audit fase 0-4 dan PR Stok; pisahkan baseline/fixture drift dari regresi, jangan melemahkan tes. Manifest endpoint/batch/hash, laporan batch dan phase-5-completion, checkpoint utama diperbarui.
+
+Kriteria selesai: 28 endpoint sesuai kode; satu event per request; tidak mencatat PII/form/upload path/SQL/nominal; denied/exit/interrupted akurat; audit writer gagal tidak mengubah bisnis; commit gagal/partial bukan sukses. Tidak menyatakan jalur gagal/terhambat sebagai lulus.
+
+Status akhir 23 November 2026: tahap 1–4 selesai lokal, Fase 5 28/28 endpoint. Audit fase ini PASS 36/61/73 skenario dan 153 native checks; integrasi MariaDB lintas invoice/receipt 1.050 checks dan fondasi audit terisolasi PASS. Regresi gabungan 43/45 serta regresi penerimaan tambahan 22/28, kegagalan historis dirinci pada docs/audits/phase-5-completion.md. Manifest/hash, laporan batch dan checkpoint diperbarui. Fase 6 belum dimulai; tidak ada commit/push atau perubahan DB bisnis.
+
+## Penyelarasan Follow Up / Monitoring / Plan Bayar dengan specs (MP-R-15..33) — 23 November 2026
+
+Rencana lengkap: `C:\Users\Febry\.claude\plans\full-tolong-di-check-bubbly-yao.md`. Keputusan user: bertahap; tetap DataTables (AG Grid ditunda); go-live 2026-11-01; tombol Close di Invoicing dihapus.
+- Fase 1 fondasi server (status FU, INVOICE BERMASALAH, no faktur, kunci pengiriman, PIC opsional, go-live): selesai kode + tes.
+- Fase 2 tab/card/kolom per tab + export; Fase 3 filter periode, Dashboard Plan Bayar, hapus Close Invoicing; Fase 4 font, skeleton, bukti Ctrl+V/seret, form bertahap: selesai kode + tes (lihat checkpoint).
+
+### Lanjutan: sisa gap mockup (25 November 2026)
+Rencana lengkap: `C:\Users\Febry\.claude\plans\minta-tolong-di-check-parsed-dream-of-6a90ef21-08db-4ab7-8179-a43d868fa079.md`. Specs tidak berubah sejak `ebb52559`; gap dari pembandingan ulang mockup vs kode workspace.
+Keputusan user: tutorial driver.js masuk (fase terakhir); bukti terima tetap wajib (hanya bug invoice lama diperbaiki); card Total Monitoring = Lancar+Potensi+Macet; tanggal mulai disatukan ke config `tanggal_mulai_follow_up` = 2026-11-01.
+- Fase 5 aturan server + bug: bukti invoice lama, tanggal mulai tunggal, card Total, cari banyak kata + haystack, card Closed per periode, filter "Belum ada FU", daftar customer, label Baru, rekap customer, nama kategori Excel, total Realisasi.
+- Fase 6 interaksi: usulan jadwal FU berikutnya, peringatan bermasalah, FU tambahan batal/hapus, no faktur tahap 3, PIC, pesan simpan, navigasi tab, deep link Follow Up (Monitoring/Invoicing), klik baris/urut/periode Monitoring, dropdown Bulan + klik baris Dashboard.
+- Fase 7 tampilan + Excel mengikuti mockup (header berkelompok, total tab Semua, hint, riwayat, format, Excel Monitoring/Follow Up/Dashboard).
+- Fase 8 tutorial driver.js (Follow Up 19, Monitoring 7, Dashboard 5 langkah).
+- Kriteria tiap fase: tes modul monitoring_piutang + Bukti_client_test lulus, `php -l`, `node --check` JS view; tanpa tes browser.
+- Status 25 Nov 2026: Fase 5-8 selesai kode + tes (lihat checkpoint). Perubahan keputusan saat eksekusi: batas daftar TETAP 2026-10-01 (cek DB: 34 invoice Oktober sudah berjalan), disatukan di config `tanggal_mulai_daftar`.
+
+## Geser kolom Monitoring Piutang (25 November 2026)
+
+- Acuan: mockup `specs/docs/monitoring-piutang/mockup-monitoring-piutang.html` (`gridInv`, `gridCust`) dan MP-NFR-11.
+- Cakupan: seret judul kolom di List per Invoice (No, No Invoice terkunci kiri) dan Rekap per Customer (Customer terkunci kiri). Modal detail tetap tabel biasa. Urutan tidak disimpan (mockup tidak menyimpan).
+- Keputusan: tetap DataTables 1.10.7 + ColReorder 1.1.3 lokal (keputusan lama: AG Grid ditunda).
+- Di luar cakupan (fitur AG Grid lain): filter per kolom, lebarkan kolom; geser kolom di Follow Up dan Dashboard Plan Bayar.
+- Kriteria: `Kolom_client_test.js` dan tes modul lulus, tanpa tes browser.
+
+## Geser kolom Follow Up Piutang dan Dashboard Plan Bayar (25 November 2026)
+
+- Acuan: mockup `specs/docs/monitoring-piutang/mockup-monitoring-piutang.html` (`gridFU`, `gridVC`, `gridPB`) dan MP-NFR-11.
+- Cakupan: seret judul kolom di Follow Up semua tab (No dan Invoice terkunci kiri) dan di Dashboard rincian plan serta realisasi (tanpa kolom terkunci, sama dengan mockup). Urutan tidak disimpan.
+- Keputusan: DataTables 1.10.7 + ColReorder 1.1.3 lokal. ColReorder tidak mendukung header bertingkat, jadi DataTables hanya memegang satu baris judul (`data-grp`) dan baris grup digambar `assets/js/piutang-kolom.js` di thead terpisah; grup terbelah bila anaknya dipindah keluar (perilaku AG Grid). tfoot satu sel per kolom.
+- Susulan (permintaan user): ubah lebar kolom seperti mockup (semua kolom kecuali No, minimal 70px) di `piutang-kolom.js` (`PiutangKolom.init`); lebar ikut kolom saat digeser, tidak disimpan.
+- Di luar cakupan: menyeret judul grup sekaligus, filter per kolom, urut lewat klik judul (urutan baris tetap dari server).
+- Susulan (disetujui user): ubah lebar juga dipasang di Monitoring Piutang (List per Invoice dan Rekap); klik setelah seretan ditahan supaya tidak ikut mengurutkan.
+- Kriteria: `follow_up_piutang/tests/Kolom_client_test.js` dan tes modul terkait lulus, tanpa tes browser.
+
+## Reset data approval pembayaran (dev), 2026-11-26
+
+- Fase 0: konstanta DB `_dev`. Fase 1: hapus 5 approval belum dibayar. Fase 2: batalkan payment `BK--0826-0030` (refill) lalu hapus approval RPC-2026-0013/0014. Fase 3: verifikasi.
+- Hapus hanya dengan ID eksplisit; format id approval dan id payment sama, jadi dilarang memakai pencarian `LIKE`.
+
+## Keamanan Monitoring Piutang: XSS, batas data, bukti terima (26 November 2026)
+
+Fase: (1) `esc()` piutang meng-escape kutip; (2) `detail`/`surat` mengikuti batas daftar + validasi parameter GET; (3) bukti terima lewat `monitoring_piutang/bukti` (izin Monitoring atau Follow Up), akses folder langsung ditolak di `.htaccess` root (tracked; `uploads/` di-gitignore); (4) cookie/CSRF global: terpisah, belum disetujui dikerjakan.
+Kriteria: tampilan normal sama, nilai berkutip tidak keluar dari atribut, invoice di luar daftar 404, bukti tidak bisa dibuka tanpa login.
+
+## Keamanan Follow Up Piutang: batas data, CSRF simpan/close, parameter (26 November 2026)
+
+Fase: (1) `Piutang_aging::in_scope` dipakai Monitoring dan Follow Up (`form`, `history`, `save`, `close`), `no_faktur` maks 100 bila berubah; (2) `save`/`close` wajib AJAX; (3) `Piutang_aging::param` untuk parameter request, cari maks 100.
+Keputusan: invoice di luar batas ditolak (tautan dari Invoicing menampilkan pesan); invoice close tetap bisa dibaca. CSRF global tidak dinyalakan.
+Kriteria: alur normal sama; ditolak sebelum ada tulis data atau file.
+
+## Filter Bank di Report Jurnal tab Pembayaran (26 November 2026)
+
+Satu fase: model + view + JS bersama Jurnal All, aktif hanya di `report_jurnal_all`; filter saja tanpa kolom Bank (keputusan user).
+Keputusan: cocok bila ada baris kredit `tr_jurnal` pada `coa_bank` terpilih (per `no_transaksi`); pilihan dari `ms_bank` aktif, digabung per COA. Tanpa migrasi.
+Kriteria: daftar, total, dan Excel tersaring sama; Jurnal All dan tab lain tidak berubah.
+
+## Keamanan: tutup endpoint modul jurnal lama (26 November 2026)
+
+Fase: (1) hapus `fix_company` di `jurnal`, `jurnal_invoicing`, `jurnal_penerimaan`, `jurnal_payment`; (2) `show_404()` di constructor `report_jurnal_invoicing|penerimaan|payment`; (3) `show_404()` per method baca di `jurnal_invoicing|penerimaan|payment`.
+Keputusan: method tulis `jurnal_*` dipertahankan karena dipanggil `Jurnal_all_dispatcher`; view/model lama tidak dihapus karena dibaca tes lain.
+Kriteria: endpoint lama 404, posting/revisi lewat Jurnal All tidak berubah.
+
+## Rilis Invoice Non Konsultasi ke main (26 November 2026)
+
+Rencana lengkap: `docs/rencana-rilis-non-konsultasi-ke-main-2026-11-26.md`. Belum dieksekusi; menunggu keputusan pemilik (izin posting di main, cek outstanding, hasil query prasyarat).
+
+## Audit keamanan Jurnal All (26 November 2026)
+
+1. Petakan route aktif, permission, migrasi grant, dan dependensi baca/tulis. Kriteria fase ini adalah inventaris permukaan dan batas akses yang dapat ditelusuri ke source.
+2. Tinjau kandidat dari inventaris, cek kontrol penghalang, lalu verifikasi bukti secara independen. Fase ini memakai source lokal dan bergantung pada inventaris fase 1.
+3. Validasi skema laporan dan ledger, catat cakupan serta kebutuhan validasi, lalu simpan laporan di folder eksternal. Fase ini bergantung pada hasil verifikasi fase 2.
+
 ## Petty Cash PC-R-01..10: implementasi spec (27 November 2026)
 
 Rencana lengkap: `C:\Users\Febry\.claude\plans\nah-jadi-di-folder-squishy-flurry.md`. Cakupan A penuh + B terbatas. Status dan bukti: `docs/task-progress.md` bagian "Petty Cash PC-R".
@@ -267,6 +645,32 @@ Rencana lengkap: `C:\Users\Febry\.claude\plans\nah-jadi-di-folder-squishy-flurry
 4. Fase 4: Preview Jurnal di Approval dan Konfirmasi, paritas dengan jurnal nyata (selesai).
 5. Fase 5: Payment Hutang: COA Hutang ke STM/Piutang per company, bank pembayar dan Bank STM penerima dipilih saat Payment (selesai).
 6. Fase 6 (tampilan template Jurnal All) tidak dikerjakan; penyamaan Payment dengan RP-R-36..39 ditunda sesuai spec.
+
+## Invoicing INV-R-27..29: tanda terima, alamat amplop, non konsultasi di Invoiced (1 Desember 2026)
+
+Spec: `specs/docs/mockup-invoicing/README.md`. Target `development` saja; tanpa tabel/migrasi dan jurnal.
+
+1. Satu sumber data tab Invoiced (`Invoicing_model::invoiced_rows`) untuk tabel, card, badge, ekspor; konsultasi + non konsultasi.
+2. Baris non konsultasi (label, penawaran, PIC, aksi tanpa Edit); invoice lama tanpa angka jurnal tampil "-" dan tidak dijumlahkan; ekspor: penawaran di kolom No. SPK, PIC di kolom Sales.
+3. Cetak Tanda Terima dan Alamat Amplop (POST, tidak disimpan, izin Invoicing.View, audit tanpa isi); alamat hanya bisa diketik bila data kosong; layout mengikuti mockup (.docx asli tidak ada di repo).
+4. Tes dan verifikasi jumlah di database lokal. Rilis ke main/upgrade tahap terpisah.
+
+## Print Kwitansi Deposit (1 Desember 2026)
+
+1. Pakai template cetak kwitansi Invoicing (opsi `$label_nomor`, `$tanpa_ppn`; default tidak mengubah Invoicing).
+2. `Kwitansi_deposit::print_kwitansi` (POST, izin View): simpan hanya `print_keterangan` dan `no_po` baris DEP; nilai dari `tr_kwitansi_deposit`; tidak mengubah jurnal/company/saldo.
+3. Tombol Print + popup di daftar dan detail. Target `development` dulu.
+
+## Follow Up Piutang: satu daftar status FU (1 Desember 2026)
+- Permintaan user: daftar status sama untuk semua FU (SUDAH/BELUM DI TERIMA DI KEUANGAN, SEDANG DALAM PROSES, BELUM PLAN BAYAR, PLAN BAYAR, MASIH MENUNGGU JAWABAN, REVISI INVOICE, BATAL, BERMASALAH).
+- REVISI INVOICE, BATAL, BERMASALAH: follow up berhenti, plan bayar dan close ditolak (menggantikan MP-R-25). PLAN BAYAR mewajibkan tanggal plan bayar. INVOICE BERMASALAH lama tetap diterima. Tanpa migrasi.
+
+## Bukti Potong PPh (pengganti Penerimaan PPH 23), disetujui 1 Desember 2026
+Spec: `specs/docs/pph-invoice/`.
+- Fase 0: baseline tes; perubahan audit trail `penerimaan_pph_23` yang belum di-commit diputuskan user lebih dulu.
+- Tahap 1: tabel `tr_pph_bukti_potong`, `tr_pph_tindak`; menu "Bukti Potong PPh" (link dan permission lama); 4 tab, input bukti potong, Close, record, History; guard rollback penerimaan. Tanpa jurnal.
+- Tahap 2: pengembalian lewat `request_payment` (`tipe='pengembalian_pph'`) sampai Payment; syarat status RP_TRANSFER_ENABLED production.
+- Keputusan: UMKM tidak potong tidak ditampilkan; pengembalian proporsional per penerimaan; semua data tampil; tanpa jurnal juga untuk data lama (risiko: piutang PPh lama tidak tertutup otomatis, perlu disampaikan ke accounting).
 - Tahap 2 pengamanan (1 Desember 2026): alur KPPH Request Payment -> Approval -> Payment kini punya tes lintas modul (`Kpph_test` di request_payment, approval_request_payment, pembayaran_material; `Refund_status_test`; `Rp_index_client_test.js`). Keputusan: `copy_to_payment` mengecualikan `pengembalian_pph` (hanya lewat approval PGJ); PPN/PPh dipaksa 0 untuk KPPH di server dan dinonaktifkan di UI. Celah lain dicatat sebagai TODO di `docs/task-progress.md`.
 
 # Audit Trail Fase 6 (Alokasi) — dimulai 13 Desember 2026
@@ -304,3 +708,47 @@ Keputusan user: izin per endpoint (baca = View, tulis = Add/Manage/Delete) memak
 | 15 (selesai) | metode_pembelian: approval_po, server_side_purchase_order_approve, modal_approval_po, repeat_po, server_side_repeat_po, query_data_json_repeat_po, repeat_po_process, view_tracking_pr; batch 15 menutup fase dengan `phase-7-completion.md` |
 
 Status: **Fase 7 selesai** 16 Desember 2026 (138/138; `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 72/72) dalam 15 batch. Laporan penutupan: `docs/audits/phase-7-completion.md`. Fase 8 hanya bila diminta, dengan rencana per batch lebih dulu. Lihat `docs/audits/phase-7-purchase-request-batch-1.md` sampai `-batch-5.md`, `phase-7-ros-batch-6.md`, `phase-7-ros-metode-batch-7.md`, `phase-7-metode-pembelian-batch-8.md`, `-batch-9.md`, `-batch-10.md`, `-batch-11.md`, `-batch-12.md`, `-batch-13.md`, `-batch-14.md`, `-batch-15.md`, dan `phase-7-completion.md`. Terbuka: unggah file ROS tanpa batasan tipe; `req_payment_ros` butuh `ROS.Manage`. Keputusan terbuka: `approval` sementara hanya View; ketatkan ke Manage setelah grant approver dipastikan. Kebijakan grant migrasi `ros` dikonfirmasi sebelum batch 7 (penulis ROS).
+
+## Request Payment → Record: urutan jenis transaksi + nomor (14 Desember 2026)
+
+- Keputusan user: jenis mengikuti kartu ringkasan lalu nomor dokumen naik; berlaku di index Request Payment, Atur Pembayaran, Approval, dan seluruh daftar/export Record.
+- Keberhasilan: semua layar memakai `Rp_sort`; paging SQL tetap benar; tidak ada perubahan data.
+- Di luar cakupan: menu `record_payment`.
+
+## Takeout PPh jurnal invoicing Oktober–Desember 2026 (2026-12-15)
+
+Keputusan user: edit jurnal asli langsung (periode sudah tutup, finance mengizinkan); PPh 23 dan PPh Final di-takeout; keterangan diseragamkan ke `nama akun - no invoice - no SPK/penawaran`; baris PPN nol dibiarkan.
+
+1. Analisis baca-saja dan daftar sebelum/sesudah 52 invoice (selesai).
+2. Persetujuan daftar oleh user.
+3. Script CLI dry-run + backup + rollback: `tr_jurnal`, GL per company (`javh`, `jurnal`), `tr_kartu_piutang`, `tr_invoicing`; jurnal penerimaan untuk invoice yang dibayar neto.
+4. Uji di salinan database, jalankan di server, verifikasi balance, baris PPh habis, saldo piutang.
+
+## Audit Trail Fase 8 — Purchase Order (disetujui 16 Desember 2026)
+
+Cakupan 127 endpoint: 117 di manifest (`purchase_order` 89, `approval_po` 10, `purchase_order_payment` 16, `closed_po` 2) dan 10 penulis `purchase_order/controllers/Purchase_request.php`. Izin per endpoint (baca = View, tulis = Add/Manage/Delete); `approve_po_process` = `Approval_PO.Add`. Lookup form PO yang juga dipakai halaman approval PO menerima `Purchase_Order.View`, `Approval_PO.View`, `Closed_PO.View`, atau `Incoming.View`. Migrasi grant idempotent dibuat pada batch pertama yang menambah izin tulis dan dijalankan manual oleh user. Kriteria selesai sama dengan Fase 7; maksimum 10 endpoint per batch.
+
+| Batch | Endpoint |
+|---|---|
+| 1 (selesai) | purchase_order: index, add, edit, Lihat, add_pr, EditHeader, detail, editPenawaran, View, viewPenawaran |
+| 2 (selesai) | purchase_order: viewBentuk, addPenawaran, addPurchaseOrder, proses, view_po, add_top_po, close_po_modal, PrintHeader1, PrintHeader, PrintH |
+| 3 (selesai) | purchase_order: PrintH2, PrintH3, CariKurs, AddMaterial, AddMaterial_Direct, LockMatrial, CariPrice, CariPPN, HitungHarga, UbahImport |
+| 4 (selesai) | purchase_order: TotalWeight, CariIdMaterial, HitungUP, Hitjumlah, CariNamaMaterial, CariDescripitionMaterial, CariPanjangMaterial, CariLebarMaterial, FormInputKurs, CariQtyMaterial |
+| 5 (selesai) | purchase_order: CariweightMaterial, CariTweightMaterial, CariWidthMaterial, CariIdBentuk, CariSupplier, CariTHarga, CariTDiskon, CariTPajak, CariTSum, CariMinHarga |
+| 6 (selesai) | purchase_order: CariMinDiskon, CariMinPajak, CariMinSum, HitungTwight, getsales, getpic, cari_thickness, cari_density, hitung_komisi, carimsprofit |
+| 7 (selesai) | purchase_order: cari_inven1, get_inven2, get_inven3, get_compotition_new, get_dimensi, get_compotition_old, get_dimensi_old, get_compotition, CariLokasi, getDateExp |
+| 8 (selesai) | purchase_order: getPR, process_do, po_input_notes, add_checked_pr, del_checked_pr, clear_checked_pr, close_po |
+| 9 (selesai) | purchase_order: delDetail, Approved, saveNewPenawaran, SaveEditHeader, saveEditPenawaran, deletePenawaran |
+| 10 (selesai) | purchase_order: SaveNew, SaveEditPO, SaveEdit |
+| 11 (selesai) | purchase_order: saveEditInventory, saveEditInventorylama, saveEditInventoryOld |
+| 12 (selesai) | approval_po: seluruh 10 endpoint |
+| 13 (selesai) | closed_po: index, view_po; purchase_order_payment: index, checkbx, req_app, req_inc_app, view, view_inc, check_list_inc, checkCheckedInv |
+| 14 (selesai) | purchase_order_payment: search_inc, search_dp, search_pro, search_ret, rec_invoice_btn, check_invoice, clear_checked_invoice |
+| 15 (selesai) | purchase_order_payment: save_invoice |
+| 16 (selesai) | purchase_order/Purchase_request.php: delDetail, Approved, saveNewPenawaran, SaveNew, SaveEditHeader, saveEditPenawaran, deletePenawaran, saveEditInventory, saveEditInventorylama, saveEditInventoryOld; penutupan fase |
+
+Status: **Fase 8 selesai** 16 Desember 2026 (127/127). Penutupan: `docs/audits/phase-8-completion.md`. Fase 9 hanya bila diminta.
+
+## Perbaikan keamanan PR Stok (disetujui 16 Desember 2026)
+
+Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock`, (2) izin dan cakupan dokumen, (3) SQL injection, (4) reset approval dan kunci PR yang sudah diproses, (5) XSS dan cookie HttpOnly, (6) budget server dan POST-only. Status: keenam fase selesai. Urutan level approval tidak ditegakkan (keputusan user). CSRF global di luar cakupan.

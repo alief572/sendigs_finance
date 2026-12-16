@@ -25,7 +25,12 @@ function log_message($level, $message) {}
 function get_inventory_lv4() { return array(); }
 function getStokMaterial($warehouse) { return array(); }
 function generateNoPR() { return 'PR-TEST'; }
+// Cek izin dan cakupan dokumen: fixture ini selalu berizin; penolakan diuji di Security_test.php.
+function has_permission($permission) { return true; }
+function html_escape($value) { return $value; }
 class AuditFixtureInput {
+    public function method() { return 'post'; }
+    public function is_ajax_request() { return true; }
     public $post;
     public function __construct() {
         $this->post = array('id' => 8, 'id_material' => 8, 'category' => 3, 'id_category' => 3,
@@ -50,28 +55,36 @@ class AuditFixtureAuth {
 }
 class AuditFixtureResult {
     public $aggregate = false;
+    public $none = false;
     public function result_array() {
         global $scenario;
         if ($this->aggregate) { return array(array('maxP' => null)); }
         if (!empty($scenario['empty'])) { return array(); }
+        if ($this->none) { return array(); }
         return array(array('id' => 8, 'id_material' => 8, 'request' => 12, 'request_pack' => 12,
             'maxP' => null, 'tgl_dibutuhkan' => '2026-10-20', 'price_ref_use' => 5,
             'stock_free' => 2, 'use_stock' => 1, 'propose_purchase' => 12, 'nm_material' => 'Item',
             'min_stok' => 1, 'max_stok' => 10, 'status_app' => 'N', 'note' => 'Note'));
     }
     public function row() {
-        return (object) array('konversi' => 1, 'price_ref_use' => 5, 'price_reference' => 5,
+        return (object) array('so_number' => 'P-TEST', 'created_by' => 7, 'close_pr' => null, 'konversi' => 1, 'price_ref_use' => 5, 'price_reference' => 5,
             'no_rev' => 2, 'sum_keb' => 10, 'no_pr' => 'PR-TEST');
     }
     public function row_array() { return array('konversi' => 1, 'max_stok' => 10); }
     public function result() { return array((object) array('stock' => 2, 'kebutuhan_month' => 10, 'price_reference' => 5, 'request' => 12, 'price_ref_use' => 5)); }
-    public function num_rows() { return 1; }
+    public function num_rows() { return $this->none ? 0 : 1; }
 }
 class AuditFixtureDb {
     public $calls = array();
     public function __call($method, $arguments) {
         global $scenario, $child;
         $this->calls[] = $method;
+        if ($method === 'escape') { return "'" . $arguments[0] . "'"; }
+        // Belum ada PO/kasbon/non-PO: dokumen masih boleh diubah.
+        if ($method === 'get_where' && in_array($arguments[0], array('tr_purchase_order', 'tr_pr_detail_kasbon', 'tr_kasbon', 'tr_pr_non_po'), true)) {
+            $result = new AuditFixtureResult(); $result->none = true; return $result;
+        }
+        if ($method === 'get' && ($arguments[0] ?? '') === 'dt_trans_po') { $result = new AuditFixtureResult(); $result->none = true; return $result; }
         if ($child === '--database-abort' && $method === 'get') { exit; }
         if ($method === 'get' || $method === 'get_where' || $method === 'query') {
             $result = new AuditFixtureResult();
