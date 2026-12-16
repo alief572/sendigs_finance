@@ -1554,191 +1554,233 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 18,
+                    "line": 43,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "upload_rekening_koran",
-                    "line": 33,
+                    "line": 65,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
+                },
+                {
+                    "name": "save_manual_alokasi",
+                    "line": 242,
+                    "hooks": [],
+                    "possible_write": true,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_bank_sesuai_alokasi",
-                    "line": 287,
+                    "line": 328,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_alokasi_detail",
-                    "line": 332,
+                    "line": 388,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "save_alokasi",
-                    "line": 428,
+                    "line": 502,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_jenis_bank",
-                    "line": 476,
+                    "line": 586,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_alokasi",
-                    "line": 489,
+                    "line": 613,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_alokasi_split_detail",
-                    "line": 494,
+                    "line": 626,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
+                },
+                {
+                    "name": "get_open_kwitansi_deposit",
+                    "line": 673,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "save_split_alokasi",
-                    "line": 525,
+                    "line": 708,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_view_split_alokasi",
-                    "line": 620,
+                    "line": 833,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "review_upload",
-                    "line": 684,
+                    "line": 932,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_pending_alokasi",
-                    "line": 694,
+                    "line": 949,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "approve_data",
-                    "line": 732,
+                    "line": 1044,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "delete_pending_data",
-                    "line": 749,
+                    "line": 1099,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "update_pending_data",
-                    "line": 774,
+                    "line": 1167,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 }
             ],
-            "endpoint_count": 15,
+            "endpoint_count": 17,
             "hook_endpoint_count": 0,
-            "no_hook_endpoints": [
-                "index",
-                "upload_rekening_koran",
-                "get_bank_sesuai_alokasi",
-                "get_alokasi_detail",
-                "save_alokasi",
-                "get_jenis_bank",
-                "get_alokasi",
-                "get_alokasi_split_detail",
-                "save_split_alokasi",
-                "get_view_split_alokasi",
-                "review_upload",
-                "get_pending_alokasi",
-                "approve_data",
-                "delete_pending_data",
-                "update_pending_data"
-            ],
-            "no_hook_write_endpoints": [
-                "upload_rekening_koran",
-                "save_alokasi",
-                "save_split_alokasi",
-                "approve_data",
-                "delete_pending_data",
-                "update_pending_data"
-            ],
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
             "classification": "none",
             "rollout": {
                 "phase": 6,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "f1480672f898319c697fb14c76b0224f178b7b93e97b378b94fb482ea420f29d",
+                "status": "selesai (17/17)",
+                "controller_sha256_at_checkpoint": "23d12ab94bef4ef6595e140121feae7f9877156756adc521b68b99cdd0aca69d",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "upload_rekening_koran",
+                            "save_manual_alokasi",
                             "get_bank_sesuai_alokasi",
                             "get_alokasi_detail",
                             "save_alokasi",
                             "get_jenis_bank",
                             "get_alokasi",
                             "get_alokasi_split_detail",
-                            "save_split_alokasi",
-                            "get_view_split_alokasi"
+                            "get_open_kwitansi_deposit"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "Batch1_audit_test.php 80 skenario PASS (RED 0 event pada controller HEAD)"
+                        ],
+                        "changed_files": [
+                            "application/modules/alokasi/controllers/Alokasi.php",
+                            "application/modules/alokasi/models/Alokasi_model.php",
+                            "application/modules/alokasi/tests/Batch1_audit_test.php",
+                            "application/modules/alokasi/migrations/006_grant_alokasi_add_manage_delete.sql"
+                        ]
                     },
                     {
                         "batch": 2,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
+                            "get_view_split_alokasi",
+                            "save_split_alokasi",
                             "review_upload",
                             "get_pending_alokasi",
                             "approve_data",
                             "delete_pending_data",
                             "update_pending_data"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "alokasi/tests/Batch2_audit_test.php 98 skenario PASS (RED 0 event pada controller HEAD)"
+                        ],
+                        "changed_files": [
+                            "application/modules/alokasi/controllers/Alokasi.php",
+                            "application/modules/alokasi/models/Alokasi_model.php",
+                            "application/modules/alokasi/tests/Batch2_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Cakupan direvisi 13 Desember 2026: method aktual, bukan baseline 10 Oktober 2026."
             }
         },
         {
@@ -1758,99 +1800,121 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 18,
+                    "line": 43,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "upload_rekening_koran",
-                    "line": 33,
+                    "line": 64,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_bank_sesuai_alokasi",
-                    "line": 265,
+                    "line": 340,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-13"
                 },
                 {
                     "name": "get_alokasi_detail",
-                    "line": 310,
+                    "line": 400,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "save_alokasi",
-                    "line": 399,
+                    "line": 507,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_jenis_bank",
-                    "line": 447,
+                    "line": 591,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_alokasi",
-                    "line": 460,
+                    "line": 618,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 }
             ],
             "endpoint_count": 7,
             "hook_endpoint_count": 0,
-            "no_hook_endpoints": [
-                "index",
-                "upload_rekening_koran",
-                "get_bank_sesuai_alokasi",
-                "get_alokasi_detail",
-                "save_alokasi",
-                "get_jenis_bank",
-                "get_alokasi"
-            ],
-            "no_hook_write_endpoints": [
-                "upload_rekening_koran",
-                "save_alokasi"
-            ],
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
             "classification": "none",
             "rollout": {
                 "phase": 6,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "ff90992115a291dbb8371e4f7bd476375a545462ab4b1bd34d21293d0545f3d7",
+                "status": "selesai (7/7)",
+                "controller_sha256_at_checkpoint": "f3d8c1ecd71542e8b2c302939c97cad3c95600f69e5c4876012944571b9a477e",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 2,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "upload_rekening_koran",
-                            "get_bank_sesuai_alokasi",
+                            "get_bank_sesuai_alokasi"
+                        ],
+                        "checks": [
+                            "alokasi_kalibrasi/tests/Batch2_audit_test.php 20 skenario PASS (RED 0 event pada controller HEAD)"
+                        ],
+                        "changed_files": [
+                            "application/modules/alokasi_kalibrasi/controllers/Alokasi_kalibrasi.php",
+                            "application/modules/alokasi_kalibrasi/tests/Batch2_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 3,
+                        "status": "selesai",
+                        "endpoints": [
                             "get_alokasi_detail",
                             "save_alokasi",
                             "get_jenis_bank",
                             "get_alokasi"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "alokasi_kalibrasi/tests/Batch3_audit_test.php 37 skenario PASS (RED 0 event sebelum implementasi)"
+                        ],
+                        "changed_files": [
+                            "application/modules/alokasi_kalibrasi/controllers/Alokasi_kalibrasi.php",
+                            "application/modules/alokasi_kalibrasi/models/Alokasi_kalibrasi_model.php",
+                            "application/modules/alokasi_kalibrasi/tests/Batch3_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Parser CSV inline tidak diganti (keputusan user 13 Desember 2026); hanya $escape str_getcsv dibuat eksplisit untuk PHP 8.4+. save_alokasi kini butuh Alokasi.Add."
             }
         },
         {
@@ -8067,7 +8131,7 @@
             "endpoints": [
                 {
                     "name": "pr",
-                    "line": 28,
+                    "line": 107,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8076,28 +8140,34 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "server_side_progress_pr",
-                    "line": 34,
+                    "line": 117,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_detail_pr",
-                    "line": 40,
+                    "line": 131,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "rfq",
-                    "line": 76,
+                    "line": 136,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8106,60 +8176,74 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "server_side_rfq",
-                    "line": 81,
+                    "line": 185,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "add_rfq",
-                    "line": 86,
+                    "line": 198,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "server_side_list_pr",
-                    "line": 91,
+                    "line": 208,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "save_rfq",
-                    "line": 96,
+                    "line": 221,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_detail_rfq",
-                    "line": 101,
+                    "line": 226,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_edit_rfq",
-                    "line": 106,
+                    "line": 231,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_edit_rfq_print",
-                    "line": 111,
+                    "line": 237,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8168,12 +8252,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "update_rfq",
-                    "line": 116,
+                    "line": 246,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8182,12 +8268,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "cancel_sebagian_rfq",
-                    "line": 121,
+                    "line": 251,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8196,12 +8284,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "print_rfq",
-                    "line": 126,
+                    "line": 256,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8210,12 +8300,14 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 8,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "hapus_rfq",
-                    "line": 131,
+                    "line": 583,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8224,12 +8316,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "save_checked_rfq",
-                    "line": 136,
+                    "line": 588,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8238,12 +8332,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "changeSpec",
-                    "line": 177,
+                    "line": 593,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8252,12 +8348,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "perbandingan",
-                    "line": 217,
+                    "line": 602,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8266,20 +8364,24 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "server_side_perbandingan",
-                    "line": 222,
+                    "line": 607,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "add_perbandingan",
-                    "line": 227,
+                    "line": 613,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8288,20 +8390,24 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_detail_perbandingan",
-                    "line": 307,
+                    "line": 623,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "pengajuan_rfq",
-                    "line": 312,
+                    "line": 628,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8310,12 +8416,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "pengajuan",
-                    "line": 321,
+                    "line": 637,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8324,28 +8432,34 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "server_side_pengajuan",
-                    "line": 326,
+                    "line": 642,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 9,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_detail_pengajuan",
-                    "line": 331,
+                    "line": 647,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_pemilihan",
-                    "line": 336,
+                    "line": 726,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8354,20 +8468,24 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_hasil_pengajuan",
-                    "line": 417,
+                    "line": 796,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "print_hasil_pemilihan",
-                    "line": 442,
+                    "line": 802,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8376,12 +8494,14 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "approval",
-                    "line": 451,
+                    "line": 811,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8390,28 +8510,34 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "server_side_approval",
-                    "line": 473,
+                    "line": 839,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_detail_approve",
-                    "line": 478,
+                    "line": 852,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_approve",
-                    "line": 483,
+                    "line": 858,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8420,12 +8546,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "purchase_order",
-                    "line": 568,
+                    "line": 928,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8434,28 +8562,34 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "server_side_purchase_order",
-                    "line": 573,
+                    "line": 933,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 10,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "modal_detail_purchase_order",
-                    "line": 578,
+                    "line": 946,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "modal_edit_purchase_order",
-                    "line": 607,
+                    "line": 1037,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8464,12 +8598,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "print_po",
-                    "line": 759,
+                    "line": 1232,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8478,12 +8614,14 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "print_po2xxx",
-                    "line": 764,
+                    "line": 1238,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8492,12 +8630,14 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "print_po2",
-                    "line": 769,
+                    "line": 1244,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8506,28 +8646,34 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_add",
-                    "line": 789,
+                    "line": 1279,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_kurs",
-                    "line": 794,
+                    "line": 1284,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "modal_po",
-                    "line": 799,
+                    "line": 1290,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8536,20 +8682,24 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "server_side_list_rfq",
-                    "line": 804,
+                    "line": 1299,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "edit_po_qty",
-                    "line": 809,
+                    "line": 1314,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8558,12 +8708,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 11,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "delete_sebagian_po",
-                    "line": 908,
+                    "line": 1454,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8572,12 +8724,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "delete_sebagian_po_new",
-                    "line": 913,
+                    "line": 1460,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8586,12 +8740,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "delete_sebagian_po_new_repeat",
-                    "line": 918,
+                    "line": 1466,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8600,12 +8756,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "delete_semua_po",
-                    "line": 964,
+                    "line": 1522,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8614,20 +8772,24 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "po_top",
-                    "line": 968,
+                    "line": 1527,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "save_po_top",
-                    "line": 972,
+                    "line": 1534,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8636,12 +8798,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 12,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "invoice_receive",
-                    "line": 976,
+                    "line": 1539,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8650,12 +8814,14 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "receive_invoice_save",
-                    "line": 1004,
+                    "line": 1708,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8664,12 +8830,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "invoice_receive_top",
-                    "line": 1189,
+                    "line": 1803,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8678,12 +8846,14 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "receive_invoice_top_save",
-                    "line": 1214,
+                    "line": 1843,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8692,20 +8862,24 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 13,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "request_payment",
-                    "line": 1397,
+                    "line": 1940,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "request_payment_save",
-                    "line": 1437,
+                    "line": 1993,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8714,28 +8888,34 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "print_request",
-                    "line": 1554,
+                    "line": 2190,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "close_po",
-                    "line": 1562,
+                    "line": 2213,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "save_close_po",
-                    "line": 1580,
+                    "line": 2246,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8744,12 +8924,14 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "approval_non_po",
-                    "line": 1629,
+                    "line": 2294,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8758,20 +8940,24 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "server_side_app_non_po",
-                    "line": 1634,
+                    "line": 2299,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "app_non_po",
-                    "line": 1639,
+                    "line": 2314,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8780,20 +8966,24 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_add_non_po",
-                    "line": 1644,
+                    "line": 2324,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "expense_non_po",
-                    "line": 1649,
+                    "line": 2330,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8802,12 +8992,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 14,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "approval_po",
-                    "line": 1759,
+                    "line": 2473,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8816,20 +9008,24 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "server_side_purchase_order_approve",
-                    "line": 1780,
+                    "line": 2506,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "modal_approval_po",
-                    "line": 1785,
+                    "line": 2521,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8838,12 +9034,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "repeat_po",
-                    "line": 1870,
+                    "line": 2629,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8852,28 +9050,34 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "server_side_repeat_po",
-                    "line": 1890,
+                    "line": 2655,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "query_data_json_repeat_po",
-                    "line": 2048,
+                    "line": 2811,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 7
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "repeat_po_process",
-                    "line": 2081,
+                    "line": 2862,
                     "hooks": [
                         {
                             "hook": "history",
@@ -8882,141 +9086,150 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "view_tracking_pr",
-                    "line": 2172,
+                    "line": 2967,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 8
+                    "rollout_status": "selesai",
+                    "rollout_batch": 15,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 }
             ],
             "endpoint_count": 72,
             "hook_endpoint_count": 42,
-            "no_hook_endpoints": [
-                "server_side_progress_pr",
-                "modal_detail_pr",
-                "server_side_rfq",
-                "add_rfq",
-                "server_side_list_pr",
-                "save_rfq",
-                "modal_detail_rfq",
-                "modal_edit_rfq",
-                "server_side_perbandingan",
-                "modal_detail_perbandingan",
-                "server_side_pengajuan",
-                "modal_detail_pengajuan",
-                "modal_hasil_pengajuan",
-                "server_side_approval",
-                "modal_detail_approve",
-                "server_side_purchase_order",
-                "modal_detail_purchase_order",
-                "get_add",
-                "get_kurs",
-                "server_side_list_rfq",
-                "po_top",
-                "request_payment",
-                "print_request",
-                "close_po",
-                "server_side_app_non_po",
-                "get_add_non_po",
-                "server_side_purchase_order_approve",
-                "server_side_repeat_po",
-                "query_data_json_repeat_po",
-                "view_tracking_pr"
-            ],
-            "no_hook_write_endpoints": [
-                "save_rfq"
-            ],
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
             "classification": "partial",
             "rollout": {
                 "phase": 7,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "023f584fff011a2e433f8ac2cfdaafb36cc89b55e5799dde97c4cf4fc2761d52",
+                "status": "selesai (72/72)",
+                "controller_sha256_at_checkpoint": "e37f7d648672792803b78b5e8b6af4276f68dbc9ff6bbe43d6328a5c62b55f3d",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 7,
+                        "status": "selesai",
                         "endpoints": [
                             "pr",
                             "server_side_progress_pr",
                             "modal_detail_pr",
-                            "rfq",
+                            "rfq"
+                        ],
+                        "checks": [
+                            "metode_pembelian/tests/Batch7_audit_test.php 53 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/models/Metode_pembelian_model.php",
+                            "application/modules/metode_pembelian/tests/Batch7_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 8,
+                        "status": "selesai",
+                        "endpoints": [
                             "server_side_rfq",
                             "add_rfq",
                             "server_side_list_pr",
                             "save_rfq",
                             "modal_detail_rfq",
-                            "modal_edit_rfq"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 2,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
+                            "modal_edit_rfq",
                             "modal_edit_rfq_print",
                             "update_rfq",
                             "cancel_sebagian_rfq",
-                            "print_rfq",
+                            "print_rfq"
+                        ],
+                        "checks": [
+                            "metode_pembelian/tests/Batch8_audit_test.php 187 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/models/Metode_pembelian_model.php",
+                            "application/modules/metode_pembelian/tests/Batch8_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 9,
+                        "status": "selesai",
+                        "endpoints": [
                             "hapus_rfq",
                             "save_checked_rfq",
                             "changeSpec",
                             "perbandingan",
                             "server_side_perbandingan",
-                            "add_perbandingan"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 3,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
+                            "add_perbandingan",
                             "modal_detail_perbandingan",
                             "pengajuan_rfq",
                             "pengajuan",
-                            "server_side_pengajuan",
+                            "server_side_pengajuan"
+                        ],
+                        "checks": [
+                            "metode_pembelian/tests/Batch9_audit_test.php 191 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/models/Metode_pembelian_model.php",
+                            "application/modules/metode_pembelian/tests/Batch9_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 10,
+                        "status": "selesai",
+                        "endpoints": [
                             "modal_detail_pengajuan",
                             "modal_pemilihan",
                             "modal_hasil_pengajuan",
                             "print_hasil_pemilihan",
                             "approval",
-                            "server_side_approval"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 4,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
+                            "server_side_approval",
                             "modal_detail_approve",
                             "modal_approve",
                             "purchase_order",
-                            "server_side_purchase_order",
+                            "server_side_purchase_order"
+                        ],
+                        "checks": [
+                            "metode_pembelian/tests/Batch10_audit_test.php 202 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/models/Metode_pembelian_model.php",
+                            "application/modules/metode_pembelian/tests/Batch10_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 11,
+                        "status": "selesai",
+                        "endpoints": [
                             "modal_detail_purchase_order",
                             "modal_edit_purchase_order",
                             "print_po",
                             "print_po2xxx",
                             "print_po2",
-                            "get_add"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 5,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
+                            "get_add",
                             "get_kurs",
                             "modal_po",
                             "server_side_list_rfq",
-                            "edit_po_qty",
+                            "edit_po_qty"
+                        ],
+                        "checks": [
+                            "metode_pembelian/tests/Batch11_audit_test.php 254 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/models/Metode_pembelian_model.php",
+                            "application/modules/metode_pembelian/tests/Batch11_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 12,
+                        "status": "selesai",
+                        "endpoints": [
                             "delete_sebagian_po",
                             "delete_sebagian_po_new",
                             "delete_sebagian_po_new_repeat",
@@ -9024,57 +9237,80 @@
                             "po_top",
                             "save_po_top"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "metode_pembelian/tests/Batch12_audit_test.php 155 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/models/Metode_pembelian_model.php",
+                            "application/modules/metode_pembelian/tests/Batch12_audit_test.php"
+                        ]
                     },
                     {
-                        "batch": 6,
-                        "status": "belum dikerjakan",
+                        "batch": 13,
+                        "status": "selesai",
                         "endpoints": [
                             "invoice_receive",
                             "receive_invoice_save",
                             "invoice_receive_top",
-                            "receive_invoice_top_save",
+                            "receive_invoice_top_save"
+                        ],
+                        "checks": [
+                            "metode_pembelian/tests/Batch13_audit_test.php 99 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/tests/Batch13_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 14,
+                        "status": "selesai",
+                        "endpoints": [
                             "request_payment",
                             "request_payment_save",
                             "print_request",
                             "close_po",
                             "save_close_po",
-                            "approval_non_po"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 7,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
+                            "approval_non_po",
                             "server_side_app_non_po",
                             "app_non_po",
                             "get_add_non_po",
-                            "expense_non_po",
+                            "expense_non_po"
+                        ],
+                        "checks": [
+                            "metode_pembelian/tests/Batch14_audit_test.php 260 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/models/Metode_pembelian_model.php",
+                            "application/modules/metode_pembelian/tests/Batch14_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 15,
+                        "status": "selesai",
+                        "endpoints": [
                             "approval_po",
                             "server_side_purchase_order_approve",
                             "modal_approval_po",
                             "repeat_po",
                             "server_side_repeat_po",
-                            "query_data_json_repeat_po"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 8,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
+                            "query_data_json_repeat_po",
                             "repeat_po_process",
                             "view_tracking_pr"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "metode_pembelian/tests/Batch15_audit_test.php 144 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/metode_pembelian/controllers/Metode_pembelian.php",
+                            "application/modules/metode_pembelian/models/Metode_pembelian_model.php",
+                            "application/modules/metode_pembelian/tests/Batch15_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Batch 15 (penutup Fase 7): approval PO, repeat PO, tracking PR. Halaman/baca = Metode_Pembelian.View; modal_approval_po (POST) = Manage; repeat_po_process = Add. Approval hanya untuk PO yang menunggu pada tahap itu (tahap 2 hanya di atas ambang); repeat PO hanya untuk PO induk yang masa repeat-nya belum lewat dan hanya menyalin item hidup. query_data_json_repeat_po (dulu method publik yang menyambung parameter URL ke SQL) kini hanya menolak (404) dan dicatat; daftar dibangun oleh repeatPoQuery privat. Daftar approval PO dan repeat PO tidak lagi menyambung id/order/dir/start/length mentah ke SQL."
             }
         },
         {
@@ -13049,538 +13285,587 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 35,
+                    "line": 97,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "add",
-                    "line": 247,
+                    "line": 102,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "edit",
-                    "line": 266,
+                    "line": 107,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "add_pr",
-                    "line": 290,
+                    "line": 112,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "PrintHeader1",
-                    "line": 309,
+                    "line": 147,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "PrintHeader",
-                    "line": 317,
+                    "line": 152,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "EditHeader",
-                    "line": 335,
+                    "line": 117,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "detail",
-                    "line": 356,
+                    "line": 122,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "editPenawaran",
-                    "line": 374,
+                    "line": 127,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "View",
-                    "line": 392,
+                    "line": 132,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "view_asset",
-                    "line": 421,
+                    "line": 137,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "View_depart",
-                    "line": 450,
+                    "line": 142,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "viewPenawaran",
-                    "line": 481,
+                    "line": 162,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "viewBentuk",
-                    "line": 497,
+                    "line": 167,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "addPenawaran",
-                    "line": 512,
+                    "line": 172,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "AddMaterial",
-                    "line": 528,
+                    "line": 182,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "CariBentuk",
-                    "line": 568,
+                    "line": 187,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "CariIdBentuk",
-                    "line": 578,
+                    "line": 192,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "CariSupplier",
-                    "line": 586,
+                    "line": 218,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "getemail",
-                    "line": 598,
+                    "line": 223,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "HitungTwight",
-                    "line": 605,
+                    "line": 228,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "getsales",
-                    "line": 613,
+                    "line": 233,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "getpic",
-                    "line": 627,
+                    "line": 238,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "cari_thickness",
-                    "line": 639,
+                    "line": 243,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "cari_density",
-                    "line": 646,
+                    "line": 248,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "hitung_komisi",
-                    "line": 653,
+                    "line": 253,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "CariKodeproduk",
-                    "line": 662,
+                    "line": 258,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "carimsprofit",
-                    "line": 670,
+                    "line": 263,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "cari_inven1",
-                    "line": 691,
+                    "line": 337,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "delDetail",
-                    "line": 698,
+                    "line": 393,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 3
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "Approved",
-                    "line": 729,
+                    "line": 398,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_inven2",
-                    "line": 756,
+                    "line": 342,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_inven3",
-                    "line": 768,
+                    "line": 347,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "saveNewPenawaran",
-                    "line": 783,
+                    "line": 403,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "SaveNew",
-                    "line": 864,
+                    "line": 408,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "SaveEdit",
-                    "line": 933,
+                    "line": 413,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "SaveEditHeader",
-                    "line": 999,
+                    "line": 418,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "saveEditPenawaran",
-                    "line": 1044,
+                    "line": 423,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "deletePenawaran",
-                    "line": 1120,
+                    "line": 428,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "saveEditInventory",
-                    "line": 1144,
+                    "line": 433,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 4
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_compotition_new",
-                    "line": 1253,
+                    "line": 352,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_dimensi",
-                    "line": 1276,
+                    "line": 367,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_compotition_old",
-                    "line": 1298,
+                    "line": 362,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_dimensi_old",
-                    "line": 1321,
+                    "line": 372,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "saveEditInventorylama",
-                    "line": 1343,
+                    "line": 932,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "saveEditInventoryOld",
-                    "line": 1446,
+                    "line": 937,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_compotition",
-                    "line": 1549,
+                    "line": 357,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "index_approval",
-                    "line": 1574,
+                    "line": 177,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "update_dtpr",
-                    "line": 1595,
+                    "line": 377,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "request_approval",
-                    "line": 1607,
+                    "line": 382,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 5
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "approval",
-                    "line": 1635,
+                    "line": 387,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "PrintH2",
-                    "line": 1659,
+                    "line": 157,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 6
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 }
             ],
             "endpoint_count": 52,
             "hook_endpoint_count": 0,
-            "no_hook_endpoints": [
-                "index",
-                "add",
-                "edit",
-                "add_pr",
-                "PrintHeader1",
-                "PrintHeader",
-                "EditHeader",
-                "detail",
-                "editPenawaran",
-                "View",
-                "view_asset",
-                "View_depart",
-                "viewPenawaran",
-                "viewBentuk",
-                "addPenawaran",
-                "AddMaterial",
-                "CariBentuk",
-                "CariIdBentuk",
-                "CariSupplier",
-                "getemail",
-                "HitungTwight",
-                "getsales",
-                "getpic",
-                "cari_thickness",
-                "cari_density",
-                "hitung_komisi",
-                "CariKodeproduk",
-                "carimsprofit",
-                "cari_inven1",
-                "delDetail",
-                "Approved",
-                "get_inven2",
-                "get_inven3",
-                "saveNewPenawaran",
-                "SaveNew",
-                "SaveEdit",
-                "SaveEditHeader",
-                "saveEditPenawaran",
-                "deletePenawaran",
-                "saveEditInventory",
-                "get_compotition_new",
-                "get_dimensi",
-                "get_compotition_old",
-                "get_dimensi_old",
-                "saveEditInventorylama",
-                "saveEditInventoryOld",
-                "get_compotition",
-                "index_approval",
-                "update_dtpr",
-                "request_approval",
-                "approval",
-                "PrintH2"
-            ],
-            "no_hook_write_endpoints": [
-                "delDetail",
-                "Approved",
-                "saveNewPenawaran",
-                "SaveNew",
-                "SaveEdit",
-                "SaveEditHeader",
-                "saveEditPenawaran",
-                "deletePenawaran",
-                "saveEditInventory",
-                "saveEditInventorylama",
-                "saveEditInventoryOld",
-                "request_approval",
-                "approval"
-            ],
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
             "classification": "none",
             "rollout": {
                 "phase": 7,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "e5aa1b7d444b006b6495476e69d4f49c2a0bba627865bbfe946013e91eabaf95",
+                "status": "selesai (52/52)",
+                "controller_sha256_at_checkpoint": "e0e45bb9f0e0761e60b2efaaf96d210387bd65f1ba89a919c7af768f196400ab",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "add",
                             "edit",
                             "add_pr",
-                            "PrintHeader1",
-                            "PrintHeader",
                             "EditHeader",
                             "detail",
                             "editPenawaran",
-                            "View"
+                            "View",
+                            "view_asset",
+                            "View_depart"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_request/tests/Batch1_audit_test.php 58 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_request/controllers/Purchase_request.php",
+                            "application/modules/purchase_request/tests/Batch1_audit_test.php"
+                        ]
                     },
                     {
                         "batch": 2,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
-                            "view_asset",
-                            "View_depart",
+                            "PrintHeader1",
+                            "PrintHeader",
+                            "PrintH2",
                             "viewPenawaran",
                             "viewBentuk",
                             "addPenawaran",
+                            "index_approval",
                             "AddMaterial",
                             "CariBentuk",
-                            "CariIdBentuk",
-                            "CariSupplier",
-                            "getemail"
+                            "CariIdBentuk"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_request/tests/Batch2_audit_test.php 68 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_request/controllers/Purchase_request.php",
+                            "application/modules/purchase_request/tests/Batch2_audit_test.php"
+                        ]
                     },
                     {
                         "batch": 3,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
+                            "CariSupplier",
+                            "getemail",
                             "HitungTwight",
                             "getsales",
                             "getpic",
@@ -13588,20 +13873,47 @@
                             "cari_density",
                             "hitung_komisi",
                             "CariKodeproduk",
-                            "carimsprofit",
-                            "cari_inven1",
-                            "delDetail"
+                            "carimsprofit"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_request/tests/Batch3_audit_test.php 98 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_request/controllers/Purchase_request.php",
+                            "application/modules/purchase_request/tests/Batch3_audit_test.php"
+                        ]
                     },
                     {
                         "batch": 4,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
-                            "Approved",
+                            "cari_inven1",
                             "get_inven2",
                             "get_inven3",
+                            "get_compotition_new",
+                            "get_dimensi",
+                            "get_compotition_old",
+                            "get_dimensi_old",
+                            "get_compotition",
+                            "update_dtpr",
+                            "request_approval"
+                        ],
+                        "checks": [
+                            "purchase_request/tests/Batch4_audit_test.php 103 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_request/controllers/Purchase_request.php",
+                            "application/modules/purchase_request/models/Pr_model.php",
+                            "application/modules/purchase_request/tests/Batch4_audit_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 5,
+                        "status": "selesai",
+                        "endpoints": [
+                            "approval",
+                            "delDetail",
+                            "Approved",
                             "saveNewPenawaran",
                             "SaveNew",
                             "SaveEdit",
@@ -13610,39 +13922,31 @@
                             "deletePenawaran",
                             "saveEditInventory"
                         ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 5,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
-                            "get_compotition_new",
-                            "get_dimensi",
-                            "get_compotition_old",
-                            "get_dimensi_old",
-                            "saveEditInventorylama",
-                            "saveEditInventoryOld",
-                            "get_compotition",
-                            "index_approval",
-                            "update_dtpr",
-                            "request_approval"
+                        "checks": [
+                            "purchase_request/tests/Batch5_audit_test.php 142 skenario PASS (RED 0 event pada controller sebelum perubahan); batch 1-5 juga PASS di PHP 7.4.33"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "changed_files": [
+                            "application/modules/purchase_request/controllers/Purchase_request.php",
+                            "application/modules/purchase_request/tests/Batch5_audit_test.php"
+                        ]
                     },
                     {
                         "batch": 6,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
-                            "approval",
-                            "PrintH2"
+                            "saveEditInventorylama",
+                            "saveEditInventoryOld"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "purchase_request/tests/Batch6_audit_test.php 8 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/purchase_request/controllers/Purchase_request.php",
+                            "application/modules/purchase_request/tests/Batch6_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Modul selesai 52/52 (batch 1-6). saveEditInventory, saveEditInventorylama, saveEditInventoryOld tetap fatal karena Pr_model::generate_id tidak ada; hanya dibungkus audit. viewBentuk, get_compotition_old, get_dimensi_old juga rusak sejak awal (Bentuk_model, compotition_edit, bentuk_edit tidak ada)."
             }
         },
         {
@@ -15752,151 +16056,158 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 20,
+                    "line": 108,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "add",
-                    "line": 29,
+                    "line": 113,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "edit",
-                    "line": 45,
+                    "line": 118,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "view",
-                    "line": 78,
+                    "line": 123,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "data_side_ros",
-                    "line": 109,
+                    "line": 159,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_no_po_detail",
-                    "line": 114,
+                    "line": 164,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "add_custom_pembiayaan",
-                    "line": 181,
+                    "line": 133,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "hitung_custom_pib",
-                    "line": 210,
+                    "line": 169,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "refresh_list_pib",
-                    "line": 226,
+                    "line": 174,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 6,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "del_custom_pib",
-                    "line": 257,
+                    "line": 138,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "save_ros",
-                    "line": 276,
+                    "line": 143,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "del_ros",
-                    "line": 463,
+                    "line": 149,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "req_payment_ros",
-                    "line": 486,
+                    "line": 154,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 },
                 {
                     "name": "get_po_by_supplier",
-                    "line": 608,
+                    "line": 128,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 7,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
                 }
             ],
             "endpoint_count": 14,
             "hook_endpoint_count": 0,
-            "no_hook_endpoints": [
-                "index",
-                "add",
-                "edit",
-                "view",
-                "data_side_ros",
-                "get_no_po_detail",
-                "add_custom_pembiayaan",
-                "hitung_custom_pib",
-                "refresh_list_pib",
-                "del_custom_pib",
-                "save_ros",
-                "del_ros",
-                "req_payment_ros",
-                "get_po_by_supplier"
-            ],
-            "no_hook_write_endpoints": [
-                "add_custom_pembiayaan",
-                "del_custom_pib",
-                "save_ros",
-                "del_ros",
-                "req_payment_ros"
-            ],
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
             "classification": "none",
             "rollout": {
                 "phase": 7,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "daa4dcaebb4c3b8a2e5a788bb2ca6ea506b5ea657f19955e5727599ce815e2dd",
+                "status": "selesai (14/14)",
+                "controller_sha256_at_checkpoint": "186afe8df8c5b18e6505c0352c3a8fef20b31230013de892bb84b5b1be4fbb7b",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 6,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "add",
@@ -15904,28 +16215,39 @@
                             "view",
                             "data_side_ros",
                             "get_no_po_detail",
-                            "add_custom_pembiayaan",
                             "hitung_custom_pib",
-                            "refresh_list_pib",
-                            "del_custom_pib"
+                            "refresh_list_pib"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "ros/tests/Batch6_audit_test.php 78 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/ros/controllers/Ros.php",
+                            "application/modules/ros/models/Ros_model.php",
+                            "application/modules/ros/tests/Batch6_audit_test.php"
+                        ]
                     },
                     {
-                        "batch": 2,
-                        "status": "belum dikerjakan",
+                        "batch": 7,
+                        "status": "selesai",
                         "endpoints": [
+                            "get_po_by_supplier",
+                            "add_custom_pembiayaan",
+                            "del_custom_pib",
                             "save_ros",
                             "del_ros",
-                            "req_payment_ros",
-                            "get_po_by_supplier"
+                            "req_payment_ros"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "ros/tests/Batch7_audit_test.php 103 skenario PASS (RED 0 event pada controller sebelum perubahan)"
+                        ],
+                        "changed_files": [
+                            "application/modules/ros/controllers/Ros.php",
+                            "application/modules/ros/tests/Batch7_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Modul selesai 14/14 (batch 6-7). Penulis ROS memakai transaksi terperiksa; save_ros(edit)/del_ros/req_payment_ros/biaya PIB hanya untuk ROS berstatus draf; req_payment_ros tanpa print_r/exit; izin add_custom_pembiayaan/del_custom_pib = ROS.Add atau ROS.Manage, save_ros baru = Add dan ubah = Manage, del_ros = Delete, req_payment_ros = Manage. Unggah file save_ros tetap allowed_types '*' (risiko terbuka)."
             }
         },
         {
@@ -16534,15 +16856,281 @@
                 ],
                 "note": "Baseline hook presence is not completed instrumentation."
             }
+        },
+        {
+            "module": "alokasi_pengembalian_kasbon",
+            "controller": "application/modules/alokasi_pengembalian_kasbon/controllers/Alokasi_pengembalian_kasbon.php",
+            "menus": [
+                {
+                    "id": "",
+                    "title": "Alokasi Pengembalian Kasbon",
+                    "link": "alokasi_pengembalian_kasbon",
+                    "method": "index"
+                }
+            ],
+            "models": {
+                "alokasi_penampung_model": "application/modules/alokasi/models/Alokasi_penampung_model.php"
+            },
+            "classification": "none",
+            "endpoint_count": 2,
+            "hook_endpoint_count": 0,
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
+            "endpoints": [
+                {
+                    "name": "index",
+                    "line": 38,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
+                },
+                {
+                    "name": "get_alokasi",
+                    "line": 56,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
+                }
+            ],
+            "rollout": {
+                "phase": 6,
+                "status": "selesai (2/2)",
+                "controller_sha256_at_checkpoint": "cb9a2f10c3ae8c711da6d75c7fdfbbfe5f16c03c10a58676ed194d172893f559",
+                "batches": [
+                    {
+                        "batch": 3,
+                        "status": "selesai",
+                        "endpoints": [
+                            "index",
+                            "get_alokasi"
+                        ],
+                        "checks": [
+                            "alokasi/tests/Penampung_audit_test.php PASS (RED 0 event sebelum implementasi)",
+                            "alokasi/tests/Penampung_test.php 97 PASS (fixture diberi has_permission)"
+                        ],
+                        "changed_files": [
+                            "application/modules/alokasi_pengembalian_kasbon/controllers/Alokasi_pengembalian_kasbon.php",
+                            "application/modules/alokasi/tests/Penampung_audit_test.php",
+                            "application/modules/alokasi/tests/Penampung_test.php"
+                        ]
+                    }
+                ],
+                "note": "Cakupan direvisi 13 Desember 2026: method aktual, bukan baseline 10 Oktober 2026."
+            }
+        },
+        {
+            "module": "alokasi_mutasi",
+            "controller": "application/modules/alokasi_mutasi/controllers/Alokasi_mutasi.php",
+            "menus": [
+                {
+                    "id": "",
+                    "title": "Alokasi Mutasi",
+                    "link": "alokasi_mutasi",
+                    "method": "index"
+                }
+            ],
+            "models": {
+                "alokasi_penampung_model": "application/modules/alokasi/models/Alokasi_penampung_model.php"
+            },
+            "classification": "none",
+            "endpoint_count": 2,
+            "hook_endpoint_count": 0,
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
+            "endpoints": [
+                {
+                    "name": "index",
+                    "line": 38,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
+                },
+                {
+                    "name": "get_alokasi",
+                    "line": 56,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
+                }
+            ],
+            "rollout": {
+                "phase": 6,
+                "status": "selesai (2/2)",
+                "controller_sha256_at_checkpoint": "aecb4206ccd0f97fd295b2f278f33f5fb7f8b64ffa49a6af1cbc4fcaf196b543",
+                "batches": [
+                    {
+                        "batch": 3,
+                        "status": "selesai",
+                        "endpoints": [
+                            "index",
+                            "get_alokasi"
+                        ],
+                        "checks": [
+                            "alokasi/tests/Penampung_audit_test.php PASS (RED 0 event sebelum implementasi)",
+                            "alokasi/tests/Penampung_test.php 97 PASS (fixture diberi has_permission)"
+                        ],
+                        "changed_files": [
+                            "application/modules/alokasi_mutasi/controllers/Alokasi_mutasi.php",
+                            "application/modules/alokasi/tests/Penampung_audit_test.php",
+                            "application/modules/alokasi/tests/Penampung_test.php"
+                        ]
+                    }
+                ],
+                "note": "Cakupan direvisi 13 Desember 2026: method aktual, bukan baseline 10 Oktober 2026."
+            }
+        },
+        {
+            "module": "alokasi_transaksi_bank",
+            "controller": "application/modules/alokasi_transaksi_bank/controllers/Alokasi_transaksi_bank.php",
+            "menus": [
+                {
+                    "id": "",
+                    "title": "Alokasi Transaksi Bank",
+                    "link": "alokasi_transaksi_bank",
+                    "method": "index"
+                }
+            ],
+            "models": {
+                "alokasi_penampung_model": "application/modules/alokasi/models/Alokasi_penampung_model.php"
+            },
+            "classification": "none",
+            "endpoint_count": 2,
+            "hook_endpoint_count": 0,
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
+            "endpoints": [
+                {
+                    "name": "index",
+                    "line": 38,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
+                },
+                {
+                    "name": "get_alokasi",
+                    "line": 56,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
+                }
+            ],
+            "rollout": {
+                "phase": 6,
+                "status": "selesai (2/2)",
+                "controller_sha256_at_checkpoint": "25680bcd6afc2026ccdaadcacfb99b7cd9c17156c92672291906ca6150457655",
+                "batches": [
+                    {
+                        "batch": 4,
+                        "status": "selesai",
+                        "endpoints": [
+                            "index",
+                            "get_alokasi"
+                        ],
+                        "checks": [
+                            "alokasi/tests/Penampung_audit_test.php 44 skenario (4 modul) PASS (RED 0 event sebelum implementasi)",
+                            "alokasi/tests/Penampung_test.php 97 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/alokasi_transaksi_bank/controllers/Alokasi_transaksi_bank.php",
+                            "application/modules/alokasi/tests/Penampung_audit_test.php"
+                        ]
+                    }
+                ],
+                "note": "Cakupan direvisi 13 Desember 2026: method aktual, bukan baseline 10 Oktober 2026."
+            }
+        },
+        {
+            "module": "alokasi_pembayaran",
+            "controller": "application/modules/alokasi_pembayaran/controllers/Alokasi_pembayaran.php",
+            "menus": [
+                {
+                    "id": "",
+                    "title": "Alokasi Pembayaran",
+                    "link": "alokasi_pembayaran",
+                    "method": "index"
+                }
+            ],
+            "models": {
+                "alokasi_penampung_model": "application/modules/alokasi/models/Alokasi_penampung_model.php"
+            },
+            "classification": "none",
+            "endpoint_count": 2,
+            "hook_endpoint_count": 0,
+            "no_hook_endpoints": [],
+            "no_hook_write_endpoints": [],
+            "endpoints": [
+                {
+                    "name": "index",
+                    "line": 38,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
+                },
+                {
+                    "name": "get_alokasi",
+                    "line": 56,
+                    "hooks": [],
+                    "possible_write": false,
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-15"
+                }
+            ],
+            "rollout": {
+                "phase": 6,
+                "status": "selesai (2/2)",
+                "controller_sha256_at_checkpoint": "41d0b9b988dd8d48ddb7ca12f3f4467ced71ac2d2d007e2f1786a7eb84e8ac65",
+                "batches": [
+                    {
+                        "batch": 4,
+                        "status": "selesai",
+                        "endpoints": [
+                            "index",
+                            "get_alokasi"
+                        ],
+                        "checks": [
+                            "alokasi/tests/Penampung_audit_test.php 44 skenario (4 modul) PASS (RED 0 event sebelum implementasi)",
+                            "alokasi/tests/Penampung_test.php 97 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/alokasi_pembayaran/controllers/Alokasi_pembayaran.php",
+                            "application/modules/alokasi/tests/Penampung_audit_test.php"
+                        ]
+                    }
+                ],
+                "note": "Cakupan direvisi 13 Desember 2026: method aktual, bukan baseline 10 Oktober 2026."
+            }
         }
     ],
     "rollout": {
         "schema_version": 1,
-        "updated_at_wib": "2026-11-23",
-        "current_phase": 5,
-        "phase_status": "selesai",
-        "next_phase": 6,
-        "next_module": "alokasi",
+        "updated_at_wib": "2026-12-16",
+        "current_phase": 7,
+        "phase_status": "selesai (138/138 endpoint)",
+        "next_phase": 8,
+        "next_module": "purchase_order",
         "next_batch": 1,
         "maximum_endpoints_per_batch": 10,
         "phases": [
@@ -16635,21 +17223,33 @@
             {
                 "phase": 6,
                 "title": "Alokasi",
-                "status": "belum dikerjakan",
+                "status": "selesai",
                 "modules": [
                     "alokasi",
-                    "alokasi_kalibrasi"
-                ]
+                    "alokasi_kalibrasi",
+                    "alokasi_pengembalian_kasbon",
+                    "alokasi_mutasi",
+                    "alokasi_transaksi_bank",
+                    "alokasi_pembayaran"
+                ],
+                "completed_endpoints": 32,
+                "total_endpoints": 32,
+                "remaining_endpoints": 0,
+                "note": "Total aktual 32 endpoint (baseline manifest 22 + save_manual_alokasi, get_open_kwitansi_deposit pada alokasi dan empat modul penampung 2 endpoint masing-masing, ditemukan 13 Desember 2026). Fase 6 selesai 32/32: alokasi 17/17, alokasi_kalibrasi 7/7, alokasi_pengembalian_kasbon 2/2, alokasi_mutasi 2/2, alokasi_transaksi_bank 2/2, alokasi_pembayaran 2/2. Penutupan: docs/audits/phase-6-completion.md."
             },
             {
                 "phase": 7,
                 "title": "Purchasing Request dan RFQ",
-                "status": "belum dikerjakan",
+                "status": "selesai",
                 "modules": [
                     "purchase_request",
                     "metode_pembelian",
                     "ros"
-                ]
+                ],
+                "completed_endpoints": 138,
+                "total_endpoints": 138,
+                "remaining_endpoints": 0,
+                "note": "Fase 7 selesai: 138 endpoint (purchase_request 52, metode_pembelian 72, ros 14) dalam 15 batch (batch 12 dipecah). Laporan penutupan: docs/audits/phase-7-completion.md."
             },
             {
                 "phase": 8,
@@ -17251,6 +17851,473 @@
                 "Earlier-phase manifest drift and fixture failures remain outside batch 3"
             ],
             "report": "docs/audits/phase-5-completion.md"
+        },
+        "phase_6_batch_1_verification": {
+            "date": "2026-12-13",
+            "report": "docs/audits/phase-6-alokasi-batch-1.md",
+            "status": "selesai",
+            "endpoints": [
+                "index",
+                "upload_rekening_koran",
+                "save_manual_alokasi",
+                "get_bank_sesuai_alokasi",
+                "get_alokasi_detail",
+                "save_alokasi",
+                "get_jenis_bank",
+                "get_alokasi",
+                "get_alokasi_split_detail",
+                "get_open_kwitansi_deposit"
+            ],
+            "tests": [
+                "alokasi/tests/Batch1_audit_test.php: 80 skenario PASS",
+                "audit_trail Logger/Recorder/Legacy/Auth/Controller/Query/Menu PASS",
+                "penerimaan_uang Batch1 36, Batch2 62, penerimaan_pph_23 Batch3 17, Transaction 30 PASS",
+                "alokasi Parser/Manual_insert/View_contract/Penampung 97 + Penampung_client_test.js PASS"
+            ]
+        },
+        "phase_6_batch_2_verification": {
+            "date": "2026-12-13",
+            "report": "docs/audits/phase-6-alokasi-batch-2.md",
+            "status": "selesai",
+            "endpoints": {
+                "alokasi": [
+                    "get_view_split_alokasi",
+                    "save_split_alokasi",
+                    "review_upload",
+                    "get_pending_alokasi",
+                    "approve_data",
+                    "delete_pending_data",
+                    "update_pending_data"
+                ],
+                "alokasi_kalibrasi": [
+                    "index",
+                    "upload_rekening_koran",
+                    "get_bank_sesuai_alokasi"
+                ]
+            },
+            "tests": [
+                "alokasi/tests/Batch2_audit_test.php: 98 skenario PASS",
+                "alokasi_kalibrasi/tests/Batch2_audit_test.php: 20 skenario PASS",
+                "alokasi Batch1 80, Parser/Manual_insert/View_contract/Penampung 97 + Penampung_client_test.js PASS",
+                "audit_trail 7 suite, penerimaan_uang Batch1 36/Batch2 62, penerimaan_pph_23 Batch3 17/Transaction 30 PASS"
+            ]
+        },
+        "phase_6_batch_3_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-6-alokasi-batch-3.md",
+            "status": "selesai",
+            "endpoints": {
+                "alokasi_kalibrasi": [
+                    "get_alokasi_detail",
+                    "save_alokasi",
+                    "get_jenis_bank",
+                    "get_alokasi"
+                ],
+                "alokasi_pengembalian_kasbon": [
+                    "index",
+                    "get_alokasi"
+                ],
+                "alokasi_mutasi": [
+                    "index",
+                    "get_alokasi"
+                ]
+            },
+            "tests": [
+                "alokasi_kalibrasi/tests/Batch3_audit_test.php: 37 skenario PASS",
+                "alokasi/tests/Penampung_audit_test.php (kasbon + mutasi): 22 skenario PASS",
+                "alokasi Batch1 80, Batch2 98, Parser/Manual_insert/View_contract, Penampung 97 + Penampung_client_test.js, kalibrasi Batch2 20 PASS",
+                "audit_trail 7 suite (+Integration tidak dijalankan), penerimaan_uang Batch1 36/Batch2 62, penerimaan_pph_23 Batch3 17/Transaction 30 PASS"
+            ]
+        },
+        "phase_6_batch_4_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-6-alokasi-batch-4.md",
+            "status": "selesai",
+            "endpoints": {
+                "alokasi_transaksi_bank": [
+                    "index",
+                    "get_alokasi"
+                ],
+                "alokasi_pembayaran": [
+                    "index",
+                    "get_alokasi"
+                ]
+            },
+            "tests": [
+                "alokasi/tests/Penampung_audit_test.php: 44 skenario (empat modul) PASS",
+                "Seluruh suite Fase 6 PASS: alokasi Batch1 80/Batch2 98, kalibrasi Batch2 20/Batch3 37, Penampung 97, Parser/Manual_insert/View_contract, Penampung_client_test.js",
+                "Fase 4 Batch1 (plan_tagih 41, actual_plan_tagih 66, approval_invoice_so 21, invoicing 169) PASS"
+            ]
+        },
+        "phase_6_completion_verification": {
+            "date_wib": "2026-12-15",
+            "completed_phase_endpoints": 32,
+            "total_phase_endpoints": 32,
+            "pending_phase_endpoints": 0,
+            "modules": {
+                "alokasi": "17/17",
+                "alokasi_kalibrasi": "7/7",
+                "alokasi_pengembalian_kasbon": "2/2",
+                "alokasi_mutasi": "2/2",
+                "alokasi_transaksi_bank": "2/2",
+                "alokasi_pembayaran": "2/2"
+            },
+            "report": "docs/audits/phase-6-completion.md",
+            "drift_check": "32 public methods match manifest, beginAudit present in every endpoint, controller sha256 matches manifest",
+            "checks": [
+                "Seluruh suite Fase 6 PASS",
+                "Seluruh tes *audit_test.php lintas modul: 33/37 PASS; 4 gagal di request_mutasi (3) dan pengajuan_rutin (1), di luar Fase 6"
+            ]
+        },
+        "phase_7_batch_1_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-purchase-request-batch-1.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_request": [
+                    "index",
+                    "add",
+                    "edit",
+                    "add_pr",
+                    "EditHeader",
+                    "detail",
+                    "editPenawaran",
+                    "View",
+                    "view_asset",
+                    "View_depart"
+                ]
+            },
+            "tests": [
+                "purchase_request/tests/Batch1_audit_test.php: 58 skenario PASS",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_2_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-purchase-request-batch-2.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_request": [
+                    "PrintHeader1",
+                    "PrintHeader",
+                    "PrintH2",
+                    "viewPenawaran",
+                    "viewBentuk",
+                    "addPenawaran",
+                    "index_approval",
+                    "AddMaterial",
+                    "CariBentuk",
+                    "CariIdBentuk"
+                ]
+            },
+            "tests": [
+                "purchase_request/tests/Batch2_audit_test.php: 68 skenario PASS; Batch1 58 PASS",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_3_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-purchase-request-batch-3.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_request": [
+                    "CariSupplier",
+                    "getemail",
+                    "HitungTwight",
+                    "getsales",
+                    "getpic",
+                    "cari_thickness",
+                    "cari_density",
+                    "hitung_komisi",
+                    "CariKodeproduk",
+                    "carimsprofit"
+                ]
+            },
+            "tests": [
+                "purchase_request/tests/Batch3_audit_test.php: 98 skenario PASS; Batch1 58, Batch2 68 PASS",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_4_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-purchase-request-batch-4.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_request": [
+                    "cari_inven1",
+                    "get_inven2",
+                    "get_inven3",
+                    "get_compotition_new",
+                    "get_dimensi",
+                    "get_compotition_old",
+                    "get_dimensi_old",
+                    "get_compotition",
+                    "update_dtpr",
+                    "request_approval"
+                ]
+            },
+            "tests": [
+                "purchase_request/tests/Batch4_audit_test.php: 103 skenario PASS; Batch1 58, Batch2 68, Batch3 98 PASS",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_5_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-purchase-request-batch-5.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_request": [
+                    "approval",
+                    "delDetail",
+                    "Approved",
+                    "saveNewPenawaran",
+                    "SaveNew",
+                    "SaveEdit",
+                    "SaveEditHeader",
+                    "saveEditPenawaran",
+                    "deletePenawaran",
+                    "saveEditInventory"
+                ]
+            },
+            "tests": [
+                "purchase_request/tests/Batch5_audit_test.php: 142 skenario PASS; Batch1 58, Batch2 68, Batch3 98, Batch4 103 PASS (PHP 8.5 dan PHP 7.4.33)",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_6_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-ros-batch-6.md",
+            "status": "selesai",
+            "endpoints": {
+                "purchase_request": [
+                    "saveEditInventorylama",
+                    "saveEditInventoryOld"
+                ],
+                "ros": [
+                    "index",
+                    "add",
+                    "edit",
+                    "view",
+                    "data_side_ros",
+                    "get_no_po_detail",
+                    "hitung_custom_pib",
+                    "refresh_list_pib"
+                ]
+            },
+            "tests": [
+                "ros/tests/Batch6_audit_test.php: 78 skenario PASS; purchase_request Batch6 8 PASS; Batch1 58, Batch2 68, Batch3 98, Batch4 103, Batch5 142 PASS (PHP 8.5 dan 7.4.33)",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_7_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-ros-metode-batch-7.md",
+            "status": "selesai",
+            "endpoints": {
+                "ros": [
+                    "get_po_by_supplier",
+                    "add_custom_pembiayaan",
+                    "del_custom_pib",
+                    "save_ros",
+                    "del_ros",
+                    "req_payment_ros"
+                ],
+                "metode_pembelian": [
+                    "pr",
+                    "server_side_progress_pr",
+                    "modal_detail_pr",
+                    "rfq"
+                ]
+            },
+            "tests": [
+                "ros/tests/Batch7_audit_test.php: 103 skenario PASS; metode_pembelian/tests/Batch7_audit_test.php: 53 PASS; ros Batch6 78, purchase_request Batch1-6 PASS (PHP 8.5 dan 7.4.33)",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_8_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-metode-pembelian-batch-8.md",
+            "status": "selesai",
+            "endpoints": {
+                "metode_pembelian": [
+                    "server_side_rfq",
+                    "add_rfq",
+                    "server_side_list_pr",
+                    "save_rfq",
+                    "modal_detail_rfq",
+                    "modal_edit_rfq",
+                    "modal_edit_rfq_print",
+                    "update_rfq",
+                    "cancel_sebagian_rfq",
+                    "print_rfq"
+                ]
+            },
+            "tests": [
+                "metode_pembelian/tests/Batch8_audit_test.php: 187 skenario PASS; Batch7 53, ros Batch6 78/Batch7 103, purchase_request Batch1-6 PASS (PHP 8.5 dan 7.4.33)",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_9_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-metode-pembelian-batch-9.md",
+            "status": "selesai",
+            "endpoints": {
+                "metode_pembelian": [
+                    "hapus_rfq",
+                    "save_checked_rfq",
+                    "changeSpec",
+                    "perbandingan",
+                    "server_side_perbandingan",
+                    "add_perbandingan",
+                    "modal_detail_perbandingan",
+                    "pengajuan_rfq",
+                    "pengajuan",
+                    "server_side_pengajuan"
+                ]
+            },
+            "tests": [
+                "metode_pembelian/tests/Batch9_audit_test.php: 191 skenario PASS; Batch8 187, Batch7 53, ros Batch6 78/Batch7 103, purchase_request Batch1-6 PASS (PHP 8.5 dan 7.4.33)",
+                "audit_trail 7 suite PASS; alokasi Batch1 80, alokasi_kalibrasi Batch3 37, Penampung_audit 44 PASS"
+            ]
+        },
+        "phase_7_batch_10_verification": {
+            "date": "2026-12-15",
+            "report": "docs/audits/phase-7-metode-pembelian-batch-10.md",
+            "status": "selesai",
+            "endpoints": {
+                "metode_pembelian": [
+                    "modal_detail_pengajuan",
+                    "modal_pemilihan",
+                    "modal_hasil_pengajuan",
+                    "print_hasil_pemilihan",
+                    "approval",
+                    "server_side_approval",
+                    "modal_detail_approve",
+                    "modal_approve",
+                    "purchase_order",
+                    "server_side_purchase_order"
+                ]
+            },
+            "tests": [
+                "metode_pembelian/tests/Batch10_audit_test.php: 202 skenario PASS; Batch9 191, Batch8 187, Batch7 53, ros Batch6 78/Batch7 103, purchase_request Batch1-6 PASS (PHP 8.5 dan 7.4.33)"
+            ]
+        },
+        "phase_7_batch_11_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-7-metode-pembelian-batch-11.md",
+            "status": "selesai",
+            "endpoints": {
+                "metode_pembelian": [
+                    "modal_detail_purchase_order",
+                    "modal_edit_purchase_order",
+                    "print_po",
+                    "print_po2xxx",
+                    "print_po2",
+                    "get_add",
+                    "get_kurs",
+                    "modal_po",
+                    "server_side_list_rfq",
+                    "edit_po_qty"
+                ]
+            },
+            "tests": [
+                "metode_pembelian/tests/Batch11_audit_test.php: 254 skenario PASS; Batch10 202, Batch9 191, Batch8 187, Batch7 53, ros Batch6 78/Batch7 103, purchase_request Batch1-6 PASS (PHP 8.5 dan 7.4.33)"
+            ]
+        },
+        "phase_7_batch_12_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-7-metode-pembelian-batch-12.md",
+            "status": "selesai",
+            "endpoints": {
+                "metode_pembelian": [
+                    "delete_sebagian_po",
+                    "delete_sebagian_po_new",
+                    "delete_sebagian_po_new_repeat",
+                    "delete_semua_po",
+                    "po_top",
+                    "save_po_top"
+                ]
+            },
+            "tests": [
+                "metode_pembelian/tests/Batch12_audit_test.php: 155 skenario PASS; Batch11 254, Batch10 202, Batch9 191, Batch8 187, Batch7 53, ros Batch6 78/Batch7 103, purchase_request Batch1-6 PASS (PHP 8.5 dan 7.4.33)"
+            ]
+        },
+        "phase_7_batch_13_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-7-metode-pembelian-batch-13.md",
+            "status": "selesai",
+            "endpoints": {
+                "metode_pembelian": [
+                    "invoice_receive",
+                    "receive_invoice_save",
+                    "invoice_receive_top",
+                    "receive_invoice_top_save"
+                ]
+            },
+            "tests": [
+                "metode_pembelian/tests/Batch13_audit_test.php: 99 skenario PASS; Batch12 155, Batch11 254, Batch10 202, Batch9 191, Batch8 187, Batch7 53, ros Batch6 78/Batch7 103, purchase_request Batch1-6 PASS (PHP 8.5 dan 7.4.33)"
+            ]
+        },
+        "phase_7_batch_14_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-7-metode-pembelian-batch-14.md",
+            "status": "selesai",
+            "endpoints": {
+                "metode_pembelian": [
+                    "request_payment",
+                    "request_payment_save",
+                    "print_request",
+                    "close_po",
+                    "save_close_po",
+                    "approval_non_po",
+                    "server_side_app_non_po",
+                    "app_non_po",
+                    "get_add_non_po",
+                    "expense_non_po"
+                ]
+            },
+            "tests": [
+                "metode_pembelian/tests/Batch14_audit_test.php: 260 skenario PASS; Batch13 99, Batch12 155, Batch11 254, Batch10 202, Batch9 191, Batch8 187, Batch7 53, ros Batch6 78/Batch7 103, purchase_request Batch1-6 PASS (PHP 8.5 dan 7.4.33)"
+            ]
+        },
+        "phase_7_batch_15_verification": {
+            "date": "2026-12-16",
+            "report": "docs/audits/phase-7-metode-pembelian-batch-15.md",
+            "status": "selesai",
+            "endpoints": {
+                "metode_pembelian": [
+                    "approval_po",
+                    "server_side_purchase_order_approve",
+                    "modal_approval_po",
+                    "repeat_po",
+                    "server_side_repeat_po",
+                    "query_data_json_repeat_po",
+                    "repeat_po_process",
+                    "view_tracking_pr"
+                ]
+            },
+            "tests": [
+                "metode_pembelian/tests/Batch15_audit_test.php: 144 skenario PASS; seluruh suite Fase 7 PASS di PHP 8.5.12 dan 7.4.33",
+                "audit_trail 7 suite, alokasi dan alokasi_kalibrasi PASS; 45/49 *audit_test.php lintas modul PASS (4 baseline gagal di luar Fase 7)"
+            ]
+        },
+        "phase_7_completion_verification": {
+            "date_wib": "2026-12-16",
+            "completed_phase_endpoints": 138,
+            "total_phase_endpoints": 138,
+            "pending_phase_endpoints": 0,
+            "modules": {
+                "purchase_request": "52/52",
+                "ros": "14/14",
+                "metode_pembelian": "72/72"
+            },
+            "report": "docs/audits/phase-7-completion.md",
+            "drift_check": "138 method routable (purchase_request 52, metode_pembelian 72, ros 14) == manifest (nama dan baris); setiap endpoint memanggil auditedPage/auditedWrite/auditedModelWrite/beginAudit; SHA-256 ketiga controller cocok dengan controller_sha256_at_checkpoint",
+            "checks": [
+                "Seluruh tes Fase 7 (17 file) PASS di PHP 8.5.12 dan 7.4.33: purchase_request Batch1-6 (58/68/98/103/142/8), ros Batch6 78 dan Batch7 103, metode_pembelian Batch7 53, Batch8 187, Batch9 191, Batch10 202, Batch11 254, Batch12 155, Batch13 99, Batch14 260, Batch15 144",
+                "audit_trail 7 suite, alokasi Batch1/Batch2/Penampung, alokasi_kalibrasi Batch2/Batch3 PASS",
+                "Seluruh *audit_test.php lintas modul: 45 PASS, 4 gagal di luar Fase 7 (request_mutasi Batch1-3 fixture PHP 8.5; pengajuan_rutin Batch1), sama dengan baseline Fase 6"
+            ]
         }
     }
 }

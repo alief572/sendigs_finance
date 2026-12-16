@@ -117,8 +117,7 @@ class Pr_model extends BF_Model
 	}
 	function level_2($inventory_1)
     {
-		$search = "deleted='0' and id_type='$inventory_1'";
-        $this->db->where($search);
+		$this->db->where(array('deleted' => '0', 'id_type' => $inventory_1));
         $this->db->order_by('id_category1', 'ASC');
         return $this->db->from('ms_inventory_category1')
             ->get()
@@ -126,8 +125,7 @@ class Pr_model extends BF_Model
     }
     function level_3($id_inventory2)
     {
-		$search = "deleted='0' and id_category1='$id_inventory2'";
-        $this->db->where($search);
+		$this->db->where(array('deleted' => '0', 'id_category1' => $id_inventory2));
         $this->db->order_by('id_category2', 'ASC');
         return $this->db->from('ms_inventory_category2')
             ->get()
@@ -135,8 +133,7 @@ class Pr_model extends BF_Model
     }
 	    function compotition($id_inventory2)
     {
-		$search = "deleted='0' and id_category1='$id_inventory2'";
-        $this->db->where($search);
+		$this->db->where(array('deleted' => '0', 'id_category1' => $id_inventory2));
         $this->db->order_by('id_compotition', 'ASC');
         return $this->db->from('ms_compotition')
             ->get()
@@ -144,8 +141,7 @@ class Pr_model extends BF_Model
     }
 		    function bentuk($id_bentuk)
     {
-		$search = "deleted='0' and id_bentuk='$id_bentuk'";
-        $this->db->where($search);
+		$this->db->where(array('deleted' => '0', 'id_bentuk' => $id_bentuk));
         $this->db->order_by('id_dimensi', 'ASC');
         return $this->db->from('ms_dimensi')
             ->get()

@@ -52,6 +52,7 @@ class Ros_model extends BF_Model
         $urut2  = 0;
         $GET_USER = get_list_user();
         foreach ($query->result_array() as $row) {
+            $rid = htmlspecialchars((string)$row['id'], ENT_QUOTES, 'UTF-8');
             $total_data     = $totalData;
             $start_dari     = $requestData['start'];
             $asc_desc       = $requestData['order'][0]['dir'];
@@ -62,22 +63,22 @@ class Ros_model extends BF_Model
                 $nomor = $urut1 + $start_dari;
             }
 
-            $edit_btn = '<a href="ros/edit/' . $row['id'] . '" class="btn btn-sm btn-warning"><i class="fa fa-pencil"></i></a>';
+            $edit_btn = '<a href="ros/edit/' . $rid . '" class="btn btn-sm btn-warning"><i class="fa fa-pencil"></i></a>';
             if (!$ENABLE_MANAGE || $row['sts'] !== '0') {
                 $edit_btn = '';
             }
 
-            $del_btn = '<a href="javascript:void(0)" class="btn btn-sm btn-danger del_ros" style="margin-left: 0.5rem;" data-no_ros="' . $row['id'] . '"><i class="fa fa-trash"></i></a>';
+            $del_btn = '<a href="javascript:void(0)" class="btn btn-sm btn-danger del_ros" style="margin-left: 0.5rem;" data-no_ros="' . $rid . '"><i class="fa fa-trash"></i></a>';
             if (!$ENABLE_DELETE || $row['sts'] !== '0') {
                 $del_btn = '';
             }
 
-            $btn_req = '<button type="button" class="btn btn-sm btn-success req_payment" style="margin-left: 0.5rem;" title="Request Payment" data-no_ros="'.$row['id'].'"><i class="fa fa-arrow-up"></i></button>';
+            $btn_req = '<button type="button" class="btn btn-sm btn-success req_payment" style="margin-left: 0.5rem;" title="Request Payment" data-no_ros="'.$rid.'"><i class="fa fa-arrow-up"></i></button>';
             if($row['sts'] !== '0'){
                 $btn_req = '';
             }
 
-            $view_btn = '<a href="'.base_url('ros/view/'.$row['id'].'').'" class="btn btn-sm btn-info" style="margin-left: 0.5rem;"><i class="fa fa-eye"></i></a>';
+            $view_btn = '<a href="'.base_url('ros/view/'.$rid.'').'" class="btn btn-sm btn-info" style="margin-left: 0.5rem;"><i class="fa fa-eye"></i></a>';
 
             $sts = '<div class="badge bg-yellow">Draft</div>';
             if ($row['sts'] == '1') {
@@ -96,10 +97,10 @@ class Ros_model extends BF_Model
 
             $nestedData   = array();
             $nestedData[]  = "<div align='center'>" . $nomor . "</div>";
-            $nestedData[]  = "<div align='left'>" . $row['id'] . "</div>";
-            $nestedData[]  = "<div align='left'>" . $row['no_po'] . "</div>";
-            $nestedData[]  = "<div align='left'>" . $row['nm_supplier'] . "</div>";
-            $nestedData[]  = "<div align='center'>" . $row['no_pengajuan_pib'] . "</div>";
+            $nestedData[]  = "<div align='left'>" . $rid . "</div>";
+            $nestedData[]  = "<div align='left'>" . htmlspecialchars((string)$row['no_po'], ENT_QUOTES, 'UTF-8') . "</div>";
+            $nestedData[]  = "<div align='left'>" . htmlspecialchars((string)$row['nm_supplier'], ENT_QUOTES, 'UTF-8') . "</div>";
+            $nestedData[]  = "<div align='center'>" . htmlspecialchars((string)$row['no_pengajuan_pib'], ENT_QUOTES, 'UTF-8') . "</div>";
             $nestedData[]  = "<div align='center'>" . number_format($row['cost_bm'] + $row['cost_ppn'] + $row['cost_pph'] + $other_cost, 2) . "</div>";
             $nestedData[]  = "<div align='center'>" . $sts . "</div>";
             $nestedData[]  = "<div align='center'>" . $edit_btn . $del_btn . $view_btn . $btn_req . "</div>";
@@ -117,6 +118,7 @@ class Ros_model extends BF_Model
         );
 
         echo json_encode($json_data);
+        return count($data);
     }
 
     public function get_query_ros($product, $costcenter, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
@@ -156,14 +158,18 @@ class Ros_model extends BF_Model
         $data['totalData'] = $this->db->query($sql)->num_rows();
         $data['totalFiltered'] = $this->db->query($sql)->num_rows();
         $columns_order_by = array(
-            0 => 'nomor',
-            1 => 'id',
-            2 => 'no_po',
-            3 => 'nm_supplier'
+            0 => 'a.created_date',
+            1 => 'a.id',
+            2 => 'a.no_po',
+            3 => 'a.nm_supplier'
         );
 
-        $sql .= " ORDER BY a.created_date DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-        $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+        // Kolom/arah urut di-whitelist dan LIMIT di-cast (sebelumnya nilai request disambung mentah ke SQL;
+        // kolom 0 dulu 'nomor' yang tidak ada di tr_ros dan kolom lain tanpa pemetaan menghasilkan SQL error).
+        $order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'a.id';
+        $order_dir = (strtolower((string)$column_dir) === 'asc') ? 'ASC' : 'DESC';
+        $sql .= " ORDER BY a.created_date DESC, " . $order_column . " " . $order_dir . " ";
+        $sql .= " LIMIT " . (int)$limit_start . " ," . (int)$limit_length . " ";
 
         $data['query'] = $this->db->query($sql);
         return $data;

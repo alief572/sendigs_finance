@@ -268,3 +268,39 @@ Rencana lengkap: `C:\Users\Febry\.claude\plans\nah-jadi-di-folder-squishy-flurry
 5. Fase 5: Payment Hutang: COA Hutang ke STM/Piutang per company, bank pembayar dan Bank STM penerima dipilih saat Payment (selesai).
 6. Fase 6 (tampilan template Jurnal All) tidak dikerjakan; penyamaan Payment dengan RP-R-36..39 ditunda sesuai spec.
 - Tahap 2 pengamanan (1 Desember 2026): alur KPPH Request Payment -> Approval -> Payment kini punya tes lintas modul (`Kpph_test` di request_payment, approval_request_payment, pembayaran_material; `Refund_status_test`; `Rp_index_client_test.js`). Keputusan: `copy_to_payment` mengecualikan `pengembalian_pph` (hanya lewat approval PGJ); PPN/PPh dipaksa 0 untuk KPPH di server dan dinonaktifkan di UI. Celah lain dicatat sebagai TODO di `docs/task-progress.md`.
+
+# Audit Trail Fase 6 (Alokasi) — dimulai 13 Desember 2026
+
+Rencana lengkap: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-plan-soft-hamming-of-44716cc2-76aa-4a4c-b6ab-4e508d8cbff0.md`. Tujuan: instrumentasi Audit Trail (recorder opt-in, pola Fase 5) untuk 32 endpoint, bukan 22 seperti baseline manifest: `alokasi` 17, `alokasi_kalibrasi` 7, dan empat modul penampung baru (`alokasi_pengembalian_kasbon`, `alokasi_mutasi`, `alokasi_transaksi_bank`, `alokasi_pembayaran`, 2 endpoint masing-masing).
+
+1. Batch 1 (selesai): `alokasi` 10 endpoint (index, upload_rekening_koran, save_manual_alokasi, get_bank_sesuai_alokasi, get_alokasi_detail, save_alokasi, get_jenis_bank, get_alokasi, get_alokasi_split_detail, get_open_kwitansi_deposit).
+2. Batch 2: `alokasi` 7 sisa + `alokasi_kalibrasi` 3 pertama. Batch 3: `alokasi_kalibrasi` 4 sisa + dua penampung. Batch 4: dua penampung sisa + `phase-6-completion.md`.
+3. Keputusan user: kerjakan semua 32; tambah izin per endpoint (View/Add/Manage/Delete) disertai migrasi grant idempotent `alokasi/migrations/006_*` yang dijalankan manual.
+
+Kriteria tiap batch: RED (0 event) lalu GREEN; sukses tulis hanya setelah commit; satu event per request; metadata tanpa PII/SQL/nominal/jalur file; kegagalan writer audit tidak mengubah hasil bisnis; regresi terarah; manifest, laporan batch, dan `task-progress.md` diperbarui. Status: batch 1 (10), batch 2 (10), dan batch 3 (8: `alokasi_kalibrasi` 4 sisa + `alokasi_pengembalian_kasbon` 2 + `alokasi_mutasi` 2, 15 Desember 2026) selesai (lihat `docs/audits/phase-6-alokasi-batch-1.md`, `-batch-2.md`, `-batch-3.md`). Batch 4 (`alokasi_transaksi_bank` 2 + `alokasi_pembayaran` 2) selesai 15 Desember 2026: **Fase 6 selesai 32/32**, penutupan di `docs/audits/phase-6-completion.md`. Berikutnya Fase 7 hanya jika diminta. Batch 2 menambah keputusan: review upload dibatasi ke baris pending dengan izin Manage/Delete tanpa grant otomatis; parser upload kalibrasi tidak diganti.
+
+# Audit Trail Fase 7 (Purchasing Request dan RFQ) — dimulai 15 Desember 2026
+
+Rencana lengkap: `C:\Users\Febry\.claude\plans\ok-sekarang-buatkan-pla-transient-teapot-of-c4213335-4e9a-4ad4-850d-4ba6205245bb.md`. Cakupan 138 endpoint (hitung method rutable termasuk `function X()` tanpa `public`): `purchase_request` 52, `metode_pembelian` 72, `ros` 14. Pola dan kriteria batch sama dengan Fase 5–6 (recorder opt-in, RED lalu GREEN, sukses tulis setelah commit, satu event per request, metadata aman).
+
+Keputusan user: izin per endpoint (baca = View, tulis = Add/Manage/Delete) memakai izin yang sudah dideklarasikan controller (`List_Outstanding_PR.*`, `Metode_Pembelian.*`, `ROS.*`); sekitar 105 endpoint sebelumnya tanpa pengecekan izin. Migrasi grant idempotent hanya dibuat saat ada nama izin baru dan dijalankan manual user; kebijakan grant (diusulkan: warisi pemegang View) dikonfirmasi sebelum migrasi pertama.
+
+| Batch | Cakupan |
+| --- | --- |
+| 1 (selesai) | purchase_request halaman baca: index, add, edit, add_pr, EditHeader, detail, editPenawaran, View, view_asset, View_depart |
+| 2 (selesai) | purchase_request: PrintHeader1, PrintHeader, PrintH2, viewPenawaran, viewBentuk, addPenawaran, index_approval, AddMaterial, CariBentuk, CariIdBentuk |
+| 3 (selesai) | purchase_request lookup: CariSupplier, getemail, HitungTwight, getsales, getpic, cari_thickness, cari_density, hitung_komisi, CariKodeproduk, carimsprofit |
+| 4 (selesai) | purchase_request: cari_inven1, get_inven2, get_inven3, get_compotition_new, get_dimensi, get_compotition_old, get_dimensi_old, get_compotition, update_dtpr, request_approval |
+| 5 (selesai) | purchase_request tulis: approval, delDetail, Approved, saveNewPenawaran, SaveNew, SaveEdit, SaveEditHeader, saveEditPenawaran, deletePenawaran, saveEditInventory |
+| 6 (selesai) | purchase_request: saveEditInventorylama, saveEditInventoryOld (modul selesai 52/52); ros baca: index, add, edit, view, data_side_ros, get_no_po_detail, hitung_custom_pib, refresh_list_pib |
+| 7 (selesai) | ros: get_po_by_supplier, add_custom_pembiayaan, del_custom_pib, save_ros, del_ros, req_payment_ros (modul selesai 14/14); metode_pembelian: pr, server_side_progress_pr, modal_detail_pr, rfq |
+| 8 (selesai) | metode_pembelian RFQ: server_side_rfq, add_rfq, server_side_list_pr, save_rfq, modal_detail_rfq, modal_edit_rfq, modal_edit_rfq_print, update_rfq, cancel_sebagian_rfq, print_rfq |
+| 9 (selesai) | metode_pembelian: hapus_rfq, save_checked_rfq, changeSpec, perbandingan, server_side_perbandingan, add_perbandingan, modal_detail_perbandingan, pengajuan_rfq, pengajuan, server_side_pengajuan |
+| 10 (selesai) | metode_pembelian: modal_detail_pengajuan, modal_pemilihan, modal_hasil_pengajuan, print_hasil_pemilihan, approval, server_side_approval, modal_detail_approve, modal_approve, purchase_order, server_side_purchase_order |
+| 11 (selesai) | metode_pembelian: modal_detail_purchase_order, modal_edit_purchase_order, print_po, print_po2xxx, print_po2, get_add, get_kurs, modal_po, server_side_list_rfq, edit_po_qty |
+| 12 (selesai) | metode_pembelian: delete_sebagian_po, delete_sebagian_po_new, delete_sebagian_po_new_repeat, delete_semua_po, po_top, save_po_top |
+| 13 (selesai) | metode_pembelian penerimaan invoice: invoice_receive, receive_invoice_save, invoice_receive_top, receive_invoice_top_save (dipecah dari batch 12 karena dua penulis besar memposting jurnal) |
+| 14 (selesai) | metode_pembelian: request_payment, request_payment_save, print_request, close_po, save_close_po, approval_non_po, server_side_app_non_po, app_non_po, get_add_non_po, expense_non_po |
+| 15 (selesai) | metode_pembelian: approval_po, server_side_purchase_order_approve, modal_approval_po, repeat_po, server_side_repeat_po, query_data_json_repeat_po, repeat_po_process, view_tracking_pr; batch 15 menutup fase dengan `phase-7-completion.md` |
+
+Status: **Fase 7 selesai** 16 Desember 2026 (138/138; `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 72/72) dalam 15 batch. Laporan penutupan: `docs/audits/phase-7-completion.md`. Fase 8 hanya bila diminta, dengan rencana per batch lebih dulu. Lihat `docs/audits/phase-7-purchase-request-batch-1.md` sampai `-batch-5.md`, `phase-7-ros-batch-6.md`, `phase-7-ros-metode-batch-7.md`, `phase-7-metode-pembelian-batch-8.md`, `-batch-9.md`, `-batch-10.md`, `-batch-11.md`, `-batch-12.md`, `-batch-13.md`, `-batch-14.md`, `-batch-15.md`, dan `phase-7-completion.md`. Terbuka: unggah file ROS tanpa batasan tipe; `req_payment_ros` butuh `ROS.Manage`. Keputusan terbuka: `approval` sementara hanya View; ketatkan ke Manage setelah grant approver dipastikan. Kebijakan grant migrasi `ros` dikonfirmasi sebelum batch 7 (penulis ROS).

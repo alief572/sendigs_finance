@@ -1,5 +1,119 @@
 # Checkpoint rollout Audit Trail
 
+## Terbaru — Fase 7 SELESAI (138/138 endpoint), batch 15, 16 Desember 2026
+
+Fase 0-7 selesai (494 endpoint). Fase 7: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 72/72 dalam 15 batch. Batch 15 = 8 endpoint penutup (`approval_po`, `server_side_purchase_order_approve`, `modal_approval_po`, `repeat_po`, `server_side_repeat_po`, `query_data_json_repeat_po`, `repeat_po_process`, `view_tracking_pr`). Berikutnya Fase 8 (Purchase Order) hanya jika diminta.
+
+Verifikasi penutupan: `Batch15_audit_test.php` 144 skenario (RED 0 event lalu GREEN); seluruh 17 tes Fase 7 PASS di PHP 8.5.12 dan 7.4.33; drift 138/138 OK (nama, baris, hook, SHA-256); `audit_trail` 7 suite, `alokasi`, `alokasi_kalibrasi` PASS; 45 dari 49 `*audit_test.php` lintas modul PASS, 4 gagal baseline di luar Fase 7. Perubahan perilaku batch 15: endpoint berizin (View/Manage/Add); approval hanya PO yang menunggu pada tahap itu; repeat PO hanya PO induk valid dan hanya item hidup; `query_data_json_repeat_po` (dulu menyambung parameter URL ke SQL) kini 404; daftar approval/repeat PO tanpa SQL mentah. Tidak ada migrasi. Menu/DB live/akuntansi dan browser tidak diperiksa. [Laporan penutupan Fase 7](phase-7-completion.md), [laporan batch 15](phase-7-metode-pembelian-batch-15.md).
+
+## Sebelumnya — Fase 7 batch 14 SELESAI (130/138 endpoint), 16 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 64/72. Batch 14 = 10 endpoint (`request_payment`, `request_payment_save`, `print_request`, `close_po`, `save_close_po`, `approval_non_po`, `server_side_app_non_po`, `app_non_po`, `get_add_non_po`, `expense_non_po`); berikutnya batch 15 (8 endpoint, penutup fase) hanya jika diminta.
+
+Verifikasi: `metode_pembelian/tests/Batch14_audit_test.php` 260 skenario (RED 0 event, lalu GREEN; controller, model non PO, recorder asli, DB fixture); Batch7-13, ros, PR Batch1-6 PASS; semua PASS juga di PHP 7.4.33. Perubahan perilaku: endpoint berizin (View/Add/Manage); TOP `proses_inv=1` tidak bisa diajukan lagi; close PO hanya IN PARSIAL atau WAITING IN Y/Y; edit/approve non PO hanya app_status N, expense hanya Y; id item harus milik induknya; transaksi terperiksa; model non PO tidak lagi menyambung input mentah ke SQL. Terbuka: nilai uang request payment dihitung browser; `GenerateAutoNumber_YM` tidak mengecek hasil tulis; view `Pembelian/approval_non_po`/`app_non_po` tidak ditemukan di repo. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 14](phase-7-metode-pembelian-batch-14.md).
+
+## Sebelumnya — Fase 7 batch 13 SELESAI (120/138 endpoint), 16 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 54/72. Batch 13 = 4 endpoint penerimaan invoice PO (`invoice_receive`, `receive_invoice_save`, `invoice_receive_top`, `receive_invoice_top_save`); berikutnya batch 14 hanya jika diminta.
+
+Verifikasi: `metode_pembelian/tests/Batch13_audit_test.php` 99 skenario (RED 0 event, lalu GREEN; controller + recorder asli, DB fixture); Batch7-12, ros, PR Batch1-6 PASS; semua PASS juga di PHP 7.4.33. Perubahan perilaku: endpoint berizin (View/Manage/Add); TOP `proses_inv=1` dan PO DELETED terkunci; id/nomor PO/incoming harus saling milik; jenis jurnal dari baris TOP; transaksi terperiksa; `id_invoice` memakai `insert_id()`. Terbuka: `receive_invoice_top_save` tidak memposting baris jurnal DB akuntansi (hanya header javh jml 0, dipertahankan); nomor JV tidak ikut rollback; tanpa pencegahan posting ganda. Tidak ada migrasi. Menu/DB live/akuntansi dan browser tidak diperiksa. [Laporan batch 13](phase-7-metode-pembelian-batch-13.md).
+
+## Sebelumnya — Fase 7 batch 12 SELESAI (116/138 endpoint), 16 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 50/72. Batch 12 = 6 endpoint (`delete_sebagian_po`, `delete_sebagian_po_new`, `delete_sebagian_po_new_repeat`, `delete_semua_po`, `po_top`, `save_po_top`); batch dipecah, empat endpoint penerimaan invoice menjadi batch 13, sehingga fase kini 15 batch. Berikutnya batch 13 hanya jika diminta.
+
+Verifikasi: `metode_pembelian/tests/Batch12_audit_test.php` 155 skenario (RED 0 event, lalu GREEN; termasuk model asli); Batch7-11, ros, PR Batch1-6 PASS; semua PASS juga di PHP 7.4.33; fondasi recorder tidak berubah. Perubahan perilaku: penghapus = Delete dan hanya PO belum disetujui (WAITING IN, N/N) dengan item hidup milik PO itu; save_po_top = Manage, hanya mengganti TOP yang belum ditagih dan menolak PO DELETED; transaksi terperiksa; model tidak lagi menyambung input mentah ke SQL. Terbuka: view `Pembelian/form_top` tidak ditemukan di repo; nomor PR/RFQ `MAX` tanpa lock. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 12](phase-7-metode-pembelian-batch-12.md).
+
+## Sebelumnya — Fase 7 batch 11 SELESAI (110/138 endpoint), 16 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 44/72. Batch 11 = 10 endpoint PO (`modal_detail_purchase_order`, `modal_edit_purchase_order`, `print_po`, `print_po2xxx`, `print_po2`, `get_add`, `get_kurs`, `modal_po`, `server_side_list_rfq`, `edit_po_qty`); berikutnya batch 12 hanya jika diminta.
+
+Verifikasi: `metode_pembelian/tests/Batch11_audit_test.php` 254 skenario (RED 0 event sebelum edit, lalu GREEN; termasuk model asli); Batch7-10, ros, PR Batch1-6 PASS; semua PASS juga di PHP 7.4.33; fondasi recorder tidak berubah. Perubahan perilaku: endpoint berizin (View/Add/Manage); buat PO hanya baris RFQ SETUJU bersisa qty dari satu supplier; edit qty hanya PO belum disetujui; id item harus milik PO/RFQ itu; transaksi terperiksa; model daftar RFQ/`get_kurs`/`get_add` tidak lagi menyambung input mentah ke SQL/HTML. Terbuka: view `Print/print_po_*` dan `Pembelian/modal_po` tidak ditemukan di repo; nomor PO `MAX` tanpa lock. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 11](phase-7-metode-pembelian-batch-11.md).
+
+## Sebelumnya — Fase 7 batch 10 SELESAI (100/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 34/72. Batch 10 = 10 endpoint (`modal_detail_pengajuan`, `modal_pemilihan`, `modal_hasil_pengajuan`, `print_hasil_pemilihan`, `approval`, `server_side_approval`, `modal_detail_approve`, `modal_approve`, `purchase_order`, `server_side_purchase_order`); berikutnya batch 11 hanya jika diminta.
+
+Verifikasi: `metode_pembelian/tests/Batch10_audit_test.php` 202 skenario (RED 0 event, lalu GREEN; termasuk model asli); Batch7/8/9, ros, PR Batch1-6 PASS; semua tes batch Fase 7 PASS juga di PHP 7.4.33; fondasi recorder tidak berubah. Perubahan perilaku: endpoint berizin (View/Manage); pemilihan supplier hanya RFQ AJU/Y dan approve hanya APV/Y, hanya untuk baris milik RFQ itu; transaksi terperiksa; kegagalan JSON `status: 0`; akses menu ditolak dicatat lalu dialihkan ke dashboard; model approval/PO tidak lagi menyambung `category`/`order`/`dir`/`start`/`length`/nomor RFQ/PO mentah ke SQL dan meng-escape keluaran. Terbuka: `getAcccesmenu()` dan view `Pembelian/*`/`Print/print_pemilihan_non_material` tidak ditemukan di repo. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 10](phase-7-metode-pembelian-batch-10.md).
+
+## Sebelumnya — Fase 7 batch 9 SELESAI (90/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 24/72. Batch 9 = 10 endpoint (`hapus_rfq`, `save_checked_rfq`, `changeSpec`, `perbandingan`, `server_side_perbandingan`, `add_perbandingan`, `modal_detail_perbandingan`, `pengajuan_rfq`, `pengajuan`, `server_side_pengajuan`); berikutnya batch 10 hanya jika diminta.
+
+Verifikasi: `metode_pembelian/tests/Batch9_audit_test.php` 191 skenario (RED 0 event, lalu GREEN; termasuk model asli); Batch7/8, ros, PR Batch1-6 PASS; semua tes batch Fase 7 PASS juga di PHP 7.4.33; regresi `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift 72 method cocok. Perubahan perilaku: endpoint berizin (View/Add/Manage/Delete) dan bertransaksi terperiksa; `hapus_rfq` hanya RFQ OPN/N, `pengajuan_rfq` hanya PRS/Y, `add_perbandingan` hanya OPN/N atau PRS/Y dan hanya baris milik RFQ itu; model perbandingan/pengajuan tidak lagi menyambung `category`/`order`/`dir`/`start`/`length`/nomor RFQ mentah ke SQL dan meng-escape keluaran. Terbuka: `getAcccesmenu()` tidak ditemukan di repo. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 9](phase-7-metode-pembelian-batch-9.md).
+
+## Sebelumnya — Fase 7 batch 8 SELESAI (80/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 14/72. Batch 8 = 10 endpoint RFQ (`server_side_rfq`, `add_rfq`, `server_side_list_pr`, `save_rfq`, `modal_detail_rfq`, `modal_edit_rfq`, `modal_edit_rfq_print`, `update_rfq`, `cancel_sebagian_rfq`, `print_rfq`); berikutnya batch 9 hanya jika diminta.
+
+Verifikasi: `metode_pembelian/tests/Batch8_audit_test.php` 187 skenario (RED 0 event, lalu GREEN; termasuk model asli); Batch7 53, ros Batch6/7, PR Batch1-6 PASS; semua tes batch Fase 7 PASS juga di PHP 7.4.33; regresi `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift 72 method cocok. Perubahan perilaku: endpoint RFQ kini berizin (View/Add/Manage); model RFQ tidak lagi menyambung `category`/`order`/`dir`/`start`/`length`/nomor RFQ mentah ke SQL dan meng-escape keluaran; penulis bertransaksi terperiksa, tracking setelah commit; `update_rfq` hanya untuk RFQ terbuka dan memeriksa supplier/PR sebelum menghapus data lama; `print_rfq` memakai `include_once`. Terbuka: `getAcccesmenu()` dan berkas cetak RFQ tidak ditemukan di repo. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 8](phase-7-metode-pembelian-batch-8.md).
+
+## Sebelumnya — Fase 7 batch 7 SELESAI (70/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 52/52 dan **`ros` 14/14 selesai**, `metode_pembelian` 4/72. Batch 7 = 6 endpoint ROS (`get_po_by_supplier`, `add_custom_pembiayaan`, `del_custom_pib`, `save_ros`, `del_ros`, `req_payment_ros`) + 4 endpoint baca `metode_pembelian` (`pr`, `server_side_progress_pr`, `modal_detail_pr`, `rfq`); berikutnya batch 8 hanya jika diminta.
+
+Verifikasi: `ros/tests/Batch7_audit_test.php` 103 dan `metode_pembelian/tests/Batch7_audit_test.php` 53 skenario (RED 0 event, lalu GREEN); Batch1-6 PR dan ros Batch6 PASS; semua tes batch Fase 7 PASS juga di PHP 7.4.33; regresi `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift 52/14/72 cocok. Perubahan perilaku: endpoint tulis ROS kini berizin (Add/Manage/Delete) dan bertransaksi terperiksa; ubah/hapus/ajukan pembayaran hanya untuk ROS draf; `req_payment_ros` tidak lagi `print_r`/`exit`; `Metode_pembelian_model::query_data_json_progress_pr_new` tidak lagi menyambung `order`/`dir`/`start`/`length` mentah ke SQL. Risiko tinggi terbuka: unggah file ROS tanpa batasan tipe. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 7](phase-7-ros-metode-batch-7.md).
+
+## Sebelumnya — Fase 7 batch 6 SELESAI (60/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: **`purchase_request` selesai 52/52**, `ros` 8/14, `metode_pembelian` 0/72. Batch 6 = 2 endpoint tulis PR terakhir (`saveEditInventorylama`, `saveEditInventoryOld`) + 8 endpoint baca `ros` (`index`, `add`, `edit`, `view`, `data_side_ros`, `get_no_po_detail`, `hitung_custom_pib`, `refresh_list_pib`); berikutnya batch 7 hanya jika diminta.
+
+Verifikasi: `purchase_request/tests/Batch6_audit_test.php` 8 dan `ros/tests/Batch6_audit_test.php` 78 skenario (RED 0 event, lalu GREEN); Batch1-5 PR PASS; seluruh tes batch Fase 7 PASS juga di PHP 7.4.33; regresi `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift `purchase_request` 52 dan `ros` 14 cocok. Perubahan perilaku: empat endpoint ROS butuh `ROS.View` (sebelumnya tanpa izin); `Ros_model` tidak lagi menyambung `order`/`dir`/`start`/`length` mentah ke SQL dan kolom urut tak terpetakan tidak lagi SQL error; ROS tidak ada = 404; keluaran di-escape; kedua endpoint PR tetap fatal (`Pr_model::generate_id` tidak ada). Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 6](phase-7-ros-batch-6.md).
+
+## Sebelumnya — Fase 7 batch 5 SELESAI (50/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 50/52 (batch 1-5), `metode_pembelian` 0/72, `ros` 0/14. Batch 5 = 10 endpoint tulis (`approval`, `SaveNew`, `SaveEdit`, `Approved`, `delDetail`, `deletePenawaran`, `saveNewPenawaran`, `saveEditPenawaran`, `SaveEditHeader`, `saveEditInventory`); berikutnya batch 6 hanya jika diminta.
+
+Verifikasi: `purchase_request/tests/Batch5_audit_test.php` 142 skenario (RED 0 event, lalu GREEN); Batch1-4 PASS; kelima tes batch juga PASS di PHP 7.4.33; regresi `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift 52 method cocok. Perubahan perilaku: `approval` butuh `List_Outstanding_PR.View`; ubah/hapus untuk record yang tidak ada kini gagal (dulu dilaporkan sukses); transaksi dan commit diperiksa; kunci array tanpa kutip di `SaveNew`/`SaveEdit` tidak lagi melempar Error di PHP 8; kurs nol/tidak ada ditolak; `saveEditInventory` tetap fatal (`Pr_model::generate_id` tidak ada). Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 5](phase-7-purchase-request-batch-5.md).
+
+## Sebelumnya — Fase 7 batch 4 SELESAI (40/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 40/52 (batch 1-4), `metode_pembelian` 0/72, `ros` 0/14. Batch 4 = 8 lookup inventori + 2 endpoint tulis (`request_approval`, `update_dtpr`); berikutnya batch 5 (semuanya tulis) hanya jika diminta.
+
+Verifikasi: `purchase_request/tests/Batch4_audit_test.php` 103 skenario (RED 0 event, lalu GREEN; termasuk 4 tes `Pr_model` asli); regresi Batch1 58, Batch2 68, Batch3 98, `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift 52 method cocok. Perubahan perilaku: lookup butuh `List_Outstanding_PR.View`; `request_approval` butuh Add dan kini gagal untuk PR yang tidak ada; `update_dtpr` butuh Manage, atomik, dan tidak menimpa `kode_barang` kosong; `Pr_model::level_2/level_3/compotition/bentuk` di-bind (dipakai juga `incoming`, `purchase_order`). Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 4](phase-7-purchase-request-batch-4.md).
+
+## Sebelumnya — Fase 7 batch 3 SELESAI (30/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 30/52 (batch 1-3), `metode_pembelian` 0/72, `ros` 0/14. Batch 3 = 10 lookup AJAX; berikutnya batch 4 hanya jika diminta.
+
+Verifikasi: `purchase_request/tests/Batch3_audit_test.php` 98 skenario (RED 0 event, lalu GREEN); regresi Batch1 58, Batch2 68, `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift 52 method cocok. Perubahan perilaku: kesepuluh lookup butuh `List_Outstanding_PR.View`; input tidak valid 400 dan data tidak ada 404 tanpa body; SQL di-bind dan keluaran di-escape; `carimsprofit` tidak lagi melempar Error di PHP 8. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 3](phase-7-purchase-request-batch-3.md).
+
+## Sebelumnya — Fase 7 batch 2 SELESAI (20/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 sedang dikerjakan: `purchase_request` 20/52 (batch 1-2), `metode_pembelian` 0/72, `ros` 0/14. Batch 2 = 10 endpoint cetak, penawaran, dan lookup AJAX; berikutnya batch 3 hanya jika diminta.
+
+Verifikasi: `purchase_request/tests/Batch2_audit_test.php` 68 skenario (RED 0 event, lalu GREEN); regresi Batch1 58, `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift 52 method cocok. Perubahan perilaku: `PrintH2`, `AddMaterial`, `CariBentuk`, `CariIdBentuk` butuh `List_Outstanding_PR.View`; input lookup tidak valid = 400 dan data tidak ada = 404 tanpa body; ID di-bind dan keluaran di-escape; `viewBentuk` tetap gagal (`Bentuk_model` tidak ada). Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 2](phase-7-purchase-request-batch-2.md).
+
+## Sebelumnya — Fase 7 batch 1 SELESAI (10/138 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Fase 7 (Purchasing Request dan RFQ: `purchase_request` 52, `metode_pembelian` 72, `ros` 14 = 138 endpoint, 14 batch) sedang dikerjakan. Batch 1 = 10 endpoint halaman baca `purchase_request` selesai; berikutnya batch 2 hanya jika diminta.
+
+Verifikasi: `purchase_request/tests/Batch1_audit_test.php` 58 skenario (RED 0 event, lalu GREEN); regresi `audit_trail`, `alokasi`, `alokasi_kalibrasi`, penampung PASS; drift 52 method cocok. Perubahan perilaku: `View_depart` butuh `List_Outstanding_PR.View`; PR yang tidak ada pada `View`/`view_asset` kini 404; ID di-bind. Tidak ada migrasi. Menu/DB live dan browser tidak diperiksa. [Laporan batch 1](phase-7-purchase-request-batch-1.md). Checkpoint di bawah bersifat historis; acuan utama `docs/task-progress.md`.
+
+## Sebelumnya — Fase 6 SELESAI (32/32 endpoint), 15 Desember 2026
+
+Fase 0-6 selesai (356 endpoint). Batch 4 menutup `alokasi_transaksi_bank` 2/2 dan `alokasi_pembayaran` 2/2; seluruh scope cocok dengan 32 method publik (nama, baris, `beginAudit`, SHA-256 controller). Fase 7 belum dimulai.
+
+PASS: `Penampung_audit_test.php` 44 skenario (RED 0 event, lalu GREEN), seluruh suite Fase 6, suite audit Fase 4. Seluruh tes `*audit_test.php` lintas modul 33/37 PASS; empat gagal di luar Fase 6 (`request_mutasi` Batch1-3 dan `pengajuan_rutin` Batch1) dicatat terbuka, bukan dianggap lulus. Tanpa browser, DB bisnis, migrasi, commit/push. [Laporan penutupan](phase-6-completion.md), [batch 4](phase-6-alokasi-batch-4.md). Checkpoint di bawah bersifat historis; acuan utama `docs/task-progress.md`.
+
+## Sebelumnya — Fase 6 batch 3 SELESAI (28/32 endpoint), 15 Desember 2026
+
+Fase 0-5 selesai (324 endpoint). Fase 6 sedang dikerjakan: `alokasi` 17/17 dan `alokasi_kalibrasi` 7/7 selesai, `alokasi_pengembalian_kasbon` 2/2 dan `alokasi_mutasi` 2/2 selesai; sisa `alokasi_transaksi_bank` dan `alokasi_pembayaran` (4 endpoint, batch 4) lalu `phase-6-completion.md`.
+
+Verifikasi: `alokasi_kalibrasi/tests/Batch3_audit_test.php` 37 dan `alokasi/tests/Penampung_audit_test.php` 22 skenario (RED 0 event, lalu GREEN); regresi `alokasi`, `alokasi_kalibrasi`, `audit_trail`, `penerimaan_uang`, `penerimaan_pph_23` PASS. Perubahan perilaku: `save_alokasi` kalibrasi butuh `Alokasi.Add`, tanpa pilihan baru tidak menulis, sukses hanya setelah commit; `get_jenis_bank` bank hilang tidak lagi error. Tes yang butuh MySQL, menu/DB live dan browser tidak diperiksa. [Laporan batch 3](phase-6-alokasi-batch-3.md).
+
+## Sebelumnya — Fase 6 batch 2 SELESAI (20/32 endpoint), 13 Desember 2026
+
+Fase 0-5 selesai (324 endpoint). Fase 6 sedang dikerjakan: `alokasi` 17/17 selesai, `alokasi_kalibrasi` 3/7, empat modul penampung 0/8. Batch 2 = `alokasi` 7 (split, review upload, approve/delete/update pending) + `alokasi_kalibrasi` 3 (index, upload, bank terakhir). Berikutnya batch 3 (`alokasi_kalibrasi` 4 + dua penampung) hanya jika diminta.
+
+Verifikasi: `alokasi/tests/Batch2_audit_test.php` 98 dan `alokasi_kalibrasi/tests/Batch2_audit_test.php` 20 skenario (RED 0 event, lalu GREEN); regresi `alokasi`, `audit_trail`, `penerimaan_uang`, `penerimaan_pph_23` PASS. Perubahan perilaku: approve/update/delete review upload kini hanya menyentuh baris pending dan memakai izin Manage/Delete (tanpa grant otomatis); 0 baris terdampak bukan lagi sukses. Menu/DB live dan browser tidak diperiksa. [Laporan batch 2](phase-6-alokasi-batch-2.md).
+
+## Terbaru — Fase 6 batch 1 `alokasi` SELESAI (10/32 endpoint), 13 Desember 2026
+
+Fase 0-5 selesai (324 endpoint). Fase 6 sedang dikerjakan: cakupan direvisi dari 22 menjadi 32 endpoint (`alokasi` 17, `alokasi_kalibrasi` 7, empat modul penampung baru 8). Batch 1 = 10 endpoint `alokasi` (7 baca, 3 tulis) selesai; berikutnya batch 2 (`alokasi` 7 + `alokasi_kalibrasi` 3) hanya jika diminta.
+
+Verifikasi: `Batch1_audit_test.php` 80 skenario (RED 0 event, lalu GREEN); regresi `audit_trail`, `penerimaan_uang`, `penerimaan_pph_23`, dan tes `alokasi` PASS. Perubahan perilaku: izin `Alokasi.Add` kini wajib pada upload/simpan; migrasi `006_grant_alokasi_add_manage_delete.sql` belum dijalankan. Menu/DB live dan browser tidak diperiksa. [Laporan batch 1](phase-6-alokasi-batch-1.md).
+
 ## Terbaru — Fase 5 SELESAI (28/28 endpoint), 23 November 2026
 
 Penerimaan_uang 18/18 dipertahankan; batch 3 menutup penerimaan_pph_23 4/4, unlocated_penerimaan 3/3 dan historical_alokasi 3/3. Seluruh scope audit cocok dengan 28 method publik; posisi dan hash controller diperbarui pada manifest. Fase 6 belum dimulai.
