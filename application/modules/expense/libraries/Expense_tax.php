@@ -6,8 +6,8 @@ class Expense_tax
 {
     const COA_PPN = '1106-01-06';
     const COA_PPH = ['21' => '2104-01-02', '23' => '2104-01-03'];
-    // Isi nomor COA-nya untuk mengaktifkan opsi "PPh ditanggung perusahaan".
-    const COA_BEBAN_PPH = '';
+    // Biaya Pajak: beban untuk PPh yang ditanggung perusahaan. Kosong = opsi dinonaktifkan.
+    const COA_BEBAN_PPH = '7201-01-06';
 
     /** Baca dari POST atau row tr_expense; kolom/field yang tidak ada dianggap 0. */
     public static function read($source)
