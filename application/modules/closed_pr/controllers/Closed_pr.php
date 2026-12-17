@@ -32,9 +32,49 @@ class Closed_pr extends Admin_Controller
 
 		date_default_timezone_set('Asia/Bangkok');
 	}
+	private function beginAudit($method)
+	{
+		if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
+			return $this->module_audit_recorder->begin('closed_pr', $method, array('data' => array()), array('id', 'reason', 'outcome'));
+		}
+		return false;
+	}
+
+	private function completeAudit($message, $status, $data = array())
+	{
+		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
+			return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+		}
+		return false;
+	}
+
+	/** Endpoint baca: izin View, satu event; $run mengembalikan null atau array('id' / 'reason'). */
+	private function audited($method, $label, $run)
+	{
+		$this->beginAudit($method);
+		if (!has_permission($this->viewPermission)) $this->completeAudit($label . ' ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+		$this->auth->restrict($this->viewPermission);
+		try {
+			$meta = (array) $this->$run();
+		} catch (Throwable $e) {
+			$this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+			throw $e;
+		}
+		if (isset($meta['reason'])) {
+			$this->completeAudit($label . ' ditolak', 0, $meta + array('outcome' => 'rejected'));
+			return;
+		}
+		$this->completeAudit($label, 1, $meta + array('outcome' => 'rendered'));
+	}
+
 	public function index()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->audited(__FUNCTION__, 'Membuka daftar Closed PR', 'runIndex');
+	}
+
+	private function runIndex()
+	{
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-users');
 		
@@ -72,7 +112,18 @@ class Closed_pr extends Admin_Controller
 	}
 
 	public function view_barang_pr() {
+		$this->audited(__FUNCTION__, 'Melihat barang Closed PR', 'runViewBarang');
+	}
+
+	private function runViewBarang() {
 		$post = $this->input->post();
+		foreach (array('kategori_pr', 'id_pr', 'no_pr') as $key) {
+			if (!isset($post[$key]) || !is_string($post[$key])) $post[$key] = '';
+		}
+		if ($post['kategori_pr'] === '' || !preg_match('/^[A-Za-z0-9_\-\/.]{1,64}$/', $post['id_pr'])) {
+			$this->output->set_status_header(400);
+			return array('reason' => 'invalid_input');
+		}
 
 		$hasil = '';
 		if($post['kategori_pr'] == 'PR Department') {
@@ -101,5 +152,6 @@ class Closed_pr extends Admin_Controller
 		$this->template->set('no_pr', $post['no_pr']);
 		$this->template->set('list_barang', $get_list_barang);
 		$this->template->render('view_barang_pr');
+		return array('id' => $post['id_pr']);
 	}
 }

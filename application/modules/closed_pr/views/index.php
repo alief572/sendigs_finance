@@ -41,13 +41,13 @@ $ENABLE_DELETE  = has_permission('Closed_PR.Delete');
 
 						echo '<tr>';
 						echo '<td class="text-center">'.$no.'</td>';
-						echo '<td class="text-center">'.$item->no_pr.'</td>';
-						echo '<td class="text-center">'.$item->kategori_pr.'</td>';
-						echo '<td class="text-center">'.$item->request_by.'</td>';
-						echo '<td class="text-center">'.$item->request_date.'</td>';
+						echo '<td class="text-center">'.html_escape($item->no_pr).'</td>';
+						echo '<td class="text-center">'.html_escape($item->kategori_pr).'</td>';
+						echo '<td class="text-center">'.html_escape($item->request_by).'</td>';
+						echo '<td class="text-center">'.html_escape($item->request_date).'</td>';
 						if($ENABLE_VIEW) {
 							if($item->kategori_pr == 'PR Department') {
-								$view_detail = '<a href="'.base_url("/non_rutin/add/".$item->id_pr."/view").'" class="btn btn-sm btn-info" target="_blank" title="View Detail PR"><i class="fa fa-eye"></i></a>';
+								$view_detail = '<a href="'.base_url("/non_rutin/add/".html_escape($item->id_pr)."/view").'" class="btn btn-sm btn-info" target="_blank" title="View Detail PR"><i class="fa fa-eye"></i></a>';
 							}else{
 								if($item->kategori_pr == 'PR Material') {
 									$view_detail = '<a href="'.base_url("request_pr_material/detail_planning/" . $item->id_pr).'" class="btn btn-sm btn-info" target="_blank" title="View Detail PR"><i class="fa fa-eye"></i></a>';
@@ -55,7 +55,7 @@ $ENABLE_DELETE  = has_permission('Closed_PR.Delete');
 									$view_detail = '<a href="'.base_url("request_pr_stok/detail_planning/" . $item->id_pr).'" class="btn btn-sm btn-info" target="_blank" title="View Detail PR"><i class="fa fa-eye"></i></a>';
 								}
 							}
-							$view_barang = '<button type="button" class="btn btn-sm btn-success view_barang_pr" title="View Barang PR" data-id_pr="'.$item->id_pr.'" data-no_pr="'.$item->no_pr.'" data-kategori_pr="'.$item->kategori_pr.'"><i class="fa fa-list"></i></button>';
+							$view_barang = '<button type="button" class="btn btn-sm btn-success view_barang_pr" title="View Barang PR" data-id_pr="'.html_escape($item->id_pr).'" data-no_pr="'.html_escape($item->no_pr).'" data-kategori_pr="'.html_escape($item->kategori_pr).'"><i class="fa fa-list"></i></button>';
 
 							echo '<td class="text-center">'.$view_detail.' '.$view_barang.'</td>';
 						}

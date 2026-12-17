@@ -214,13 +214,93 @@ class Non_rutin extends Admin_Controller
 		return is_array($files) ? $files : [$header->document];
 	}
 
+	//=============================================AUDIT TRAIL=======================================================================
+
+	private $auditReason = null;
+	private $auditData = array();
+
+	private function beginAudit($method)
+	{
+		$this->auditReason = null;
+		$this->auditData = array();
+		if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
+			return $this->module_audit_recorder->begin('non_rutin', $method, array('data' => array()), array('id', 'action', 'reason', 'outcome'));
+		}
+		return false;
+	}
+
+	private function completeAudit($message, $status, $data = array())
+	{
+		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
+			return $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+		}
+		return false;
+	}
+
+	private function auditId($value)
+	{
+		if (is_scalar($value) && preg_match('/^[A-Za-z0-9_\-]{1,64}$/', (string) $value)) $this->auditData['id'] = (string) $value;
+	}
+
+	/**
+	 * Menjalankan endpoint dan mencatat satu event. Izin null berarti dicek di dalam $run.
+	 * Hasil ditentukan dari JSON {status} yang dibalas; keluaran HTML berarti berhasil.
+	 */
+	private function audited($method, $label, $permission, $run, $capture = true)
+	{
+		$this->beginAudit($method);
+		if ($permission !== null) {
+			if (!has_permission($permission)) $this->completeAudit($label . ' ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+			$this->auth->restrict($permission);
+		}
+		if ($capture) ob_start();
+		try {
+			$this->$run();
+		} catch (Throwable $e) {
+			if ($capture) ob_end_clean();
+			$this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+			throw $e;
+		}
+		$output = $capture ? ob_get_clean() : '';
+		echo $output;
+		$json = json_decode($output, true);
+		if (is_array($json) && isset($json['status']) && $json['status'] != 1) {
+			$reason = $this->auditReason ?: 'rejected';
+			$this->completeAudit($label . ' ditolak', 0, array('reason' => $reason, 'outcome' => $reason === 'permission_denied' ? 'denied' : 'rejected'));
+			return;
+		}
+		$this->completeAudit($label, 1, array('outcome' => 'success'));
+	}
+
+	/** Commit bila semua tulis berhasil; 1 = tersimpan. */
+	private function finishWrite()
+	{
+		if ($this->db->trans_status() === false) {
+			$this->auditReason = 'write_failed';
+		} elseif (!$this->db->trans_commit()) {
+			$this->auditReason = 'commit_failed';
+		}
+		if ($this->auditReason === null) return 1;
+		$this->db->trans_rollback();
+		return 0;
+	}
+
+	private function respondFailed($reason)
+	{
+		$this->auditReason = $reason;
+		echo json_encode(['status' => 0]);
+	}
+
 	private function respondDenied($message)
 	{
+		if ($this->auditReason === null) $this->auditReason = 'permission_denied';
 		echo json_encode(['pesan' => $message, 'status' => 0]);
 	}
 
 	private function redirectDenied($message)
 	{
+		$this->completeAudit('Akses PR Departemen ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
 		$this->template->set_message($message, 'error');
 		redirect(site_url());
 	}
@@ -230,7 +310,11 @@ class Non_rutin extends Admin_Controller
 
 	public function index()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->audited(__FUNCTION__, 'Membuka daftar PR Departemen', $this->viewPermission, 'runIndex');
+	}
+
+	private function runIndex()
+	{
 		$is_admin           = $this->auth->is_admin();
 		$user_id            = $this->auth->user_id();
 		$data_Group			= $this->db->get('groups')->result();
@@ -278,28 +362,50 @@ class Non_rutin extends Admin_Controller
 
 	public function server_side_non_rutin_approval_head()
 	{
-		$this->auth->restrict($this->viewPermission1);
+		$this->audited(__FUNCTION__, 'Data approval Head PR Departemen', $this->viewPermission1, 'runDataHead');
+	}
+
+	private function runDataHead()
+	{
 		$this->non_rutin_model->get_data_json_non_rutin_approval_head();
 	}
 	public function server_side_non_rutin_approval_cost_control()
 	{
-		$this->auth->restrict($this->viewPermission2);
+		$this->audited(__FUNCTION__, 'Data approval Cost Control PR Departemen', $this->viewPermission2, 'runDataCostControl');
+	}
+
+	private function runDataCostControl()
+	{
 		$this->non_rutin_model->get_data_json_non_rutin_approval_cost_control();
 	}
 	public function server_side_non_rutin_approval_management()
 	{
-		$this->auth->restrict($this->viewPermission3);
+		$this->audited(__FUNCTION__, 'Data approval Management PR Departemen', $this->viewPermission3, 'runDataManagement');
+	}
+
+	private function runDataManagement()
+	{
 		$this->non_rutin_model->get_data_json_non_rutin_approval_management();
 	}
 
 	public function server_side_non_rutin_approval_finance()
 	{
-		$this->auth->restrict($this->viewPermission4);
+		$this->audited(__FUNCTION__, 'Data approval Finance PR Departemen', $this->viewPermission4, 'runDataFinance');
+	}
+
+	private function runDataFinance()
+	{
 		$this->non_rutin_model->server_side_non_rutin_approval_finance();
 	}
 
 	public function add()
 	{
+		$this->audited(__FUNCTION__, $this->input->post() ? 'Simpan/approval PR Departemen' : 'Membuka form PR Departemen', null, 'runAdd');
+	}
+
+	private function runAdd()
+	{
+		$this->auditId($this->input->post() ? $this->input->post('id') : $this->uri->segment(3));
 		if ($this->input->post()) {
 			$Arr_Kembali	= array();
 			$data			= $this->input->post();
@@ -342,6 +448,7 @@ class Non_rutin extends Admin_Controller
 				$this->respondDenied($error);
 				return;
 			}
+			$this->auditData['action'] = !empty($approve) ? 'approve' : ($code_planx === '' ? 'create' : 'update');
 
 			// Validasi item barang (hanya untuk mode input, bukan approve)
 			if (empty($approve)) {
@@ -403,6 +510,7 @@ class Non_rutin extends Admin_Controller
 				$urut2			= sprintf('%03s', $urutan2);
 				$code_plan		= "PLN" . $ym . $urut2;
 			}
+			$this->auditId($code_plan);
 
 			$SUM_QTY = 0;
 			$SUM_HARGA = 0;
@@ -726,7 +834,11 @@ class Non_rutin extends Admin_Controller
 
 
 
-			$this->db->trans_start();
+			if (!$this->db->trans_begin()) {
+				$this->auditReason = 'begin_failed';
+				echo json_encode(array('pesan' => 'Process data failed. Please try again later ...', 'status' => 0, 'approve' => $link_approval));
+				return;
+			}
 			if (empty($approve)) {
 				if (!empty($code_planx)) {
 					$this->db->where(array('no_pengajuan' => $code_plan));
@@ -760,10 +872,14 @@ class Non_rutin extends Admin_Controller
 				// 	$this->db->insert_batch('tran_pr_detail', $ArrDetailPR);
 				// endif;
 			}
-			$this->db->trans_complete();
-
 
 			if ($this->db->trans_status() === FALSE) {
+				$this->auditReason = 'write_failed';
+			} elseif (!$this->db->trans_commit()) {
+				$this->auditReason = 'commit_failed';
+			}
+
+			if ($this->auditReason !== null) {
 				$this->db->trans_rollback();
 				$Arr_Kembali	= array(
 					'pesan'		=> 'Process data failed. Please try again later ...',
@@ -771,7 +887,6 @@ class Non_rutin extends Admin_Controller
 					'approve'	=> $link_approval
 				);
 			} else {
-				$this->db->trans_commit();
 				$Arr_Kembali	= array(
 					'pesan'		=> 'Process data success. Thanks ...',
 					'status'	=> 1,
@@ -870,6 +985,12 @@ class Non_rutin extends Admin_Controller
 
 	public function add_finance()
 	{
+		$this->audited(__FUNCTION__, $this->input->post() ? 'Simpan/approval PR Departemen Finance' : 'Membuka form PR Departemen Finance', null, 'runAddFinance');
+	}
+
+	private function runAddFinance()
+	{
+		$this->auditId($this->input->post() ? $this->input->post('id') : $this->uri->segment(3));
 		if ($this->input->post()) {
 			$Arr_Kembali	= array();
 			$data			= $this->input->post();
@@ -903,6 +1024,7 @@ class Non_rutin extends Admin_Controller
 				$this->respondDenied($error);
 				return;
 			}
+			$this->auditData['action'] = !empty($approve) ? 'approve' : ($code_planx === '' ? 'create' : 'update');
 
 			// Validasi item barang (hanya untuk mode input, bukan approve)
 			if (empty($approve)) {
@@ -964,6 +1086,7 @@ class Non_rutin extends Admin_Controller
 				$urut2			= sprintf('%03s', $urutan2);
 				$code_plan		= "PLN" . $ym . $urut2;
 			}
+			$this->auditId($code_plan);
 
 			$SUM_QTY = 0;
 			$SUM_HARGA = 0;
@@ -1228,7 +1351,11 @@ class Non_rutin extends Admin_Controller
 
 
 
-			$this->db->trans_start();
+			if (!$this->db->trans_begin()) {
+				$this->auditReason = 'begin_failed';
+				echo json_encode(array('pesan' => 'Process data failed. Please try again later ...', 'status' => 0, 'approve' => $link_approval));
+				return;
+			}
 			if (empty($approve)) {
 				if (!empty($code_planx)) {
 					$this->db->where(array('no_pengajuan' => $code_plan));
@@ -1262,10 +1389,14 @@ class Non_rutin extends Admin_Controller
 				// 	$this->db->insert_batch('tran_pr_detail', $ArrDetailPR);
 				// endif;
 			}
-			$this->db->trans_complete();
-
 
 			if ($this->db->trans_status() === FALSE) {
+				$this->auditReason = 'write_failed';
+			} elseif (!$this->db->trans_commit()) {
+				$this->auditReason = 'commit_failed';
+			}
+
+			if ($this->auditReason !== null) {
 				$this->db->trans_rollback();
 				$Arr_Kembali	= array(
 					'pesan'		=> 'Process data failed. Please try again later ...',
@@ -1273,7 +1404,6 @@ class Non_rutin extends Admin_Controller
 					'approve'	=> $link_approval
 				);
 			} else {
-				$this->db->trans_commit();
 				$Arr_Kembali	= array(
 					'pesan'		=> 'Process data success. Thanks ...',
 					'status'	=> 1,
@@ -1364,6 +1494,15 @@ class Non_rutin extends Admin_Controller
 
 	public function get_add()
 	{
+		$this->audited(__FUNCTION__, 'Menambah baris item PR Departemen', null, 'runGetAdd');
+	}
+
+	private function runGetAdd()
+	{
+		if ($this->createError() !== '') {
+			$this->respondDenied($this->createError());
+			return;
+		}
 		$id 	= $this->uri->segment(3);
 		$no 	= 0;
 		$satuan		= $this->db->get_where('ms_satuan', array('deleted' => 'N'))->result_array();
@@ -1425,7 +1564,11 @@ class Non_rutin extends Admin_Controller
 
 	public function approval_head()
 	{
-		$this->auth->restrict($this->viewPermission1);
+		$this->audited(__FUNCTION__, 'Membuka approval Head PR Departemen', $this->viewPermission1, 'runApprovalHead');
+	}
+
+	private function runApprovalHead()
+	{
 		$data_Group			= $this->db->get('groups')->result();
 		$tanda				= $this->uri->segment(2);
 		$data = array(
@@ -1440,7 +1583,11 @@ class Non_rutin extends Admin_Controller
 
 	public function approval_cost_control()
 	{
-		$this->auth->restrict($this->viewPermission2);
+		$this->audited(__FUNCTION__, 'Membuka approval Cost Control PR Departemen', $this->viewPermission2, 'runApprovalCostControl');
+	}
+
+	private function runApprovalCostControl()
+	{
 		$data_Group			= $this->db->get('groups')->result();
 		$tanda				= $this->uri->segment(2);
 		$data = array(
@@ -1455,7 +1602,11 @@ class Non_rutin extends Admin_Controller
 
 	public function approval_management()
 	{
-		$this->auth->restrict($this->viewPermission3);
+		$this->audited(__FUNCTION__, 'Membuka approval Management PR Departemen', $this->viewPermission3, 'runApprovalManagement');
+	}
+
+	private function runApprovalManagement()
+	{
 		$data_Group			= $this->db->get('groups')->result();
 		$tanda				= $this->uri->segment(2);
 		$data = array(
@@ -1470,11 +1621,17 @@ class Non_rutin extends Admin_Controller
 
 	public function print_pengajuan_non_rutin()
 	{
+		$this->audited(__FUNCTION__, 'Mencetak PR Departemen', null, 'runPrint', false);
+	}
+
+	private function runPrint()
+	{
 
 		ob_clean();
 		ob_start();
 
 		$kode_trans     = $this->uri->segment(3);
+		$this->auditId($kode_trans);
 		$data_session	= $this->session->userdata;
 		$printby		= $this->auth->user_id();
 
@@ -1547,6 +1704,11 @@ class Non_rutin extends Admin_Controller
 
 	public function edit_detail()
 	{
+		$this->audited(__FUNCTION__, 'Mengubah item PR Departemen', null, 'runEditDetail');
+	}
+
+	private function runEditDetail()
+	{
 		$post = $this->input->post();
 
 		$item = empty($post['id']) ? null : $this->db->get_where('rutin_non_planning_detail', ['id' => $post['id']])->row();
@@ -1557,7 +1719,8 @@ class Non_rutin extends Admin_Controller
 			return;
 		}
 
-		$this->db->trans_begin();
+		$this->auditId($header->no_pengajuan);
+		if (!$this->db->trans_begin()) return $this->respondFailed('begin_failed');
 
 		$ArrUpdate = [
 			'nm_barang' => $post['nm_barang'],
@@ -1574,14 +1737,8 @@ class Non_rutin extends Admin_Controller
 			'updated_date' => date('Y-m-d H:i:s')
 		], ['no_pengajuan' => $header->no_pengajuan]);
 
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-			$valid = 0;
-		} else {
-			$this->db->trans_commit();
-			$valid = 1;
-			history('Edit item pengajuan budget non rutin ' . $header->no_pengajuan);
-		}
+		$valid = $this->finishWrite();
+		if ($valid) history('Edit item pengajuan budget non rutin ' . $header->no_pengajuan);
 
 		echo json_encode([
 			'status' => $valid
@@ -1590,21 +1747,33 @@ class Non_rutin extends Admin_Controller
 
 	public function close_pr_modal()
 	{
+		$this->audited(__FUNCTION__, 'Membuka form close PR Departemen', null, 'runClosePrModal');
+	}
+
+	private function runClosePrModal()
+	{
 		$no_pengajuan = $this->input->post('no_pengajuan');
 
 		$header = $this->findHeader($no_pengajuan);
 		$error = $this->closeError($header);
 		if ($error !== '') {
+			$this->completeAudit('Membuka form close PR Departemen ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
 			echo '<div class="alert alert-danger">' . html_escape($error) . '</div>';
 			return;
 		}
 
+		$this->auditId($header->no_pengajuan);
 		$this->template->set('no_pr', $header->no_pr);
 		$this->template->set('no_pengajuan', $header->no_pengajuan);
 		$this->template->render('close_pr_modal');
 	}
 
 	public function close_pr()
+	{
+		$this->audited(__FUNCTION__, 'Close PR Departemen', null, 'runClosePr');
+	}
+
+	private function runClosePr()
 	{
 		$no_pengajuan = $this->input->post('no_pengajuan');
 		$close_pr_reason = $this->input->post('close_pr_reason');
@@ -1616,20 +1785,13 @@ class Non_rutin extends Admin_Controller
 			return;
 		}
 
-		$this->db->trans_start();
+		$this->auditId($header->no_pengajuan);
+		if (!$this->db->trans_begin()) return $this->respondFailed('begin_failed');
 
 		$this->db->update('rutin_non_planning_header', ['close_pr' => 1, 'close_pr_desc' => $close_pr_reason], ['no_pengajuan' => $header->no_pengajuan]);
 
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-
-			$valid = 0;
-		} else {
-			$this->db->trans_commit();
-
-			$valid = 1;
-			history('Close PR non rutin ' . $header->no_pengajuan);
-		}
+		$valid = $this->finishWrite();
+		if ($valid) history('Close PR non rutin ' . $header->no_pengajuan);
 
 		echo json_encode([
 			'status' => $valid
@@ -1638,7 +1800,11 @@ class Non_rutin extends Admin_Controller
 
 	public function app_pr_dept_finance()
 	{
-		$this->auth->restrict($this->viewPermission4);
+		$this->audited(__FUNCTION__, 'Membuka approval Finance PR Departemen', $this->viewPermission4, 'runApprovalFinance');
+	}
+
+	private function runApprovalFinance()
+	{
 		$data_Group			= $this->db->get('groups')->result();
 		$tanda				= $this->uri->segment(2);
 		$data = array(
@@ -1653,7 +1819,11 @@ class Non_rutin extends Admin_Controller
 
 	public function get_data_non_rutin()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->audited(__FUNCTION__, 'Data daftar PR Departemen', $this->viewPermission, 'runDataList');
+	}
+
+	private function runDataList()
+	{
 		$draw = $this->input->get('draw', true);
 		$length = $this->input->get('length', true);
 		$start = $this->input->get('start', true);
