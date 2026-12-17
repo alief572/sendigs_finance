@@ -17,13 +17,14 @@ foreach(['approve'=>'1','verifikasi_pengembalian_approve'=>'4'] as $method=>$sta
     foreach(['lock','begin','insert','update','transaction','commit','missing_source','wrong_realization'] as $failure) {
         if($failure==='wrong_realization' && $method==='approve')continue;
         $c=company_flow_fixture($status);
-        if($failure==='missing_source'){if($method==='approve')$c->db->tables['tr_kasbon']['KB-001']['project']=null;else $c->db->tables['ms_bank']=[];}
+        if($failure==='missing_source'){if($method==='approve')unset($c->db->tables['tr_kasbon']['KB-001']);else $c->db->tables['ms_bank']=[];}
         elseif($failure==='wrong_realization')$c->db->tables['tr_jurnal'][0]['id_company']='7';
         else $c->db->fail=$failure;
         $before=$c->db->tables;
         $r=company_flow_call($c,$method);
         testCheck($r['save']===false&&$c->db->tables===$before&&!$c->db->inserted_jurnal,$method.' rolls back '.$failure);
     }
+    if($method==='approve'){$c=company_flow_fixture($status);$c->db->tables['tr_kasbon']['KB-001']['project']=null;$r=company_flow_call($c,$method);testCheck($r['save']===true,'approve accepts kasbon without project');}
     $c=company_flow_fixture($status);$r=company_flow_call($c,$method);
     testCheck($r['save']===true,$method.' succeeds with verified source');
     foreach($c->db->inserted_jurnal as $line)testCheck($line['id_company']===($method==='approve'?'1':'4')&&$line['nm_company']===($method==='approve'?'STM-Vuca':'Vuca'),$method.' ignores client company');

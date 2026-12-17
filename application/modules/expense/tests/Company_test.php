@@ -55,7 +55,14 @@ company_reject(function()use($service,$rows){$service->validateJournal($rows);},
 $rows[0]['nm_company']='STM-Vuca';$rows[]=array_merge($rows[0],['id_company'=>'7','nm_company'=>'STM']);
 company_reject(function()use($service,$rows){$service->validateJournal($rows);},'mixed company rows blocked');
 $db->insert('tr_expense',['id'=>2,'no_doc'=>'ER-NONE','id_kasbon'=>'']);
-company_reject(function()use($service){$service->resolve('ER-NONE');},'no source blocks');
+company_check($service->resolve('ER-NONE')['id']==='1','expense without kasbon uses default company');
+$db->insert('tr_expense',['id'=>5,'no_doc'=>'ER-NOPROJ','id_kasbon'=>'KS-NOPROJ']);
+$db->insert('tr_kasbon',['no_doc'=>'KS-NOPROJ','project'=>'']);
+company_check($service->resolve('ER-NOPROJ')['id']==='1','kasbon without project uses default company');
+$db->insert('tr_expense_detail',['no_doc'=>'ER-NOPROJ','id_kasbon'=>'KS-2']);
+company_reject(function()use($service){$service->resolve('ER-NOPROJ');},'mixed project and non-project kasbons blocked');
+$db->insert('tr_expense',['id'=>6,'no_doc'=>'ER-LOST','id_kasbon'=>'KS-LOST']);
+company_reject(function()use($service){$service->resolve('ER-LOST');},'unknown kasbon still blocks');
 company_reject(function()use($service){$service->resolve('DOES-NOT-EXIST');},'no expense blocks');
 $db->insert('tr_expense',['id'=>3,'no_doc'=>'ER-1','id_kasbon'=>'KS-1']);
 company_reject(function()use($service){$service->resolve('ER-1');},'duplicate source blocks');

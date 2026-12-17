@@ -6,6 +6,8 @@ class Expense_company
     // Jurnal PENGEMBALIAN kasbon: kredit ke Piutang Lain-lain Konsultan. Jurnal realisasi expense tetap 1103-01-15; pengembalian lama yang sudah terbit juga 1103-01-15.
     const COA_PIUTANG_KASBON = '1103-01-14';
     const COA_PIUTANG_KASBON_LAMA = '1103-01-15';
+    // Expense tanpa project (tanpa kasbon atau kasbon non-project) dijurnal ke STM-Vuca.
+    const COMPANY_TANPA_PROJECT = '1';
 
     private $db;
     private $consultant;
@@ -69,9 +71,22 @@ class Expense_company
     public function resolve($number)
     {
         $context = $this->sourceRows($number);
-        $company = $this->resolveKasbons($context['references']);
+        $company = $this->withoutProject($context['references'])
+            ? $this->master(self::COMPANY_TANPA_PROJECT) + ['evidence' => []]
+            : $this->resolveKasbons($context['references']);
         $company['source_snapshot'] = hash('sha256', json_encode([$context,$company['evidence']], JSON_THROW_ON_ERROR));
         return $company;
+    }
+
+    // True hanya bila tidak ada kasbon, atau semua kasbonnya ada dan tidak punya project.
+    // Kasbon hilang/ganda atau campuran project & non-project tetap ditolak resolveKasbons().
+    private function withoutProject($references)
+    {
+        foreach ($references as $reference) {
+            $kasbons = $this->read($this->db->get_where('tr_kasbon', ['no_doc'=>$reference]))->result_array();
+            if (count($kasbons) !== 1 || trim((string)($kasbons[0]['project'] ?? '')) !== '') return false;
+        }
+        return true;
     }
 
     public static function bankCompanyId($bank)
