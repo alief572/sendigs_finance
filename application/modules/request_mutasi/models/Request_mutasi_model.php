@@ -105,8 +105,8 @@ class Request_mutasi_model extends BF_Model
     public function GetDataApprove($id)
     {
         $query =  $this->db->query("SELECT a.*
-          FROM tr_request_mutasi a WHERE kd_mutasi='$id'
-          ORDER BY a.id DESC")->result();
+          FROM tr_request_mutasi a WHERE kd_mutasi=?
+          ORDER BY a.id DESC", array($id))->result();
 
         return $query;
     }
@@ -121,8 +121,9 @@ class Request_mutasi_model extends BF_Model
     }
 
     //buat bikin kode request
-    public function generate_nopn($tgl)
+    public function generate_nopn($tgl, &$auditQueriesOk = null)
     {
+        $auditQueriesOk = true;
         $arr_tgl = array(
             1 => 'A',
             2 => 'B',
@@ -149,6 +150,8 @@ class Request_mutasi_model extends BF_Model
         $this->db->like('kd_mutasi', $cek);
         $this->db->from('tr_request_mutasi');
         $query_cek = $this->db->count_all_results();
+        $error = $this->db->error();
+        $auditQueriesOk = $query_cek !== false && empty($error['code']);
 
         if ($query_cek == 0) {
             $kode = 1;
@@ -159,12 +162,18 @@ class Request_mutasi_model extends BF_Model
         FROM
         tr_request_mutasi WHERE kd_mutasi LIKE '%$cek%'";
             $q = $this->db->query($query);
+            $error = $this->db->error();
+            $auditQueriesOk = $auditQueriesOk && $q !== false && empty($error['code']);
+            if (!$q) { return false; }
             $r = $q->row();
 
 
             $query = $this->db->query("SELECT MAX(kd_mutasi) as max_id
         FROM
         tr_request_mutasi WHERE kd_mutasi LIKE '%$cek%'");
+            $error = $this->db->error();
+            $auditQueriesOk = $auditQueriesOk && $query !== false && empty($error['code']);
+            if (!$query) { return false; }
             $row = $query->row_array();
             $thn = date('T');
             $max_id = $row['max_id'];
@@ -177,8 +186,9 @@ class Request_mutasi_model extends BF_Model
         return $fin;
     }
 
-    public function generate_notr($tgl)
+    public function generate_notr($tgl, &$auditQueriesOk = null)
     {
+        $auditQueriesOk = true;
         $arr_tgl = array(
             1 => 'A',
             2 => 'B',
@@ -205,6 +215,8 @@ class Request_mutasi_model extends BF_Model
         $this->db->like('kd_mutasi', $cek);
         $this->db->from('tr_request_mutasi_admin');
         $query_cek = $this->db->count_all_results();
+        $error = $this->db->error();
+        $auditQueriesOk = $query_cek !== false && empty($error['code']);
 
         if ($query_cek == 0) {
             $kode = 1;
@@ -213,14 +225,19 @@ class Request_mutasi_model extends BF_Model
         } else {
             $query = "SELECT MAX(kd_mutasi) as max_id
         FROM
-        tr_request_mutasi_admin WHERE kd_mutasi LIKE '%$cek%'";
-            $q = $this->db->query($query);
+        tr_request_mutasi_admin WHERE kd_mutasi LIKE ?";
+            $q = $this->db->query($query, array('%' . $cek . '%'));
+            $error = $this->db->error();
+            $auditQueriesOk = $auditQueriesOk && $q !== false && empty($error['code']);
+            if (!$q) { return false; }
             $r = $q->row();
-
 
             $query = $this->db->query("SELECT MAX(kd_mutasi) as max_id
         FROM
-        tr_request_mutasi_admin WHERE kd_mutasi LIKE '%$cek%'");
+        tr_request_mutasi_admin WHERE kd_mutasi LIKE ?", array('%' . $cek . '%'));
+            $error = $this->db->error();
+            $auditQueriesOk = $auditQueriesOk && $query !== false && empty($error['code']);
+            if (!$query) { return false; }
             $row = $query->row_array();
             $thn = date('T');
             $max_id = $row['max_id'];
@@ -233,8 +250,9 @@ class Request_mutasi_model extends BF_Model
         return $fin;
     }
 
-    public function generate_nokm($tgl)
+    public function generate_nokm($tgl, &$auditQueriesOk = null)
     {
+        $auditQueriesOk = true;
         $arr_tgl = array(
             1 => 'A',
             2 => 'B',
@@ -263,6 +281,8 @@ class Request_mutasi_model extends BF_Model
         $this->db->like('kd_mutasi', $cek);
         $this->db->from('tr_request_mutasi_admin');
         $query_cek = $this->db->count_all_results();
+        $error = $this->db->error();
+        $auditQueriesOk = $query_cek !== false && empty($error['code']);
 
         if ($query_cek == 0) {
             $kode = 1;
@@ -271,14 +291,19 @@ class Request_mutasi_model extends BF_Model
         } else {
             $query = "SELECT MAX(kd_mutasi) as max_id
         FROM
-        tr_request_mutasi_admin WHERE kd_mutasi LIKE '%$cek%'";
-            $q = $this->db->query($query);
+        tr_request_mutasi_admin WHERE kd_mutasi LIKE ?";
+            $q = $this->db->query($query, array('%' . $cek . '%'));
+            $error = $this->db->error();
+            $auditQueriesOk = $auditQueriesOk && $q !== false && empty($error['code']);
+            if (!$q) { return false; }
             $r = $q->row();
-
 
             $query = $this->db->query("SELECT MAX(kd_mutasi) as max_id
         FROM
-        tr_request_mutasi_admin WHERE kd_mutasi LIKE '%$cek%'");
+        tr_request_mutasi_admin WHERE kd_mutasi LIKE ?", array('%' . $cek . '%'));
+            $error = $this->db->error();
+            $auditQueriesOk = $auditQueriesOk && $query !== false && empty($error['code']);
+            if (!$query) { return false; }
             $row = $query->row_array();
             $thn = date('T');
             $max_id = $row['max_id'];
