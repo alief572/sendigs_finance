@@ -763,6 +763,10 @@ Status: **Fase 8 selesai** 16 Desember 2026 (127/127). Penutupan: `docs/audits/p
 
 Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock`, (2) izin dan cakupan dokumen, (3) SQL injection, (4) reset approval dan kunci PR yang sudah diproses, (5) XSS dan cookie HttpOnly, (6) budget server dan POST-only. Status: keenam fase selesai. Urutan level approval tidak ditegakkan (keputusan user). CSRF global di luar cakupan.
 
+## Audit Trail Fase 9 — PR Departemen dan Asset (disetujui 16 Desember 2026)
+
+86 endpoint, 9 batch (maks. 10): (1, selesai) `non_rutin` 10; (2, selesai) `non_rutin` 7 + `closed_pr` 2; (3, selesai) `app_pr_stock` 10; (4-7) `pr_asset` 40; (8-9) `asset_planning` 17 dan penutupan. Kriteria batch sama dengan Fase 7-8. Izin baru dan migrasi grant dikonfirmasi ke user lebih dulu.
+
 ---
 
 # Rencana (17 Desember 2026): PPN & PPh di Expense (ER-R-01..10)
@@ -796,3 +800,17 @@ Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock
 
 ## Selesai jika
 - Data lama tampil dan terhitung sama; jurnal balance; nominal yang dibayar sama dengan jurnal; pajak tercatat satu kali.
+
+## Modul Penghapusan Piutang (disetujui 2026-12-17)
+
+Konsep: `specs/docs/penghapusan-piutang/`. Keputusan user: COA dari `coa_master` `db_sendigs_ss_stm` (level 5, awalan 6 / 72); approver = pemegang hak akses, pembuat/perevisi dilarang approve kecuali username `admin`; "1 company" = buku GL (STM 1/6/7, VUCA 4, Sustain 3/5; company jurnal 7/4/3); invoice lama hanya bila jurnal debit 1102-01-01 = `total_akhir_jurnal` (toleransi Rp1); close tetap manual; laporan disesuaikan. Asumsi: DEP dikecualikan, customer = `id_customer`, tanpa pembatalan.
+
+| Fase | Isi | Selesai bila |
+|---|---|---|
+| 1 | Migrasi tabel, menu, permission (`penghapusan_piutang/migrations`) | Terpasang di DB lokal, aman diulang |
+| 2 | Modul pengajuan + approval | Tes CLI aturan + integrasi lolos |
+| 3 | Jurnal All: tampil, filter kategori, posting GL | Posting menulis javh/jurnal + kredit kartu piutang |
+| 4 | Kunci di Penerimaan Piutang, guard rollback, close di Follow Up | Invoice terkunci ditolak; invoice dihapus bisa di-close |
+| 5 | Monitoring Piutang + Report Piutang Per Invoice | Invoice dihapus bukan piutang dan bukan pembayaran |
+
+Beda dari konsep: tidak ada kunci di Alokasi/Bukti Potong PPh (tidak memilih invoice / tidak mengubah saldo). Uji browser diizinkan user (XAMPP lokal).

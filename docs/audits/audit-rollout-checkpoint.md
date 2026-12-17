@@ -1,6 +1,18 @@
 # Checkpoint rollout Audit Trail
 
-## Terbaru — Fase 8 SELESAI (127/127 endpoint), 16 Desember 2026
+## Terbaru — Fase 9 batch 3 (29/86 endpoint), 17 Desember 2026
+
+`app_pr_stock` 10/10. `Batch3_audit_test.php` 264 PASS. Berikutnya batch 4 (`pr_asset`). [Laporan](phase-9-pr-departemen-asset-batch-3.md).
+
+## Sebelumnya — Fase 9 batch 2 (19/86 endpoint), 16 Desember 2026
+
+`non_rutin` 17/17, `closed_pr` 2/2. `Batch2_audit_test.php` 132 PASS. Berikutnya batch 3 (`app_pr_stock`). [Laporan](phase-9-pr-departemen-asset-batch-2.md).
+
+## Sebelumnya — Fase 9 batch 1 (10/86 endpoint), 16 Desember 2026
+
+`non_rutin` 10/17. `Batch1_audit_test.php` 158 PASS. Berikutnya batch 2. [Laporan](phase-9-pr-departemen-asset-batch-1.md).
+
+## Sebelumnya — Fase 8 SELESAI (127/127 endpoint), 16 Desember 2026
 
 Fase 0-8 selesai. Batch 16 = 10 penulis `purchase_order/Purchase_request.php`. 16 tes Fase 8 PASS di PHP 8.5.12. Migrasi grant 001 belum dijalankan; belum di-commit. Berikutnya Fase 9 hanya jika diminta. [Penutupan Fase 8](phase-8-completion.md).
 

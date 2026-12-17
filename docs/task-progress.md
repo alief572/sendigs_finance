@@ -1,3 +1,14 @@
+# Audit Trail Fase 9 batch 3 — `app_pr_stock` (17 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 29/86. Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-3.md`.
+- **File**: controller `app_pr_stock`, tes `tests/Batch3_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: `data_side_approval_pr_material` kini berizin; commit diperiksa.
+- **Validasi**: RED lalu GREEN 264; Security 34 PASS; PHP 8.5.12. DB/browser tidak diuji.
+- **Perbaikan**: SQL injection `order dir`/`start`/`length` di model `app_pr_stock` ditutup; `Query_injection_test.php` 27 PASS.
+- **Langkah berikutnya**: batch 4 (`pr_asset`, 10 endpoint).
+
+---
+
 # Expense PPN & PPh (ER-R-01..10) — 17 Desember 2026
 
 - **Status**: kode selesai lokal; migration 009 sudah dijalankan di dev 206.84.97.106 (production belum); belum dites di browser; belum di-commit. Rencana: bagian akhir `docs/implementation-plan.md`.
@@ -7,6 +18,26 @@
 - **Keputusan**: `tr_expense.jumlah` tetap DPP (data lama tidak berubah); PPh satu jenis per laporan (ER-R-10); petty cash & consultant di luar cakupan; Payment Expense Langsung mendebit 9999-99-99 hanya bila jurnal Expense Report sudah ada.
 - **Validasi**: `Expense_tax_test` PASS; Batch2 payment PASS; 7 tes expense gagal dengan pesan identik di `HEAD`; tes MySQL tidak bisa jalan (server lokal mati).
 - **Langkah berikutnya**: uji alur di browser; jalankan 009 di server lain sebelum deploy.
+
+---
+
+# Audit Trail Fase 9 batch 2 — `non_rutin` sisa + `closed_pr` (16 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 19/86 (`non_rutin` 17/17, `closed_pr` 2/2). Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-2.md`.
+- **File**: controller `non_rutin` dan `closed_pr`, model `non_rutin`, dua view `closed_pr`, tes `non_rutin/tests/Batch2_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: `view_barang_pr` kini berizin; pesan SQL tidak lagi dikirim ke browser.
+- **Validasi**: RED lalu GREEN 132; batch 1 dan Security PASS; PHP 8.5.12. DB/browser tidak diuji.
+- **Langkah berikutnya**: batch 3 (`app_pr_stock`, 10 endpoint).
+
+---
+
+# Audit Trail Fase 9 batch 1 — `non_rutin` (16 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 10/86. Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-1.md`.
+- **File**: `non_rutin` controller, tes `tests/Batch1_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: `get_add` kini berizin; commit diperiksa. Perbaikan keamanan `non_rutin` sudah di-commit lokal (`c839c1aa`), belum di-push.
+- **Validasi**: RED lalu GREEN 158; Security 71 PASS; PHP 8.5.12. DB/browser tidak diuji.
+- **Langkah berikutnya**: batch 2 (`non_rutin` 7 sisa + `closed_pr` 2).
 
 ---
 
@@ -6252,3 +6283,16 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Filter baru `fu=today` di `Piutang_aging` (semua urutan FU, periode invoice diabaikan); card `belum_fu` memakainya; dropdown dan hint ditambah. "FU Terlambat" tidak diubah.
 - Lokal, belum commit/deploy. Tes PHP monitoring/follow up dan 4 tes JS lulus; `Kolom_client_test.js` sudah gagal sebelum perubahan.
 - 2026-12-15: card "Belum di-follow up" di-push ke `development` (0f53bea2) dan `upgrade/php-8.5` (21937c57). Belum di-deploy/diverifikasi di server.
+
+## Checkpoint 2026-12-17 — Modul Penghapusan Piutang (fase 1–5 selesai, lokal, belum commit/deploy)
+
+- Selesai: fase 1–5 sesuai `docs/implementation-plan.md`.
+- File baru: `application/modules/penghapusan_piutang/` (migrasi 001/002, library aturan, model, controller, 4 view, `tests/Rules_test.php`).
+- Diubah: `jurnal_all` (model, controller, dispatcher, preview, 2 tes), `assets/js/jurnal-all.js`, `jurnal_invoicing` model (posting GL), `penerimaan_uang` (controller, `Consulting_receipt`, fixture tes), `monitoring_piutang` (model, `Piutang_aging`, controller, view), `follow_up_piutang` (controller, view), `report_piutang_per_invoice` (model, controller).
+- Keputusan teknis: tabel GL dan `tr_kartu_piutang` MyISAM, jadi posting ulang dicegah lewat cek keterangan `javh`; `debet/kredit` GL bigint, dibulatkan per baris dan debit = jumlah kredit; invoice yang dihapus masuk cakupan Follow Up berapa pun tanggalnya dan boleh close tanpa plan bayar; pengecualian self-approve memakai username `admin`.
+- Validasi: `Rules_test.php` 30 cek; tes PHP Piutang/Jurnal All/Penerimaan terdampak lolos. Gagal yang sama di baseline HEAD: `ZipArchive` (CLI), `Lookup_bootstrap`, `Report_penerimaan_serverside`, `integration_test` penerimaan, `Challenger_stress`, `Debt_posting` (DB uji mati), tes JS butuh `jsdom`.
+- Uji browser lokal (admin): ajukan + lampiran, kembalikan, ajukan ulang, approve, kunci di daftar Penerimaan, Jurnal All + posting GL, Report Jurnal All, close di Follow Up, Report Piutang Per Invoice, export Excel. Data uji sudah dikembalikan.
+- Belum diuji di browser: penolakan self-approve oleh user non-admin, simpan penerimaan dan rollback atas invoice terkunci, user tanpa hak akses, company VUCA/Sustain.
+- Belum dibuat: badge jumlah di menu samping (FR-12), timeline di detail (FR-13; riwayat ada).
+- Berikutnya untuk server: jalankan `001_penghapusan_piutang.sql`, atur permission user, cek jumlah invoice tanpa jurnal piutang yang cocok.
+- 2026-12-17 (UI): tampilan daftar, form, detail, approval disamakan dengan mockup (`assets/css/penghapusan-piutang.css`), timeline dan badge menu samping (`Menu_generator::badge`) ditambahkan, invoice terkunci di Penerimaan Piutang tampil dengan checkbox nonaktif. Diuji di browser 1366px sebagai admin; data uji dikembalikan.

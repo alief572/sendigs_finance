@@ -66,5 +66,26 @@
     },
     "remote_modules_identical": true,
     "force_push": false
+  },
+  "column_revision": {
+    "date": "2026-10-14",
+    "reference": "user HTML recItemView",
+    "visible_columns": 12,
+    "retained_actions": [
+      "View",
+      "Cetak Dokumen",
+      "Excel Pengajuan"
+    ],
+    "merged": [
+      "submitted_at under no_pengajuan",
+      "company_nama with request_by"
+    ],
+    "removed_standalone": [
+      "company_nama",
+      "submitted_at",
+      "approver"
+    ],
+    "backend_changes": false,
+    "published": false
   }
 }

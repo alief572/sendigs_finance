@@ -1943,40 +1943,50 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "approval_head",
                     "line": 51,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "approval_cost_control",
                     "line": 61,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "approval_management",
                     "line": 71,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "data_side_approval_pr_material",
                     "line": 81,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "approval_planning",
@@ -1989,16 +1999,20 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "detail_planning",
                     "line": 219,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "process_approval_satuan",
@@ -2011,8 +2025,10 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "process_approval_all",
@@ -2025,8 +2041,10 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "process_reject_all",
@@ -2039,8 +2057,10 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 }
             ],
             "endpoint_count": 10,
@@ -2056,12 +2076,12 @@
             "classification": "partial",
             "rollout": {
                 "phase": 9,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "5870b5127242ec11bbeeeda2ff367ddecdf57294acb8c2062582c6dc83bc7457",
+                "status": "selesai (10/10)",
+                "controller_sha256_at_checkpoint": "7507f8b219f7f1f10bf15334217db30f7a1ad43d7f28c5064b459c81beffbdf0",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 3,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "approval_head",
@@ -2074,8 +2094,13 @@
                             "process_approval_all",
                             "process_reject_all"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "app_pr_stock/tests/Batch3_audit_test.php 264 pemeriksaan PASS di PHP 8.5.12 (RED 0 event); Security_test 34 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/app_pr_stock/controllers/App_pr_stock.php",
+                            "application/modules/app_pr_stock/tests/Batch3_audit_test.php"
+                        ]
                     }
                 ],
                 "note": "Baseline hook presence is not completed instrumentation."
@@ -3723,19 +3748,23 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 35,
+                    "line": 71,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "view_barang_pr",
-                    "line": 74,
+                    "line": 114,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 }
             ],
             "endpoint_count": 2,
@@ -3748,18 +3777,23 @@
             "classification": "none",
             "rollout": {
                 "phase": 9,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "016ecfe3143dd3f9a57d4f6d53357d7b00c1ecc9a5c4ad8617ff97ef6c80b9e2",
+                "status": "selesai (2/2)",
+                "controller_sha256_at_checkpoint": "c61350a11cfd16853da2766d995c72913f3318c7de8bae05744cfde752bf002b",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 2,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "view_barang_pr"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "non_rutin/tests/Batch2_audit_test.php 132 pemeriksaan PASS di PHP 8.5.12 (RED 0 event); Batch1 158 dan Security 71 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/closed_pr/controllers/Closed_pr.php",
+                            "application/modules/non_rutin/tests/Batch2_audit_test.php"
+                        ]
                     }
                 ],
                 "note": "Baseline hook presence is not completed instrumentation."
@@ -9378,7 +9412,7 @@
             "endpoints": [
                 {
                     "name": "index",
-                    "line": 58,
+                    "line": 311,
                     "hooks": [
                         {
                             "hook": "history",
@@ -9387,52 +9421,54 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
-                },
-                {
-                    "name": "server_side_non_rutin",
-                    "line": 105,
-                    "hooks": [],
-                    "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "server_side_non_rutin_approval_head",
-                    "line": 109,
+                    "line": 363,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "server_side_non_rutin_approval_cost_control",
-                    "line": 113,
+                    "line": 372,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "server_side_non_rutin_approval_management",
-                    "line": 117,
+                    "line": 381,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "server_side_non_rutin_approval_finance",
-                    "line": 122,
+                    "line": 391,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "add",
-                    "line": 127,
+                    "line": 401,
                     "hooks": [
                         {
                             "hook": "history",
@@ -9441,12 +9477,14 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "add_finance",
-                    "line": 710,
+                    "line": 986,
                     "hooks": [
                         {
                             "hook": "history",
@@ -9455,44 +9493,54 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_add",
-                    "line": 1177,
+                    "line": 1495,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "approval_head",
-                    "line": 1238,
+                    "line": 1565,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "approval_cost_control",
-                    "line": 1253,
+                    "line": 1584,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 1,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "approval_management",
-                    "line": 1268,
+                    "line": 1603,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "print_pengajuan_non_rutin",
-                    "line": 1283,
+                    "line": 1622,
                     "hooks": [
                         {
                             "hook": "history",
@@ -9501,59 +9549,63 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "edit_detail",
-                    "line": 1343,
+                    "line": 1705,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
-                },
-                {
-                    "name": "search_by_depart",
-                    "line": 1373,
-                    "hooks": [],
-                    "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "close_pr_modal",
-                    "line": 1537,
+                    "line": 1748,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "close_pr",
-                    "line": 1548,
+                    "line": 1771,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "app_pr_dept_finance",
-                    "line": 1572,
+                    "line": 1801,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 },
                 {
                     "name": "get_data_non_rutin",
-                    "line": 1587,
+                    "line": 1820,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-16"
                 }
             ],
-            "endpoint_count": 19,
+            "endpoint_count": 17,
             "hook_endpoint_count": 4,
             "no_hook_endpoints": [
                 "server_side_non_rutin",
@@ -9579,15 +9631,14 @@
             "classification": "partial",
             "rollout": {
                 "phase": 9,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "fb07afeb6c661d3c79bc9346d405ce515beafeac340969c4f025d2a6893d8126",
+                "status": "selesai (17/17)",
+                "controller_sha256_at_checkpoint": "6f06b3378595d20532771e241288bb0a106ccbb87ecbef5c2cb019e8dbf330f3",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
-                            "server_side_non_rutin",
                             "server_side_non_rutin_approval_head",
                             "server_side_non_rutin_approval_cost_control",
                             "server_side_non_rutin_approval_management",
@@ -9595,30 +9646,39 @@
                             "add",
                             "add_finance",
                             "get_add",
-                            "approval_head"
+                            "approval_head",
+                            "approval_cost_control"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "non_rutin/tests/Batch1_audit_test.php 158 pemeriksaan PASS di PHP 8.5.12 (RED 0 event); Security_test 71 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/non_rutin/controllers/Non_rutin.php",
+                            "application/modules/non_rutin/tests/Batch1_audit_test.php"
+                        ]
                     },
                     {
                         "batch": 2,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
-                            "approval_cost_control",
                             "approval_management",
                             "print_pengajuan_non_rutin",
                             "edit_detail",
-                            "search_by_depart",
                             "close_pr_modal",
                             "close_pr",
                             "app_pr_dept_finance",
                             "get_data_non_rutin"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "non_rutin/tests/Batch2_audit_test.php 132 pemeriksaan PASS di PHP 8.5.12 (RED 0 event); Batch1 158 dan Security 71 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/non_rutin/controllers/Non_rutin.php",
+                            "application/modules/non_rutin/tests/Batch2_audit_test.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "server_side_non_rutin dan search_by_depart dihapus oleh perbaikan keamanan (c839c1aa). Batch 1: 10 endpoint."
             }
         },
         {
@@ -17366,12 +17426,12 @@
     ],
     "rollout": {
         "schema_version": 1,
-        "updated_at_wib": "2026-12-16",
-        "current_phase": 8,
-        "phase_status": "selesai (117/117 manifest + 10 penulis purchase_order/Purchase_request.php)",
+        "updated_at_wib": "2026-12-17",
+        "current_phase": 9,
+        "phase_status": "sedang dikerjakan (29/86)",
         "next_phase": 9,
-        "next_module": "non_rutin",
-        "next_batch": 1,
+        "next_module": "pr_asset",
+        "next_batch": 4,
         "maximum_endpoints_per_batch": 10,
         "phases": [
             {
@@ -17509,14 +17569,17 @@
             {
                 "phase": 9,
                 "title": "PR Departemen dan Asset",
-                "status": "belum dikerjakan",
+                "status": "sedang dikerjakan",
                 "modules": [
                     "non_rutin",
                     "app_pr_stock",
                     "pr_asset",
                     "asset_planning",
                     "closed_pr"
-                ]
+                ],
+                "completed_endpoints": 29,
+                "total_endpoints": 86,
+                "remaining_endpoints": 57
             },
             {
                 "phase": 10,
