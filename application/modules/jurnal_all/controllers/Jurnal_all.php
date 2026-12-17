@@ -72,7 +72,7 @@ class Jurnal_all extends Admin_Controller
             $canManage = !$this->posted && has_permission('Jurnal_All.Manage');
             if (!$this->posted && $detail['header']['source'] === 'EXP' && !$canManage) throw new RuntimeException('Anda tidak memiliki akses preview jurnal ini.', 403);
             $this->load->library('jurnal_all/Jurnal_all_dispatcher');
-            $revisable = isset(Jurnal_all_dispatcher::ROUTES[$detail['header']['source']]['revise']);
+            $revisable = isset(Jurnal_all_dispatcher::ROUTES[$detail['header']['source']]['revise']) && ($detail['header']['jenis_transaksi'] ?? '') !== 'Penghapusan Piutang';
             $blocked = false;
             if(!empty($detail['header']['debt_group']))$detail['posting_ready']=$this->Jurnal_all_model->debt_posting_ready();
             if (!$this->posted && $detail['header']['source'] === 'PCS') {

@@ -58,7 +58,7 @@ class Monitoring_piutang extends Admin_Controller
     {
         return array_map(function ($r) use ($today) {
             $d = Piutang_aging::decorate($r, $today);
-            $d['terbayar'] = (float) $r['nilai'] - (float) $r['saldo'];
+            $d['terbayar'] = Piutang_aging::terbayar($r);
             $d['can_surat'] = Surat_konfirmasi::can_print($r, $today) === null;
             $d['fu_text'] = !empty($r['plan_bayar']) ? 'Plan bayar ' . Piutang_export::date_dmy($r['plan_bayar'])
                 : ($d['fu_next_plan'] ? 'FU ' . Piutang_export::date_dmy($d['fu_next_plan']) : '');

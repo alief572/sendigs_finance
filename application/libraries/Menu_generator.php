@@ -200,7 +200,7 @@ class Menu_generator
 								$html .= "
 								<li class='".$titleID." ".$active."'>
 									<a href='".($sublink == '#' ? '#' : site_url($sublink))."'"." ".$subtarget.">
-										<i class='".$subicon."'></i>".ucwords($subtitle)."
+										<i class='".$subicon."'></i>".ucwords($subtitle).$this->badge($sublink)."
 									</a>
 								</li>";
 							}
@@ -466,4 +466,15 @@ class Menu_generator
 
         return $merge;
     }
+
+	/** Jumlah pekerjaan menunggu di samping nama menu (Penghapusan Piutang: Perlu Revisi; Approval: Menunggu). */
+	private function badge($link)
+	{
+		$status = array('penghapusan_piutang' => 'REVISI', 'penghapusan_piutang/approval' => 'PENDING');
+		if (!isset($status[$link]) || !$this->ci->db->table_exists('tr_penghapusan_piutang')) {
+			return '';
+		}
+		$n = $this->ci->db->where('status', $status[$link])->count_all_results('tr_penghapusan_piutang');
+		return $n ? " <span class='label label-warning pull-right'>" . (int) $n . "</span>" : '';
+	}
 }

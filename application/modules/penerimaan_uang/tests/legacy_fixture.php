@@ -38,7 +38,7 @@ class LegacyDb {
         throw new RuntimeException('Unexpected fixture SQL: '.$sql);
     }
     function field_exists($field,$table){return $this->deposit && $field === 'consulting_snapshot';}
-    function table_exists($table){return $table === 'tr_unlocated_penerimaan' ? $this->unlocated !== null : $this->deposit;}
+    function table_exists($table){if ($table === 'tr_penghapusan_piutang') return false; return $table === 'tr_unlocated_penerimaan' ? $this->unlocated !== null : $this->deposit;}
     function insert_id(){return 77;}
     function select($s) { return $this; }
     function from($s) { $this->table = $s; return $this; }

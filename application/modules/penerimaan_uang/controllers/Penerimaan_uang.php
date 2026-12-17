@@ -548,6 +548,10 @@ class Penerimaan_uang extends Admin_Controller
 
         $get_invoice = $this->db->get()->result_array();
 
+        // Invoice yang sedang diajukan penghapusan tidak bisa dipilih (PH-R FR-07).
+        require_once dirname(__DIR__, 2) . '/penghapusan_piutang/libraries/Penghapusan_piutang_rules.php';
+        $terikat = Penghapusan_piutang_rules::invoice_terikat($this->db, Penghapusan_piutang_rules::TERBUKA);
+
 
 
         $hasil = '';
@@ -667,7 +671,9 @@ class Penerimaan_uang extends Admin_Controller
                     $hasil .= '<td class="r">' . mk_en($tagihanMinPph) . '</td>';
                     $hasil .= '<td class="r">' . mk_en($saldoShow) . '</td>';
                     $hasil .= '<td class="c">';
-                    $hasil .= '<input type="checkbox" name="choose_inv[]" value="' . htmlspecialchars($item['no_inv'], ENT_QUOTES, 'UTF-8') . '"' . $groupAttr . ($receiptBlocked ? ' disabled' : '') . '>';
+                    $lockDoc = $terikat[$item['no_inv']] ?? null;
+                    $hasil .= '<input type="checkbox" name="choose_inv[]" value="' . htmlspecialchars($item['no_inv'], ENT_QUOTES, 'UTF-8') . '"' . $groupAttr . ($receiptBlocked || $lockDoc ? ' disabled' : '') . '>';
+                    if ($lockDoc) $hasil .= '<small class="text-danger" style="display:block"><i class="fa fa-lock"></i> Invoice ' . htmlspecialchars($item['no_invoice'], ENT_QUOTES, 'UTF-8') . ' sedang diajukan penghapusan (' . htmlspecialchars($lockDoc, ENT_QUOTES, 'UTF-8') . ').</small>';
                     if ($receiptBlocked) $hasil .= '<small class="text-danger">Riwayat PPh perlu rekonsiliasi.</small>';
                     $hasil .= '</td>';
                     $hasil .= '</tr>';
@@ -1461,11 +1467,15 @@ class Penerimaan_uang extends Admin_Controller
 
         $this->auditCtx['mode']='legacy';
 
-        $auditResult=$service->serialized(function()use($consulting,$post){
+        $auditResult=$service->serialized(function()use($consulting,$post,$ids){
 
             try { $consulting->guard_legacy_allocation($post['id_alokasi']??''); }
 
             catch(RuntimeException $error){echo json_encode(array('status'=>0,'msg'=>$error->getMessage(),'message'=>$error->getMessage()));$this->completeAudit('Simpan penerimaan piutang ditolak (guard alokasi)',0,array('reason'=>'allocation_guard','outcome'=>'rejected'));return;}
+
+            require_once dirname(__DIR__, 2) . '/penghapusan_piutang/libraries/Penghapusan_piutang_rules.php';
+            $terikat = array_intersect_key(Penghapusan_piutang_rules::invoice_terikat($this->db, Penghapusan_piutang_rules::TERBUKA), array_flip(array_filter($ids, 'is_scalar')));
+            if ($terikat) { $this->legacy_fail('Ada invoice yang sedang diajukan penghapusan (' . implode(', ', array_unique($terikat)) . ').', 'writeoff_locked'); return; }
 
             $this->save_legacy_penerimaan_piutang();
 
@@ -2491,6 +2501,16 @@ class Penerimaan_uang extends Admin_Controller
             return;
 
         }
+        // Penghapusan piutang yang disetujui sudah meng-nol-kan saldo; rollback akan menghidupkannya lagi.
+        require_once dirname(__DIR__, 2) . '/penghapusan_piutang/libraries/Penghapusan_piutang_rules.php';
+        $dihapus = array_intersect_key(Penghapusan_piutang_rules::invoice_terikat($this->db, array('APPROVED')),
+            array_column($this->db->get_where('tr_penerimaan_piutang_detail', array('id_header' => $no_surat))->result_array(), null, 'id_inv'));
+        if ($dihapus) {
+            echo json_encode(array('status' => 0, 'msg' => 'Penerimaan tidak bisa di-rollback: sisa piutang invoicenya sudah dihapus (' . implode(', ', array_unique($dihapus)) . ').'));
+            $this->completeAudit('Rollback penerimaan ditolak (piutang sudah dihapus)', 0, array('reason' => 'writeoff_approved', 'outcome' => 'rejected'));
+            return;
+        }
+
         // Bukti Potong PPh: penerimaan yang sudah punya bukti potong atau di-Close tidak boleh di-rollback.
         require_once dirname(__DIR__, 2) . '/penerimaan_pph_23/libraries/Pph_bukti_potong.php';
         try {

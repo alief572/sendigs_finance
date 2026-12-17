@@ -247,7 +247,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup">&times;</button><h4 class="modal-title" id="fu-close-title"></h4></div>
     <div class="modal-body">
         <p id="fu-close-info"></p>
-        <p class="hint">Invoice sudah lunas. Close hanya bisa untuk invoice yang sudah lunas dan punya plan bayar.</p>
+        <p class="hint">Close hanya bisa untuk invoice yang sudah lunas dan punya plan bayar, atau yang sisa piutangnya sudah dihapus.</p>
         <label class="fl">Keterangan close<textarea id="fu-close-ket" class="form-control" rows="3" placeholder="Mis. lunas sesuai penerimaan ..."></textarea></label>
         <div id="fu-close-err" class="fu-err" role="alert" style="margin-top:6px"></div>
         <p class="hint">Setelah close, invoice tidak lagi dihitung di Monitoring Piutang dan pindah ke tab Invoice Close.</p>
@@ -391,7 +391,8 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         }
         var look = !x.can_update;
         h += '<button type="button" class="fu-btn sm ' + (look ? 'g' : 'bl') + '" data-act="update" data-id="' + esc(x.id) + '" aria-label="' + (look ? 'Lihat' : 'Update') + ' follow up invoice ' + inv + '">' + (look ? 'Lihat' : 'Update') + '</button> ';
-        if (f.tab === '4' && MANAGE && x.status !== 'close') { // Close hanya satu jalur: tab 4 (MP-R-27)
+        // Close lewat tab 4 (MP-R-27); invoice yang piutangnya dihapus boleh di-close dari tab mana pun selain Monitoring.
+        if ((f.tab === '4' || Number(x.dihapus) > 0) && MANAGE && x.status !== 'close') {
             h += '<button type="button" class="fu-btn sm r" data-act="close" data-id="' + esc(x.id) + '" aria-label="Close invoice ' + inv + '"' +
                 (x.can_close ? '' : ' disabled title="' + esc(x.close_block || 'Isi plan tanggal bayar dulu') + '"') + '>Close</button>' +
                 (x.can_close ? '' : '<span class="sub">' + esc(x.close_block || 'Isi plan tanggal bayar dulu') + '</span>'); // alasan terlihat di layar sentuh/keyboard
@@ -450,6 +451,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         plan: ['Rencana Bayar', {data: null, render: function (_, t, x) {
             return x.plan_bayar ? '<b>' + dmy(x.plan_bayar) + '</b>' + (x.ket_plan_bayar ? '<span class="sub">' + esc(x.ket_plan_bayar) + '</span>' : '') : '<span class="asof">–</span>'; }}],
         bayar: ['Pembayaran', {data: null, render: function (_, t, x) {
+            if (Number(x.dihapus) > 0) { return '<span class="fu-pill st-close">Dihapus</span><span class="sub">' + nf(x.dihapus) + '</span>'; }
             return Number(x.saldo) <= 0 ? '<span class="fu-pill st-plan_bayar">Lunas</span><span class="sub">siap di-close</span>'
                 : '<span class="fu-pill warn">Sisa ' + nf(x.saldo) + '</span>' + (Number(x.terbayar) > 0 ? '<span class="sub">terbayar ' + nf(x.terbayar) + '</span>' : ''); }}],
         stfu: ['Status FU', {data: null, render: function (_, t, x) {
@@ -852,7 +854,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     function openClose(x) {
         closeRow = x; $('#fu-close-err').text(''); $('#fu-close-ket').val('');
         $('#fu-close-title').text('Close Invoice ' + x.no_invoice);
-        $('#fu-close-info').html(esc(x.customer) + ' · plan bayar <b>' + dmy(x.plan_bayar) + '</b>');
+        $('#fu-close-info').html(esc(x.customer) + (Number(x.dihapus) > 0 ? ' · piutang dihapus <b>' + nf(x.dihapus) + '</b>' : ' · plan bayar <b>' + dmy(x.plan_bayar) + '</b>'));
         $('#fu-close-modal').modal('show');
     }
 

@@ -225,7 +225,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
             '<a href="#" class="inv" data-id="' + esc(x.id) + '">' + esc(x.no_invoice) + '</a><span class="sub">Inv ' + dmy(x.tgl_invoice) + '</span><span class="sub">Diterima ' + dmy(x.tgl_terima) + '</span>' +
                 (x.bermasalah ? '<span class="mp-pill R">Invoice bermasalah</span><span class="sub">FU berhenti, lihat keterangan</span>' : ''),
             esc(x.customer) + '<span class="sub">' + esc(x.project) + '</span>' + ((x.no_spk || x.top_ke) ? '<span class="sub">SPK ' + esc(x.no_spk || '–') + ' · TOP ' + esc(x.top_ke || '–') + '</span>' : ''),
-            esc(x.company_name), nf(x.nilai), x.terbayar ? nf(x.terbayar) : '–', '<b>' + nf(x.saldo) + '</b>',
+            esc(x.company_name), nf(x.nilai), x.terbayar ? nf(x.terbayar) : '–', '<b>' + nf(x.saldo) + '</b>' + (Number(x.dihapus) > 0 ? '<span class="sub">dihapus ' + nf(x.dihapus) + '</span>' : ''),
             '<span class="mp-umur ' + CODE[x.kategori] + '">' + x.umur + ' hari</span>',
             '<span class="mp-pill ' + CODE[x.kategori] + '">' + NAMA[x.kategori] + '</span>',
             bm + last + fu,

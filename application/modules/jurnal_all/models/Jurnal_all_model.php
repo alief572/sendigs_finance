@@ -9,7 +9,7 @@ require_once dirname(__DIR__, 2).'/invoicing/libraries/Invoice_consulting_servic
 class Jurnal_all_model extends BF_Model
 {
     const SOURCES = [
-        'INV'=>['Invoicing'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang','Unlocated Penerimaan'],
+        'INV'=>['Invoicing','Penghapusan Piutang'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang','Unlocated Penerimaan'],
         'PAY'=>['Payment','Transport','Transportasi','Kasbon','Expense'],
         'EXP'=>['Expense Report','Expense Report Consultant','Pengembalian Kasbon','Pengembalian Expense Project'],
         'PCS'=>['Petty Cash','Refill Pettycash','Payment Hutang Petty Cash']
@@ -81,7 +81,7 @@ class Jurnal_all_model extends BF_Model
         }
         $search = is_array($values['search'] ?? null) ? ($values['search']['value'] ?? '') : ($values['q'] ?? '');
         return ['tab'=>$tab,'year'=>$year === '' ? '' : (int)$year,'month'=>$month,'company'=>$this->scalar($values['company'] ?? ''),
-            'category'=>in_array($tab,['PAY','RCV'],true) ? $this->scalar($values['category'] ?? '') : '', 'bank'=>$tab === 'PAY' ? $this->scalar($values['bank'] ?? '') : '',
+            'category'=>in_array($tab,['INV','PAY','RCV'],true) ? $this->scalar($values['category'] ?? '') : '', 'bank'=>$tab === 'PAY' ? $this->scalar($values['bank'] ?? '') : '',
             'q'=>$this->scalar($search)];
     }
 
@@ -1022,6 +1022,7 @@ class Jurnal_all_model extends BF_Model
             $receiptMap[$r['id_header']]=$r['id_inv']; $invoices[]=$r['id_inv'];
         }
         $invoiceMap=$this->invoiceMap(array_unique($invoices));
+        $hapusMap=$this->penghapusanMap($rows);
         $kwitansiInvoiceIds=$this->kwitansiInvoiceIds(array_unique($kwitansiNumbers));
         $kwitansiMap=$this->invoiceMap(array_values($kwitansiInvoiceIds));
         $pettyReports=$this->pettyReportMap(array_unique($pettyNumbers));
@@ -1054,7 +1055,17 @@ class Jurnal_all_model extends BF_Model
                 $kw=$kwitansiMap[$kwitansiInvoiceIds[$row['no_transaksi']] ?? ''] ?? null;
                 if ($kw && !empty($kw['division_code'])) $row['nm_divisi']=$kw['division_code'];
             }
-            if (in_array($row['source'],['INV','RCV'],true)) {
+            if ($row['jenis_transaksi']==='Penghapusan Piutang') {
+                // Dokumen sumbernya pengajuan penghapusan, bukan satu invoice.
+                $doc=$hapusMap[$row['no_transaksi']] ?? null;
+                if ($doc) {
+                    $row['invoice_available']=true; $row['invoice_number']='';
+                    $row['display_no_transaksi']=$row['no_transaksi'];
+                    $row['no_referensi']=$doc['invoices'];
+                    $row['keterangan']='Penghapusan piutang - '.$doc['nm_customer'];
+                    $row['extra_search']=$doc['nm_customer'].' '.$doc['invoices'];
+                }
+            } elseif (in_array($row['source'],['INV','RCV'],true)) {
                 $invoice=$invoiceMap[$row['source']==='INV'?$row['no_transaksi']:($receiptMap[$row['no_transaksi']] ?? '')] ?? null;
                 if ($invoice) {
                     $row['invoice_available']=$invoice['no_invoice']!==null && ($row['source']==='RCV'||$invoice['no_invoice']!=='');
@@ -1568,6 +1579,22 @@ class Jurnal_all_model extends BF_Model
         $result=$this->db->select('id,no_invoice')->where('tax_treatment','DEP')->where_in('no_invoice',array_values($numbers))->get('tr_invoicing');
         if (!$result) return [];
         $map=[]; foreach ($result->result_array() as $r) $map[$r['no_invoice']]=$r['id'];
+        return $map;
+    }
+
+    private function penghapusanMap($rows)
+    {
+        $numbers=[];
+        foreach ($rows as $row) if ($row['jenis_transaksi']==='Penghapusan Piutang') $numbers[]=$row['no_transaksi'];
+        if (!$numbers) return [];
+        $map=[];
+        foreach ($this->read($this->db->select('h.no_doc, h.nm_customer, d.no_invoice')->from('tr_penghapusan_piutang h')
+            ->join('tr_penghapusan_piutang_detail d','d.id_header = h.id')->where_in('h.no_doc',array_unique($numbers))->order_by('d.no_invoice')->get())->result_array() as $r) {
+            $map[$r['no_doc']]['nm_customer']=$r['nm_customer'];
+            $map[$r['no_doc']]['list'][]=$r['no_invoice'];
+        }
+        foreach ($map as &$doc) $doc['invoices']=implode(', ',$doc['list']);
+        unset($doc);
         return $map;
     }
 

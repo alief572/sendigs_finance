@@ -64,7 +64,8 @@ class Piutang_aging
     public static function eligible_invoice_date($r)
     {
         $tgl = substr((string) ($r['tgl_invoice'] ?? ''), 0, 10);
-        return self::is_date($tgl) && ($tgl >= self::tanggal_mulai() || self::is_follow_up_target($r));
+        // Invoice yang piutangnya dihapus ikut, berapa pun tanggalnya, supaya bisa di-close manual.
+        return self::is_date($tgl) && ($tgl >= self::tanggal_mulai() || self::is_follow_up_target($r) || self::is_dihapus($r));
     }
     const TABS = ['all', '1', '2', '3', '4', 'late', 'bermasalah', 'close'];
     const FU_FILTERS = ['', 'today', 'none', '1', '2', '3', '4', 'tambahan', 'selesai', 'bermasalah'];
@@ -543,7 +544,7 @@ class Piutang_aging
         if (self::is_closed($r)) {
             return false;
         }
-        if (self::cents($r['saldo'] ?? 0) > 0 || self::filled($r['tgl_kirim'] ?? null)) {
+        if (self::cents($r['saldo'] ?? 0) > 0 || self::filled($r['tgl_kirim'] ?? null) || self::is_dihapus($r)) {
             return true;
         }
         return self::filled($golive) && self::filled($r['tgl_invoice'] ?? null) && substr($r['tgl_invoice'], 0, 10) >= $golive;
@@ -562,11 +563,27 @@ class Piutang_aging
         return max(0.0, (float) ($r['nilai'] ?? 0) - (float) ($r['bayar_sebelum_terima'] ?? 0));
     }
 
+    /** Sisa piutang dihapus lewat Penghapusan Piutang. */
+    public static function is_dihapus($r)
+    {
+        return self::cents($r['dihapus'] ?? 0) > 0;
+    }
+
+    /** Nilai yang benar-benar dibayar: nilai - sisa - yang dihapus. */
+    public static function terbayar($r)
+    {
+        return (self::cents($r['nilai'] ?? 0) - self::cents($r['saldo'] ?? 0) - self::cents($r['dihapus'] ?? 0)) / 100;
+    }
+
     /** Alasan invoice belum boleh di-close, atau null bila boleh. Lunas = sisa 0 persis. */
     public static function close_block_reason($r)
     {
         if (self::is_closed($r)) {
             return 'Invoice sudah close.';
+        }
+        // Piutang yang sudah dihapus boleh di-close tanpa plan bayar, termasuk invoice bermasalah.
+        if (self::is_dihapus($r) && self::cents($r['saldo'] ?? 0) === 0) {
+            return null;
         }
         if (self::is_bermasalah($r)) {
             return 'Invoice bermasalah belum bisa di-close.';
@@ -832,7 +849,7 @@ class Piutang_aging
             $parts[] = 'FU ' . $stage;
         }
         if (isset($r['nilai'], $r['saldo'])) {
-            $parts[] = number_format(self::cents($r['nilai']) / 100 - self::cents($r['saldo']) / 100, 0, ',', '.');
+            $parts[] = number_format(self::terbayar($r), 0, ',', '.');
         }
         foreach (['tgl_invoice', 'tgl_kirim', 'tgl_terima', 'plan_bayar'] as $k) {
             $v = isset($r[$k]) ? substr((string) $r[$k], 0, 10) : '';
@@ -996,7 +1013,7 @@ class Piutang_aging
                 });
             }
             foreach ($list as $r) {
-                $cents += self::cents($k === 'closed' ? ($r['nilai'] ?? 0) : ($r['saldo'] ?? 0));
+                $cents += $k === 'closed' ? self::cents($r['nilai'] ?? 0) - self::cents($r['dihapus'] ?? 0) : self::cents($r['saldo'] ?? 0);
             }
             $out[$k] = ['count' => count($list), 'cents' => $cents];
         }
@@ -1153,6 +1170,9 @@ class Piutang_aging
     /** Lunas & close / Lunas, belum close / Bayar sebagian (sisa tagihan sekarang). */
     public static function posisi($r)
     {
+        if (self::is_dihapus($r)) {
+            return self::is_closed($r) ? 'Dihapus & close' : 'Dihapus, belum close';
+        }
         if (self::is_closed($r)) {
             return 'Lunas & close';
         }
@@ -1283,7 +1303,8 @@ class Piutang_aging
         $cur = $status === 'diterima' ? self::fu_current($r) : null;
         return $r + [
             'status' => $status,
-            'status_label' => self::status_label($status),
+            'status_label' => self::is_dihapus($r) ? ($status === 'close' ? 'Close (dihapus)' : 'Dihapus, belum close') : self::status_label($status),
+            'dihapus' => self::cents($r['dihapus'] ?? 0) / 100,
             'umur' => $u,
             'kategori' => self::kategori($u),
             // nama kategori untuk Excel; hanya bila masih bersisa (mockup: kategori kosong untuk invoice lunas)
@@ -1301,7 +1322,7 @@ class Piutang_aging
             'close_block' => self::close_block_reason($r),
             'bermasalah' => self::is_bermasalah($r),
             'ket_bermasalah' => self::ket_bermasalah($r),
-            'terbayar' => self::cents($r['nilai'] ?? 0) / 100 - self::cents($r['saldo'] ?? 0) / 100,
+            'terbayar' => self::terbayar($r),
             'bukti_text' => implode(', ', array_map(function ($b) { return (string) ($b['nama'] ?: basename((string) $b['path'])); }, self::bukti_list($r))),
             'bukti_jumlah' => count(self::bukti_list($r)),
         ];

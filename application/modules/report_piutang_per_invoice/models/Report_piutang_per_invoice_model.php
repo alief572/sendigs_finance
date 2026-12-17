@@ -97,8 +97,16 @@ class Report_piutang_per_invoice_model extends BF_Model
             $company_codes
         );
 
-        $query = $this->db->query($sql, $bindings);
+        $rows = $this->db->query($sql, $bindings)->result_array();
 
-        return $query->result_array();
+        // Invoice yang piutangnya sudah dihapus per tanggal filter: bukan piutang lagi (Penghapusan Piutang).
+        require_once dirname(__DIR__, 2) . '/penghapusan_piutang/libraries/Penghapusan_piutang_rules.php';
+        $dihapus = Penghapusan_piutang_rules::invoice_terikat($this->db, ['APPROVED'], $filter_date);
+        foreach ($rows as &$row) {
+            $row['dihapus'] = $dihapus[(string) $row['id_invoice']] ?? null;
+        }
+        unset($row);
+
+        return $rows;
     }
 }

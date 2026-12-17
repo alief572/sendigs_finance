@@ -122,7 +122,7 @@ class Follow_up_piutang extends Admin_Controller
         $slice = array_slice($rows, $start, $length);
         foreach ($slice as &$r) {
             $r['can_update'] = $manage && !in_array($r['status'], ['plan_bayar', 'close'], true);
-            $r['can_close'] = $manage && $r['status'] === 'plan_bayar' && $r['close_block'] === null;
+            $r['can_close'] = $manage && ($r['status'] === 'plan_bayar' || ($r['dihapus'] > 0 && $r['status'] !== 'close')) && $r['close_block'] === null;
         }
         unset($r);
         return $this->json(['draw' => $draw, 'recordsTotal' => $recordsTotal, 'recordsFiltered' => count($rows), 'data' => array_values($slice),

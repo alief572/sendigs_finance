@@ -169,7 +169,8 @@ class Report_piutang_per_invoice extends Admin_Controller
                 if ($customers[$customer_name][$spk_id]['tops'][$top_id]['invoice'] === null) {
                     $customers[$customer_name][$spk_id]['tops'][$top_id]['invoice'] = [
                         'tanggal_invoice' => $row['tanggal_invoice'],
-                        'no_invoice' => $row['no_invoice'],
+                        'no_invoice' => $row['no_invoice'] . (empty($row['dihapus']) ? '' : ' (Dihapus ' . $row['dihapus'] . ')'),
+                        'dihapus' => !empty($row['dihapus']),
                         'nilai_invoice' => (float) $row['nilai_invoice'],
                         'payments' => [],
                     ];
@@ -255,7 +256,7 @@ class Report_piutang_per_invoice extends Admin_Controller
 
                         // Calculate Piutang Per Invoice: max(0, nilai_invoice - SUM(nilai_bayar))
                         $nilai_invoice = $top_data['invoice']['nilai_invoice'];
-                        $piutang_per_invoice = max(0, $nilai_invoice - $sum_nilai_bayar);
+                        $piutang_per_invoice = empty($top_data['invoice']['dihapus']) ? max(0, $nilai_invoice - $sum_nilai_bayar) : 0;
 
                         // Accumulate for SPK-level calculations
                         // Use rincian_top (nominal_payment) for uninvoiced calculation

@@ -380,5 +380,6 @@ $exp=$model->export_rows($rcv+['category'=>'Penerimaan Piutang'],true);
 check($exp&&array_values(array_unique(array_map(function($r){return $r['header']['no_transaksi'];},$exp)))===['RCV-CAT-1'],'export mengikuti filter kategori Penerimaan');
 check($model->options($rcv,true)['categories']===['Penerimaan Piutang','Unlocated Penerimaan']&&$model->options(['tab'=>'RCV','year'=>2031],false)['categories']===['Penerimaan Piutang','Unlocated Penerimaan'],'opsi kategori Penerimaan tetap walau periode kosong');
 check($model->filters(['tab'=>'RCV','category'=>'Unlocated Penerimaan'])['category']==='Unlocated Penerimaan'&&$model->filters(['tab'=>'PAY','category'=>'Kasbon'])['category']==='Kasbon','kategori dipakai tab Penerimaan dan Pembayaran');
-check($model->filters(['tab'=>'INV','category'=>'Invoicing'])['category']===''&&$model->filters(['tab'=>'EXP','category'=>'x'])['category']===''&&$model->filters(['tab'=>'PCS','category'=>'x'])['category']==='','kategori diabaikan di tab lain');
+check($model->filters(['tab'=>'INV','category'=>'Penghapusan Piutang'])['category']==='Penghapusan Piutang','tab Invoicing memfilter Invoicing / Penghapusan Piutang');
+check($model->filters(['tab'=>'EXP','category'=>'x'])['category']===''&&$model->filters(['tab'=>'PCS','category'=>'x'])['category']==='','kategori diabaikan di tab lain');
 echo "PASS Jurnal All query: {$checks} assertions\n";

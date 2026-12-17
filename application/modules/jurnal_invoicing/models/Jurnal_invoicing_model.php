@@ -42,6 +42,7 @@ class Jurnal_invoicing_model extends BF_Model
         require_once dirname(__DIR__, 2).'/invoicing/libraries/Consulting_posting.php';
         $consultingAnchor=$this->db->get_where('tr_jurnal',array('id'=>$this->input->post('id')))->row_array();
         if (!$consultingAnchor) { echo json_encode(array('save'=>0,'msg'=>'Jurnal berubah; muat ulang daftar.')); return; }
+        if (($consultingAnchor['jenis_transaksi'] ?? '')==='Penghapusan Piutang') { echo json_encode($this->post_penghapusan($consultingAnchor)); return; }
         if(($consultingAnchor['jenis_transaksi'] ?? '')==='Payment Hutang Petty Cash'){echo json_encode(['save'=>0,'msg'=>'Gunakan posting hutang gabungan pada Jurnal All.']);return;}
         $consultingInvoice=$this->db->get_where('tr_invoicing',array('id'=>$consultingAnchor['no_transaksi']))->row_array();
         if (Invoice_consulting::is_snapshot_invoice($consultingInvoice)) {
@@ -195,6 +196,66 @@ class Jurnal_invoicing_model extends BF_Model
             $this->db->trans_rollback();
 
             echo json_encode(['save' => 0, 'msg' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Posting jurnal Penghapusan Piutang: javh + jurnal di buku company, kredit kartu piutang per invoice.
+     * Tabel GL dan kartu piutang MyISAM (tanpa rollback), jadi posting ulang dicegah dengan cek keterangan javh.
+     */
+    private function post_penghapusan($anchor)
+    {
+        $lines = $this->db->order_by('id')->get_where('tr_jurnal', ['no_transaksi' => $anchor['no_transaksi'], 'jenis_transaksi' => $anchor['jenis_transaksi']])->result_array();
+        $header = $this->db->get_where('tr_penghapusan_piutang', ['no_doc' => $anchor['no_transaksi'], 'status' => 'APPROVED'])->row_array();
+        if (!$header || !$lines) return ['save' => 0, 'msg' => 'Pengajuan penghapusan tidak ditemukan atau belum disetujui.'];
+        $details = $this->db->get_where('tr_penghapusan_piutang_detail', ['id_header' => $header['id']])->result_array();
+        $debit = 0; $kredit = 0;
+        foreach ($lines as $line) {
+            if ((string) $line['sts'] === '1') return ['save' => 0, 'msg' => 'Jurnal sudah diposting.'];
+            $debit += (int) round($line['debit'] * 100); $kredit += (int) round($line['kredit'] * 100);
+        }
+        if (!$details || $debit <= 0 || $debit !== $kredit) return ['save' => 0, 'msg' => 'Jurnal tidak balance.'];
+
+        $id_company = (string) $header['id_company'];
+        $acc_db = $this->_get_accounting_db($id_company);
+        $keterangan = 'Penghapusan Piutang ' . $header['no_doc'] . ' - ' . $header['nm_customer'];
+        if ($acc_db->get_where('javh', ['keterangan' => $keterangan, 'jenis' => 'JV'])->num_rows() > 0) {
+            return ['save' => 0, 'msg' => 'Jurnal ' . $header['no_doc'] . ' sudah ada di accounting; hubungi Accounting untuk memeriksa sebelum posting ulang.'];
+        }
+        $company = $this->consultant->get_where('kons_tr_company', ['id' => $id_company])->row_array();
+        $nomor = $this->Jurnal_invoicing_nomor_model->get_Nomor_Jurnal_Sales('101', $anchor['tgl_jurnal'], $id_company);
+        if ($this->db->trans_begin() === false) return ['save' => 0, 'msg' => 'Gagal memulai transaksi jurnal.'];
+        try {
+            $must = function ($ok, $apa) { if (!$ok) throw new RuntimeException('Gagal menyimpan ' . $apa . '.'); };
+            $must($acc_db->insert('javh', [
+                'nomor' => $nomor, 'tgl' => $anchor['tgl_jurnal'], 'jml' => $header['total'], 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV',
+                'keterangan' => $keterangan, 'bulan' => substr($anchor['tgl_jurnal'], 5, 2), 'tahun' => substr($anchor['tgl_jurnal'], 0, 4),
+                'user_id' => $this->auth->user_id(), 'memo' => '', 'tgl_jvkoreksi' => $anchor['tgl_jurnal'], 'ho_valid' => '',
+            ]), 'header jurnal');
+            // debet/kredit GL bertipe bigint: bulatkan per baris, debit biaya = jumlah kredit bulat supaya GL tetap balance.
+            $totalBulat = 0;
+            foreach ($lines as $line) $totalBulat += (int) round($line['kredit']);
+            foreach ($lines as $line) {
+                $debet = (float) $line['debit'] > 0 ? $totalBulat : 0;
+                $must($acc_db->insert('jurnal', ['tipe' => 'JV', 'nomor' => $nomor, 'tanggal' => $line['tgl_jurnal'], 'no_perkiraan' => $line['coa'],
+                    'keterangan' => $line['keterangan'], 'no_reff' => $header['no_doc'], 'debet' => $debet, 'kredit' => (int) round($line['kredit']), 'stspos' => 1]), 'detail jurnal');
+                $must($this->db->update('tr_jurnal', ['sts' => '1'], ['id' => $line['id']]), 'status jurnal');
+            }
+            $must($acc_db->query("UPDATE pastibisa_tb_cabang SET nomorJC = nomorJC + 1 WHERE nocab='101'"), 'nomor cabang');
+            foreach ($details as $d) {
+                $invoice = $this->db->get_where('tr_invoicing', ['id' => $d['id_invoice']])->row_array();
+                $must($this->db->insert('tr_kartu_piutang', [
+                    'tipe' => 'JV', 'nomor' => $nomor, 'tanggal' => $anchor['tgl_jurnal'], 'no_perkiraan' => '1102-01-01',
+                    'keterangan' => substr('Penghapusan ' . $header['no_doc'] . ' - ' . $d['no_invoice'], 0, 150), 'jenis_trans' => 'Penghapusan', 'no_reff' => $d['id_invoice'],
+                    'debet' => 0, 'kredit' => $d['saldo_before'], 'id_supplier' => $invoice['id_customer'] ?? '', 'nama_supplier' => $header['nm_customer'],
+                    'id_company' => $id_company, 'nm_company' => $company['nm_company'] ?? '',
+                ]), 'kartu piutang');
+            }
+            if (!$this->db->trans_status() || $this->db->trans_commit() === false) throw new RuntimeException('Commit jurnal gagal. Periksa status sebelum mencoba kembali.');
+            return ['save' => 1, 'msg' => 'SUKSES, simpan data..!!!', 'accounting_numbers' => [['company' => $id_company, 'number' => $nomor]]];
+        } catch (Exception $e) {
+            $this->db->trans_rollback();
+            return ['save' => 0, 'msg' => $e->getMessage()];
         }
     }
 
