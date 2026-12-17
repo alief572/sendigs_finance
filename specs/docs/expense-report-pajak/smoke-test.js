@@ -69,6 +69,19 @@ role('pelapor'); click(q(`#pkT [data-up="${e2.no}"]`)); OK(); OK(); role('fin');
 const j2 = S().jur.find(j => j.no === e2.no && j.ke === 2);
 ok(e2.status === '2' && j2 && j2.lines[1].coa === '1103-01-15' && j2.lines[1].c === 100000, 'Pengembalian diverifikasi → Jurnal 2');
 
+// ===== PPh ditanggung perusahaan (kasbon 688,000 = DPP, PPh ditalangi karyawan) =====
+role('pelapor'); click(q('#tabs li[data-tab="lap"]')); click($('btnEr')); click(q('#mkT [data-pk="KS-2026-00268"]'));
+setVal($('fP23'), '13760');
+ok(val('v_r_by') === '674,240' && val('v_r_sel') === '0', 'Default dipotong dari vendor: dibayar 674,240, selisih 0');
+setVal($('fPphMode'), 'tanggung', 'change');
+ok($('fPphMode').value === 'tanggung' && val('v_r_by') === '688,000' && val('v_r_pphs') === '13,760' && $('r_le').style.display === '' && val('v_r_le') === '13,760', 'Ditanggung perusahaan: vendor terima 688,000 penuh, lebih expense 13,760');
+ok($('r_by').textContent.includes('(DPP + PPN)') && /DITALANGI/.test($('r_pphs').textContent), 'Label footer menyesuaikan perlakuan PPh');
+R = jr(); const bp = R.find(r => /Beban PPh ditanggung/.test(r[3]));
+ok(bp && bp[1] === '(diisi user)' && bp[5] === '13,760' && R.find(r => r[1] === '9999-99-99')[6] === '13,760' && rowsOf('2104-01-03').length === 2, 'Jurnal: Dr Beban PPh ditanggung (COA diisi user), Cr/Dr Hutang PPh 23, Cr 9999 13,760');
+ok(txt('jrD') === txt('jrC') && txt('jrD') === '715,520', 'Jurnal balance 715,520');
+setVal($('fPphMode'), 'potong', 'change'); ok(val('v_r_sel') === '0', 'Kembali ke dipotong: selisih 0');
+click(q('[data-back]'));
+
 // ===== Tambah Expense (Expense Langsung) =====
 role('pelapor'); click(q('#tabs li[data-tab="lap"]')); click($('btnExp'));
 ok(/Expense Langsung \(Direct Expense\)/.test(txt('fTitle')) && $('addRow') && $('fPpn') && $('fP23'), 'Tambah Expense: form Direct Expense + field PPN/PPh');
@@ -102,7 +115,7 @@ click(q('.sidebar [data-go="jrep"]'));
 ok(q(`#jaT tr[data-row="${ajv.noJ}"]`) && qa('#jaT thead th')[1].textContent === 'No. Jurnal Accounting', 'Report Jurnal All: jurnal yang sudah diposting');
 
 // ringkasan & reset
-click($('navSum')); ok(qa('#sumQ li').length === 8 && !q('#sumQ2') && qa('#sumAsis li').length === 4, 'Ringkasan: 8 keputusan');
+click($('navSum')); ok(qa('#sumQ li').length === 9 && qa('#sumQ2 li').length === 1 && qa('#sumAsis li').length === 4, 'Ringkasan: 9 keputusan, 1 konfirmasi (COA beban PPh)');
 click($('btnReset')); ok(S().er.length === 2 && !S().jur.length, 'Reset data');
 ok(!errors.length, 'tanpa error akhir: ' + errors.join('; '));
 console.log('OK — ' + checks + ' pemeriksaan lulus.');
