@@ -72,16 +72,19 @@ class Auth
         $user     = $this->ci->users_model->find_by(array('username' => $username));
 
         if (!$user) {
+            $this->recordAuth('Password/login ditolak', 0, 'PASSWORD_REJECTED', $username, null);
             $this->ci->template->set_message(lang('users_login_fail'), 'danger');
             return FALSE;
         }
 
         if ($user->deleted == 1) {
+            $this->recordAuth('Akun tidak tersedia untuk login', 0, 'PASSWORD_REJECTED', $username, $user->id_user);
             $this->ci->template->set_message(lang('users_already_deleted'), 'danger');
             return FALSE;
         }
 
         if ($user->st_aktif == 0) {
+            $this->recordAuth('Akun tidak aktif untuk login', 0, 'PASSWORD_REJECTED', $username, $user->id_user);
             $this->ci->template->set_message(lang('users_not_active'), 'danger');
             return FALSE;
         }
@@ -96,6 +99,10 @@ class Auth
             $this->ci->session->set_userdata('app_session', $array);
             //Set User Data
             $this->user = $this->ci->session->userdata('app_session');
+            $pending_2fa = !empty($user->ga_secret);
+            $this->ci->session->set_userdata('2fa_verified', !$pending_2fa);
+            $this->recordAuth($pending_2fa ? 'Password diterima, menunggu verifikasi 2FA' : 'Login berhasil',
+                1, $pending_2fa ? 'PASSWORD_ACCEPTED' : 'LOGIN', $user->username, $user->id_user);
 
             //Update Login Terakhir
             $ip_address = ($this->ci->input->ip_address()) == "::1" ? "127.0.0.1" : $this->ci->input->ip_address();
@@ -118,13 +125,21 @@ class Auth
         }
 
         $this->ci->template->set_message(lang('users_wrong_password'), 'danger');
+        $this->recordAuth('Password ditolak', 0, 'PASSWORD_REJECTED', $username, $user->id_user);
         return FALSE;
     }
 
     public function logout()
     {
+        $this->recordAuth('Logout pengguna', 1, 'LOGOUT', $this->user['username'] ?? null, $this->user['id_user'] ?? null);
         $this->ci->session->sess_destroy();
         redirect('login');
+    }
+
+    private function recordAuth($message, $status, $method, $username, $id)
+    {
+        audit_log($message, $status, array('module' => 'auth', 'methode' => $method,
+            'username' => $username, 'created_by' => $id));
     }
 
     public function is_admin()
