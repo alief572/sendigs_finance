@@ -2,7 +2,7 @@
     <tr>
         <td><span style="font-weight: bold;">No. PR</span></td>
         <td class="text-left"><b>:</b></td>
-        <td class="text-center"><b><?= $no_pr ?></b></td>
+        <td class="text-center"><b><?= html_escape($no_pr) ?></b></td>
     </tr>
 </table>
 <div class="col-12">
@@ -24,17 +24,17 @@
                 $konversi = ($item->nilai_konversi <= 0) ? 1 : $item->nilai_konversi;
                 $qty = $item->qty;
                 $qty_packing = ($item->qty / $konversi);
-                if ($item->kategori_pr == 'PR Stok') {
+                if (($item->kategori_pr ?? '') == 'PR Stok') {
                     $qty_packing = $qty_packing;
                 }
 
                 echo '<tr>';
                 echo '<td class="text-center">' . $no . '</td>';
-                echo '<td class="text-center">' . $item->nm_barang . '</td>';
+                echo '<td class="text-center">' . html_escape($item->nm_barang) . '</td>';
                 echo '<td class="text-right">' . number_format($qty, 2) . '</td>';
                 echo '<td class="text-right">' . number_format($qty_packing, 2) . '</td>';
-                echo '<td class="text-center">' . ucfirst($item->unit) . '</td>';
-                echo '<td class="text-center">' . ucfirst($item->unit_packing) . '</td>';
+                echo '<td class="text-center">' . html_escape(ucfirst((string)$item->unit)) . '</td>';
+                echo '<td class="text-center">' . html_escape(ucfirst((string)$item->unit_packing)) . '</td>';
                 echo '</tr>';
                 $no++;
             }

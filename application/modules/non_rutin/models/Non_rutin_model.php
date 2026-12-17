@@ -1027,12 +1027,13 @@ class Non_rutin_model extends BF_Model
 
         if (!$query_all) {
             $error = $this->db->error();
+            log_message('error', 'Daftar PR Departemen: ' . $error['message']);
             echo json_encode([
                 'draw' => intval($draw),
                 'recordsTotal' => 0,
                 'recordsFiltered' => 0,
                 'data' => [],
-                'error' => "SQL Error: " . $error['message'] . " | Query: " . $this->db->last_query()
+                'error' => 'Data tidak dapat dimuat.'
             ]);
             exit;
         }
