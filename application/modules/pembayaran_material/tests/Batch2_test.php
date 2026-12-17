@@ -58,10 +58,10 @@ $journal = array('nama_account' => 'PRIVATE', 'coa' => '1101-01', 'tanggal_jurna
 foreach (array(false, true) as $petty) {
     foreach (array('company', 'recipient') as $bearer) {
         $balancedJournal = array(array_merge($journal,array('coa'=>'6207-00-00','debit'=>100)),
-            array_merge($journal,array('coa'=>'1106-01-06','debit'=>10,'id_payment_ref'=>'PAY-1')),
-            array_merge($journal,array('coa'=>'2104-01-03','debit'=>0,'kredit'=>2,'id_payment_ref'=>'PAY-1')),
+            array_merge($journal,array('coa'=>'1106-01-06','debit'=>10,'id_payment_ref'=>'PAY-1','keterangan'=>'PPN - PAY-1')),
+            array_merge($journal,array('coa'=>'2104-01-03','debit'=>0,'kredit'=>2,'id_payment_ref'=>'PAY-1','keterangan'=>'PPh 21')),
             array_merge($journal,array('debit'=>0,'kredit'=>108)));
-        $specialJournal = array(array_merge($journal,array('coa'=>'6207-00-00','debit'=>108)),array_merge($journal,array('debit'=>0,'kredit'=>108)));
+        $specialJournal = array(array_merge($journal,array('coa'=>'6207-00-00','debit'=>108,'id_payment_ref'=>'PAY-1','keterangan'=>'Refill Kas Kecil - PAY-1')),array_merge($journal,array('debit'=>0,'kredit'=>108)));
         // Payment Hutang Petty Cash (PC-R-05/07): jurnal form harus cocok dengan akun turunan server
         // (company dari dokumen PHP, bank dari ms_bank). Dokumen fixture bernilai 100.
         $hutangRow = function ($coa, $debit, $kredit, $company) use ($journal) {
@@ -69,8 +69,7 @@ foreach (array(false, true) as $petty) {
         };
         $pettyFixture = !$petty ? array() : array('table_overrides' => array('tr_petty_cash_vuca_sustain' => array('company' => 'VUCA'), 'ms_bank' => array('coa_bank' => '1101-01')));
         $post = array('admin_charge_bearer' => $bearer, 'jurnal_ls' => $balancedJournal, 'jurnal_refill_pettycash' => $specialJournal,
-            'bank_charge' => 0, 'total_payment' => 108, 'payment_bank' => 108,
-            'bank_stm' => 'BANK-STM',
+            'bank_charge' => 0, 'total_payment' => 108, 'payment_bank' => 108, 'bank_stm' => 'BANK-STM',
             'jurnal_hutang_1' => array(1 => $hutangRow('2103-01-01', 100, 0, 'VUCA'), 2 => $hutangRow('1101-01', 0, 100, 'VUCA')),
             'jurnal_hutang_2' => array(1 => $hutangRow('1101-01', 100, 0, 'STM'), 2 => $hutangRow('1103-01-01', 0, 100, 'STM')),
             'dt' => array(array('id_payment' => 'PAY-1', 'tipe_pph' => 1, 'nilai_ppn' => 10, 'nilai_pph' => 2, 'kurs_invoice' => 1)));
@@ -86,13 +85,23 @@ foreach (array(false, true) as $petty) {
             list($e2, $o2) = material_run('save_payment', array('all_petty' => true) + $pettyFixture, $oldCoa);
             check($e2['status'] === 0 && strpos(json_decode($o2, true)['pesan'], 'tidak sesuai') !== false, 'Payment Hutang dengan COA 2203-01-01 ditolak: ' . $o2);
         }
-        $refillLines = 0;
+        $refillLines = 0; $voucher = $event['context']['data']['payment_number']; $suffixed = 0;
         foreach ($controller->db->writes as $write) {
             if ($write[0] === 'insert_batch' && $write[1][0] === 'tr_jurnal') foreach ($write[1][1] as $line) {
+                // Akhiran keterangan = nomor voucher, bukan id approval (PAY-1); baris tanpa referensi tidak diberi akhiran.
+                if (!in_array($line['jenis_transaksi'], array('Payment', 'Refill Pettycash'), true)) continue;
+                check(strpos($line['keterangan'], 'PAY-1') === false, 'Journal description never ends with the approval id: ' . $line['keterangan']);
+                if (in_array($line['keterangan'], array('PPN - ' . $voucher, 'PPh 21 - ' . $voucher, 'Refill Kas Kecil - ' . $voucher), true)) $suffixed++;
                 if ($line['jenis_transaksi'] === 'Refill Pettycash') { $refillLines++; check($line['no_transaksi'] === $event['context']['data']['payment_number'] && $line['no_transaksi'] !== 'PAY-1', 'Refill Pettycash staging uses actual voucher (id_payment), not the approval id'); }
             }
         }
         check($refillLines === 2, 'Refill Pettycash staging rows are still written');
+        // Alias per baris Payment ditulis dalam transaksi yang sama; baris Refill tidak diberi alias.
+        $aliasRows = array(); foreach ($controller->db->writes as $write) { if ($write[0] === 'insert_batch' && $write[1][0] === 'tr_jurnal_payment_reference_aliases') $aliasRows = array_merge($aliasRows, $write[1][1]); }
+        check(count($aliasRows) === ($petty ? 0 : 4) && array_unique(array_column($aliasRows, 'voucher')) === ($petty ? array() : array($voucher)), 'Payment alias rows cover each Payment journal row with the actual voucher');
+        foreach ($aliasRows as $alias) check($alias['approval_ids'] === '["PAY-1"]' && $alias['active'] === 1 && $alias['original_no_transaksi'] === $voucher, 'Alias keeps approval identity');
+        // Mode petty-cash-hutang tidak menulis jurnal_ls; hanya baris Refill yang tersisa.
+        check($suffixed === ($petty ? 1 : 3), 'PPN, PPh and refill descriptions end with the actual voucher exactly once (got ' . $suffixed . ')');
         $writes = $controller->db->writeNumber; $queries = $controller->db->queryNumber;
         for ($i = 1; $i <= $writes; $i++) {
             list($event, $output) = material_run('save_payment', array('all_petty' => $petty, 'fail_write' => $i) + $pettyFixture, $post);
@@ -104,6 +113,16 @@ foreach (array(false, true) as $petty) {
         }
     }
 }
+// Tanpa tabel alias (migrasi 008 belum jalan): akhiran id approval dipertahankan sebagai bukti relasi, tidak ada alias ditulis.
+// Payload cabang non-petty yang valid ($post dari iterasi terakhir loop di atas) dengan all_petty=false.
+list($event, $output, $noAliasController) = material_run('save_payment', array('all_petty' => false, 'no_alias_table' => true), $post);
+check($event['status'] === 1 && json_decode($output, true)['status'] === 1, 'Payment saves without alias table: ' . $output);
+$keptSuffix = 0;
+foreach ($noAliasController->db->writes as $write) {
+    if ($write[0] === 'insert_batch' && $write[1][0] === 'tr_jurnal_payment_reference_aliases') check(false, 'No alias written without alias table');
+    if ($write[0] === 'insert_batch' && $write[1][0] === 'tr_jurnal') foreach ($write[1][1] as $line) if ($line['keterangan'] === 'PPN - PAY-1') $keptSuffix++;
+}
+check($keptSuffix === 1, 'Without alias table the approval-id suffix is kept (got ' . $keptSuffix . ')');
 foreach (array('trans_begin_failure', 'transaction_failure', 'trans_commit_failure', 'pcvs_failure') as $failure) {
     list($event, $output) = material_run('save_payment', array($failure => true));
     check($event['status'] === 0 && json_decode($output, true)['status'] === 0, 'Payment transaction/paid update failure');

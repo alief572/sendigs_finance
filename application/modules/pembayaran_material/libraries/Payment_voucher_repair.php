@@ -5,7 +5,13 @@ class Payment_voucher_repair
 {
     const MARKER='CORR-BK--1026-0002-BANK';
 
-    public static function plan($e,$ownership,$review)
+    public static function ledgerFingerprint($rows)
+    {
+        $canonical=array_map(function($row){return json_encode(array_map(function($value){return $value===null?null:(string)$value;},$row),JSON_THROW_ON_ERROR);},$rows);
+        sort($canonical,SORT_STRING);return hash('sha256',implode("\n",$canonical));
+    }
+
+    public static function plan($e,$ownership,$review,$policy=[])
     {
         $errors=$e['collection_errors'] ?? [];
         foreach(['source_contract_matches','baseline_matches','snapshot_unchanged'] as $flag)if(empty($e[$flag]))$errors[]='Snapshot/sumber tidak memenuhi kontrak: '.$flag;
@@ -16,14 +22,18 @@ class Payment_voucher_repair
         if((string)($bank['id'] ?? '')!=='18'||($bank['coa_bank'] ?? '')!=='1101-02-01'||empty($bank['coa_verified'])||empty($bank['payment_source_consistent']))$errors[]='Bank/COA sumber berubah atau belum valid.';
         $expected=['cash'=>['DPM-2026-00081','DPM-2026-00083','DPM-2026-00082'],'periodik'=>['PERIODIK-2026-00181','PERIODIK-2026-00177']];
         foreach($expected as $kind=>$docs){
-            $seen=[];foreach($ownership[$kind] ?? [] as $row){$seen[]=$row['no_doc'];if(($row['company_id'] ?? '')!=='COM003')$errors[]='Company dokumen '.$row['no_doc'].' bukan STM.';}
+            $seen=[];foreach($ownership[$kind] ?? [] as $row){$seen[]=$row['no_doc'];$expectedOwner=$policy['document_companies'][$row['no_doc']] ?? 'COM003';if(($row['company_id'] ?? '')!==$expectedOwner)$errors[]='Company dokumen '.$row['no_doc'].' berbeda dari review.';}
             sort($seen);sort($docs);if($seen!==$docs)$errors[]='Relasi dokumen '.$kind.' tidak lengkap/unik.';
         }
         $legacy=[];
         foreach($e['ledger'] ?? [] as $table=>$rows){
             if(substr($table,-strlen('.jurnaltras'))==='.jurnaltras')$legacy=array_merge($legacy,$rows);
-            elseif($rows)$errors[]='Accounting terkait sudah ada: '.$table;
+            elseif($rows){
+                $retained=$policy['retained_ledger'][$table] ?? null;
+                if(!$retained||count($rows)!==$retained['count']||self::ledgerFingerprint($rows)!==$retained['sha256'])$errors[]='Accounting terkait sudah ada: '.$table;
+            }
         }
+        foreach($policy['retained_ledger'] ?? [] as $table=>$retained)if(!isset($e['ledger'][$table])||count($e['ledger'][$table])!==$retained['count']||self::ledgerFingerprint($e['ledger'][$table])!==$retained['sha256'])$errors[]='Accounting yang harus dipertahankan berubah: '.$table;
         $expectedLegacy=['1183'=>['18',0,892020200],'1184'=>['2101-01-01',892020200,0],'1185'=>['6101-01-24',0,0]];
         if(count($legacy)!==3)$errors[]='Jumlah jurnaltras legacy berubah.';
         foreach($legacy as $row){

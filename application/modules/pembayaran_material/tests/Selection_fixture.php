@@ -38,7 +38,9 @@ class MaterialDb extends FixtureDb {
                 return $this->queryError ? false : new MaterialReferenceResult(true);
             }
             if ($name === 'get_where' && $sql === 'tr_jurnal' && isset($args[1]['no_transaksi'])) {
-                return $this->queryError ? false : new MaterialReferenceResult(false);
+                // Baca ulang baris tr_jurnal yang baru ditulis (id berurutan) seperti DB nyata; sama dengan Batch1_test.
+                $written = array(); foreach ($this->writes as $w) { if ($w[0] === 'insert_batch' && $w[1][0] === 'tr_jurnal') { foreach ($w[1][1] as $line) { $row = array('id' => 9000 + count($written)) + $line; foreach ($args[1] as $column => $value) { if (($row[$column] ?? null) !== $value) { continue 2; } } $written[] = $row; } } }
+                return $this->queryError ? false : new MaterialReferenceResult(false, $written);
             }
             if ($name === 'count_all_results') { return !empty($scenario['all_petty']) || !empty($scenario['empty']) ? 0 : 1; }
             if ($this->queryError && !empty($scenario['query_returns_false'])) { return false; }
@@ -64,10 +66,10 @@ class MaterialDb extends FixtureDb {
     public function last_query() { return 'SELECT fixture'; }
 }
 class MaterialReferenceResult {
-    private $locked;
-    public function __construct($locked) { $this->locked=$locked; }
+    private $locked, $rows;
+    public function __construct($locked, $rows = array()) { $this->locked=$locked; $this->rows=$rows; }
     public function row() { return $this->locked ? (object)['acquired'=>1] : null; }
-    public function result_array() { return []; }
+    public function result_array() { return $this->rows; }
 }
 class MaterialResult {
     private $table;

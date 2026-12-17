@@ -15,6 +15,26 @@ class Pembayaran_material extends Admin_Controller
 	private $auditQueriesOk = true;
 
 	/**
+	 * Keterangan jurnal Payment harus berakhiran nomor voucher. Preview form memberi akhiran id approval (voucher belum ada
+	 * saat itu), jadi id approval di ujung dibuang dan diganti voucher. Referensi yang bukan id approval terpilih (mis. no_doc
+	 * RPC/PHP) tetap diperlakukan seperti semula.
+	 */
+	private function paymentJournalDescription($description, $reference, array $selectedIds, $voucher)
+	{
+		$description = (string) $description;
+		if ($reference === null || $reference === '') { return $description; }
+		$reference = (string) $reference;
+		// $voucher null = alias identitas tidak tersedia: akhiran id approval dipertahankan karena itu bukti relasi satu-satunya.
+		if ($voucher !== null && in_array($reference, $selectedIds, true) && $reference !== (string) $voucher) {
+			$suffix = ' - ' . $reference;
+			if (substr($description, -strlen($suffix)) === $suffix) { $description = substr($description, 0, -strlen($suffix)); }
+			$reference = (string) $voucher;
+		}
+		$suffix = ' - ' . $reference;
+		return strpos($description, $suffix) === false ? $description . $suffix : $description;
+	}
+
+	/**
 	 * Satu alias per baris Payment (pola Payment_identity_repair::project): identitas approval tidak lagi bergantung pada
 	 * akhiran keterangan. Ditulis dalam transaksi simpan yang sama; gagal = seluruh simpan dibatalkan.
 	 */
@@ -1967,6 +1987,9 @@ class Pembayaran_material extends Admin_Controller
 			if ((new Payment_reference($this))->rows($id_payment_paid)) {
 				throw new DomainException('Nomor pembayaran bertabrakan dengan kelompok jurnal Payment lama; perlu rekonsiliasi.');
 			}
+			// Tanpa tabel alias (migrasi 008) keterangan tetap berakhiran id approval; dengan alias, akhiran = voucher.
+			$aliasReady = (bool) $this->db->table_exists('tr_jurnal_payment_reference_aliases');
+			$descriptionVoucher = $aliasReady ? $id_payment_paid : null;
 
 			$config['upload_path'] = 'assets/expense/';
 			$config['allowed_types'] = '*';
@@ -2188,12 +2211,7 @@ class Pembayaran_material extends Admin_Controller
 					$this->auditQuery($id_jurnal);
 					if (!$id_jurnal) { throw new RuntimeException('Journal number unavailable'); }
 
-					$ket_jurnal = $item_jurnal['keterangan'];
-					if (isset($item_jurnal['id_payment_ref']) && !empty($item_jurnal['id_payment_ref'])) {
-						if (strpos($ket_jurnal, ' - ' . $item_jurnal['id_payment_ref']) === false) {
-							$ket_jurnal .= ' - ' . $item_jurnal['id_payment_ref'];
-						}
-					}
+					$ket_jurnal = $this->paymentJournalDescription($item_jurnal['keterangan'], $item_jurnal['id_payment_ref'] ?? null, $selectedIds, $descriptionVoucher);
 
 					$arr_jurnal[] = [
 						'no_jurnal' => $id_jurnal,
@@ -2226,12 +2244,7 @@ class Pembayaran_material extends Admin_Controller
 					$this->auditQuery($id_jurnal);
 					if (!$id_jurnal) { throw new RuntimeException('Journal number unavailable'); }
 
-					$ket_jurnal = (isset($item_jurnal['keterangan']) ? $item_jurnal['keterangan'] : (isset($item_jurnal['deskripsi']) ? $item_jurnal['deskripsi'] : ''));
-					if (isset($item_jurnal['id_payment_ref']) && !empty($item_jurnal['id_payment_ref'])) {
-						if (strpos($ket_jurnal, ' - ' . $item_jurnal['id_payment_ref']) === false) {
-							$ket_jurnal .= ' - ' . $item_jurnal['id_payment_ref'];
-						}
-					}
+					$ket_jurnal = $this->paymentJournalDescription((isset($item_jurnal['keterangan']) ? $item_jurnal['keterangan'] : (isset($item_jurnal['deskripsi']) ? $item_jurnal['deskripsi'] : '')), $item_jurnal['id_payment_ref'] ?? null, $selectedIds, $descriptionVoucher);
 
 					$arr_jurnal[] = [
 						'no_jurnal' => $id_jurnal,
@@ -2267,6 +2280,9 @@ class Pembayaran_material extends Admin_Controller
 				$insert_jurnal = $this->auditWrite($this->db->insert_batch('tr_jurnal', $arr_jurnal));
 				if (!$insert_jurnal) {
 					throw new Exception('Data jurnal gagal dibuat !');
+				}
+				if ($aliasReady && in_array('Payment', array_column($arr_jurnal, 'jenis_transaksi'), true)) {
+					$this->writePaymentAliases($id_payment_paid, $selectedIds);
 				}
 			}
 			// Nomor BBK diberi di transaksi yang sama: bulan dari tanggal bayar, urut sesuai proses.
@@ -2567,7 +2583,7 @@ class Pembayaran_material extends Admin_Controller
 		try {
 			$this->Pembayaran_material_model->set_jurnal($summary);
 		} catch (Throwable $e) {
-			$summary['queries_ok'] = false;
+			$summary['queries_ok'] = false; log_message('error', 'set_jurnal gagal: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
 			echo json_encode(['hasil_jurnal' => '', 'hasil_jurnal_refill' => '', 'ttl_debit' => 0, 'ttl_kredit' => 0,
 				'preview_error' => $e instanceof DomainException ? $e->getMessage() : 'Preview jurnal gagal dimuat.',
 				'is_all_petty_cash_hutang' => false, 'is_refill_pettycash' => false]);
