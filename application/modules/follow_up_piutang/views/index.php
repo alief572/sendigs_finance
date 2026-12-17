@@ -424,7 +424,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         inv: ['Invoice', {data: null, className: 'fu-pin fu-pin2 no', render: function (_, t, x) {
             return esc(x.no_invoice) + '<span class="sub">' + dmy(x.tgl_invoice) + '</span>' +
                 (x.bermasalah ? '<span class="fu-pill bm">' + ico('exclamation-triangle') + ' Bermasalah</span>' : '') +
-                (x.baru ? '<span class="fu-pill baru">' + ico('star') + ' Baru' + (x.baru_from ? ' · dari ' + esc(x.baru_from) : '') + '</span>' +
+                (x.baru && f.tab !== 'all' ? '<span class="fu-pill baru">' + ico('star') + ' Baru' + (x.baru_from ? ' · dari ' + esc(x.baru_from) : '') + '</span>' +
                     (x.status_changed_date ? '<span class="sub">pindah ' + dmy(x.status_changed_date) + '</span>' : '') : ''); }}],
         cust: ['Customer', {data: null, render: function (_, t, x) {
             return esc(x.customer) + '<span class="sub">' + esc(x.project) + ' · ' + esc(x.company_name) + '</span>' +
@@ -536,7 +536,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
                 zeroRecords: 'Tidak ada invoice yang cocok dengan tab, filter, atau kata cari ini. Hapus kata cari, ubah filter, atau pilih tab lain.',
                 emptyTable: 'Belum ada invoice pada tab ini.', paginate: {previous: '&laquo;', next: '&raquo;'}},
             ajax: {url: BASE + '/data', type: 'GET', data: function (d) { $.extend(d, params()); }},
-            createdRow: function (tr, x) { if (x.baru) { $(tr).addClass('fu-baru'); } if (x.bermasalah) { $(tr).addClass('bm-row'); } },
+            createdRow: function (tr, x) { if (x.baru && f.tab !== 'all') { $(tr).addClass('fu-baru'); } if (x.bermasalah) { $(tr).addClass('bm-row'); } },
             columns: cols.map(function (c) { return c[1]; })
         });
         table.__tab = f.tab;

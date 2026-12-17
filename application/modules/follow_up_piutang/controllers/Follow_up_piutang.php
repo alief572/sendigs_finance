@@ -84,15 +84,19 @@ class Follow_up_piutang extends Admin_Controller
         // recordsTotal DataTables = isi tab tanpa filter dan pencarian
         $total = count(Piutang_aging::filter_ar_rows($all, ['tab' => $f['tab'], 'close_tahun' => $f['close_tahun']], $today, $golive));
         $rows = Piutang_aging::filter_ar_rows($all, $f, $today, $golive);
+        // Tab Semua (Monitoring) tanpa flag "Baru": data baru tidak dinaikkan ke atas.
+        if ($f['tab'] !== 'all') {
+            $rows = Piutang_aging::sort_baru($rows, $today);
+        }
         $rows = array_map(function ($r) use ($today) {
             return Piutang_aging::decorate($r, $today);
-        }, Piutang_aging::sort_baru($rows, $today));
+        }, $rows);
         return $rows;
     }
 
     /**
      * Endpoint DataTables serverside (draw/start/length/search[value]). Filter dan urutan dihitung oleh Piutang_aging
-     * (sama dengan Excel); di sini hanya dipotong per halaman. Urutan tetap: label "Baru" paling atas, bukan urutan kolom.
+     * (sama dengan Excel); di sini hanya dipotong per halaman. Urutan tetap, bukan urutan kolom: label "Baru" paling atas (kecuali tab Semua).
      */
     public function data()
     {
