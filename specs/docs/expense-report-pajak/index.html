@@ -454,8 +454,11 @@ tr.rej-row>td{background:#fdecea !important;}
       <li>Tambah Expense juga diberi field PPN/PPh.</li>
       <li>COA dan posisi debit/kredit PPN/PPh sama dengan Payment: 1106-01-06 (Dr), 2104-01-02 / 2104-01-03 (Cr).</li>
       <li>Rumus dibayar = DPP + PPN − PPh. PPh yang disetor karyawan dicatat Dr Hutang PPh (opsi A), supaya jurnal balance tanpa lebih kasbon.</li>
+      <li><b>Perlakuan PPh</b> per laporan: <i>Dipotong dari vendor</i> (default, dibayar = DPP + PPN − PPh) atau <i>Ditanggung perusahaan</i> (vendor terima DPP + PPN penuh, PPh ditalangi karyawan → Dr Beban PPh ditanggung, ikut jadi lebih expense). Nilai PPh diisi manual. PPN tidak perlu pilihan: selalu di atas DPP, kekurangan dana otomatis jadi lebih expense.</li>
       <li>Jurnal lanjutan tidak ada PPN/PPh lagi: lebih expense → Request Payment → Payment Dr 9999-99-99 / Cr Bank (field PPN/PPh di Payment dikosongkan); lebih kasbon → verifikasi pengembalian Dr Bank / Cr 1103-01-15 Piutang Kelebihan Kasbon.</li>
     </ol>
+    <h4>Perlu dikonfirmasi (diisi user)</h4>
+    <ol class="chg-list" id="sumQ2" style="list-style:decimal;padding-left:20px"><li>No COA <b>Beban PPh ditanggung perusahaan</b> (di mockup: (diisi user)).</li></ol>
   </div></div>
 </section>
 </main>
@@ -475,7 +478,7 @@ const num=v=>{const n=parseFloat(String(v==null?'':v).split(',').join(''));retur
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const tglL=s=>{const d=s.slice(0,10).split('-');return +d[2]+' '+MON[+d[1]-1]+' '+d[0];};
 /* COA as-is (Expense.php set_jurnal_expense) + COA pajak ikut Payment (Pembayaran_material_model.php:777-784; nama dari audit_jurnal_payment) */
-const COA={kasbon:['1103-01-14','Piutang Lain-lain Konsultan'],lebih:['1103-01-15','Piutang Kelebihan Kasbon'],kurang:['9999-99-99','Hutang Expense / Reimburse Karyawan'],
+const COA={kasbon:['1103-01-14','Piutang Lain-lain Konsultan'],lebih:['1103-01-15','Piutang Kelebihan Kasbon'],kurang:['9999-99-99','Hutang Expense / Reimburse Karyawan'],bebanPph:['','Beban PPh ditanggung perusahaan'],
   ppn:['1106-01-06','PPN DN Disetor'],'21':['2104-01-02','Hutang PPh 21'],'23':['2104-01-03','Hutang PPh 23'],bank:['1101-02-09','Bank BCA STM']};
 const C5107=['5107-01-05','Biaya Project Lainnya - Public Training & Seminar'];
 const ROLE={pelapor:'Admin',fin:'Dept Head Finance',dir:'Direktur'};
@@ -512,11 +515,12 @@ const COA_OPT=[C5107,['1304-01-01','Peralatan Kantor']];
 function calc(e){const k=e.direct?null:ksOf(e.ks);
   const rows=(e.direct?e.items:k.items).map((x,i)=>{const r=e.direct?x:e.items[i],tk=e.direct?0:x.qty*x.harga;return {x,r,tk,te:num(r.qty)*num(r.harga)};});
   const T={tk:0,te:0,ppn:num(e.ppn),p21:num(e.p21),p23:num(e.p23)};rows.forEach(o=>{T.tk+=o.tk;T.te+=o.te;});
-  T.pph=T.p21+T.p23;T.bayar=T.te+T.ppn-T.pph;T.use=T.bayar+T.pph;T.sisa=T.tk-T.bayar;T.sel=T.tk-T.use;return {k,rows,T};}
+  T.pph=T.p21+T.p23;T.tanggung=e.pphMode==='tanggung';T.bayar=T.te+T.ppn-(T.tanggung?0:T.pph);T.use=T.bayar+T.pph;T.sisa=T.tk-T.bayar;T.sel=T.tk-T.use;return {k,rows,T};}
 const coOf=e=>e.direct?'STM':ksOf(e.ks).co;
 function jurnal(e){const {k,rows,T}=calc(e),L=[],ref=e.direct?e.no:k.no;
   rows.forEach(o=>{if(o.te>0)L.push({coa:o.x.coa,nm:o.x.coaNm,desc:(e.direct?'':'Pengeluaran Kasbon '+k.no+' - ')+o.x.nm,d:o.te,c:0});});
   if(T.ppn>0)L.push({coa:COA.ppn[0],nm:COA.ppn[1],desc:'PPN - '+ref,d:T.ppn,c:0,chg:1});
+  if(T.tanggung&&T.pph>0)L.push({coa:COA.bebanPph[0],nm:COA.bebanPph[1],desc:'PPh ditanggung perusahaan - '+ref,d:T.pph,c:0,chg:1});
   [['21',T.p21],['23',T.p23]].forEach(([t,v])=>{if(v>0){L.push({coa:COA[t][0],nm:COA[t][1],desc:'PPh '+t+' dipotong - '+ref,d:0,c:v,chg:1});L.push({coa:COA[t][0],nm:COA[t][1],desc:'PPh '+t+' disetor karyawan - '+ref,d:v,c:0,chg:1});}});
   if(e.direct)return L;
   if(T.sel>0)L.push({coa:COA.lebih[0],nm:COA.lebih[1],desc:'Piutang Kelebihan Kasbon (Menunggu Pengembalian ke Rekening Perusahaan)',d:T.sel,c:0,green:1});
@@ -525,7 +529,7 @@ function jurnal(e){const {k,rows,T}=calc(e),L=[],ref=e.direct?e.no:k.no;
   return L;}
 function jurTable(L,co,tgl,alokasi){let d=0,c=0;const nm=l=>esc(l.nm)+(l.chg?' <span class="newtag">BARU</span>':'');
   const ds=l=>l.green?'<span class="text-green"><i class="fa fa-reply"></i> '+esc(l.desc)+'</span>':l.red?'<span class="text-red"><i class="fa fa-exclamation-circle"></i> '+esc(l.desc)+'</span>':esc(l.desc);
-  const rows=L.map(l=>{d+=alokasi?l.d-l.c:l.d;c+=l.c;return `<tr class="${l.chg?'chg':''}"><td class="text-center">${tglL(tgl)}</td><td class="text-center">${l.red?'<b>'+l.coa+'</b>':l.coa}</td><td class="text-center">${co}</td><td>${nm(l)}</td><td>${ds(l)}</td><td class="text-right">${alokasi&&l.c?'('+nf(l.c)+')':l.green?'<b>'+nf(l.d)+'</b>':nf(l.d)}</td>${alokasi?'':`<td class="text-right">${nf(l.c)}</td>`}</tr>`;}).join('');
+  const rows=L.map(l=>{d+=alokasi?l.d-l.c:l.d;c+=l.c;return `<tr class="${l.chg?'chg':''}"><td class="text-center">${tglL(tgl)}</td><td class="text-center">${l.coa?(l.red?'<b>'+l.coa+'</b>':l.coa):'<span class="text-muted" title="No COA belum ada">(diisi user)</span>'}</td><td class="text-center">${co}</td><td>${nm(l)}</td><td>${ds(l)}</td><td class="text-right">${alokasi&&l.c?'('+nf(l.c)+')':l.green?'<b>'+nf(l.d)+'</b>':nf(l.d)}</td>${alokasi?'':`<td class="text-right">${nf(l.c)}</td>`}</tr>`;}).join('');
   return `<table class="table table-bordered table-striped" style="font-size:12px;margin-bottom:0" id="jrT"><thead><tr style="background:#e2e8f0"><th class="text-center">Tanggal${alokasi?'':' Jurnal'}</th><th class="text-center">COA</th><th class="text-center">Nama Company</th><th>Nama Account</th><th>Deskripsi / Keterangan</th>${alokasi?'<th class="text-right">Nominal Alokasi (Rp)</th>':'<th class="text-right">Debit (Rp)</th><th class="text-right">Kredit (Rp)</th>'}</tr></thead><tbody>${rows}</tbody>
    <tfoot><tr style="background:#edf2f7;font-weight:bold"><td colspan="5" class="text-center"><b>${alokasi?'TOTAL ALOKASI BIAYA':'TOTAL BALANCING'}</b></td><td class="text-right" style="color:#00a65a" id="jrD">${nf(d)}</td>${alokasi?'':`<td class="text-right" style="color:#2e59d9" id="jrC">${nf(c)}</td>`}</tr></tfoot></table>`;}
 
@@ -576,7 +580,7 @@ function jvAll(j){const D=jaTot(j,'d'),K=jaTot(j,'c'),I=jaInfo(j),posted=j.sts==
     .concat(posted?[['No. Jurnal Accounting',j.noJ],['Tgl Posting',j.postedAt||'-'],['Diposting Oleh','Admin']]:[]);
   return `<div class="jv-all"><dl class="ja-meta">${meta.map(([x,y])=>`<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
    <div style="overflow-x:auto"><table class="ja-lines" id="jaLines"><thead><tr><th>Tanggal</th><th>Tipe</th><th>No. COA</th><th>Nama COA</th><th>Keterangan</th><th>No. Reff</th><th class="ja-money">Debit</th><th class="ja-money">Kredit</th></tr></thead>
-   <tbody>${j.lines.map(l=>`<tr class="${l.chg?'chg':''}"><td>${jaDate(j.tgl)}</td><td>${esc(j.jenis)}</td><td>${l.coa}</td><td>${esc(l.nm)}${l.chg?' <span class="newtag">BARU</span>':''}</td><td>${esc(l.desc)}</td><td>${j.no}</td><td class="ja-money">${nf2(l.d)}</td><td class="ja-money">${nf2(l.c)}</td></tr>`).join('')}</tbody>
+   <tbody>${j.lines.map(l=>`<tr class="${l.chg?'chg':''}"><td>${jaDate(j.tgl)}</td><td>${esc(j.jenis)}</td><td>${l.coa||'(diisi user)'}</td><td>${esc(l.nm)}${l.chg?' <span class="newtag">BARU</span>':''}</td><td>${esc(l.desc)}</td><td>${j.no}</td><td class="ja-money">${nf2(l.d)}</td><td class="ja-money">${nf2(l.c)}</td></tr>`).join('')}</tbody>
    <tfoot><tr><th colspan="6">GRAND TOTAL</th><th class="ja-money" id="jaLinesD">${nf2(D)}</th><th class="ja-money" id="jaLinesC">${nf2(K)}</th></tr></tfoot></table></div>
    <p class="${D===K?'text-green':'text-red'}" style="margin:8px 0 0">${D===K?'Debit dan kredit seimbang.':'Debit dan kredit tidak seimbang.'}</p></div>`;}
 function jaDetail(noJ,posted){const j=S.jur.find(x=>x.noJ===noJ),done=posted||j.sts==='posted';
@@ -638,7 +642,8 @@ function flow(e){const st=(ok,bg,ic,t,sub)=>`<div style="flex:1;text-align:cente
 
 /* baris footer: label colspan 7 + nilai colspan 5 (seperti form_report.php) */
 const fr=(id,lbl,val,style,cls='',hide,inputId,ro,span=[7,5])=>`<tr id="${id}" class="${cls}" style="${style};font-weight:bold${hide?';display:none':''}"><td colspan="${span[0]}" align="right">${lbl}</td><td colspan="${span[1]}">${inputId?`<input class="form-control input-sm sumf in-tax" id="${inputId}" value="${nf(val)}" ${ro?'disabled':''}>`:`<input class="form-control input-sm sumf" id="v_${id}" value="${nf(val)}" readonly>`}</td></tr>`;
-const taxRows=(e,T,ro,span)=>fr('r_ppn','PPN <span class="newtag">BARU</span>',T.ppn,'background:#fff8e6','chg',0,'fPpn',ro,span)+fr('r_p21','PPh 21 <span class="newtag">BARU</span>',T.p21,'background:#fff8e6','chg',0,'fP21',ro,span)+fr('r_p23','PPh 23 <span class="newtag">BARU</span>',T.p23,'background:#fff8e6','chg',0,'fP23',ro,span);
+const modeRow=(e,T,ro,span=[7,5])=>`<tr id="r_mode" class="chg" style="background:#fff8e6;font-weight:bold"><td colspan="${span[0]}" align="right">PERLAKUAN PPh <span class="newtag">BARU</span></td><td colspan="${span[1]}"><select class="form-control input-sm" id="fPphMode" ${ro?'disabled':''}><option value="potong"${T.tanggung?'':' selected'}>Dipotong dari vendor (vendor terima DPP + PPN − PPh)</option><option value="tanggung"${T.tanggung?' selected':''}>Ditanggung perusahaan (vendor terima DPP + PPN penuh)</option></select></td></tr>`;
+const taxRows=(e,T,ro,span)=>fr('r_ppn','PPN <span class="newtag">BARU</span>',T.ppn,'background:#fff8e6','chg',0,'fPpn',ro,span)+fr('r_p21','PPh 21 <span class="newtag">BARU</span>',T.p21,'background:#fff8e6','chg',0,'fP21',ro,span)+fr('r_p23','PPh 23 <span class="newtag">BARU</span>',T.p23,'background:#fff8e6','chg',0,'fP23',ro,span)+modeRow(e,T,ro,span);
 function headFields(e,ro,k){return `<div class="row"><div class="col-md-6" style="width:50%"><table class="form-tbl" style="width:100%">
      <tr><th>No. Dokumen</th><td><input class="form-control input-sm" value="${e.no}" readonly style="font-weight:bold;background:#f8fafc"></td></tr>
      ${k?`<tr><th>No. Kasbon <b class="text-red">*</b></th><td><span class="kb" style="font-size:13px;padding:6px 10px"><i class="fa fa-ticket"></i> ${k.no}</span> <small class="text-muted"><b>Keperluan:</b> ${esc(k.kep)}</small></td></tr>`:''}
@@ -647,7 +652,7 @@ function headFields(e,ro,k){return `<div class="row"><div class="col-md-6" style
    <div class="col-md-6" style="width:50%"><table class="form-tbl" style="width:100%">
      <tr><th>Bank Penerima</th><td><input class="form-control input-sm" placeholder="Nama Bank" ${ro?'disabled':''}></td></tr><tr><th>No. Rekening</th><td><input class="form-control input-sm" placeholder="Nomor Rekening" ${ro?'disabled':''}></td></tr><tr><th>Atas Nama</th><td><input class="form-control input-sm" placeholder="Nama Pemilik Rekening" ${ro?'disabled':''}></td></tr></table></div></div>`;}
 const bon=(ro,i)=>ro?'<span class="bdg" style="background:#3c8dbc;font-weight:normal"><i class="fa fa-file-image-o"></i> bon-'+(i+1)+'.jpg</span>':'<label class="btn btn-xs btn-primary"><i class="fa fa-folder-open"></i> Pilih File</label>';
-const taxNote=`<div class="tamp-note chg" style="margin-top:8px;font-size:12.5px">Realisasi diisi sebesar <b>DPP</b>. Isi <b>PPN</b> dan <b>PPh</b> sesuai nota: dibayar ke vendor = DPP + PPN − PPh, dan PPh yang dipotong disetor karyawan langsung dari sisa uang kasbon (tidak jadi lebih kasbon). Kalau tidak diisi, selisih tetap jadi lebih kasbon / lebih expense. Tanpa upload tambahan. <span class="newtag">BARU</span></div>`;
+const taxNote=`<div class="tamp-note chg" style="margin-top:8px;font-size:12.5px">Realisasi diisi sebesar <b>DPP</b>. Isi <b>PPN</b> dan <b>PPh</b> sesuai nota: dibayar ke vendor = DPP + PPN − PPh, dan PPh yang dipotong disetor karyawan langsung dari sisa uang kasbon (tidak jadi lebih kasbon). Kalau tidak diisi, selisih tetap jadi lebih kasbon / lebih expense. Kalau <b>PPh ditanggung perusahaan</b> (vendor menerima penuh, PPh ditalangi karyawan), pilih di Perlakuan PPh: PPh dibebankan ke Beban PPh ditanggung dan ikut jadi lebih expense. Tanpa upload tambahan. <span class="newtag">BARU</span></div>`;
 
 function rForm(){const ro=U.mode==='view',e=ro?erOf(U.er):U.draft;$('fFlow').innerHTML=ro?flow(e):'';
   if(e.direct)return rDirect(e,ro);
@@ -670,8 +675,8 @@ function rForm(){const ro=U.mode==='view',e=ro?erOf(U.er):U.draft;$('fFlow').inn
      ${fr('r_tk','<span style="color:#2e59d9"><i class="fa fa-ticket"></i> TOTAL PENGAJUAN KASBON</span>',T.tk,'background:#eaf2fd')}
      ${fr('r_te','<span style="color:#00a65a"><i class="fa fa-money"></i> TOTAL REALISASI EXPENSE REPORT</span> <span class="chg" style="font-size:11px">(DPP)</span>',T.te,'background:#e8fadf')}
      ${taxRows(e,T,ro)}
-     ${fr('r_by','TOTAL DIBAYAR KE VENDOR (DPP + PPN − PPh) <span class="newtag">BARU</span>',T.bayar,'background:#fff8e6','chg')}
-     ${fr('r_pphs','PPh DISETOR KARYAWAN (DARI SISA UANG KASBON) <span class="newtag">BARU</span>',T.pph,'background:#fff8e6','chg')}
+     ${fr('r_by','TOTAL DIBAYAR KE VENDOR (DPP + PPN'+(T.tanggung?'':' − PPh')+') <span class="newtag">BARU</span>',T.bayar,'background:#fff8e6','chg')}
+     ${fr('r_pphs','PPh DISETOR KARYAWAN'+(T.tanggung?' (DITALANGI, DIGANTI LEWAT LEBIH EXPENSE)':' (DARI SISA UANG KASBON)')+' <span class="newtag">BARU</span>',T.pph,'background:#fff8e6','chg')}
      ${fr('r_lk','<span style="color:#00a65a"><i class="fa fa-reply"></i> LEBIH KASBON (PENGEMBALIAN KE KANTOR)</span>',Math.max(0,T.sel),'background:#e8fadf','',!(T.sel>0))}
      ${fr('r_le','<span style="color:#dd4b39"><i class="fa fa-exclamation-circle"></i> LEBIH EXPENSE (REIMBURSE KE KARYAWAN)</span>',Math.max(0,-T.sel),'background:#fde8e8','',!(T.sel<0))}
      ${fr('r_sel','SELISIH KONTROL (KASBON − <span class="chg">DIBAYAR − PPh DISETOR</span>)',Math.abs(T.sel),'background:#f8fafc')}
@@ -705,9 +710,9 @@ function rDirect(e,ro){const {rows,T}=calc(e);
    <tbody>${body}</tbody><tfoot>
      ${fr('r_te','TOTAL PENGELUARAN EXPENSE <span class="chg" style="font-size:11px">(DPP)</span>',T.te,'background:#e8fadf','',0,null,0,sp)}
      ${taxRows(e,T,ro,sp)}
-     ${fr('r_by','TOTAL DIBAYAR KE VENDOR (DPP + PPN − PPh) <span class="newtag">BARU</span>',T.bayar,'background:#fff8e6','chg',0,null,0,sp)}
+     ${fr('r_by','TOTAL DIBAYAR KE VENDOR (DPP + PPN'+(T.tanggung?'':' − PPh')+') <span class="newtag">BARU</span>',T.bayar,'background:#fff8e6','chg',0,null,0,sp)}
      ${fr('r_pphs','PPh DISETOR KARYAWAN <span class="newtag">BARU</span>',T.pph,'background:#fff8e6','chg',0,null,0,sp)}
-     ${fr('r_use','TOTAL EXPENSE (DPP + PPN) <span class="newtag">BARU</span>',T.use,'background:#fff8e6','chg',0,null,0,sp)}
+     ${fr('r_use','TOTAL EXPENSE (DPP + PPN'+(T.tanggung?' + PPh':'')+') <span class="newtag">BARU</span>',T.use,'background:#fff8e6','chg',0,null,0,sp)}
    </tfoot></table></div>${ro?'':taxNote.replace(' (tidak jadi lebih kasbon). Kalau tidak diisi, selisih tetap jadi lebih kasbon / lebih expense.','. Yang diganti ke karyawan = DPP + PPN.')}
    <div class="pnl" style="margin-top:25px"><div class="pnl-h" style="background:#f8fafc"><i class="fa fa-list-alt text-primary"></i> <b>Daftar Alokasi Akun Pembebanan (COA)</b></div><div class="pnl-b" style="padding:10px;overflow-x:auto" id="fJur">${jurTable(jurnal(e),'STM',e.tgl,1)}</div></div>
    ${footBtns(e,ro,'Simpan Expense','btn-success')}`;
@@ -722,6 +727,7 @@ function bindForm(e,ro){document.querySelectorAll('[data-back]').forEach(b=>b.on
   if(!ro){document.querySelectorAll('#fBody [data-f]').forEach(el=>{const h=()=>{const r=e.items[+el.dataset.i],f=el.dataset.f;
       if(f==='coa'){const o=COA_OPT.find(x=>x[0]===el.value);r.coa=o[0];r.coaNm=o[1];refresh(e);return;}r[f]=el.value;if(f!=='nm')refresh(e);};el.oninput=h;el.onchange=h;});
     [['fPpn','ppn'],['fP21','p21'],['fP23','p23']].forEach(([id,f])=>{$(id).oninput=()=>{e[f]=$(id).value;refresh(e);};});
+    $('fPphMode').onchange=()=>{e.pphMode=$('fPphMode').value;rForm();};
     $('fInfo').oninput=()=>{e.info=$('fInfo').value;};$('fSave').onclick=()=>save(e);}
   if($('fApv'))$('fApv').onclick=()=>approve(e);if($('fRej'))$('fRej').onclick=()=>swal('Tolak Expense?','<textarea class="form-control" id="rjAl" placeholder="Alasan penolakan"></textarea>',()=>{e.status='9';render();});}
 function apvBtn(e){if(!e||!S.er.includes(e))return '';
