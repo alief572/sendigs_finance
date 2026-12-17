@@ -268,6 +268,7 @@ tr.rej-row>td{background:#fdecea !important;}
 .pnl-info{border-color:#c2e0ec}.pnl-info .pnl-h{background:#dceff6;color:#2b7b9d}.pnl-danger{border-color:#ebccd1}.pnl-danger .pnl-h{background:#f2dede;color:#a94442}
 .form-tbl th{width:140px;text-align:right;padding:6px 12px;font-size:13px;vertical-align:top}.form-tbl td{padding:6px 0}
 .mk-head{background:#3c8dbc;color:#fff}.mk-head h4{color:#fff}.mk-head .close{color:#fff;cursor:pointer;font-size:20px}
+.pph-l{display:flex;justify-content:flex-end;align-items:center;gap:8px}.pph-l select.form-control{width:auto!important;min-width:0;font-weight:normal}
 .in-tax{background:#fffdf5!important;border-color:#f0c36d!important}.text-green{color:#00a65a}
 /* Jurnal All (assets/css/jurnal-all.css via specs/docs/po) */
 .jaw{--ja-blue:#1a78b1;--ja-action:#2876a3;--ja-green:#008548;--ja-red:#c63f2f;--ja-line:#d8e0eb;--ja-muted:#526176;color:#1e293b;font-size:14px;line-height:1.5}
@@ -454,7 +455,7 @@ tr.rej-row>td{background:#fdecea !important;}
       <li>Tambah Expense juga diberi field PPN/PPh.</li>
       <li>COA dan posisi debit/kredit PPN/PPh sama dengan Payment: 1106-01-06 (Dr), 2104-01-02 / 2104-01-03 (Cr).</li>
       <li>Rumus dibayar = DPP + PPN − PPh. PPh yang disetor karyawan dicatat Dr Hutang PPh (opsi A), supaya jurnal balance tanpa lebih kasbon.</li>
-      <li><b>Perlakuan PPh</b> per laporan: <i>Dipotong dari vendor</i> (default, dibayar = DPP + PPN − PPh) atau <i>Ditanggung perusahaan</i> (vendor terima DPP + PPN penuh, PPh ditalangi karyawan → Dr Beban PPh ditanggung, ikut jadi lebih expense). Nilai PPh diisi manual. PPN tidak perlu pilihan: selalu di atas DPP, kekurangan dana otomatis jadi lebih expense.</li>
+      <li>Baris <b>PPh</b> di footer: pilih <b>jenis PPh</b> (PPh 21 / PPh 23, satu jenis per laporan) dan <b>perlakuan</b> di sisi kiri, nominal di sisi kanan. <b>Perlakuan PPh</b>: <i>Dipotong dari vendor</i> (default, dibayar = DPP + PPN − PPh) atau <i>Ditanggung perusahaan</i> (vendor terima DPP + PPN penuh, PPh ditalangi karyawan → Dr Beban PPh ditanggung, ikut jadi lebih expense). Nilai PPh diisi manual. PPN tidak perlu pilihan: selalu di atas DPP, kekurangan dana otomatis jadi lebih expense.</li>
       <li>Jurnal lanjutan tidak ada PPN/PPh lagi: lebih expense → Request Payment → Payment Dr 9999-99-99 / Cr Bank (field PPN/PPh di Payment dikosongkan); lebih kasbon → verifikasi pengembalian Dr Bank / Cr 1103-01-15 Piutang Kelebihan Kasbon.</li>
     </ol>
     <h4>Perlu dikonfirmasi (diisi user)</h4>
@@ -642,8 +643,13 @@ function flow(e){const st=(ok,bg,ic,t,sub)=>`<div style="flex:1;text-align:cente
 
 /* baris footer: label colspan 7 + nilai colspan 5 (seperti form_report.php) */
 const fr=(id,lbl,val,style,cls='',hide,inputId,ro,span=[7,5])=>`<tr id="${id}" class="${cls}" style="${style};font-weight:bold${hide?';display:none':''}"><td colspan="${span[0]}" align="right">${lbl}</td><td colspan="${span[1]}">${inputId?`<input class="form-control input-sm sumf in-tax" id="${inputId}" value="${nf(val)}" ${ro?'disabled':''}>`:`<input class="form-control input-sm sumf" id="v_${id}" value="${nf(val)}" readonly>`}</td></tr>`;
-const modeRow=(e,T,ro,span=[7,5])=>`<tr id="r_mode" class="chg" style="background:#fff8e6;font-weight:bold"><td colspan="${span[0]}" align="right">PERLAKUAN PPh <span class="newtag">BARU</span></td><td colspan="${span[1]}"><select class="form-control input-sm" id="fPphMode" ${ro?'disabled':''}><option value="potong"${T.tanggung?'':' selected'}>Dipotong dari vendor (vendor terima DPP + PPN − PPh)</option><option value="tanggung"${T.tanggung?' selected':''}>Ditanggung perusahaan (vendor terima DPP + PPN penuh)</option></select></td></tr>`;
-const taxRows=(e,T,ro,span)=>fr('r_ppn','PPN <span class="newtag">BARU</span>',T.ppn,'background:#fff8e6','chg',0,'fPpn',ro,span)+fr('r_p21','PPh 21 <span class="newtag">BARU</span>',T.p21,'background:#fff8e6','chg',0,'fP21',ro,span)+fr('r_p23','PPh 23 <span class="newtag">BARU</span>',T.p23,'background:#fff8e6','chg',0,'fP23',ro,span)+modeRow(e,T,ro,span);
+/* ER-R-10: 1 baris PPh. Kiri: jenis PPh (21/23) + perlakuan (dipotong / ditanggung); kanan: nominal. 1 jenis PPh per laporan. */
+const pphJenis=e=>e.pphJenis||(num(e.p21)>0?'21':'23');
+const pphRow=(e,T,ro,span=[7,5])=>{const j=pphJenis(e);return `<tr id="r_pph" class="chg" style="background:#fff8e6;font-weight:bold"><td colspan="${span[0]}"><div class="pph-l">
+   <select class="form-control input-sm" id="fPphJenis" title="Jenis PPh" ${ro?'disabled':''}><option value="21"${j==='21'?' selected':''}>PPh 21</option><option value="23"${j==='23'?' selected':''}>PPh 23</option></select>
+   <select class="form-control input-sm" id="fPphMode" title="Perlakuan PPh" ${ro?'disabled':''}><option value="potong"${T.tanggung?'':' selected'}>Dipotong dari vendor</option><option value="tanggung"${T.tanggung?' selected':''}>Ditanggung perusahaan</option></select>
+   <span>PPh <span class="newtag">BARU</span></span></div></td><td colspan="${span[1]}"><input class="form-control input-sm sumf in-tax" id="fPph" value="${nf(T.pph)}" ${ro?'disabled':''}></td></tr>`;};
+const taxRows=(e,T,ro,span)=>fr('r_ppn','PPN <span class="newtag">BARU</span>',T.ppn,'background:#fff8e6','chg',0,'fPpn',ro,span)+pphRow(e,T,ro,span);
 function headFields(e,ro,k){return `<div class="row"><div class="col-md-6" style="width:50%"><table class="form-tbl" style="width:100%">
      <tr><th>No. Dokumen</th><td><input class="form-control input-sm" value="${e.no}" readonly style="font-weight:bold;background:#f8fafc"></td></tr>
      ${k?`<tr><th>No. Kasbon <b class="text-red">*</b></th><td><span class="kb" style="font-size:13px;padding:6px 10px"><i class="fa fa-ticket"></i> ${k.no}</span> <small class="text-muted"><b>Keperluan:</b> ${esc(k.kep)}</small></td></tr>`:''}
@@ -652,7 +658,7 @@ function headFields(e,ro,k){return `<div class="row"><div class="col-md-6" style
    <div class="col-md-6" style="width:50%"><table class="form-tbl" style="width:100%">
      <tr><th>Bank Penerima</th><td><input class="form-control input-sm" placeholder="Nama Bank" ${ro?'disabled':''}></td></tr><tr><th>No. Rekening</th><td><input class="form-control input-sm" placeholder="Nomor Rekening" ${ro?'disabled':''}></td></tr><tr><th>Atas Nama</th><td><input class="form-control input-sm" placeholder="Nama Pemilik Rekening" ${ro?'disabled':''}></td></tr></table></div></div>`;}
 const bon=(ro,i)=>ro?'<span class="bdg" style="background:#3c8dbc;font-weight:normal"><i class="fa fa-file-image-o"></i> bon-'+(i+1)+'.jpg</span>':'<label class="btn btn-xs btn-primary"><i class="fa fa-folder-open"></i> Pilih File</label>';
-const taxNote=`<div class="tamp-note chg" style="margin-top:8px;font-size:12.5px">Realisasi diisi sebesar <b>DPP</b>. Isi <b>PPN</b> dan <b>PPh</b> sesuai nota: dibayar ke vendor = DPP + PPN − PPh, dan PPh yang dipotong disetor karyawan langsung dari sisa uang kasbon (tidak jadi lebih kasbon). Kalau tidak diisi, selisih tetap jadi lebih kasbon / lebih expense. Kalau <b>PPh ditanggung perusahaan</b> (vendor menerima penuh, PPh ditalangi karyawan), pilih di Perlakuan PPh: PPh dibebankan ke Beban PPh ditanggung dan ikut jadi lebih expense. Tanpa upload tambahan. <span class="newtag">BARU</span></div>`;
+const taxNote=`<div class="tamp-note chg" style="margin-top:8px;font-size:12.5px">Realisasi diisi sebesar <b>DPP</b>. Isi <b>PPN</b> dan <b>PPh</b> sesuai nota: dibayar ke vendor = DPP + PPN − PPh, dan PPh yang dipotong disetor karyawan langsung dari sisa uang kasbon (tidak jadi lebih kasbon). Kalau tidak diisi, selisih tetap jadi lebih kasbon / lebih expense. Di baris <b>PPh</b> pilih jenis (PPh 21 / PPh 23) dan perlakuannya. Kalau <b>ditanggung perusahaan</b> (vendor menerima penuh, PPh ditalangi karyawan): PPh dibebankan ke Beban PPh ditanggung dan ikut jadi lebih expense. Tanpa upload tambahan. <span class="newtag">BARU</span></div>`;
 
 function rForm(){const ro=U.mode==='view',e=ro?erOf(U.er):U.draft;$('fFlow').innerHTML=ro?flow(e):'';
   if(e.direct)return rDirect(e,ro);
@@ -726,7 +732,9 @@ function footBtns(e,ro,lbl,cls){return `<div style="border-top:2px solid #f4f4f4
 function bindForm(e,ro){document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>go('list'));
   if(!ro){document.querySelectorAll('#fBody [data-f]').forEach(el=>{const h=()=>{const r=e.items[+el.dataset.i],f=el.dataset.f;
       if(f==='coa'){const o=COA_OPT.find(x=>x[0]===el.value);r.coa=o[0];r.coaNm=o[1];refresh(e);return;}r[f]=el.value;if(f!=='nm')refresh(e);};el.oninput=h;el.onchange=h;});
-    [['fPpn','ppn'],['fP21','p21'],['fP23','p23']].forEach(([id,f])=>{$(id).oninput=()=>{e[f]=$(id).value;refresh(e);};});
+    $('fPpn').oninput=()=>{e.ppn=$('fPpn').value;refresh(e);};
+    const setPph=()=>{const j=$('fPphJenis').value,v=$('fPph').value;e.pphJenis=j;e.p21=j==='21'?v:0;e.p23=j==='23'?v:0;refresh(e);};
+    $('fPph').oninput=setPph;$('fPphJenis').onchange=setPph;
     $('fPphMode').onchange=()=>{e.pphMode=$('fPphMode').value;rForm();};
     $('fInfo').oninput=()=>{e.info=$('fInfo').value;};$('fSave').onclick=()=>save(e);}
   if($('fApv'))$('fApv').onclick=()=>approve(e);if($('fRej'))$('fRej').onclick=()=>swal('Tolak Expense?','<textarea class="form-control" id="rjAl" placeholder="Alasan penolakan"></textarea>',()=>{e.status='9';render();});}

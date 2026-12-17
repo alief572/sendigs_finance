@@ -14,6 +14,7 @@ const role = r => setVal($('role'), r, 'change');
 const jr = () => qa('#jrT tbody tr').map(tr => [...tr.children].map(td => td.textContent.trim()));
 const row = c => jr().find(r => r[1] === c);
 const rowsOf = c => jr().filter(r => r[1] === c);
+const setPph = (j, v) => { setVal($('fPphJenis'), j, 'change'); setVal($('fPph'), v); };
 
 ok(!errors.length, 'tanpa error: ' + errors.join('; '));
 // list (index.php)
@@ -30,10 +31,11 @@ ok($('mk').classList.contains('on') && /1,194,000/.test(q('#mkT tr[data-row="KS-
 click(q('#mkT [data-pk="KS-2026-00342"]'));
 ok(/Form Pertanggungjawaban Kasbon/.test(txt('fTitle')), 'Form Pertanggungjawaban Kasbon');
 ok(qa('#itT thead tr')[0].children.length === 8 && qa('#itT thead tr')[1].children.length === 6 && !q('#itT tr.tax-row'), 'Kolom rincian sama dengan sistem (tanpa kolom/baris pajak)');
-ok($('fPpn') && $('fP21') && $('fP23'), 'Field PPN, PPh 21, PPh 23 di footer');
+ok($('fPpn') && $('fPph') && !$('fP21') && !$('fP23') && !$('r_mode'), 'Footer: PPN + 1 baris PPh (tidak menumpuk)');
+ok($('r_pph').firstElementChild.contains($('fPphJenis')) && $('r_pph').firstElementChild.contains($('fPphMode')) && [...$('fPphJenis').options].map(o => o.text).join('|') === 'PPh 21|PPh 23' && $('fPphJenis').value === '23', 'Baris PPh: jenis (default PPh 23) + perlakuan di sisi kiri, nominal di kanan');
 setVal(fld(0, 'harga'), '1960000');
 ok($('r_lk').style.display === '' && val('v_r_lk') === '40,000', 'Nota 1,960,000 tanpa PPh → lebih kasbon 40,000');
-setVal(fld(0, 'harga'), '2000000'); setVal($('fP23'), '40000');
+setVal(fld(0, 'harga'), '2000000'); setPph('23', '40000');
 ok(val('v_r_by') === '1,960,000' && val('v_r_pphs') === '40,000', 'DPP 2,000,000 + PPh 23 40,000 → dibayar ke vendor 1,960,000 (DPP + PPN − PPh), PPh disetor 40,000');
 ok($('r_lk').style.display === 'none' && $('r_le').style.display === 'none' && val('v_r_sel') === '0', 'Sisa uang untuk PPh → tidak ada lebih kasbon');
 ok($('pnlLebih').style.display === 'none', 'Panel pengembalian tidak tampil');
@@ -45,7 +47,7 @@ setVal($('fInfo'), 'Service laptop kantor via subcont Arnindo'); click($('fSave'
 const e1 = S().er.find(e => e.ks === 'KS-2026-00342');
 ok(e1 && e1.status === '0' && e1.p23 === '40000', 'Simpan → Menunggu Approval Finance');
 click(q(`#lapT [data-vw="${e1.no}"]`));
-ok($('flowBox') && /Segregation of Duties/.test(txt('fBody')) && $('fP23').disabled && $('fP23').value === '40,000', 'View: alur persetujuan, SoD, field pajak terkunci');
+ok($('flowBox') && /Segregation of Duties/.test(txt('fBody')) && $('fPph').disabled && $('fPph').value === '40,000' && $('fPphJenis').disabled && $('fPphJenis').value === '23', 'View: alur persetujuan, SoD, field pajak terkunci');
 role('fin'); click($('fApv')); OK(); OK();
 ok(e1.status === '1', 'Dept Head Finance → Menunggu Approval Direktur');
 role('dir'); click($('fApv')); OK(); OK();
@@ -53,12 +55,12 @@ ok(e1.status === '2' && !e1.rb && S().jur.some(j => j.no === e1.no && j.lines.so
 
 // ===== PPh 21, PPN → lebih expense, tanpa pajak → lebih kasbon =====
 role('pelapor'); click(q('[data-back]')); click($('btnEr')); click(q('#mkT [data-pk="KS-2026-00350"]'));
-setVal($('fP21'), '25000');
+setPph('21', '25000');
 ok(val('v_r_sel') === '0' && val('v_r_by') === '1,358,796' && rowsOf('2104-01-02').length === 2, 'Honor DPP 1,000,000 + PPh 21 25,000 → dibayar 1,358,796, selisih 0');
 setVal($('fPpn'), '10000');
 ok($('r_le').style.display === '' && val('v_r_le') === '10,000' && row('9999-99-99')[6] === '10,000' && row('1106-01-06')[5] === '10,000', 'PPN 10,000 → lebih expense 10,000 (Cr 9999-99-99), Dr PPN');
 ok(txt('jrD') === txt('jrC'), 'Jurnal balance');
-setVal($('fPpn'), '0'); setVal($('fP21'), '0'); setVal(fld(0, 'harga'), '900000');
+setVal($('fPpn'), '0'); setPph('21', '0'); setVal(fld(0, 'harga'), '900000');
 ok(val('v_r_lk') === '100,000' && row('1103-01-15')[5] === '100,000', 'Tanpa PPN/PPh → tetap lebih kasbon (as-is)');
 setVal($('fInfo'), 'MSA'); click($('fSave')); OK(); OK();
 const e2 = S().er.find(e => e.ks === 'KS-2026-00350');
@@ -71,7 +73,7 @@ ok(e2.status === '2' && j2 && j2.lines[1].coa === '1103-01-15' && j2.lines[1].c 
 
 // ===== PPh ditanggung perusahaan (kasbon 688,000 = DPP, PPh ditalangi karyawan) =====
 role('pelapor'); click(q('#tabs li[data-tab="lap"]')); click($('btnEr')); click(q('#mkT [data-pk="KS-2026-00268"]'));
-setVal($('fP23'), '13760');
+setPph('23', '13760');
 ok(val('v_r_by') === '674,240' && val('v_r_sel') === '0', 'Default dipotong dari vendor: dibayar 674,240, selisih 0');
 setVal($('fPphMode'), 'tanggung', 'change');
 ok($('fPphMode').value === 'tanggung' && val('v_r_by') === '688,000' && val('v_r_pphs') === '13,760' && $('r_le').style.display === '' && val('v_r_le') === '13,760', 'Ditanggung perusahaan: vendor terima 688,000 penuh, lebih expense 13,760');
@@ -84,9 +86,9 @@ click(q('[data-back]'));
 
 // ===== Tambah Expense (Expense Langsung) =====
 role('pelapor'); click(q('#tabs li[data-tab="lap"]')); click($('btnExp'));
-ok(/Expense Langsung \(Direct Expense\)/.test(txt('fTitle')) && $('addRow') && $('fPpn') && $('fP23'), 'Tambah Expense: form Direct Expense + field PPN/PPh');
+ok(/Expense Langsung \(Direct Expense\)/.test(txt('fTitle')) && $('addRow') && $('fPpn') && $('fPph') && $('fPphJenis'), 'Tambah Expense: form Direct Expense + field PPN/PPh');
 ok(qa('#itT thead th').map(t => t.textContent).join('|') === '#|Tipe|Akun COA / Jenis|Tanggal|Barang / Jasa|Spesifikasi|Qty|Harga Satuan|Total Nominal|Bon / Bukti|Aksi', 'Kolom Direct Expense seperti sistem');
-setVal(fld(0, 'nm'), 'jasa fotografer'); setVal(fld(0, 'harga'), '500000'); setVal($('fP23'), '10000'); setVal($('fPpn'), '55000');
+setVal(fld(0, 'nm'), 'jasa fotografer'); setVal(fld(0, 'harga'), '500000'); setPph('23', '10000'); setVal($('fPpn'), '55000');
 ok(val('v_r_te') === '500,000' && val('v_r_by') === '545,000' && val('v_r_pphs') === '10,000' && val('v_r_use') === '555,000', 'DPP 500,000: dibayar vendor 545,000, PPh disetor 10,000, total expense (DPP + PPN) 555,000');
 ok(/Nominal Alokasi/.test(txt('fJur')) && row('1106-01-06')[5] === '55,000' && rowsOf('2104-01-03').length === 2 && txt('jrD') === '555,000', 'Daftar Alokasi: + PPN & PPh 23 (dipotong/disetor), total 555,000');
 click($('addRow')); ok(qa('#itT tbody tr').length === 2, 'Tambah Baris Pengeluaran');

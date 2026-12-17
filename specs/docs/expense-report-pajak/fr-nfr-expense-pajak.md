@@ -65,7 +65,7 @@ Terakhir diperbarui: 2026-12-17.
 | FR-03 | Pelapor | Membuat Expense Report dari kasbon. | **Tambah Expense Report** membuka modal *Pilih Kasbon Sendigs untuk Dibuatkan Expense Report*. Kasbon yang sudah dilaporkan tidak muncul. **Proses Report** membuka form *Pertanggungjawaban Kasbon*. | ER-R-02 | **Ada** |
 | FR-04 | Pelapor | Mengisi realisasi per item sebesar DPP. | Kolom Rincian Kasbon vs Realisasi tidak berubah. Realisasi (Qty × Harga) diisi sebesar **DPP**, yaitu nilai nota sebelum dipotong PPh, tidak dikurangi duluan. Form menampilkan petunjuk ini. | ER-R-04 | **Sebagian**: kolom ada; petunjuk belum. |
 | FR-05 | Pelapor | Mengisi PPN dan PPh yang terjadi. | Footer punya field nominal **PPN**, **PPh 21**, **PPh 23** (default 0). Tidak ada tarif dan tidak ada upload tambahan. Di view dan approval, field ini terkunci. | ER-R-03 | **Belum** |
-| FR-05a | Pelapor | Memilih perlakuan PPh. | Pilihan **Perlakuan PPh** di footer: *Dipotong dari vendor* (default) atau *Ditanggung perusahaan*. Bila ditanggung, vendor menerima DPP + PPN penuh dan PPh ditalangi karyawan, sehingga TOTAL DIBAYAR KE VENDOR = DPP + PPN dan selisih = Kasbon − DPP − PPN − PPh (lebih expense). Nilai PPh diisi manual. | ER-R-09 | **Belum** |
+| FR-05a | Pelapor | Memilih jenis dan perlakuan PPh. | Footer hanya punya **satu baris PPh**: di sisi kiri dropdown jenis (PPh 21 / PPh 23, satu jenis per laporan, default PPh 23) dan dropdown perlakuan, di sisi kanan nominal (ER-R-10). Perlakuan: *Dipotong dari vendor* (default) atau *Ditanggung perusahaan*. Bila ditanggung, vendor menerima DPP + PPN penuh dan PPh ditalangi karyawan, sehingga TOTAL DIBAYAR KE VENDOR = DPP + PPN dan selisih = Kasbon − DPP − PPN − PPh (lebih expense). Nilai PPh diisi manual. | ER-R-09, ER-R-10 | **Belum** |
 | FR-06 | Sistem | Menghitung pembayaran dan selisih. | Footer menampilkan baris berikut, berurutan: TOTAL PENGAJUAN KASBON, TOTAL REALISASI (DPP), PPN, PPh 21, PPh 23, **TOTAL DIBAYAR KE VENDOR** = DPP + PPN − PPh, **PPh DISETOR KARYAWAN** = PPh 21 + PPh 23, lalu LEBIH KASBON atau LEBIH EXPENSE, dan **SELISIH KONTROL** = Kasbon − DPP − PPN. Kalau PPN/PPh 0, hasilnya sama dengan perhitungan sekarang. PPh tidak pernah menimbulkan lebih kasbon. | ER-R-03, ER-R-04 | **Belum**: sekarang selisih = Kasbon − Realisasi. |
 | FR-07 | Pelapor | Melihat pratinjau jurnal sebelum menyimpan. | *Daftar Jurnal Expense & Pertanggungjawaban Kasbon* memuat baris jurnal sesuai FR-11 dan TOTAL BALANCING. | ER-R-04 | **Sebagian**: pratinjau ada; baris PPN/PPh belum. |
 
@@ -111,7 +111,7 @@ Terakhir diperbarui: 2026-12-17.
 
 | Tabel | Perubahan |
 |---|---|
-| `tr_expense` | Kolom baru `nilai_ppn`, `nilai_pph21`, `nilai_pph23` (DECIMAL(15,2), default 0) dan `pph_mode` (`potong` default / `tanggung`). Dipakai Expense Report dan Expense Langsung. |
+| `tr_expense` | Kolom baru `nilai_ppn`, `nilai_pph` (DECIMAL(15,2), default 0), `pph_jenis` (`21` / `23`) dan `pph_mode` (`potong` default / `tanggung`). Dipakai Expense Report dan Expense Langsung. |
 | `tr_jurnal` | Tidak ada kolom baru. Baris PPN/PPh disimpan sebagai baris jurnal biasa dengan `jenis_transaksi` = Expense Report. |
 
 Lihat [`erd-expense-pajak.drawio`](erd-expense-pajak.drawio).
