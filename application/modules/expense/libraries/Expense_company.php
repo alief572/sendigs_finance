@@ -6,8 +6,8 @@ class Expense_company
     // Jurnal PENGEMBALIAN kasbon: kredit ke Piutang Lain-lain Konsultan. Jurnal realisasi expense tetap 1103-01-15; pengembalian lama yang sudah terbit juga 1103-01-15.
     const COA_PIUTANG_KASBON = '1103-01-14';
     const COA_PIUTANG_KASBON_LAMA = '1103-01-15';
-    // Expense tanpa project (tanpa kasbon atau kasbon non-project) dijurnal ke STM-Vuca.
-    const COMPANY_TANPA_PROJECT = '1';
+    // Expense tanpa project (tanpa kasbon atau kasbon non-project) dijurnal ke STM.
+    const COMPANY_TANPA_PROJECT = '7';
 
     private $db;
     private $consultant;
@@ -250,6 +250,8 @@ class Expense_company
             }
             try {
                 $source = $this->resolve($first['no_transaksi']);
+                // Tanpa project tidak ada bukti company dari sumber; jurnal yang sudah terbit tetap memakai company tersimpan.
+                if ($source['evidence'] === []) return $master;
                 if ($source['id'] !== $stored['id']) throw new DomainException('Company jurnal berbeda dengan company sumber transaksi.');
                 return $source;
             } catch (DomainException $e) {
