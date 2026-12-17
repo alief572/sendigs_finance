@@ -11243,16 +11243,20 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "data_side",
                     "line": 55,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "modal_view",
@@ -11265,8 +11269,10 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "add",
@@ -11279,24 +11285,30 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "edit",
                     "line": 321,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "view",
                     "line": 357,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "edited",
@@ -11309,8 +11321,10 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "move_asset",
@@ -11323,8 +11337,10 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "delete_asset",
@@ -11337,16 +11353,20 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "list_center",
                     "line": 549,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-17"
                 },
                 {
                     "name": "get_jangka_waktu",
@@ -11707,12 +11727,12 @@
             "classification": "partial",
             "rollout": {
                 "phase": 9,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "9e91d51e86623884b84d34f7e0d4ab98990f1792af737f9ae1fd1c216ed4b8ce",
+                "status": "sedang dikerjakan (10/40)",
+                "controller_sha256_at_checkpoint": "34ed3d709ed30167f038a65dcd4cf740b936a42544daba37c0ec2f4206550a2e",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 4,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "data_side",
@@ -11725,62 +11745,15 @@
                             "delete_asset",
                             "list_center"
                         ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 2,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
-                            "get_jangka_waktu",
-                            "category",
-                            "data_side_category",
-                            "add_category",
-                            "hapus_category",
-                            "pr",
-                            "approval_head",
-                            "approval_cost_control",
-                            "approval_management",
-                            "server_side_pr_asset"
+                        "checks": [
+                            "pr_asset/tests/Batch4_audit_test.php 380 pemeriksaan dan Query_injection_test.php 27 PASS di PHP 8.5.12"
                         ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 3,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
-                            "add_pr",
-                            "upload_dokumen_pendukung",
-                            "server_side_add_pr_asset",
-                            "approve_pr",
-                            "reset_pr_asset",
-                            "print_pr_asset",
-                            "generate_asset_manual",
-                            "modal_jurnal",
-                            "saved_jurnal",
-                            "download_excel"
-                        ],
-                        "checks": [],
-                        "changed_files": []
-                    },
-                    {
-                        "batch": 4,
-                        "status": "belum dikerjakan",
-                        "endpoints": [
-                            "download_excel_all",
-                            "download_excel_all_default",
-                            "saved_jurnal_erp",
-                            "depreciation",
-                            "data_side_depreciation",
-                            "asset_coa",
-                            "data_side_asset_coa",
-                            "add_asset_coa",
-                            "hapus_asset_coa",
-                            "edit_asset"
-                        ],
-                        "checks": [],
-                        "changed_files": []
+                        "changed_files": [
+                            "application/modules/pr_asset/controllers/Pr_asset.php",
+                            "application/modules/pr_asset/tests/Batch4_audit_test.php",
+                            "application/modules/pr_asset/models/Pr_asset_model.php",
+                            "application/modules/pr_asset/tests/Query_injection_test.php"
+                        ]
                     }
                 ],
                 "note": "Baseline hook presence is not completed instrumentation."
@@ -17428,10 +17401,10 @@
         "schema_version": 1,
         "updated_at_wib": "2026-12-17",
         "current_phase": 9,
-        "phase_status": "sedang dikerjakan (29/86)",
+        "phase_status": "sedang dikerjakan (39/86)",
         "next_phase": 9,
         "next_module": "pr_asset",
-        "next_batch": 4,
+        "next_batch": 5,
         "maximum_endpoints_per_batch": 10,
         "phases": [
             {
@@ -17577,9 +17550,9 @@
                     "asset_planning",
                     "closed_pr"
                 ],
-                "completed_endpoints": 29,
+                "completed_endpoints": 39,
                 "total_endpoints": 86,
-                "remaining_endpoints": 57
+                "remaining_endpoints": 47
             },
             {
                 "phase": 10,

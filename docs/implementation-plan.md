@@ -765,7 +765,7 @@ Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock
 
 ## Audit Trail Fase 9 — PR Departemen dan Asset (disetujui 16 Desember 2026)
 
-86 endpoint, 9 batch (maks. 10): (1, selesai) `non_rutin` 10; (2, selesai) `non_rutin` 7 + `closed_pr` 2; (3, selesai) `app_pr_stock` 10; (4-7) `pr_asset` 40; (8-9) `asset_planning` 17 dan penutupan. Kriteria batch sama dengan Fase 7-8. Izin baru dan migrasi grant dikonfirmasi ke user lebih dulu.
+86 endpoint, 9 batch (maks. 10): (1, selesai) `non_rutin` 10; (2, selesai) `non_rutin` 7 + `closed_pr` 2; (3, selesai) `app_pr_stock` 10; (4-7) `pr_asset` 40 (batch 4 selesai); (8-9) `asset_planning` 17 dan penutupan. Kriteria batch sama dengan Fase 7-8. Izin baru dan migrasi grant dikonfirmasi ke user lebih dulu.
 
 ---
 

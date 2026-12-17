@@ -53,6 +53,19 @@ class Pr_asset_model extends BF_model
 		$controller			= ucfirst(strtolower($this->uri->segment(1)));
 		$Arr_Akses			= getAcccesmenu($controller);
 		$requestData	= $_REQUEST;
+		// Nilai ini disambung ke SQL, jadi dinormalkan lebih dulu.
+		$kategori = $requestData['kategori'] ?? '0';
+		$column = $requestData['order'][0]['column'] ?? null;
+		$dir = $requestData['order'][0]['dir'] ?? null;
+		$start = $requestData['start'] ?? null;
+		$length = $requestData['length'] ?? null;
+		$requestData['kategori'] = (is_scalar($kategori) && ctype_digit((string) $kategori)) ? (string) $kategori : '0';
+		$requestData['order'] = array(array(
+			'column' => (is_scalar($column) && ctype_digit((string) $column) && $column <= 7) ? (int) $column : 0,
+			'dir' => ($dir === 'desc') ? 'desc' : 'asc',
+		));
+		$requestData['start'] = is_scalar($start) ? max(0, (int) $start) : 0;
+		$requestData['length'] = is_scalar($length) ? (int) $length : 10;
 		$fetch			= $this->queryDataJSON(
 			$requestData['kategori'],
 			$requestData['search']['value'],
@@ -205,7 +218,10 @@ class Pr_asset_model extends BF_model
 		);
 
 		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		// length -1 = pilihan "tampilkan semua" DataTables
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
