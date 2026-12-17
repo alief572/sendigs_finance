@@ -5,7 +5,9 @@ define('DBACC_STM', 'fixture_stm');
 define('DBACC_VUCA', 'fixture_vuca');
 define('DBACC_SUSTAIN', 'fixture_sustain');
 require dirname(__DIR__, 2) . '/request_payment/tests/Audit_test.php';
+#[AllowDynamicProperties]
 class BF_Model {}
+#[AllowDynamicProperties]
 class CI_Model {}
 require dirname(__DIR__) . '/models/Request_mutasi_model.php';
 require dirname(__DIR__, 2) . '/jurnal_nomor/models/Jurnal_model.php';
