@@ -230,7 +230,7 @@ class Request_pr_stok_model extends BF_Model
     );
 
     $sql .= " ORDER BY a.created_date DESC, " . $this->orderBy($columns_order_by, $column_order, $column_dir) . " ";
-    $sql .= " LIMIT " . $this->limit($limit_start, $limit_length) . " ";
+    $sql .= " LIMIT " . $this->limitClause($limit_start, $limit_length) . " ";
 
     $data['query'] = $this->db->query($sql);
     return $data;
@@ -383,7 +383,7 @@ class Request_pr_stok_model extends BF_Model
     );
 
     $sql .= " ORDER BY a.id, " . $this->orderBy($columns_order_by, $column_order, $column_dir) . " ";
-    $sql .= " LIMIT " . $this->limit($limit_start, $limit_length) . " ";
+    $sql .= " LIMIT " . $this->limitClause($limit_start, $limit_length) . " ";
 
     $data['query'] = $this->db->query($sql);
     return $data;
@@ -557,7 +557,7 @@ class Request_pr_stok_model extends BF_Model
     );
 
     $sql .= " ORDER BY a.id ASC, " . $this->orderBy($columns_order_by, $column_order, $column_dir) . " ";
-    $sql .= " LIMIT " . $this->limit($limit_start, $limit_length) . " ";
+    $sql .= " LIMIT " . $this->limitClause($limit_start, $limit_length) . " ";
 
     $data['query'] = $this->db->query($sql);
     return $data;
@@ -570,7 +570,7 @@ class Request_pr_stok_model extends BF_Model
     return $name . ($direction === 'desc' ? ' desc' : ' asc');
   }
 
-  private function limit($start, $length)
+  private function limitClause($start, $length)
   {
     return max(0, (int)$start) . " ," . max(1, (int)$length);
   }
