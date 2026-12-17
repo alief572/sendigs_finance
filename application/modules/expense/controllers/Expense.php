@@ -6694,10 +6694,10 @@ class Expense extends Admin_Controller
 				}
 
 				if (empty($nm_company)) {
-					$get_first_comp = $consultant->get('kons_tr_company')->row();
-					if (!empty($get_first_comp)) {
-						$id_company = $get_first_comp->id;
-						$nm_company = $get_first_comp->nm_company;
+					$get_default_comp = $consultant->get_where('kons_tr_company', ['id' => Expense_company::COMPANY_TANPA_PROJECT])->row();
+					if (!empty($get_default_comp)) {
+						$id_company = $get_default_comp->id;
+						$nm_company = $get_default_comp->nm_company;
 					}
 				}
 			}
