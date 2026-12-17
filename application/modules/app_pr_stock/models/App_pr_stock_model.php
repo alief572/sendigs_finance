@@ -44,6 +44,17 @@ class App_pr_stock_model extends BF_Model
   {
 
     $requestData    = $_REQUEST;
+    // Nilai ini disambung ke SQL, jadi dinormalkan lebih dulu.
+    $dir = $requestData['order'][0]['dir'] ?? null;
+    $column = $requestData['order'][0]['column'] ?? null;
+    $start = $requestData['start'] ?? null;
+    $length = $requestData['length'] ?? null;
+    $requestData['order'] = array(array(
+      'column' => (is_scalar($column) && ctype_digit((string)$column)) ? (int)$column : 0,
+      'dir'    => ($dir === 'desc') ? 'desc' : 'asc'
+    ));
+    $requestData['start']  = is_scalar($start) ? max(0, (int)$start) : 0;
+    $requestData['length'] = is_scalar($length) ? (int)$length : 10;
     $fetch          = $this->get_query_approval_pr_material(
       $requestData['tanda'],
       $requestData['search']['value'],
@@ -198,8 +209,13 @@ class App_pr_stock_model extends BF_Model
       4 => 'so_number'
     );
 
-    $sql .= " ORDER BY a.booking_date DESC,  " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-    $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+    $order_by = $columns_order_by[(int)$column_order] ?? 'nomor';
+    $direction = ($column_dir === 'desc') ? 'desc' : 'asc';
+    $sql .= " ORDER BY a.booking_date DESC,  " . $order_by . " " . $direction . " ";
+    // length -1 = pilihan "tampilkan semua" DataTables
+    if ((int)$limit_length !== -1) {
+      $sql .= " LIMIT " . max(0, (int)$limit_start) . " ," . max(0, (int)$limit_length) . " ";
+    }
 
     $data['query'] = $this->db->query($sql);
     return $data;
