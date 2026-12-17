@@ -387,6 +387,15 @@ foreach ($option_coa as $keys => $val) {
 									<input type="text" class="form-control divide input-sm summary-field" id="total_expense" name="total_expense" value="<?= $total_expense ?>" placeholder="0" tabindex="-1" readonly style="color:#00a65a; background:#ffffff;">
 								</td>
 							</tr>
+							<?php
+							require_once __DIR__ . '/../libraries/Expense_tax.php';
+							$grand_total = $total_kasbon - Expense_tax::total($total_expense, array(
+								'ppn' => (float) ($data->nilai_ppn ?? 0), 'pph' => (float) ($data->nilai_pph ?? 0), 'mode' => $data->pph_mode ?? 'potong'
+							));
+							$label_span = 7;
+							$value_span = 5;
+							include __DIR__ . '/tax_rows.php';
+							?>
 							<tr id="kontrol_row" <?= ($grand_total > 0) ? "" : "hidden" ?> style="background:#e8fadf; font-weight:bold;">
 								<td colspan="7" align="right" style="color:#00a65a;"><i class="fa fa-reply"></i> LEBIH KASBON (PENGEMBALIAN KE KANTOR)</td>
 								<td colspan="5">
@@ -400,7 +409,7 @@ foreach ($option_coa as $keys => $val) {
 								</td>
 							</tr>
 							<tr id="selisih_row" style="background:#f8fafc; font-weight:bold;">
-								<td colspan="7" align="right">SELISIH KONTROL (KASBON - EXPENSE)</td>
+								<td colspan="7" align="right">SELISIH KONTROL (KASBON - DPP - PPN)</td>
 								<td colspan="5">
 									<input type="text" class="form-control divide input-sm summary-field" id="grand_total" name="grand_total" value="<?= abs($grand_total) ?>" placeholder="0" tabindex="-1" readonly style="background:#ffffff;">
 								</td>
@@ -566,7 +575,7 @@ foreach ($option_coa as $keys => $val) {
 		$("#total_kasbon").val(total_kasbon);
 		$("#total_expense").val(total_expense);
 
-		var selisih = total_kasbon - total_expense;
+		var selisih = total_kasbon - expense_tax_total(total_expense);
 		$("#grand_total").val(Math.abs(selisih));
 
 		if (selisih > 0) {
@@ -597,6 +606,21 @@ foreach ($option_coa as $keys => $val) {
 		set_jurnal();
 	}
 
+	// Kembalikan uang terpakai dari kasbon (DPP + PPN, plus PPh bila ditanggung) dan perbarui info pajak.
+	function expense_tax_total(dpp) {
+		var ppn = parseFloat(String($('#nilai_ppn').val()).replace(/,/g, '')) || 0;
+		var pph = parseFloat(String($('#nilai_pph').val()).replace(/,/g, '')) || 0;
+		var tanggung = $('#pph_mode').val() === 'tanggung';
+		$('#tax_vendor').text(Number(dpp + ppn - (tanggung ? 0 : pph)).toLocaleString('en-US'));
+		$('#tax_disetor').text(Number(pph).toLocaleString('en-US'));
+		return dpp + ppn + (tanggung ? pph : 0);
+	}
+
+	$(function() {
+		$('.tax-input').on('change blur', hitung_report_totals);
+		expense_tax_total(parseFloat(String($('#total_expense').val()).replace(/,/g, '')) || 0);
+	});
+
 	function set_jurnal() {
 		var formdata = new FormData($('#frm_data')[0]);
 
@@ -607,6 +631,10 @@ foreach ($option_coa as $keys => $val) {
 		// Field disabled tidak ikut terkirim; kirim eksplisit agar mode view bisa memuat jurnal tersimpan.
 		formdata.set('no_doc', $('#no_doc').val());
 		formdata.set('stsview', stsview);
+		// Field pajak bisa disabled di mode approval.
+		$('.tax-input').each(function() {
+			formdata.set(this.id, $(this).val());
+		});
 		var bankPengembalianVal = $('#bank_pengembalian').val();
 		if (bankPengembalianVal) {
 			formdata.set('bank_pengembalian', bankPengembalianVal);

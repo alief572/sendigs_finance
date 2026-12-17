@@ -194,6 +194,7 @@ $bank_options     = isset($bank_options) && is_array($bank_options) ? $bank_opti
 						<tr>
 							<th width="30">#</th>
 							<th width="130">No Dokumen</th>
+							<th width="130">No. Kasbon</th>
 							<th width="90">Tanggal</th>
 							<th width="130">Nama Pemohon</th>
 							<th width="120" class="text-right">Total Realisasi</th>
@@ -515,6 +516,7 @@ $bank_options     = isset($bank_options) && is_array($bank_options) ? $bank_opti
 			columns: [
 				{ data: 'no', className: 'text-center' },
 				{ data: 'no_doc' },
+				{ data: 'no_kasbon' },
 				{ data: 'tgl_doc' },
 				{ data: 'nama' },
 				{ data: 'total_realisasi', className: 'text-right' },

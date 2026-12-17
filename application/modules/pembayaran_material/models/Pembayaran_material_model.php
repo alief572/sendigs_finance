@@ -604,6 +604,17 @@ class Pembayaran_material_model extends BF_Model
 				$principal[$payment->id][$item->coa] = ($principal[$payment->id][$item->coa] ?? 0) + $amount;
 			}
 		}
+		// PPN/PPh Expense sudah dicatat di Expense Report, tidak boleh dicatat lagi di Payment.
+		foreach ($payments as $payment) {
+			$detail = $totals['details'][$payment->id] ?? null;
+			if ($payment->tipe !== 'expense' || !$detail || (!self::payment_cents($detail['nilai_ppn']) && !self::payment_cents($detail['nilai_pph']))) {
+				continue;
+			}
+			$source = $this->selectionQuery($this->db->query('SELECT * FROM tr_expense WHERE no_doc = ?', [$payment->no_doc]))->row();
+			if (!empty($source->nilai_ppn) && $source->nilai_ppn > 0 || !empty($source->nilai_pph) && $source->nilai_pph > 0) {
+				throw new Invalid_payment_journal('PPN/PPh ' . $payment->no_doc . ' sudah dicatat di Expense Report. Kosongkan PPN/PPh di Payment.');
+			}
+		}
 		$bankTotal = 0;
 		$taxes = [];
 		foreach ($rows as $row) {
@@ -1473,6 +1484,10 @@ class Pembayaran_material_model extends BF_Model
 						// Jika EXPENSE BIASA (tanpa id_kasbon), debit langsung ke COA Biaya/Detail barang & jasa (BUKAN Hutang Expense 9999-99-99)
 						$is_direct_expense = empty($get_expense->id_kasbon);
 						$expense_details = [];
+						// Bila approval sudah menjurnal Dr biaya / Cr 9999-99-99, Payment tinggal melunasi hutangnya.
+						if ($is_direct_expense && count($this->auditTrackQuery($this->db->get_where('tr_jurnal', ['no_transaksi' => $item_payment->no_doc, 'jenis_transaksi' => 'Expense Report']), $this->db)->result_array()) > 0) {
+							$is_direct_expense = false;
+						}
 						if ($is_direct_expense) {
 							$expense_details = $this->auditTrackQuery($this->db->get_where('tr_expense_detail', ['no_doc' => $item_payment->no_doc]), $this->db)->result();
 						}

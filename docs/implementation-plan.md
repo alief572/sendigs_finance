@@ -400,3 +400,34 @@ Keputusan user: izin per endpoint (baca = View, tulis = Add/Manage/Delete) memak
 | 15 (selesai) | metode_pembelian: approval_po, server_side_purchase_order_approve, modal_approval_po, repeat_po, server_side_repeat_po, query_data_json_repeat_po, repeat_po_process, view_tracking_pr; batch 15 menutup fase dengan `phase-7-completion.md` |
 
 Status: **Fase 7 selesai** 16 Desember 2026 (138/138; `purchase_request` 52/52, `ros` 14/14, `metode_pembelian` 72/72) dalam 15 batch. Laporan penutupan: `docs/audits/phase-7-completion.md`. Fase 8 hanya bila diminta, dengan rencana per batch lebih dulu. Lihat `docs/audits/phase-7-purchase-request-batch-1.md` sampai `-batch-5.md`, `phase-7-ros-batch-6.md`, `phase-7-ros-metode-batch-7.md`, `phase-7-metode-pembelian-batch-8.md`, `-batch-9.md`, `-batch-10.md`, `-batch-11.md`, `-batch-12.md`, `-batch-13.md`, `-batch-14.md`, `-batch-15.md`, dan `phase-7-completion.md`. Terbuka: unggah file ROS tanpa batasan tipe; `req_payment_ros` butuh `ROS.Manage`. Keputusan terbuka: `approval` sementara hanya View; ketatkan ke Manage setelah grant approver dipastikan. Kebijakan grant migrasi `ros` dikonfirmasi sebelum batch 7 (penulis ROS).
+# Rencana (17 Desember 2026): PPN & PPh di Expense (ER-R-01..10)
+
+## Kondisi sekarang (dari baca kode, belum dites jalan)
+- Belum ada field atau kolom PPN/PPh. Selisih = Kasbon − Realisasi (`Expense.php`: save, approve).
+- Jurnal ditulis dua kali di kode: preview (`set_jurnal_expense`) dan posting (`_post_jurnal_expense_report`).
+- Request Payment membayar `kurang_bayar`, atau `jumlah` untuk Expense Langsung. `jumlah` hanya DPP.
+- Detail Request Payment (`Request_payment_model` ±1340) disusun dari realisasi − kasbon, tanpa pajak.
+
+## Temuan yang perlu diputuskan dulu
+1. **Expense Langsung berisiko dobel biaya:** approval menjurnal Dr Biaya / Cr 9999-99-99, lalu Payment (`Pembayaran_material_model` ±1590) mendebit Biaya lagi. Mockup meminta Dr 9999-99-99 / Cr Bank. Usul: verifikasi di data dev, lalu perbaiki sekalian.
+2. **PPh satu baris:** FR-05/06/08 masih menyebut field 21 dan 23 terpisah. Usul: ikut ER-R-10 (`pph_jenis` + `nilai_pph`).
+3. **COA Beban PPh ditanggung perusahaan** belum ada. Tanpa nomor ini, opsi "Ditanggung" belum bisa dijurnal.
+4. **Petty cash (`form_pc`) dan Expense Consultant:** usul di luar cakupan.
+
+## Rumus yang dipakai
+- Dipotong: selisih = Kasbon − DPP − PPN.
+- Ditanggung: selisih = Kasbon − DPP − PPN − PPh.
+- Expense Langsung: diganti ke karyawan = DPP + PPN (+ PPh bila ditanggung).
+
+## Tahapan
+1. Salin rencana ke `docs/implementation-plan.md` dan checkpoint ke `docs/task-progress.md`.
+2. Migration 009 + rollback: `nilai_ppn`, `nilai_pph`, `pph_jenis`, `pph_mode` di `tr_expense`. Dijalankan di dev hanya setelah kamu izinkan.
+3. Satu helper hitung pajak dan baris jurnal, dipakai preview dan posting, dengan tes unit.
+4. Backend: validasi server, save (insert dan edit), `lebih_bayar`/`kurang_bayar`, status saat approve.
+5. Form: footer `form_report.php` dan `form.php`, mode view/approval terkunci, cetakan `expense_print.php`.
+6. Hilir: nominal Request Payment, detail pembayaran, PPN/PPh di Payment dikunci 0 untuk dokumen Expense.
+7. Kolom No. Kasbon di daftar Expense.
+8. Tes: kasus tanpa pajak (hasil harus sama seperti sekarang), dipotong, ditanggung, PPN, lebih kasbon, lebih expense, jurnal balance.
+
+## Selesai jika
+- Data lama tampil dan terhitung sama; jurnal balance; nominal yang dibayar sama dengan jurnal; pajak tercatat satu kali.
