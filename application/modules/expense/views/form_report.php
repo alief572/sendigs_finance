@@ -602,7 +602,8 @@ foreach ($option_coa as $keys => $val) {
 			$("#section_kurang_bayar").hide();
 		}
 
-		$(".divide").divide();
+		// .divide() memicu change; field pajak memanggil fungsi ini saat change, jadi dikecualikan agar tidak rekursi.
+		$(".divide").not('.tax-input').divide();
 		set_jurnal();
 	}
 
