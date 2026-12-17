@@ -36,6 +36,13 @@ class Menus extends Admin_Controller
 
     $data = $this->Menus_model->where()->order_by('id', 'ASC')->find_all();
 
+    // list.php menyisipkan menus_form (form tambah/edit, disembunyikan JS); form itu membutuhkan
+    // variabel yang sama dengan create(). Tanpa ini count(null) fatal di PHP 8 dan halaman tampil tanpa layout.
+    $this->template->set('datmenu', $this->Menus_model->pilih_menu());
+    $this->template->set('datgroupmenu', $this->Menus_model->pilih_menu_group());
+    $this->template->set('permission', $this->Menus_model->pilih_permission());
+    $this->template->set('parent', $this->Menus_model->pilih_parent());
+
     $this->template->set('results', $data);
     $this->template->title('Menus');
     $this->template->render('list');
