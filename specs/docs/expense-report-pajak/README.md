@@ -1,4 +1,4 @@
-# Expense: PPN & PPh (to-be, ER-R-01..09)
+# Expense: PPN & PPh (to-be, ER-R-01..10)
 
 Menu **Pengeluaran Non Pembelian → Expense** (modul `application/modules/expense`). Usulannya: di **Expense Report** (atas kasbon) dan **Tambah Expense** (Expense Langsung tanpa kasbon) ada field **PPN**, **PPh 21**, dan **PPh 23**. Realisasi = DPP, dibayar ke vendor = DPP + PPN − PPh. PPh yang dipotong disetor sendiri oleh karyawan dari sisa uang kasbon, jadi tidak dikembalikan ke kantor.
 
@@ -21,7 +21,7 @@ Permintaan dan keputusan: `../requests.md` ER-R-01..07.
 | `erd-expense-pajak.drawio` | ERD: tr_kasbon, tr_expense (+ kolom BARU nilai_ppn / nilai_pph21 / nilai_pph23), tr_expense_detail, tr_expense_detail_file, tr_jurnal, coa_master, lanjutan Request Payment |
 | `flow-expense-pajak.drawio` | Flow proses (lane Pelapor, Sistem, Dept Head Finance, Direktur, Finance/Accounting): pengisian → approval → jurnal ke Jurnal All → lanjutan selisih (lebih kasbon / 0 / lebih expense) → posting |
 | `build_diagrams.py` | Generator kedua diagram (`py build_diagrams.py`). Ubah di sini, lalu jalankan ulang |
-| `smoke-test.js` | Smoke test jsdom (52 pemeriksaan). `node specs/docs/expense-report-pajak/smoke-test.js` (set `JSDOM_PATH` bila jsdom tidak terpasang) |
+| `smoke-test.js` | Smoke test jsdom (53 pemeriksaan). `node specs/docs/expense-report-pajak/smoke-test.js` (set `JSDOM_PATH` bila jsdom tidak terpasang) |
 
 ## As-is
 
@@ -42,6 +42,7 @@ Permintaan dan keputusan: `../requests.md` ER-R-01..07.
 | Jurnal / alokasi | Posisi PPN/PPh sama dengan Payment: + Dr 1106-01-06 PPN DN Disetor, + Cr 2104-01-02 / 2104-01-03 Hutang PPh (dipotong). Karena PPh disetor karyawan: + Dr 2104-01-02 / 2104-01-03 Hutang PPh (disetor karyawan) |
 | Jurnal All | Jurnal Expense Report (termasuk baris PPN / PPh) masuk **Jurnal All** (`tr_jurnal`, Pending, nomor `NNNNN-AJV-{bulan}-{tahun}`) saat **Direktur menyetujui**, sama seperti sekarang. Muncul di tab **Expense Report** (No. Referensi = no kasbon, Keterangan "Realisasi Kasbon - nama"), lalu setelah Posting pindah ke Report Jurnal All. Expense Langsung dikredit 9999-99-99. Pengembalian kasbon masuk saat diverifikasi (nomor `NNNNN-BUM-…`, jenis Pengembalian Kasbon) |
 | Laporan Expense (index) | + kolom **No. Kasbon** setelah No Dokumen, untuk menelusuri Expense berasal dari kasbon mana. Expense Langsung tampil "-" |
+| Baris PPh | Satu baris: di sisi kiri dropdown **jenis PPh** (PPh 21 / PPh 23, satu jenis per laporan) dan **perlakuan**, di sisi kanan nominal (ER-R-10) |
 | Perlakuan PPh | Pilihan per laporan: **Dipotong dari vendor** (default; dibayar = DPP + PPN − PPh) atau **Ditanggung perusahaan** (vendor terima DPP + PPN penuh; PPh ditalangi karyawan, dijurnal Dr *Beban PPh ditanggung perusahaan (COA diisi user)*, dan ikut jadi lebih expense). Nilai PPh diisi manual. PPN tidak perlu pilihan karena selalu di atas DPP |
 | Upload | Tidak ada upload tambahan untuk PPN/PPh |
 
