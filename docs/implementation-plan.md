@@ -762,3 +762,37 @@ Status: **Fase 8 selesai** 16 Desember 2026 (127/127). Penutupan: `docs/audits/p
 ## Perbaikan keamanan PR Stok (disetujui 16 Desember 2026)
 
 Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock`, (2) izin dan cakupan dokumen, (3) SQL injection, (4) reset approval dan kunci PR yang sudah diproses, (5) XSS dan cookie HttpOnly, (6) budget server dan POST-only. Status: keenam fase selesai. Urutan level approval tidak ditegakkan (keputusan user). CSRF global di luar cakupan.
+
+---
+
+# Rencana (17 Desember 2026): PPN & PPh di Expense (ER-R-01..10)
+
+## Kondisi sekarang (dari baca kode, belum dites jalan)
+- Belum ada field atau kolom PPN/PPh. Selisih = Kasbon − Realisasi (`Expense.php`: save, approve).
+- Jurnal ditulis dua kali di kode: preview (`set_jurnal_expense`) dan posting (`_post_jurnal_expense_report`).
+- Request Payment membayar `kurang_bayar`, atau `jumlah` untuk Expense Langsung. `jumlah` hanya DPP.
+- Detail Request Payment (`Request_payment_model` ±1340) disusun dari realisasi − kasbon, tanpa pajak.
+
+## Temuan yang perlu diputuskan dulu
+1. **Expense Langsung berisiko dobel biaya:** approval menjurnal Dr Biaya / Cr 9999-99-99, lalu Payment (`Pembayaran_material_model` ±1590) mendebit Biaya lagi. Mockup meminta Dr 9999-99-99 / Cr Bank. Usul: verifikasi di data dev, lalu perbaiki sekalian.
+2. **PPh satu baris:** FR-05/06/08 masih menyebut field 21 dan 23 terpisah. Usul: ikut ER-R-10 (`pph_jenis` + `nilai_pph`).
+3. **COA Beban PPh ditanggung perusahaan** belum ada. Tanpa nomor ini, opsi "Ditanggung" belum bisa dijurnal.
+4. **Petty cash (`form_pc`) dan Expense Consultant:** usul di luar cakupan.
+
+## Rumus yang dipakai
+- Dipotong: selisih = Kasbon − DPP − PPN.
+- Ditanggung: selisih = Kasbon − DPP − PPN − PPh.
+- Expense Langsung: diganti ke karyawan = DPP + PPN (+ PPh bila ditanggung).
+
+## Tahapan
+1. Salin rencana ke `docs/implementation-plan.md` dan checkpoint ke `docs/task-progress.md`.
+2. Migration 009 + rollback: `nilai_ppn`, `nilai_pph`, `pph_jenis`, `pph_mode` di `tr_expense`. Dijalankan di dev hanya setelah kamu izinkan.
+3. Satu helper hitung pajak dan baris jurnal, dipakai preview dan posting, dengan tes unit.
+4. Backend: validasi server, save (insert dan edit), `lebih_bayar`/`kurang_bayar`, status saat approve.
+5. Form: footer `form_report.php` dan `form.php`, mode view/approval terkunci, cetakan `expense_print.php`.
+6. Hilir: nominal Request Payment, detail pembayaran, PPN/PPh di Payment dikunci 0 untuk dokumen Expense.
+7. Kolom No. Kasbon di daftar Expense.
+8. Tes: kasus tanpa pajak (hasil harus sama seperti sekarang), dipotong, ditanggung, PPN, lebih kasbon, lebih expense, jurnal balance.
+
+## Selesai jika
+- Data lama tampil dan terhitung sama; jurnal balance; nominal yang dibayar sama dengan jurnal; pajak tercatat satu kali.

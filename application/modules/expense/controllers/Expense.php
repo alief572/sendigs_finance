@@ -23,6 +23,11 @@ class Expense extends Admin_Controller
 		return new Expense_company($this->db, $this->load->database('consultant', true));
 	}
 
+	private function taxLibrary()
+	{
+		require_once __DIR__ . '/../libraries/Expense_tax.php';
+	}
+
 	private function withJournalTransaction($id, $expectedStatus, $callback)
 	{
 		$locked = $this->db->query('SELECT GET_LOCK(?, 10) AS acquired', ['expense_journal_build']);
@@ -2281,7 +2286,8 @@ class Expense extends Admin_Controller
 							$tot_kasbon = floatval($qkb->jumlah_kasbon);
 						}
 					}
-					$selisih = $tot_kasbon - $tot_expense;
+					$this->taxLibrary();
+					$selisih = $tot_kasbon - Expense_tax::total($tot_expense, Expense_tax::read($get_expense));
 
 					// Jika Lebih Kasbon (kasbon > expense) -> status 3 (Menunggu Pengembalian Kasbon)
 					// Jika Sama / Lebih Expense atau Direct Expense -> status 2 (Selesai/Approved)
@@ -2508,11 +2514,19 @@ class Expense extends Admin_Controller
 			}
 		}
 
+		$this->taxLibrary();
+		try {
+			$tax = Expense_tax::read(empty($pettycash) ? $post : array());
+		} catch (DomainException $error) {
+			echo json_encode(array('save' => false, 'message' => $error->getMessage()));
+			return;
+		}
+
 		//proses utama update tr_expense
 		$this->db->trans_begin();
 		$this->expenseUploadTransactionStarted = true;
 		if ($id != "") {
-			$grand_total = $total_kasbon - $total_expense;
+			$grand_total = $total_kasbon - Expense_tax::total($total_expense, $tax);
 			if ($grand_total < 0) {
 				$kurang_bayar 	= abs($grand_total);
 				$lebih_bayar	= null;
@@ -2566,7 +2580,7 @@ class Expense extends Admin_Controller
 				'modified_by' => $this->auth->user_name(),
 				'modified_on' => date("Y-m-d H:i:s")
 			);
-			$this->db->update('tr_expense', $data, ['id' => $id]);
+			$this->db->update('tr_expense', $data + Expense_tax::columns($tax, $this->db), ['id' => $id]);
 
 			$this->db->delete('tr_expense_detail', ['no_doc' => $this->auth->user_id()]);
 			$upload_failed = false;
@@ -2884,7 +2898,7 @@ class Expense extends Admin_Controller
 				$buktiPengembalian = null;
 			}
 
-			$grand_total = $total_kasbon - $total_expense;
+			$grand_total = $total_kasbon - Expense_tax::total($total_expense, $tax);
 			if ($grand_total < 0) {
 				$kurang_bayar 	= abs($grand_total);
 				$lebih_bayar	= null;
@@ -2922,7 +2936,7 @@ class Expense extends Admin_Controller
 				'created_on' 			=> date("Y-m-d H:i:s")
 			);
 
-			$insert_expense = $this->db->insert('tr_expense', $data);
+			$insert_expense = $this->db->insert('tr_expense', $data + Expense_tax::columns($tax, $this->db));
 
 			if (!$insert_expense) {
 				throw new Expense_upload_exception('Gagal menyimpan data expense. Silakan ulangi.', 2);
@@ -6055,6 +6069,7 @@ class Expense extends Admin_Controller
 			$this->db->or_like('a.reject_reason', $search, 'both');
 			$this->db->or_like('a.reject_reason_finance', $search, 'both');
 			$this->db->or_like('a.st_reject', $search, 'both');
+			$this->db->or_like('a.id_kasbon', $search, 'both');
 			$this->db->group_end();
 		}
 
@@ -6064,13 +6079,14 @@ class Expense extends Admin_Controller
 		$column_order = [
 			0 => '',
 			1 => 'a.no_doc',
-			2 => 'a.tgl_doc',
-			3 => 'b.nm_lengkap',
-			4 => 'a.jumlah',
-			5 => 'c.nm_lengkap',
-			6 => 'a.approved_on',
-			7 => 'a.informasi',
-			8 => 'a.status'
+			2 => 'a.id_kasbon',
+			3 => 'a.tgl_doc',
+			4 => 'b.nm_lengkap',
+			5 => 'a.jumlah',
+			6 => 'c.nm_lengkap',
+			7 => 'a.approved_on',
+			8 => 'a.informasi',
+			9 => 'a.status'
 		];
 
 		if (isset($post['order']) && !empty($post['order'])) {
@@ -6124,6 +6140,7 @@ class Expense extends Admin_Controller
 			$hasil[] = [
 				'no' => $no,
 				'no_doc' => $item['no_doc'],
+				'no_kasbon' => !empty($item['id_kasbon']) ? $item['id_kasbon'] : '-',
 				'tgl_doc' => $item['tgl_doc'],
 				'nama' => !empty($item['nmuser']) ? $item['nmuser'] : $item['nama'],
 				'total_realisasi' => number_format($item['jumlah']),
@@ -6639,7 +6656,15 @@ class Expense extends Admin_Controller
 		
 		$total_expense = isset($post['total_expense']) ? floatval(str_replace(',', '', $post['total_expense'])) : 0;
 		$total_kasbon = isset($post['total_kasbon']) ? floatval(str_replace(',', '', $post['total_kasbon'])) : 0;
-		$selisih = $total_kasbon - $total_expense;
+		$this->taxLibrary();
+		try {
+			$tax = Expense_tax::read($post);
+		} catch (DomainException $error) {
+			$this->completeAudit('Preview jurnal expense ditolak', 0, array('no_doc' => $no_doc, 'row_count' => 0, 'outcome' => 'validation_failed'));
+			echo json_encode(['status' => 0, 'message' => $error->getMessage()]);
+			return;
+		}
+		$selisih = $total_kasbon - Expense_tax::total($total_expense, $tax);
 		$is_direct_expense = !empty($post['is_direct_expense']) || ($total_kasbon <= 0);
 
 		$hasil_jurnal = '';
@@ -6767,6 +6792,35 @@ class Expense extends Admin_Controller
 			$hasil_jurnal .= '</tr>';
 
 			$ttl_debit += $total_expense;
+		}
+
+		// PPN & PPh
+		foreach (Expense_tax::rows($tax) as $line) {
+			$no_jurnal++;
+			$q_coa_acc = $this->db->query("SELECT nama FROM " . DBACC . ".coa_master WHERE no_perkiraan = '" . $line['coa'] . "'")->row();
+			$nm_tax = !empty($q_coa_acc) ? $q_coa_acc->nama : $line['label'];
+			$prefix = 'jurnal[' . $no_jurnal . ']';
+			$hidden = function ($key, $value) use ($prefix) {
+				return '<input type="hidden" name="' . $prefix . '[' . $key . ']" value="' . htmlspecialchars((string) $value) . '">';
+			};
+			$hasil_jurnal .= '<tr>';
+			$hasil_jurnal .= '<td class="text-center">' . $tgl_doc . $hidden('tgl_jurnal', $tgl_jurnal_val) . '</td>';
+			$hasil_jurnal .= '<td class="text-center">' . $line['coa'] . $hidden('coa', $line['coa']) . '</td>';
+			$hasil_jurnal .= '<td class="text-center">' . $nm_company . $hidden('id_company', $id_company) . $hidden('nm_company', $nm_company) . '</td>';
+			$hasil_jurnal .= '<td>' . htmlspecialchars($nm_tax) . $hidden('nm_coa', $nm_tax) . '</td>';
+			$hasil_jurnal .= '<td>' . $line['label'] . $hidden('deskripsi', $line['label']) . '</td>';
+			if ($is_direct_expense) {
+				// Alokasi Expense Langsung hanya satu kolom: kredit ditampilkan dalam kurung.
+				$net = $line['debit'] - $line['kredit'];
+				$hasil_jurnal .= '<td class="text-right">' . ($net < 0 ? '(' . number_format(-$net) . ')' : number_format($net)) . '</td>';
+				$ttl_debit += $net;
+			} else {
+				$hasil_jurnal .= '<td class="text-right">' . number_format($line['debit']) . $hidden('debit', $line['debit']) . '</td>';
+				$hasil_jurnal .= '<td class="text-right">' . number_format($line['kredit']) . $hidden('kredit', $line['kredit']) . '</td>';
+				$ttl_debit += $line['debit'];
+				$ttl_kredit += $line['kredit'];
+			}
+			$hasil_jurnal .= '</tr>';
 		}
 
 		// Jika LEBIH KASBON (Kasbon > Expense / Selisih > 0): Sisi DEBIT Piutang Kelebihan Kasbon (1103-01-15)
@@ -6942,7 +6996,9 @@ class Expense extends Admin_Controller
 			}
 		}
 
-		$selisih = $total_kasbon - $total_expense;
+		$this->taxLibrary();
+		$tax = Expense_tax::read($data);
+		$selisih = $total_kasbon - Expense_tax::total($total_expense, $tax);
 
 		$tgl_doc = !empty($data->tgl_doc) ? $data->tgl_doc : date('Y-m-d');
 		$month_num = (int) date('m', strtotime($tgl_doc));
@@ -7002,6 +7058,29 @@ class Expense extends Admin_Controller
 					'created_date'    => date('Y-m-d H:i:s')
 				];
 			}
+		}
+
+		// PPN & PPh
+		foreach (Expense_tax::rows($tax) as $line) {
+			$q_coa_acc = $this->db->query("SELECT nama FROM " . Expense_company::schema($company['id']) . ".coa_master WHERE no_perkiraan = ?", [$line['coa']])->row();
+			$arr_insert[] = [
+				'no_jurnal'       => $no_jurnal,
+				'tgl_jurnal'      => $tgl_doc,
+				'coa'             => $line['coa'],
+				'id_company'      => $id_company,
+				'nm_company'      => $nm_company,
+				'nm_coa'          => !empty($q_coa_acc) ? $q_coa_acc->nama : $line['label'],
+				'debit'           => $line['debit'],
+				'kredit'          => $line['kredit'],
+				'keterangan'      => $line['label'] . ' - ' . $data->no_doc,
+				'sts'             => '0',
+				'no_transaksi'    => $data->no_doc,
+				'jenis_transaksi' => 'Expense Report',
+				'id_divisi'       => $id_divisi,
+				'nm_divisi'       => $nm_divisi,
+				'created_by'      => $this->auth->user_id(),
+				'created_date'    => date('Y-m-d H:i:s')
+			];
 		}
 
 		// Sisi DEBIT: Piutang Kelebihan Kasbon (1103-01-15) jika LEBIH KASBON ($selisih > 0)

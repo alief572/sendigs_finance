@@ -1102,7 +1102,7 @@ class Request_payment extends Admin_Controller
 				'tgl_doc' => $get_expense->tgl_doc,
 				'keperluan' => $get_expense->informasi,
 				'tipe' => 'expense',
-				'jumlah' => (!empty($get_expense->id_kasbon) && !empty($get_expense->kurang_bayar) && $get_expense->kurang_bayar > 0) ? $get_expense->kurang_bayar : (!empty($get_request_payment->jumlah) ? $get_request_payment->jumlah : $get_expense->jumlah),
+				'jumlah' => (!empty($get_expense->kurang_bayar) && $get_expense->kurang_bayar > 0) ? $get_expense->kurang_bayar : (!empty($get_request_payment->jumlah) ? $get_request_payment->jumlah : $get_expense->jumlah),
 				'status' => '1',
 				'tanggal' => date('Y-m-d'),
 				'created_by' => $get_user->nm_lengkap,
@@ -1127,8 +1127,8 @@ class Request_payment extends Admin_Controller
 				'tgl_doc' => $get_expense->tgl_doc,
 				'deskripsi' => $get_expense->informasi,
 				'qty' => 1,
-				'harga' => (!empty($get_expense->id_kasbon) && !empty($get_expense->kurang_bayar) && $get_expense->kurang_bayar > 0) ? $get_expense->kurang_bayar : (!empty($get_request_payment->jumlah) ? $get_request_payment->jumlah : $get_expense->jumlah),
-				'total' => (!empty($get_expense->id_kasbon) && !empty($get_expense->kurang_bayar) && $get_expense->kurang_bayar > 0) ? $get_expense->kurang_bayar : (!empty($get_request_payment->jumlah) ? $get_request_payment->jumlah : $get_expense->jumlah),
+				'harga' => (!empty($get_expense->kurang_bayar) && $get_expense->kurang_bayar > 0) ? $get_expense->kurang_bayar : (!empty($get_request_payment->jumlah) ? $get_request_payment->jumlah : $get_expense->jumlah),
+				'total' => (!empty($get_expense->kurang_bayar) && $get_expense->kurang_bayar > 0) ? $get_expense->kurang_bayar : (!empty($get_request_payment->jumlah) ? $get_request_payment->jumlah : $get_expense->jumlah),
 				'keterangan' => $get_expense->informasi,
 				'created_by' => $get_user->nm_lengkap,
 				'created_on' => date('Y-m-d H:i:s')
@@ -1488,7 +1488,7 @@ class Request_payment extends Admin_Controller
 			$id_detail = preg_replace_callback('/[A-Za-z0-9]+\z/', static fn($part) => str_increment($part[0]), $id_detail);
 		}
 
-		if ($Data['tipe'] == 'expense' && isset($expense) && !empty($expense->id_kasbon) && !empty($expense->kurang_bayar) && $expense->kurang_bayar > 0) {
+		if ($Data['tipe'] == 'expense' && isset($expense) && !empty($expense->kurang_bayar) && $expense->kurang_bayar > 0) {
 			$header['jumlah'] 	= $expense->kurang_bayar;
 		} else {
 			$header['jumlah'] 	= array_sum($Harga);
@@ -3167,7 +3167,7 @@ class Request_payment extends Admin_Controller
 					$hasil .= '<input type="hidden" name="tgl_doc_' . $numb . '" id="tgl_doc_' . $numb . '" value="' . $record->tgl_doc . '">';
 					$hasil .= '<input type="hidden" name="keperluan_' . $numb . '" id="keperluan_' . $numb . '" value="' . $record->keperluan . '">';
 					$hasil .= '<input type="hidden" name="tipe_' . $numb . '" id="tipe_' . $numb . '" value="' . $record->tipe . '">';
-					$hasil .= '<input type="hidden" name="jumlah_' . $numb . '" id="jumlah_' . $numb . '" value="' . (($record->tipe == 'expense' and $record->id_kasbon != null and $record->kurang_bayar > 0) ? $record->kurang_bayar : $record->jumlah) . '">';
+					$hasil .= '<input type="hidden" name="jumlah_' . $numb . '" id="jumlah_' . $numb . '" value="' . (($record->tipe == 'expense' and $record->kurang_bayar > 0) ? $record->kurang_bayar : $record->jumlah) . '">';
 					$hasil .= '<input type="hidden" name="bank_id_' . $numb . '" id="bank_id_' . $numb . '" value="' . $record->bank_id . '">';
 					$hasil .= '<input type="hidden" name="accnumber_' . $numb . '" id="accnumber_' . $numb . '" value="' . $record->accnumber . '">';
 					$hasil .= '<input type="hidden" name="accname_' . $numb . '" id="accname_' . $numb . '" value="' . $record->accname . '">';

@@ -1387,6 +1387,35 @@ class Request_payment_model extends BF_Model
 
                     $no2++;
                 }
+
+                // PPN (dan PPh yang ditanggung) ikut dirinci agar totalnya sama dengan nominal yang dibayar.
+                $extra = [];
+                if (!empty($get_expense['nilai_ppn']) && $get_expense['nilai_ppn'] > 0) {
+                    $extra['PPN'] = $get_expense['nilai_ppn'];
+                }
+                if (!empty($get_expense['nilai_pph']) && $get_expense['nilai_pph'] > 0 && $get_expense['pph_mode'] === 'tanggung') {
+                    $extra['PPh ' . $get_expense['pph_jenis'] . ' ditanggung perusahaan'] = $get_expense['nilai_pph'];
+                }
+                foreach ($extra as $label => $amount) {
+                    $id_detail = $this->generate_id_detail($no2);
+                    $this->trackAuditDbError();
+                    $arr_detail[] = [
+                        'id'         => $id_detail,
+                        'payment_id' => $Id,
+                        'no_doc'     => $get_expense['no_doc'],
+                        'tgl_doc'    => $get_expense['tgl_doc'],
+                        'deskripsi'  => $label,
+                        'qty'        => 1,
+                        'harga'      => $amount,
+                        'total'      => $amount,
+                        'keterangan' => $label,
+                        'doc_file'   => '',
+                        'coa'        => '',
+                        'created_by' => $this->auth->user_name(),
+                        'created_on' => date("Y-m-d h:i:s"),
+                    ];
+                    $no2++;
+                }
             }
 
             if ($item['tipe'] == 'kasbon') {

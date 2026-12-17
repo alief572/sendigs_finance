@@ -1,3 +1,15 @@
+# Expense PPN & PPh (ER-R-01..10) — 17 Desember 2026
+
+- **Status**: kode selesai lokal; migration 009 sudah dijalankan di dev 206.84.97.106 (production belum); belum dites di browser; belum di-commit. Rencana: bagian akhir `docs/implementation-plan.md`.
+- **Selesai**: library pajak + tes, save/approve/preview/posting, footer `form_report` & `form`, cetakan, kolom No. Kasbon, nominal & rincian Request Payment, journal Payment.
+- **Belum**: uji browser, kunci field PPN/PPh di UI Payment (server sudah menolak), COA beban PPh ditanggung (`Expense_tax::COA_BEBAN_PPH`).
+- **File**: `expense/{libraries/Expense_tax.php,views/tax_rows.php,views/{form,form_report,index,expense_print}.php,controllers/Expense.php,migrations/009_*,tests/Expense_tax_test.php}`, `request_payment/{controllers,models}`, `pembayaran_material/models/Pembayaran_material_model.php`.
+- **Keputusan**: `tr_expense.jumlah` tetap DPP (data lama tidak berubah); PPh satu jenis per laporan (ER-R-10); petty cash & consultant di luar cakupan; Payment Expense Langsung mendebit 9999-99-99 hanya bila jurnal Expense Report sudah ada.
+- **Validasi**: `Expense_tax_test` PASS; Batch2 payment PASS; 7 tes expense gagal dengan pesan identik di `HEAD`; tes MySQL tidak bisa jalan (server lokal mati).
+- **Langkah berikutnya**: uji alur di browser; jalankan 009 di server lain sebelum deploy.
+
+---
+
 # Keamanan PR Departemen `non_rutin` — 16 Desember 2026
 
 - **Status**: fase 0-4 selesai lokal; belum di-commit/push/deploy. Tanpa migrasi.

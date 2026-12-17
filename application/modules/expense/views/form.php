@@ -275,6 +275,16 @@ foreach ($option_coa as $keys => $val) {
 									<input type="hidden" id="grand_total" name="grand_total" value="<?= -$total_expense ?>">
 								</td>
 							</tr>
+							<?php
+							require_once __DIR__ . '/../libraries/Expense_tax.php';
+							$label_span = 8;
+							$value_span = 3;
+							include __DIR__ . '/tax_rows.php';
+							?>
+							<tr style="font-weight:bold;">
+								<td colspan="8" align="right">TOTAL EXPENSE (DIGANTI KE KARYAWAN)</td>
+								<td colspan="3" class="text-right" id="tax_total">0</td>
+							</tr>
 						</tfoot>
 					</table>
 				</div>
@@ -474,10 +484,32 @@ foreach ($option_coa as $keys => $val) {
 			total_expense += parseFloat($(this).val().replace(/,/g, '')) || 0;
 		});
 		$("#total_expense").val(total_expense);
-		$("#grand_total").val(-total_expense);
+		$("#grand_total").val(-expense_tax_total(total_expense));
 		$(".divide").divide();
 		set_jurnal();
 	}
+
+	function expense_tax_total(dpp) {
+		var ppn = parseFloat(String($('#nilai_ppn').val()).replace(/,/g, '')) || 0;
+		var pph = parseFloat(String($('#nilai_pph').val()).replace(/,/g, '')) || 0;
+		var tanggung = $('#pph_mode').val() === 'tanggung';
+		var total = dpp + ppn + (tanggung ? pph : 0);
+		$('#tax_vendor').text(Number(dpp + ppn - (tanggung ? 0 : pph)).toLocaleString('en-US'));
+		$('#tax_disetor').text(Number(pph).toLocaleString('en-US'));
+		$('#tax_total').text(Number(total).toLocaleString('en-US'));
+		return total;
+	}
+
+	$(function() {
+		var dpp = function() {
+			return parseFloat(String($('#total_expense').val()).replace(/,/g, '')) || 0;
+		};
+		$('.tax-input').on('change blur', function() {
+			$('#grand_total').val(-expense_tax_total(dpp()));
+			set_jurnal();
+		});
+		expense_tax_total(dpp());
+	});
 
 	function set_jurnal() {
 		var $form = $('#frm_data');
