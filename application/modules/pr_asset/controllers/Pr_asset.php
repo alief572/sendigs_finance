@@ -37,8 +37,142 @@ class Pr_asset extends Admin_Controller
 		$this->hris = $this->load->database('hris', true);
 	}
 
+	//============================================= AUDIT TRAIL =============================================
+
+	private $auditReason = null;
+	private $auditData = array();
+
+	private function completeAudit($message, $status, $data = array())
+	{
+		if (isset($this->module_audit_recorder)) {
+			$this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+		}
+	}
+
+	private function auditId($value)
+	{
+		if (is_scalar($value) && preg_match('/^[A-Za-z0-9_\-]{1,64}$/', (string) $value)) $this->auditData['id'] = (string) $value;
+	}
+
+	/** Satu event per request; gagal bila JSON {status} bukan 1 atau ada alasan yang tercatat. */
+	private function audited($method, $label, $run)
+	{
+		$this->auditReason = null;
+		$this->auditData = array();
+		if (isset($this->load)) $this->load->library('Module_audit_recorder');
+		if (isset($this->module_audit_recorder)) {
+			$this->module_audit_recorder->begin('pr_asset', $method, array(), array('id', 'action', 'reason', 'outcome'));
+		}
+		ob_start();
+		try {
+			$this->$run();
+		} catch (Throwable $e) {
+			ob_end_clean();
+			$this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+			throw $e;
+		}
+		$output = ob_get_clean();
+		echo $output;
+		$json = json_decode($output, true);
+		if ($this->auditReason !== null || (is_array($json) && isset($json['status']) && $json['status'] != 1)) {
+			$this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason ?: 'rejected', 'outcome' => 'rejected'));
+			return;
+		}
+		$this->completeAudit($label, 1, array('outcome' => 'success'));
+	}
+
+	/** Cukup salah satu izin; penolakan dicatat karena restrict() mengakhiri request. */
+	private function requireAny($permissions)
+	{
+		foreach ($permissions as $permission) {
+			if (has_permission($permission)) return;
+		}
+		$this->completeAudit('Akses asset ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+		$this->auth->restrict($permissions[0]);
+	}
+
+	/** View/edit dipakai alur PR Asset, termasuk approver. */
+	private function prAssetPermissions()
+	{
+		return array('PR_Asset.View', $this->viewPermission_head, $this->viewPermission_cost_control, $this->viewPermission_management);
+	}
+
+	private function beginWrite($message)
+	{
+		if ($this->db->trans_begin()) return true;
+		$this->auditReason = 'begin_failed';
+		echo json_encode(array('pesan' => $message, 'status' => 0));
+		return false;
+	}
+
+	/** Commit bila semua tulis berhasil. */
+	private function finishWrite()
+	{
+		if ($this->db->trans_status() === false) {
+			$this->auditReason = 'write_failed';
+		} elseif (!$this->db->trans_commit()) {
+			$this->auditReason = 'commit_failed';
+		}
+		if ($this->auditReason === null) return true;
+		$this->db->trans_rollback();
+		return false;
+	}
+
+	//============================================= ENDPOINT =============================================
+
 	public function index()
 	{
+		$this->audited(__FUNCTION__, 'Membuka daftar asset', 'runIndex');
+	}
+
+	public function data_side()
+	{
+		$this->audited(__FUNCTION__, 'Data daftar asset', 'runDataSide');
+	}
+
+	public function modal_view()
+	{
+		$this->audited(__FUNCTION__, 'Membuka detail asset', 'runModalView');
+	}
+
+	public function add()
+	{
+		$this->audited(__FUNCTION__, $this->input->post() ? 'Simpan asset' : 'Membuka form asset', 'runAdd');
+	}
+
+	public function edit()
+	{
+		$this->audited(__FUNCTION__, 'Membuka edit asset planning', 'runEdit');
+	}
+
+	public function view()
+	{
+		$this->audited(__FUNCTION__, 'Membuka detail asset planning', 'runView');
+	}
+
+	public function edited()
+	{
+		$this->audited(__FUNCTION__, 'Mengubah COA asset', 'runEdited');
+	}
+
+	public function move_asset()
+	{
+		$this->audited(__FUNCTION__, 'Memindahkan asset', 'runMoveAsset');
+	}
+
+	public function delete_asset()
+	{
+		$this->audited(__FUNCTION__, 'Menghapus asset', 'runDeleteAsset');
+	}
+
+	public function list_center()
+	{
+		$this->audited(__FUNCTION__, 'Data pilihan cost center', 'runListCenter');
+	}
+
+	private function runIndex()
+	{
+		$this->requireAny(array('Assets.View'));
 		// $SQL_LAST = $this->db->select('MAX(MONTH(bulan)) AS bulan, MAX(YEAR(tahun)) AS tahun')->get_where('asset_generatex',array('flag'=>'N'))->result();
 
 		$data = array(
@@ -52,16 +186,19 @@ class Pr_asset extends Admin_Controller
 		$this->load->view('Asset/index', $data);
 	}
 
-	public function data_side()
+	private function runDataSide()
 	{
+		$this->requireAny(array('Assets.View'));
 		$this->Pr_asset_model->getDataJSON();
 	}
 
-	public function modal_view()
+	private function runModalView()
 	{
+		$this->requireAny(array('Assets.View'));
 		$id = $this->uri->segment(3);
-		$qData	= "SELECT a.*, b.nm_costcenter FROM asset a LEFT JOIN costcenter b ON a.id_costcenter=b.id_costcenter WHERE a.id='" . $this->uri->segment(3) . "'";
-		$dataD	= $this->db->query($qData)->result_array();
+		$this->auditId($id);
+		$qData	= "SELECT a.*, b.nm_costcenter FROM asset a LEFT JOIN costcenter b ON a.id_costcenter=b.id_costcenter WHERE a.id=?";
+		$dataD	= $this->db->query($qData, array($id))->result_array();
 
 		$data = array(
 			'title'			=> 'Indeks Of Assets',
@@ -77,13 +214,22 @@ class Pr_asset extends Admin_Controller
 		$this->load->view('Asset/modal_view', $data);
 	}
 
-	public function add()
+	private function runAdd()
 	{
+		$this->requireAny($this->input->post() ? array('Assets.Add') : array('Assets.Add', 'Assets.Manage'));
 		if ($this->input->post()) {
 			$Arr_Kembali	= array();
 			$data			= $this->input->post();
+			foreach (array('branch', 'category', 'category_pajak') as $field) {
+				if (!isset($data[$field]) || !is_string($data[$field]) || !preg_match('/^[A-Za-z0-9_-]{1,20}$/', $data[$field])) {
+					$this->auditReason = 'invalid_input';
+					echo json_encode(array('pesan' => 'Data tidak valid.', 'status' => 0));
+					return;
+				}
+			}
 			$db2 			= $this->load->database('instalasi', TRUE);
 			$id				= $data['id'];
+			$this->auditData['action'] = 'create';
 			$kd_asset		= $data['kd_asset'];
 
 
@@ -144,7 +290,7 @@ class Pr_asset extends Admin_Controller
 				'created_date' 	=> date('Y-m-d h:i:s')
 			);
 
-			$num_cty = $db2->query("SELECT * FROM vehicle_tool_category WHERE category='asset " . strtolower($nmCategory[0]['nm_category']) . "' ")->num_rows();
+			$num_cty = $db2->query("SELECT * FROM vehicle_tool_category WHERE category=?", array('asset ' . strtolower($nmCategory[0]['nm_category'])))->num_rows();
 
 			$ArrCategory = array(
 				'category' 		=> 'asset ' . strtolower($nmCategory[0]['nm_category']),
@@ -265,6 +411,7 @@ class Pr_asset extends Admin_Controller
 
 			$tanda = "Insert ";
 			$tanda2 = $kode_assets;
+			$this->auditId($kode_assets);
 
 
 			// print_r($ArrHeaderInstalasi);
@@ -272,7 +419,7 @@ class Pr_asset extends Admin_Controller
 			// echo $num_cty;
 			// exit;
 
-			$this->db->trans_start();
+			if (!$this->beginWrite('Asset gagal disimpan ...')) return;
 			$this->db->insert_batch('asset', $detailData);
 			$this->db->insert_batch('asset_generate', $detailDataDash);
 
@@ -282,16 +429,13 @@ class Pr_asset extends Admin_Controller
 				$db2->insert('vehicle_tool_category', $ArrCategory);
 			}
 
-			$this->db->trans_complete();
 
-			if ($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
+			if (!$this->finishWrite()) {
 				$Arr_Data	= array(
 					'pesan'		=> 'Asset gagal disimpan ...',
 					'status'	=> 0
 				);
 			} else {
-				$this->db->trans_commit();
 				$Arr_Data	= array(
 					'pesan'		=> 'Asset berhasil disimpan. Thanks ...',
 					'status'	=> 1
@@ -318,13 +462,16 @@ class Pr_asset extends Admin_Controller
 	}
 
 
-	public function edit()
+	private function runEdit()
 	{
+		$this->requireAny($this->prAssetPermissions());
 
 		$id = $this->uri->segment(3);
 
 		$get_pr_detail = $this->db->get_where('tran_pr_detail', ['id' => $id])->row();
 		$get_pr = $this->db->get_where('tran_pr_header', ['no_pr' => $get_pr_detail->no_pr])->row();
+		$this->auditId($id);
+		if (!$get_pr_detail || !$get_pr) $this->auditReason = 'not_found';
 		$get_asset = $this->db->get_where('asset_planning', ['no_pr' => $get_pr->no_pr])->result();
 
 		// $list_department = $this->db->get_where('ms_department', ['deleted_by' => null])->result_array();
@@ -354,13 +501,16 @@ class Pr_asset extends Admin_Controller
 		$this->template->render('edit');
 	}
 
-	public function view()
+	private function runView()
 	{
+		$this->requireAny($this->prAssetPermissions());
 
 		$id = $this->uri->segment(3);
 
 		$get_pr_detail = $this->db->get_where('tran_pr_detail', ['id' => $id])->row();
 		$get_pr = $this->db->get_where('tran_pr_header', ['no_pr' => $get_pr_detail->no_pr])->row();
+		$this->auditId($id);
+		if (!$get_pr_detail || !$get_pr) $this->auditReason = 'not_found';
 		$get_asset = $this->db->get_where('asset_planning', ['no_pr' => $get_pr->no_pr])->result();
 
 		// $list_department = $this->db->get_where('ms_department', ['deleted_by' => null])->result_array();
@@ -392,14 +542,17 @@ class Pr_asset extends Admin_Controller
 
 
 	//move asset
-	public function edited()
+	private function runEdited()
 	{
+		$this->requireAny(array('Assets.Manage'));
 
 		$Arr_Kembali	= array();
 		$data			= $this->input->post();
 
 		$branch				= $data['branch'];
 		$kd_asset			= $data['kd_asset'];
+		$this->auditId($kd_asset);
+		$this->auditData['action'] = 'update';
 		$lokasi_asset_new	= $data['lokasi_asset_new'];
 		$cost_center_new	= $data['cost_center_new'];
 
@@ -412,20 +565,17 @@ class Pr_asset extends Admin_Controller
 
 
 
-		$this->db->trans_start();
+		if (!$this->beginWrite('Asset gagal disimpan ...')) return;
 		$this->db->where('kd_asset', $kd_asset);
 		$this->db->update('asset', $ArrUpHeader);
 
-		$this->db->trans_complete();
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
+		if (!$this->finishWrite()) {
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset gagal disimpan ...',
 				'status'	=> 0
 			);
 		} else {
-			$this->db->trans_commit();
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset berhasil disimpan. Thanks ...',
 				'status'	=> 1
@@ -438,14 +588,17 @@ class Pr_asset extends Admin_Controller
 
 
 	//move asset
-	public function move_asset()
+	private function runMoveAsset()
 	{
+		$this->requireAny(array('Assets.Manage'));
 
 		$Arr_Kembali	= array();
 		$data			= $this->input->post();
 
 		$branch				= $data['branch'];
 		$kd_asset			= $data['kd_asset'];
+		$this->auditId($kd_asset);
+		$this->auditData['action'] = 'move';
 		$lokasi_asset_new	= $data['lokasi_asset_new'];
 		$cost_center_new	= $data['cost_center_new'];
 
@@ -473,22 +626,19 @@ class Pr_asset extends Admin_Controller
 		// print_r($detailDataDash);
 		// exit;
 
-		$this->db->trans_start();
+		if (!$this->beginWrite('Asset gagal disimpan ...')) return;
 		$this->db->where('kd_asset', $kd_asset);
 		$this->db->update('asset', $ArrUpHeader);
 
 		$this->db->where(array('kd_asset' => $kd_asset, 'flag' => 'N'));
 		$this->db->update('asset_generate', $ArrUpGen);
-		$this->db->trans_complete();
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
+		if (!$this->finishWrite()) {
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset gagal disimpan ...',
 				'status'	=> 0
 			);
 		} else {
-			$this->db->trans_commit();
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset berhasil disimpan. Thanks ...',
 				'status'	=> 1
@@ -500,13 +650,16 @@ class Pr_asset extends Admin_Controller
 	}
 
 	//delete asset
-	public function delete_asset()
+	private function runDeleteAsset()
 	{
+		$this->requireAny(array('Assets.Delete'));
 
 		$Arr_Kembali	= array();
 		$data			= $this->input->post();
 
 		$kd_asset		= $this->uri->segment(3);
+		$this->auditId($kd_asset);
+		$this->auditData['action'] = 'delete';
 
 		$ArrUpHeader = array(
 			'deleted_by' 	=> $this->session->userdata['ORI_User']['username'],
@@ -517,7 +670,7 @@ class Pr_asset extends Admin_Controller
 			'flag' 	=> 'L'
 		);
 
-		$this->db->trans_start();
+		if (!$this->beginWrite('Asset gagal dihapus ...')) return;
 		$this->db->where('kd_asset', $kd_asset);
 		$this->db->update('asset', $ArrUpHeader);
 
@@ -526,16 +679,13 @@ class Pr_asset extends Admin_Controller
 
 		$this->db->where(array('kd_asset' => $kd_asset, 'flag' => 'X'));
 		$this->db->update('asset_generate', $ArrUpGen);
-		$this->db->trans_complete();
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
+		if (!$this->finishWrite()) {
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset gagal dihapus ...',
 				'status'	=> 0
 			);
 		} else {
-			$this->db->trans_commit();
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset berhasil dihapus. Thanks ...',
 				'status'	=> 1
@@ -546,12 +696,13 @@ class Pr_asset extends Admin_Controller
 		echo json_encode($Arr_Data);
 	}
 
-	public function list_center()
+	private function runListCenter()
 	{
+		$this->requireAny(array('Assets.View', 'Assets.Add', 'Assets.Manage'));
 		$id = $this->uri->segment(3);
 		$cs = $this->uri->segment(4);
-		$query	 	= "SELECT * FROM costcenter WHERE id_dept='" . $id . "' AND deleted='N' ORDER BY nm_costcenter ASC";
-		$Q_result	= $this->db->query($query)->result();
+		$query	 	= "SELECT * FROM costcenter WHERE id_dept=? AND deleted='N' ORDER BY nm_costcenter ASC";
+		$Q_result	= $this->db->query($query, array($id))->result();
 		if (!empty($Q_result)) {
 			$option 	= "<option value='0'>Select Costcenter</option>";
 			foreach ($Q_result as $row) {
