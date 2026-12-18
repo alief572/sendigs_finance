@@ -26,6 +26,12 @@ class Outgoing_stok_atk_model extends BF_Model
   public function server_side_request_produksi()
   {
     $requestData  = $_REQUEST;
+    $requestData['start']  = max(0, (int) (isset($requestData['start']) ? $requestData['start'] : 0));
+    $requestData['length'] = (int) (isset($requestData['length']) ? $requestData['length'] : 10);
+    $requestData['draw']   = (int) (isset($requestData['draw']) ? $requestData['draw'] : 0);
+    $requestData['order'][0]['column'] = (int) (isset($requestData['order'][0]['column']) ? $requestData['order'][0]['column'] : 0);
+    $requestData['order'][0]['dir']    = (isset($requestData['order'][0]['dir']) && strtolower((string) $requestData['order'][0]['dir']) === 'desc') ? 'desc' : 'asc';
+    $requestData['search']['value']    = (isset($requestData['search']['value']) && is_string($requestData['search']['value'])) ? $requestData['search']['value'] : '';
     $fetch      = $this->query_data_request_produksi(
       $requestData['search']['value'],
       $requestData['order'][0]['column'],
@@ -57,20 +63,20 @@ class Outgoing_stok_atk_model extends BF_Model
       $nestedData   = array();
       $nestedData[]  = "<div align='center'>" . $nomor . "
                         <input type='hidden' class='id' name='detailx[" . $nomor . "][id]' value='" . $row['id'] . "'>
-                        <input type='hidden' class='nm_material' name='detailx[" . $nomor . "][nm_material]' value='" . strtoupper($row['stock_name']) . "'>
-                        <input type='hidden' class='code_material' name='detailx[" . $nomor . "][code]' value='" . strtoupper($row['id_stock']) . "'>
-                        <input type='hidden' class='packing' name='detailx[" . $nomor . "][unit_packing]' value='" . strtoupper($row['unit_packing']) . "'>
-                        <input type='hidden' class='satuan' name='detailx[" . $nomor . "][unit_satuan]' value='" . strtoupper($row['unit_satuan']) . "'>
-                        <input type='hidden' class='konversi' name='detailx[" . $nomor . "][konversi]' value='" . $row['konversi'] . "'>
-                        <input type='hidden' class='nm_category' name='detailx[" . $nomor . "][nm_category]' value='" . strtoupper($row['nm_category']) . "'>
+                        <input type='hidden' class='nm_material' name='detailx[" . $nomor . "][nm_material]' value='" . htmlspecialchars((string) strtoupper($row['stock_name']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>
+                        <input type='hidden' class='code_material' name='detailx[" . $nomor . "][code]' value='" . htmlspecialchars((string) strtoupper($row['id_stock']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>
+                        <input type='hidden' class='packing' name='detailx[" . $nomor . "][unit_packing]' value='" . htmlspecialchars((string) strtoupper($row['unit_packing']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>
+                        <input type='hidden' class='satuan' name='detailx[" . $nomor . "][unit_satuan]' value='" . htmlspecialchars((string) strtoupper($row['unit_satuan']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>
+                        <input type='hidden' class='konversi' name='detailx[" . $nomor . "][konversi]' value='" . htmlspecialchars((string) $row['konversi'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>
+                        <input type='hidden' class='nm_category' name='detailx[" . $nomor . "][nm_category]' value='" . htmlspecialchars((string) strtoupper($row['nm_category']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>
                         <input type='hidden' class='stock_qty' name='detailx[" . $nomor . "][stock_qty]' value='" . $stock . "'>
                       </div>";
 
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['id_stock']) . "</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['stock_name']) . "</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['nm_category']) . "</div>";
+      $nestedData[]  = "<div align='left'>" . htmlspecialchars((string) strtoupper($row['id_stock']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</div>";
+      $nestedData[]  = "<div align='left'>" . htmlspecialchars((string) strtoupper($row['stock_name']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</div>";
+      $nestedData[]  = "<div align='left'>" . htmlspecialchars((string) strtoupper($row['nm_category']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</div>";
       $nestedData[]  = "<div align='center'>" . number_format($stock) . "</div>";
-      $nestedData[]  = "<div align='center'>" . strtoupper($row['unit_satuan']) . "</div>";
+      $nestedData[]  = "<div align='center'>" . htmlspecialchars((string) strtoupper($row['unit_satuan']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</div>";
       $nestedData[]  = "<div align='left'><input type='text' style='width:100%' name='detailx[" . $nomor . "][sudah_request]' data-no='" . $nomor . "'class='form-control input-sm text-center autoNumeric4 sudah_request'><script type='text/javascript'>$('.autoNumeric4').autoNumeric('init', {mDec: '4', aPad: false});;</script></div>";
       $nestedData[]  = "<div align='left'><input type='text' style='width:100%' name='detailx[" . $nomor . "][ket_request]' data-no='" . $nomor . "' class='form-control input-sm text-left ket_request'></div>";
       // if($row['konversi'] > 0){
@@ -126,7 +132,13 @@ class Outgoing_stok_atk_model extends BF_Model
       3 => 'z.nm_category'
     );
 
-    $sql .= " ORDER BY b.stock_name ASC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
+    $order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'nomor';
+    $order_dir    = strtolower((string) $column_dir) === 'desc' ? 'DESC' : 'ASC';
+    $limit_start  = max(0, (int) $limit_start);
+    $limit_length = (int) $limit_length;
+    if ($limit_length < 1 || $limit_length > 1000) $limit_length = 10;
+
+    $sql .= " ORDER BY b.stock_name ASC, " . $order_column . " " . $order_dir . " ";
     $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
 
     $data['query'] = $this->db->query($sql);

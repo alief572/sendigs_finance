@@ -1,3 +1,15 @@
+# Audit Trail Fase 11 batch 3 SELESAI — `outgoing_stok_atk` baca/cetak/edit request (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi, belum di-commit. Fase 11: 25/29 (batch 1-2 sudah di-commit/push, terakhir `562d6b77`). Laporan: `docs/audits/phase-11-outgoing-stock-batch-3.md`.
+- **Cakupan**: 8 endpoint (`export_excel` ditambahkan ke manifest; modul total 12). Sisa batch 4: `request`, `request_to_subgudang`, `add`, `kurang_stock` (penulis stok) dan `phase-11-completion.md`.
+- **File**: controller, model, tes baru `outgoing_stok_atk/tests/Batch3_audit_test.php`, stub `has_permission` di `Export_controller_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: `modal_request_edit` POST wajib `Manage`, dibatasi ke detail milik `kode_trans`, kategori `outgoing stok`, dan belum terkunci; sukses setelah commit. `data_side_spk_material` dijawab 404 karena model tidak punya method (sebelumnya fatal). Error query daftar utama kini dicatat gagal. SQL injection (`server_side_request_produksi`) dan XSS atribut ditutup; tanpa migrasi.
+- **Validasi**: RED (0 event pada kode HEAD) lalu GREEN 354; regresi modul (14/103/85/9/11 + JS 13), batch 1 350, batch 2 448, Fase 10 batch 3 558 PASS (PHP 8.5.12). Tes ekspor perlu `php -d extension=zip` (ekstensi zip CLI lokal nonaktif). DB, browser, dan Excel/cetak asli tidak diuji.
+- **Sebelum deploy**: cek pemegang `Outgoing_Stok_ATK.Manage` dan View.
+- **Langkah berikutnya**: batch 4 — `request` (penulis besar: header, detail, costbook, price book, `move_warehouse_stok` setelah commit), `add`, `request_to_subgudang`, `kurang_stock` (cetak `print_r`/`exit` di tengah transaksi, stok dipotong dari gudang 21) lalu penutupan Fase 11.
+
+---
+
 # Audit Trail Fase 11 batch 2 SELESAI — `adjustment_stock` (18 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi, belum di-commit. Fase 11: 17/29 (batch 1 sudah di-commit/push `dafe546f`). Laporan: `docs/audits/phase-11-outgoing-stock-batch-2.md`.
