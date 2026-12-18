@@ -431,3 +431,27 @@ Status: **Fase 7 selesai** 16 Desember 2026 (138/138; `purchase_request` 52/52, 
 
 ## Selesai jika
 - Data lama tampil dan terhitung sama; jurnal balance; nominal yang dibayar sama dengan jurnal; pajak tercatat satu kali.
+# Rencana (18 Desember 2026): Expense konsep PPh baru (ER-R-11..13)
+
+Sumber: `specs/docs/expense-report-pajak/` (README, FR/NFR) dan `specs/docs/requests.md` ER-R-11..13. Menggantikan sebagian rencana ER-R-01..10 di atas (perlakuan PPh, rumus, jurnal PPh).
+
+## Kondisi sekarang (diverifikasi)
+- `Expense_tax` (ER-R-01..10): realisasi = DPP; `pph_mode` potong/tanggung; jurnal Cr Hutang PPh + Dr PPh "disetor karyawan"; opsi tanggung aktif (COA 7201-01-06).
+- DB lokal `db_sendigs_ss`: migration 009 sudah jalan; 61 expense, semua `pph_mode = potong`, 3 berpajak (semua status 2). Tidak ada data `tanggung`.
+- Rumus potong lama (DPP + PPN) sama dengan rumus baru (Realisasi + PPN): selisih dokumen lama tidak berubah; yang berubah hanya bentuk jurnal dokumen baru.
+
+## Keputusan (default sambil menunggu konfirmasi Accounting)
+1. Kasus campuran: bagian PPh Cr 1103-01-14, sisa belanja lebih kecil Dr 1103-01-15 (mengikuti spec/mockup).
+2. Jurnal 2 pengembalian tetap Dr Bank / Cr 1103-01-14 (seperti sistem). Ketidaksesuaian saldo 1103-01-15 untuk lebih kasbon biasa dicatat sebagai risiko, tidak diubah.
+3. NFR-05 spec (tidak menambah kolom Rincian) usang; FR-04 menambah kolom Kena PPh, dan itu yang diikuti.
+4. Dokumen lama berpajak tanpa flag Kena PPh: alokasi jatuh ke semua item secara proporsional (hanya dipakai bila jurnal belum terbentuk).
+5. Kolom `pph_mode` tidak di-drop (tak terpakai, default `potong`); dokumen `tanggung` dengan PPh > 0 ditolak dengan pesan jelas.
+
+## Fase
+1. Fondasi `Expense_tax`: total = Realisasi + PPN; biaya = Realisasi + PPh; baris jurnal hanya Dr PPN / Cr Hutang PPh; `pphLebihKasbon` = min(PPh, selisih); `allocate` PPh per item. Tes unit.
+2. Data: migration 010 + rollback (`tr_expense_detail.kena_pph`, `nilai_pph`).
+3. Form: kolom Kena PPh, footer baru, hapus dropdown perlakuan (`form_report.php`, `form.php`, `tax_rows.php`, `expense_print.php`).
+4. Controller: simpan flag + alokasi, validasi PPh tanpa centang, selisih, preview dan posting jurnal (Cr 1103-01-14 = Kasbon − bagian PPh).
+5. Request Payment: hapus baris PPh ditanggung; cek Payment.
+6. Pengujian: tes unit/modul, lalu browser di lokal.
+7. Penutupan: checkpoint, FR/NFR spec.

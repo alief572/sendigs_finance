@@ -220,7 +220,7 @@
 					}
 					?>
 					<tr>
-						<td colspan=7 align=right><strong>Total Expense</strong></td>
+						<td colspan=7 align=right><strong>Total Realisasi (dibayar ke vendor, sebelum PPN)</strong></td>
 						<td align="right"><strong><?= number_format($total_expense); ?></strong></td>
 					</tr>
 					<?php if (!empty($data->nilai_ppn) && $data->nilai_ppn > 0): ?>
@@ -231,7 +231,7 @@
 					<?php endif; ?>
 					<?php if (!empty($data->nilai_pph) && $data->nilai_pph > 0): ?>
 					<tr>
-						<td colspan=7 align=right><strong>PPh <?= htmlspecialchars($data->pph_jenis) ?> (<?= $data->pph_mode === 'tanggung' ? 'ditanggung perusahaan' : 'dipotong, disetor karyawan' ?>)</strong></td>
+						<td colspan=7 align=right><strong>PPh <?= htmlspecialchars($data->pph_jenis) ?> (dipotong dari vendor, dibayar perusahaan)</strong></td>
 						<td align="right"><?= number_format($data->nilai_pph); ?></td>
 					</tr>
 					<?php endif; ?>

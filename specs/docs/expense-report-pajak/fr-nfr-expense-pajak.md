@@ -10,10 +10,10 @@ Cakupan: menu **Pengeluaran Non Pembelian → Expense** (modul `application/modu
 
 Expense Report Project (`expense_report_project`) dan Cash Advance tidak termasuk.
 
-Terakhir diperbarui: 2026-12-17.
+Terakhir diperbarui: 2026-12-18 (ER-R-11..13; kode lokal sudah mengikuti, uji browser belum).
 
 **Sumber**
-- Permintaan dan keputusan user ER-R-01 s/d ER-R-11 di [`requests.md`](../requests.md).
+- Permintaan dan keputusan user ER-R-01 s/d ER-R-13 di [`requests.md`](../requests.md).
 - Mockup: [`index.html`](index.html) (smoke test [`smoke-test.js`](smoke-test.js)).
 - Alur proses: [`flow-expense-pajak.drawio`](flow-expense-pajak.drawio). Data: [`erd-expense-pajak.drawio`](erd-expense-pajak.drawio).
 - Rekaman sistem: `input/Expense Report.mp4`.
@@ -106,7 +106,7 @@ Terakhir diperbarui: 2026-12-17.
 | NFR-02 | Integritas data | Pajak dicatat satu kali. | PPN/PPh dari satu Expense hanya dicatat di jurnal Expense Report. Payment pencairan kasbon dan Payment Hutang Expense untuk dokumen tersebut tidak mencatat PPN/PPh lagi. | **Belum** |
 | NFR-03 | Konsistensi | COA pajak sama dengan Payment. | PPN memakai 1106-01-06, PPh 21 memakai 2104-01-02, PPh 23 memakai 2104-01-03. Nama akun diambil dari `coa_master` company terkait. | **Belum** |
 | NFR-04 | Kompatibilitas | Data lama tidak berubah. | Expense yang sudah ada (tanpa PPN/PPh) tampil dan terhitung sama seperti sekarang (nilai PPN/PPh = 0). Jurnal yang sudah tersimpan tidak dihitung ulang (mode view membaca `tr_jurnal`). | **Belum** (kolom baru). |
-| NFR-05 | Tampilan | Mengikuti tampilan yang berjalan. | Tidak menambah kolom pada tabel Rincian. Field baru ditempatkan di footer, dengan format angka number-divider seperti field lain. | **Belum** |
+| NFR-05 | Tampilan | Mengikuti tampilan yang berjalan. | Satu-satunya kolom baru pada tabel Rincian adalah **Kena PPh** (FR-04, ER-R-11). Field PPN/PPh ditempatkan di footer, dengan format angka number-divider seperti field lain. | **Ada** (kode lokal) |
 | NFR-06 | Jejak audit | Perubahan tercatat. | Simpan, approval, dan verifikasi tetap tercatat di audit trail yang sudah ada (`beginAudit` / `completeAudit`), termasuk nilai PPN/PPh. | **Sebagian**: audit ada; nilai PPN/PPh belum. |
 
 ## Perubahan data (usulan)
