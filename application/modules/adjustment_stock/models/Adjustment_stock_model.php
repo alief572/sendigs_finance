@@ -34,6 +34,12 @@ class Adjustment_stock_model extends BF_Model
   {
 
     $requestData  = $_REQUEST;
+    $requestData['start']  = max(0, (int) (isset($requestData['start']) ? $requestData['start'] : 0));
+    $requestData['length'] = (int) (isset($requestData['length']) ? $requestData['length'] : 10);
+    $requestData['draw']   = (int) (isset($requestData['draw']) ? $requestData['draw'] : 0);
+    $requestData['order'][0]['column'] = (int) (isset($requestData['order'][0]['column']) ? $requestData['order'][0]['column'] : 0);
+    $requestData['order'][0]['dir']    = (isset($requestData['order'][0]['dir']) && strtolower((string) $requestData['order'][0]['dir']) === 'desc') ? 'desc' : 'asc';
+    $requestData['search']['value']    = (isset($requestData['search']['value']) && is_string($requestData['search']['value'])) ? $requestData['search']['value'] : '';
     $fetch      = $this->query_data_json_adjustment(
       $requestData['type'],
       $requestData['code_lv4'],
@@ -64,18 +70,18 @@ class Adjustment_stock_model extends BF_Model
 
       $nestedData   = array();
       $nestedData[]  = "<div align='center'>" . $nomor . "</div>";
-      $nestedData[]  = "<div align='center'>" . $row['kode_trans'] . "</div>";
-      $nestedData[]  = "<div align='center'>" . strtoupper($row['adjustment_type']) . "</div>";
+      $nestedData[]  = "<div align='center'>" . html_escape($row['kode_trans']) . "</div>";
+      $nestedData[]  = "<div align='center'>" . html_escape(strtoupper($row['adjustment_type'])) . "</div>";
       // $gudang_dari 	= (!empty($row['id_gudang_dari']))?get_name('warehouse', 'nm_gudang', 'id', $row['id_gudang_dari']):$row['kd_gudang_dari'];
       // $gudang_ke 		= (!empty($row['id_gudang_ke']))?get_name('warehouse', 'nm_gudang', 'id', $row['id_gudang_ke']):$row['kd_gudang_ke']." ".strtoupper($row['adjustment_type']);
       // $nestedData[]	= "<div align='left'>".$gudang_dari."</div>";
       // $nestedData[]	= "<div align='left'>".$gudang_ke."</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['nm_material']) . "</div>";
+      $nestedData[]  = "<div align='left'>" . html_escape(strtoupper($row['nm_material'])) . "</div>";
       $nestedData[]  = "<div align='right'>" . number_format($row['jumlah_mat'], 2) . "</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['pic']) . "</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['no_ba']) . "</div>";
-      $nestedData[]  = "<div align='left'>" . strtoupper($row['note']) . "</div>";
-      $username = (!empty($GET_USER[$row['created_by']]['nama'])) ? $GET_USER[$row['created_by']]['nama'] : '';
+      $nestedData[]  = "<div align='left'>" . html_escape(strtoupper($row['pic'])) . "</div>";
+      $nestedData[]  = "<div align='left'>" . html_escape(strtoupper($row['no_ba'])) . "</div>";
+      $nestedData[]  = "<div align='left'>" . html_escape(strtoupper($row['note'])) . "</div>";
+      $username = (!empty($GET_USER[$row['created_by']]['nama'])) ? html_escape($GET_USER[$row['created_by']]['nama']) : '';
       $nestedData[]  = "<div align='left'>" . $username . "</div>";
       $nestedData[]  = "<div align='center'>" . date('d-M-Y H:i:s', strtotime($row['created_date'])) . "</div>";
       // $detail	= "<button type='button' class='btn btn-sm btn-primary detailAjust' title='View Incoming' data-kode_trans='".$row['kode_trans']."' ><i class='fa fa-eye'></i></button>";
@@ -107,12 +113,12 @@ class Adjustment_stock_model extends BF_Model
 
     $where = "";
     if ($type <> '0') {
-      $where = " AND a.adjustment_type='" . $type . "' ";
+      $where = " AND a.adjustment_type=" . $this->db->escape($type) . " ";
     }
 
     $whereMaterial = "";
     if ($material <> '0') {
-      $whereMaterial = " AND b.id_material='" . $material . "' ";
+      $whereMaterial = " AND b.id_material=" . (int) $material . " ";
     }
 
     $sql = "
@@ -155,7 +161,13 @@ class Adjustment_stock_model extends BF_Model
       11 => 'created_date'
     );
 
-    $sql .= " ORDER BY a.id DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
+    $order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'created_date';
+    $order_dir    = strtolower((string) $column_dir) === 'desc' ? 'DESC' : 'ASC';
+    $limit_start  = max(0, (int) $limit_start);
+    $limit_length = (int) $limit_length;
+    if ($limit_length < 1 || $limit_length > 1000) $limit_length = 10;
+
+    $sql .= " ORDER BY a.id DESC, " . $order_column . " " . $order_dir . " ";
     $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
 
     $data['query'] = $this->db->query($sql);
