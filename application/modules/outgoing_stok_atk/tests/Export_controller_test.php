@@ -4,6 +4,8 @@ define('BASEPATH', __DIR__);
 class Admin_Controller {}
 function log_message($level, $message) {}
 function show_error($message, $status) { throw new RuntimeException($message, $status); }
+// Controller kini mengecek izin lebih dulu agar penolakan tercatat; false = selalu lewat auth->restrict() seperti sebelumnya.
+function has_permission($permission) { return false; }
 require dirname(__DIR__) . '/controllers/Outgoing_stok_atk.php';
 require dirname(__DIR__, 3) . '/libraries/PHPExcel.php';
 set_error_handler(function ($severity, $message, $file, $line) {

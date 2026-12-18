@@ -31,9 +31,96 @@ class Outgoing_stok_atk extends Admin_Controller
     $this->hris = $this->load->database('hris', true);
   }
 
+  //============================================= AUDIT TRAIL =============================================
+
+  private $auditReason = null;
+  private $auditData = array();
+
+  private function completeAudit($message, $status, $data = array())
+  {
+    if (isset($this->module_audit_recorder)) {
+      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+    }
+  }
+
+  /** Satu event per request; gagal bila JSON {status} bukan 1, ada {error}, ada alasan yang tercatat, atau exception. Metadata hanya kode transaksi dan jumlah, tanpa nominal. */
+  private function audited($method, $label, $run, $capture = true)
+  {
+    $this->auditReason = null;
+    $this->auditData = array();
+    if (isset($this->load)) $this->load->library('Module_audit_recorder');
+    if (isset($this->module_audit_recorder)) {
+      $this->module_audit_recorder->begin('outgoing_stok_atk', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+    }
+    if ($capture) ob_start();
+    try {
+      $this->$run();
+    } catch (Throwable $e) {
+      if ($capture) ob_end_clean();
+      $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+      throw $e;
+    }
+    $output = $capture ? ob_get_clean() : '';
+    echo $output;
+    $json = $capture ? json_decode($output, true) : null;
+    if (is_array($json) && isset($json['error'])) {
+      $this->completeAudit($label . ' gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+      return;
+    }
+    if ($this->auditReason !== null || (is_array($json) && isset($json['status']) && $json['status'] != 1)) {
+      $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason ?: 'rejected', 'outcome' => 'rejected'));
+      return;
+    }
+    $this->completeAudit($label, 1, array('outcome' => 'success'));
+  }
+
+  /** Cukup salah satu izin; penolakan dicatat karena restrict() mengakhiri request. */
+  private function requireAny($permissions)
+  {
+    foreach ($permissions as $permission) {
+      if (has_permission($permission)) return;
+    }
+    $this->completeAudit('Akses outgoing ATK ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+    $this->auth->restrict($permissions[0]);
+  }
+
+  private function failPage($message, $code, $reason)
+  {
+    $this->completeAudit('Input outgoing ATK ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+    return show_error($message, $code);
+  }
+
+  private function rejectInput()
+  {
+    return $this->failPage('Permintaan tidak valid.', 400, 'invalid_input');
+  }
+
+  private function rejectJson($message, $reason)
+  {
+    $this->auditReason = $reason;
+    echo json_encode(array('pesan' => $message, 'status' => 0));
+  }
+
+  private function isId($value)
+  {
+    return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/', (string) $value) === 1;
+  }
+
+  private function isCode($value)
+  {
+    return is_string($value) && preg_match('/^[A-Za-z0-9_\-]{1,64}$/', $value) === 1;
+  }
+
+  //============================================= ENDPOINT =============================================
+
   public function index()
   {
-    $this->auth->restrict($this->viewPermission);
+    $this->audited(__FUNCTION__, 'Membuka daftar outgoing ATK', 'runIndex');
+  }
+
+  private function runIndex()
+  {
+    $this->requireAny(array($this->viewPermission));
 
 
     // history("View data outgoing atk / household");
@@ -43,12 +130,23 @@ class Outgoing_stok_atk extends Admin_Controller
 
   public function data_side_request_material()
   {
+    $this->audited(__FUNCTION__, 'Data outgoing ATK', 'runDataSideRequestMaterial');
+  }
+
+  private function runDataSideRequestMaterial()
+  {
+    $this->requireAny(array($this->viewPermission));
     $this->outgoing_stok_atk_model->data_side_request_material();
   }
 
   public function export_excel()
   {
-    $this->auth->restrict($this->viewPermission);
+    $this->audited(__FUNCTION__, 'Mengunduh outgoing ATK', 'runExportExcel', false);
+  }
+
+  private function runExportExcel()
+  {
+    $this->requireAny(array($this->viewPermission));
     $book = null;
     $file = null;
     try {
@@ -78,6 +176,7 @@ class Outgoing_stok_atk extends Admin_Controller
         if ($row['qty'] !== null) { $sheet->setCellValue('F' . $rowNumber, (float) $row['qty']); }
       }
       $sheet->setAutoFilter('A1:J' . $rowNumber);
+      $this->auditData['row_count'] = $rowNumber - 1;
       if ($rowNumber > 1) {
         $sheet->getStyle('F2:F' . $rowNumber)->getNumberFormat()->setFormatCode('#,##0.00##');
         $sheet->getStyle('D2:E' . $rowNumber)->getAlignment()->setWrapText(true);
@@ -94,6 +193,7 @@ class Outgoing_stok_atk extends Admin_Controller
       $this->output->set_output($contents);
     } catch (Throwable $e) {
       log_message('error', 'Outgoing ATK Excel export failed');
+      $this->completeAudit('Mengunduh outgoing ATK gagal', 0, array('reason' => 'export_failed', 'outcome' => 'failed'));
       if ($file && is_file($file)) { unlink($file); $file = null; }
       if ($book) { $book->disconnectWorksheets(); $book = null; }
       show_error('Export Excel outgoing gagal. Silakan coba lagi.', 500);
@@ -439,43 +539,83 @@ class Outgoing_stok_atk extends Admin_Controller
 
   public function server_side_request_produksi()
   {
+    $this->audited(__FUNCTION__, 'Data barang outgoing ATK', 'runServerSideRequestProduksi');
+  }
+
+  private function runServerSideRequestProduksi()
+  {
+    $this->requireAny(array($this->viewPermission, $this->addPermission));
     $this->outgoing_stok_atk_model->server_side_request_produksi();
   }
 
   public function modal_request_edit()
   {
-    if ($this->input->post()) {
-      $data       = $this->input->post();
-      $data_session  = $this->session->userdata;
+    $this->audited(__FUNCTION__, $this->input->post() ? 'Simpan edit request outgoing ATK' : 'Membuka detail request outgoing ATK', 'runModalRequestEdit');
+  }
 
-      $kode_trans      = $data['kode_trans'];
-      // print_r($data);
-      // exit;
+  private function runModalRequestEdit()
+  {
+    if ($this->input->post()) {
+      // Menyimpan perubahan qty request: sebelumnya tanpa izin dan tanpa batas ke transaksi yang dimaksud.
+      $this->requireAny(array($this->managePermission));
+      $data = $this->input->post();
+      $this->auditData['action'] = 'update';
+
+      $kode_trans = isset($data['kode_trans']) ? $data['kode_trans'] : null;
+      if (!$this->isCode($kode_trans) || !isset($data['detail']) || !is_array($data['detail']) || count($data['detail']) > 500) {
+        return $this->rejectJson('Data request tidak valid.', 'invalid_input');
+      }
+      $this->auditData['id'] = $kode_trans;
+
+      $header = $this->db->get_where('warehouse_adjustment', array('kode_trans' => $kode_trans, 'category' => 'outgoing stok', 'deleted_date' => NULL))->row();
+      if (!$header) {
+        return $this->rejectJson('Request tidak ditemukan.', 'not_found');
+      }
+      if (isset($header->checked) && $header->checked == 'Y') {
+        return $this->rejectJson('Request sudah dikonfirmasi dan tidak dapat diubah.', 'locked');
+      }
+      $rows = array();
+      foreach ($this->db->get_where('warehouse_adjustment_detail', array('kode_trans' => $kode_trans))->result_array() as $row) {
+        $rows[(int) $row['id']] = $row;
+      }
+
       $GET_DETAIL_MAT = get_inventory_lv4();
 
       $ArrInsertDetail   = array();
       $SUM_MAT = 0;
       $SUM_PACK = 0;
 
-      if (!empty($data['detail'])) {
-        foreach ($data['detail'] as $val => $valx) {
-          $konversi     = (!empty($GET_DETAIL_MAT[$valx['id_material']]['konversi'])) ? $GET_DETAIL_MAT[$valx['id_material']]['konversi'] : 0;
-          $qty_packing   = str_replace(',', '', $valx['edit_qty']);
-          if ($qty_packing > 0) {
-            $qty_berat = $qty_packing * $konversi;
+      foreach ($data['detail'] as $val => $valx) {
+        $qty_packing = (is_array($valx) && isset($valx['edit_qty']) && is_string($valx['edit_qty'])) ? str_replace(',', '', $valx['edit_qty']) : null;
+        $keterangan  = (is_array($valx) && isset($valx['keterangan'])) ? $valx['keterangan'] : '';
+        if (
+          !is_array($valx) || !isset($valx['id']) || !$this->isId($valx['id']) || !isset($rows[(int) $valx['id']])
+          || $qty_packing === null || preg_match('/^[0-9]{1,12}(\.[0-9]{1,4})?$/', $qty_packing) !== 1
+          || !is_string($keterangan) || strlen($keterangan) > 500
+        ) {
+          return $this->rejectJson('Data request tidak valid.', 'invalid_input');
+        }
+        if ($qty_packing > 0) {
+          // Barang diambil dari baris detail di database, bukan dari kiriman form.
+          $id_material = $rows[(int) $valx['id']]['id_material'];
+          $konversi    = (!empty($GET_DETAIL_MAT[$id_material]['konversi'])) ? $GET_DETAIL_MAT[$id_material]['konversi'] : 0;
+          $qty_berat   = $qty_packing * $konversi;
 
-            $SUM_MAT  += $qty_berat;
-            $SUM_PACK += $qty_packing;
-            //detail adjustmeny
-            $ArrInsertDetail[$val]['id']             = $valx['id'];
-            $ArrInsertDetail[$val]['qty_order']     = $qty_berat;
-            $ArrInsertDetail[$val]['qty_oke']       = $qty_berat;
-            $ArrInsertDetail[$val]['keterangan']     = strtolower($valx['keterangan']);
-            $ArrInsertDetail[$val]['update_by']     = $this->id_user;
-            $ArrInsertDetail[$val]['update_date']   = $this->datetime;
-          }
+          $SUM_MAT  += $qty_berat;
+          $SUM_PACK += $qty_packing;
+          //detail adjustmeny
+          $ArrInsertDetail[$val]['id']             = (int) $valx['id'];
+          $ArrInsertDetail[$val]['qty_order']     = $qty_berat;
+          $ArrInsertDetail[$val]['qty_oke']       = $qty_berat;
+          $ArrInsertDetail[$val]['keterangan']     = strtolower($keterangan);
+          $ArrInsertDetail[$val]['update_by']     = $this->id_user;
+          $ArrInsertDetail[$val]['update_date']   = $this->datetime;
         }
       }
+      if (empty($ArrInsertDetail)) {
+        return $this->rejectJson('Isi qty minimal satu barang.', 'invalid_input');
+      }
+      $this->auditData['row_count'] = count($ArrInsertDetail);
 
       $ArrInsert = array(
         'jumlah_mat'           => $SUM_MAT,
@@ -484,29 +624,31 @@ class Outgoing_stok_atk extends Admin_Controller
         'updated_date'     => $this->datetime
       );
 
-      // print_r($ArrInsert);
-      // print_r($ArrInsertDetail);
-      // exit;
-
-      // exit;
-      $this->db->trans_start();
-      $this->db->where('kode_trans', $kode_trans);
-      $this->db->update('warehouse_adjustment', $ArrInsert);
-
-      if (!empty($ArrInsertDetail)) {
-        $this->db->update_batch('warehouse_adjustment_detail', $ArrInsertDetail, 'id');
+      // Sukses hanya setelah commit berhasil.
+      if (!$this->db->trans_begin()) {
+        return $this->rejectJson('Save process failed. Please try again later ...', 'write_failed');
       }
-      $this->db->trans_complete();
+      try {
+        $this->db->where('kode_trans', $kode_trans);
+        if ($this->db->update('warehouse_adjustment', $ArrInsert) === false || $this->db->update_batch('warehouse_adjustment_detail', array_values($ArrInsertDetail), 'id') === false) {
+          $this->auditReason = 'write_failed';
+        } elseif ($this->db->trans_status() === false) {
+          $this->auditReason = 'write_failed';
+        } elseif (!$this->db->trans_commit()) {
+          $this->auditReason = 'commit_failed';
+        }
+      } catch (Throwable $e) {
+        $this->db->trans_rollback();
+        throw $e;
+      }
 
-
-      if ($this->db->trans_status() === FALSE) {
+      if ($this->auditReason !== null) {
         $this->db->trans_rollback();
         $Arr_Data  = array(
           'pesan'    => 'Save process failed. Please try again later ...',
           'status'  => 0
         );
       } else {
-        $this->db->trans_commit();
         $Arr_Data  = array(
           'pesan'    => 'Save process success. Thanks ...',
           'status'  => 1
@@ -515,14 +657,23 @@ class Outgoing_stok_atk extends Admin_Controller
       }
       echo json_encode($Arr_Data);
     } else {
+      $this->requireAny(array($this->viewPermission));
       $kode_trans = $this->uri->segment(3);
       $tanda      = $this->uri->segment(4);
+      if (!$this->isCode($kode_trans) || ($tanda !== null && $tanda !== '' && (!is_string($tanda) || preg_match('/^[A-Za-z]{1,20}$/', $tanda) !== 1))) {
+        return $this->rejectInput();
+      }
+      $this->auditData['id'] = $kode_trans;
 
-      $getData        = $this->db->get_where('warehouse_adjustment a', array('a.kode_trans' => $kode_trans))->result_array();
+      $getData        = $this->db->get_where('warehouse_adjustment a', array('a.kode_trans' => $kode_trans, 'a.category' => 'outgoing stok'))->result_array();
+      if (empty($getData)) {
+        return $this->failPage('Request tidak ditemukan.', 404, 'not_found');
+      }
       if ($getData[0]['checked'] == 'Y') {
         $tanda      = 'detail';
       }
       $getDataDetail  = $this->db->get_where('warehouse_adjustment_detail a', array('a.kode_trans' => $kode_trans))->result_array();
+      $this->auditData['row_count'] = count($getDataDetail);
 
       $this->hris->select('a.name as nm_dept, b.name as nm_comp');
       $this->hris->from('departments a');
@@ -548,7 +699,17 @@ class Outgoing_stok_atk extends Admin_Controller
 
   public function print_spk_request()
   {
+    $this->audited(__FUNCTION__, 'Mencetak SPK request outgoing ATK', 'runPrintSpkRequest');
+  }
+
+  private function runPrintSpkRequest()
+  {
+    $this->requireAny(array($this->viewPermission));
     $kode_trans  = $this->uri->segment(3);
+    if (!$this->isCode($kode_trans)) {
+      return $this->rejectInput();
+    }
+    $this->auditData['id'] = $kode_trans;
     $data_session  = $this->session->userdata;
     $session        = $this->session->userdata('app_session');
     $printby    = get_name('users', 'nm_lengkap', 'id_user', $this->auth->user_id());
@@ -559,14 +720,19 @@ class Outgoing_stok_atk extends Admin_Controller
     $Nama_Beda    = $Split_Beda[$Jum_Beda - 2];
 
     $getData = $this->db->get_where('warehouse_adjustment a', array(
-      'a.kode_trans' => $kode_trans
+      'a.kode_trans' => $kode_trans,
+      'a.category' => 'outgoing stok'
     ))
       ->result_array();
+    if (empty($getData)) {
+      return $this->failPage('Request tidak ditemukan.', 404, 'not_found');
+    }
 
     $getDataDetail  = $this->db->get_where('warehouse_adjustment_detail a', array(
       'a.kode_trans' => $kode_trans
     ))
       ->result_array();
+    $this->auditData['row_count'] = count($getDataDetail);
 
     $data = array(
       'Nama_Beda' => $Nama_Beda,
@@ -582,17 +748,18 @@ class Outgoing_stok_atk extends Admin_Controller
     $this->load->view('print_spk_request', $data);
   }
 
-
-
-
-
-
-
-
-
-
   public function data_side_spk_material()
   {
+    $this->audited(__FUNCTION__, 'Data SPK material outgoing ATK', 'runDataSideSpkMaterial');
+  }
+
+  private function runDataSideSpkMaterial()
+  {
+    $this->requireAny(array($this->viewPermission));
+    // Model modul ini tidak punya method ini (sisa salinan modul mixing); sebelumnya fatal error.
+    if (!method_exists($this->outgoing_stok_atk_model, 'data_side_spk_material')) {
+      return $this->failPage('Data tidak tersedia.', 404, 'not_available');
+    }
     $this->outgoing_stok_atk_model->data_side_spk_material();
   }
 
@@ -711,7 +878,17 @@ class Outgoing_stok_atk extends Admin_Controller
 
   public function print_spk()
   {
+    $this->audited(__FUNCTION__, 'Mencetak SPK material outgoing ATK', 'runPrintSpk');
+  }
+
+  private function runPrintSpk()
+  {
+    $this->requireAny(array($this->viewPermission));
     $kode  = $this->uri->segment(3);
+    if (!$this->isCode($kode)) {
+      return $this->rejectInput();
+    }
+    $this->auditData['id'] = $kode;
     $data_session  = $this->session->userdata;
     $session        = $this->session->userdata('app_session');
     $printby    = get_name('users', 'nm_lengkap', 'id_user', $this->auth->user_id());
@@ -728,12 +905,16 @@ class Outgoing_stok_atk extends Admin_Controller
         'a.kode_det' => $kode
       ))
       ->result_array();
+    if (empty($getData)) {
+      return $this->failPage('SPK tidak ditemukan.', 404, 'not_found');
+    }
 
     $getMaterialMixing  = $this->db
       ->select('a.id, b.id AS id2, b.code_material, b.weight AS berat_req, b.weight_aktual AS berat_act')
       ->group_by('a.code_material')->where('a.kode_det', $kode)
       ->join('so_internal_spk_material_pengeluaran b', 'a.id=b.id_det_spk')
       ->get_where('so_internal_spk_material a', array('a.type_name <>' => 'mixing', 'b.gudang' => 'produksi'))->result_array();
+    $this->auditData['row_count'] = count($getMaterialMixing);
 
     $data = array(
       'Nama_Beda' => $Nama_Beda,
