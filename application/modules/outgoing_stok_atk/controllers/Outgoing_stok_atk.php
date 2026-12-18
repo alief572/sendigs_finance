@@ -44,7 +44,7 @@ class Outgoing_stok_atk extends Admin_Controller
   }
 
   /** Satu event per request; gagal bila JSON {status} bukan 1, ada {error}, ada alasan yang tercatat, atau exception. Metadata hanya kode transaksi dan jumlah, tanpa nominal. */
-  private function audited($method, $label, $run, $capture = true)
+  private function audited($method, $label, $run, $capture = true, $args = array())
   {
     $this->auditReason = null;
     $this->auditData = array();
@@ -54,7 +54,7 @@ class Outgoing_stok_atk extends Admin_Controller
     }
     if ($capture) ob_start();
     try {
-      $this->$run();
+      call_user_func_array(array($this, $run), $args);
     } catch (Throwable $e) {
       if ($capture) ob_end_clean();
       $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
@@ -104,6 +104,20 @@ class Outgoing_stok_atk extends Admin_Controller
   private function isId($value)
   {
     return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/', (string) $value) === 1;
+  }
+
+  /** Angka desimal positif dari form (koma ribuan dibuang); '' dianggap 0, null bila tidak sah. */
+  private function qtyValue($value)
+  {
+    if (!is_string($value)) return null;
+    $value = str_replace(',', '', $value);
+    if ($value === '') return '0';
+    return preg_match('/^[0-9]{1,12}(\.[0-9]{1,4})?$/', $value) === 1 ? $value : null;
+  }
+
+  private function auditId($value)
+  {
+    if (is_scalar($value) && preg_match('/^[A-Za-z0-9_\-]{1,64}$/', (string) $value)) $this->auditData['id'] = (string) $value;
   }
 
   private function isCode($value)
@@ -205,107 +219,142 @@ class Outgoing_stok_atk extends Admin_Controller
 
   public function request($id = null)
   {
+    $this->audited(__FUNCTION__, $this->input->post() ? 'Simpan outgoing ATK' : 'Membuka form outgoing ATK', 'runRequest');
+  }
+
+  private function runRequest()
+  {
+    $this->requireAny(array($this->addPermission));
+
     if ($this->input->post()) {
       $data           = $this->input->post();
-      $session        = $this->session->userdata('app_session');
-      // $id_gudang      = $data['id_gudang'];
+      $this->auditData['action'] = 'create';
       $id_costcenter  = '';
-      $id_dept        = $data['id_dept'];
-      $pic            = $data['pic'];
-      $keterangan      = $data['keterangan'];
-      $tanggal        = date('Y-m-d', strtotime($data['tanggal']));
+      $id_dept        = isset($data['id_dept']) ? $data['id_dept'] : null;
+      $pic            = isset($data['pic']) ? $data['pic'] : '';
+      $keterangan     = isset($data['keterangan']) ? $data['keterangan'] : '';
+      $tanggal_raw    = isset($data['tanggal']) ? $data['tanggal'] : null;
+      $detail_raw     = isset($data['detail']) ? $data['detail'] : null;
 
-      if (!empty($data['detail'])) {
-        $detail      = $data['detail'];
+      if (
+        !$this->isId($id_dept) || !is_string($pic) || strlen($pic) > 100 || !is_string($keterangan) || strlen($keterangan) > 500
+        || !is_string($tanggal_raw) || strtotime($tanggal_raw) === false || !is_array($detail_raw) || count($detail_raw) > 500
+      ) {
+        return $this->rejectJson('Data outgoing tidak valid.', 'invalid_input');
+      }
+      $tanggal = date('Y-m-d', strtotime($tanggal_raw));
+
+      // Baris tanpa qty dilewati seperti sebelumnya; id barang harus angka, jangan pernah sampai ke SQL mentah.
+      $detail = array();
+      foreach ($detail_raw as $val => $valx) {
+        $qty = (is_array($valx) && isset($valx['sudah_request'])) ? $this->qtyValue($valx['sudah_request']) : null;
+        $ket = (is_array($valx) && isset($valx['ket_request'])) ? $valx['ket_request'] : '';
+        if (!is_array($valx) || !isset($valx['id']) || !$this->isId($valx['id']) || $qty === null || !is_string($ket) || strlen($ket) > 500) {
+          return $this->rejectJson('Data outgoing tidak valid.', 'invalid_input');
+        }
+        if ($qty > 0) {
+          $detail[$val] = array('id' => (int) $valx['id'], 'qty' => $qty, 'ket' => $ket);
+        }
+      }
+      if (empty($detail)) {
+        return $this->rejectJson('Isi qty minimal satu barang.', 'invalid_input');
       }
 
-      $kode_trans = generateNoTransaksiStok();
-      $GET_DETAIL_MAT = get_accessories();
+      $department = $this->hris->select('a.id')->from('departments a')->where('a.id', (int) $id_dept)->get()->row();
+      if (!$department) {
+        return $this->rejectJson('Department tidak ditemukan.', 'department_not_found');
+      }
 
       $ArrInsertDetail   = array();
       $SUM_MAT = 0;
-      $SUM_PACK = 0;
       $ArrStock = [];
 
       $valid_qty_stock = 1;
 
-      if (!empty($data['detail'])) {
-        foreach ($detail as $val => $valx) {
-          $konversi     = (!empty($GET_DETAIL_MAT[$valx['id']]['konversi'])) ? $GET_DETAIL_MAT[$valx['id']]['konversi'] : 1;
-          if ($konversi <= 0) {
-            $konversi = 1;
-          }
-          $qty_packing   = str_replace(',', '', $valx['sudah_request']);
-          if ($qty_packing > 0) {
-            $qty_berat = $qty_packing;
+      foreach ($detail as $val => $item) {
+        if (!$this->db->get_where('accessories', array('id' => $item['id'], 'deleted_date' => NULL))->row()) {
+          return $this->rejectJson('Barang tidak ditemukan.', 'material_not_found');
+        }
+        $qty_berat = $item['qty'];
 
-            $qty_stock = 0;
-            $get_qty_stock = $this->db->get_where('warehouse_stock', ['id_material' => $valx['id'], 'id_gudang' => 1])->row();
-            if (!empty($get_qty_stock)) {
-              $qty_stock = $get_qty_stock->qty_stock;
-            }
+        $qty_stock = 0;
+        $get_qty_stock = $this->db->get_where('warehouse_stock', ['id_material' => $item['id'], 'id_gudang' => 1])->row();
+        if (!empty($get_qty_stock)) {
+          $qty_stock = $get_qty_stock->qty_stock;
+        }
 
-            $SUM_MAT  += $qty_berat;
-            // $SUM_PACK += $qty_packing;
-            //detail adjustmeny
-            $ArrInsertDetail[$val]['kode_trans']     = $kode_trans;
-            $ArrInsertDetail[$val]['id_material']   = $valx['id'];
-            $ArrInsertDetail[$val]['qty_order']     = $qty_berat;
-            $ArrInsertDetail[$val]['qty_oke']       = $qty_berat;
-            $ArrInsertDetail[$val]['keterangan']     = strtolower($valx['ket_request']);
-            $ArrInsertDetail[$val]['update_by']     = $this->id_user;
-            $ArrInsertDetail[$val]['update_date']   = $this->datetime;
+        $SUM_MAT  += $qty_berat;
+        //detail adjustmeny
+        $ArrInsertDetail[$val]['id_material']   = $item['id'];
+        $ArrInsertDetail[$val]['qty_order']     = $qty_berat;
+        $ArrInsertDetail[$val]['qty_oke']       = $qty_berat;
+        $ArrInsertDetail[$val]['keterangan']     = strtolower($item['ket']);
+        $ArrInsertDetail[$val]['update_by']     = $this->id_user;
+        $ArrInsertDetail[$val]['update_date']   = $this->datetime;
 
-            $ArrStock[$val]['id'] = $valx['id'];
-            $ArrStock[$val]['qty'] = $qty_berat;
+        $ArrStock[$val]['id'] = $item['id'];
+        $ArrStock[$val]['qty'] = $qty_berat;
 
-            if ($valid_qty_stock == 1) {
-              if ($qty_stock < ($qty_berat)) {
-                $valid_qty_stock = 0;
-              }
-            }
+        if ($valid_qty_stock == 1) {
+          if ($qty_stock < ($qty_berat)) {
+            $valid_qty_stock = 0;
           }
         }
       }
 
+      // Stok kurang: ditolak sebelum ada yang ditulis (sebelumnya ditulis dulu lalu di-rollback).
+      if ($valid_qty_stock < 1) {
+        return $this->rejectJson('Sorry, the stock is less than the request !', 'insufficient_stock');
+      }
+      $this->auditData['row_count'] = count($ArrInsertDetail);
 
+      // Header, detail, costbook, price book, dan perpindahan stok satu transaksi; sukses hanya setelah commit.
+      if (!$this->db->trans_begin()) {
+        return $this->rejectJson('Save gagal disimpan ...', 'write_failed');
+      }
+      try {
+        $kode_trans = generateNoTransaksiStok();
+        foreach ($ArrInsertDetail as $val => $row) {
+          $ArrInsertDetail[$val] = array('kode_trans' => $kode_trans) + $row;
+        }
 
-      $ArrInsert = array(
-        'kode_trans'       => $kode_trans,
-        'category'         => 'outgoing stok',
-        'jumlah_mat'       => $SUM_MAT,
-        // 'jumlah_mat_packing' 	=> $SUM_PACK,
-        'tanggal'         => $tanggal,
-        'pic'             => $pic,
-        'id_dept'         => $id_dept,
-        'note'             => $keterangan,
-        'id_gudang_dari'   => 1,
-        'id_gudang_ke'     => $id_costcenter,
-        'kd_gudang_ke'     => strtoupper(get_name('warehouse', 'kd_gudang', 'id', $id_costcenter)),
-        'created_by'       => $this->id_user,
-        'created_date'     => $this->datetime
-      );
+        $ArrInsert = array(
+          'kode_trans'       => $kode_trans,
+          'category'         => 'outgoing stok',
+          'jumlah_mat'       => $SUM_MAT,
+          // 'jumlah_mat_packing' 	=> $SUM_PACK,
+          'tanggal'         => $tanggal,
+          'pic'             => $pic,
+          'id_dept'         => (int) $id_dept,
+          'note'             => $keterangan,
+          'id_gudang_dari'   => 1,
+          'id_gudang_ke'     => $id_costcenter,
+          'kd_gudang_ke'     => strtoupper(get_name('warehouse', 'kd_gudang', 'id', $id_costcenter)),
+          'created_by'       => $this->id_user,
+          'created_date'     => $this->datetime
+        );
 
-      // print_r($ArrInsert);
-      // print_r($ArrInsertDetail);
-      // exit;
-
-      $this->db->trans_begin();
-      if (!empty($ArrInsertDetail)) {
-        $this->db->insert('warehouse_adjustment', $ArrInsert);
-        $this->db->insert_batch('warehouse_adjustment_detail', $ArrInsertDetail);
+        if ($this->db->insert('warehouse_adjustment', $ArrInsert) === false || $this->db->insert_batch('warehouse_adjustment_detail', $ArrInsertDetail) === false) {
+          $this->auditReason = 'write_failed';
+        }
 
         $id_gudang_dari = 21;
         $id_gudang_ke = $id_costcenter;
 
-        $get_warehouse = $this->db->get_where('warehouse_adjustment', ['kode_trans' => $kode_trans])->row();
-        $nm_gudang_ke = '';
-        $get_nm_gudang_ke = $this->db->get_where('warehouse', ['id' => $get_warehouse->id_gudang_ke])->row();
-        if (!empty($get_nm_gudang_ke)) {
-          $nm_gudang_ke = strtoupper($get_nm_gudang_ke->nm_gudang);
+        $get_warehouse = ($this->auditReason === null) ? $this->db->get_where('warehouse_adjustment', ['kode_trans' => $kode_trans])->row() : null;
+        if ($this->auditReason === null && !$get_warehouse) {
+          $this->auditReason = 'write_failed';
         }
+        $get_warehouse_detail = array();
+        if ($this->auditReason === null) {
+          $nm_gudang_ke = '';
+          $get_nm_gudang_ke = $this->db->get_where('warehouse', ['id' => $get_warehouse->id_gudang_ke])->row();
+          if (!empty($get_nm_gudang_ke)) {
+            $nm_gudang_ke = strtoupper($get_nm_gudang_ke->nm_gudang);
+          }
 
-        $get_warehouse_detail = $this->db->get_where('warehouse_adjustment_detail', ['kode_trans' => $kode_trans])->result();
+          $get_warehouse_detail = $this->db->get_where('warehouse_adjustment_detail', ['kode_trans' => $kode_trans])->result();
+        }
         foreach ($get_warehouse_detail as $item_detail) {
 
 
@@ -349,17 +398,17 @@ class Outgoing_stok_atk extends Admin_Controller
 
           $nilai_costbook = 0;
           $get_costbook = $this->db->query("
-            SELECT 
-              a.costbook 
-            FROM 
-              tr_cost_book a 
-            WHERE 
-              a.id_material = '" . $item_detail->id_material . "' AND 
+            SELECT
+              a.costbook
+            FROM
+              tr_cost_book a
+            WHERE
+              a.id_material = ? AND
               (
-                (a.id_gudang_ke = '" . $id_gudang_dari . "' AND a.jenis_transaksi = 'In Pembelian' AND a.costbook > 0) OR 
-                (a.jenis_transaksi = 'Costbook Awal' AND a.id_gudang_dari = '" . $id_gudang_dari . "' AND a.costbook > 0)
-              ) 
-                ORDER BY a.created_on DESC LIMIT 1 ")
+                (a.id_gudang_ke = ? AND a.jenis_transaksi = 'In Pembelian' AND a.costbook > 0) OR
+                (a.jenis_transaksi = 'Costbook Awal' AND a.id_gudang_dari = ? AND a.costbook > 0)
+              )
+                ORDER BY a.created_on DESC LIMIT 1 ", array((int) $item_detail->id_material, (int) $id_gudang_dari, (int) $id_gudang_dari))
             ->row();
           if (!empty($get_costbook)) {
             $nilai_costbook = $get_costbook->costbook;
@@ -409,8 +458,8 @@ class Outgoing_stok_atk extends Admin_Controller
             'created_on' => date('Y-m-d H:i:s')
           ]);
           if (!$insert_costbook) {
-            print_r($this->db->error($insert_costbook));
-            exit;
+            $this->auditReason = 'write_failed';
+            break;
           }
 
           $insert_costbook1 = $this->db->insert('tr_cost_book', [
@@ -436,8 +485,8 @@ class Outgoing_stok_atk extends Admin_Controller
             'created_on' => date('Y-m-d H:i:s')
           ]);
           if (!$insert_costbook1) {
-            print_r($this->db->error($insert_costbook1));
-            exit;
+            $this->auditReason = 'write_failed';
+            break;
           }
 
           $arr_warehouse_sub = [];
@@ -447,9 +496,9 @@ class Outgoing_stok_atk extends Admin_Controller
           $get_sub_prod_warehouse = $this->db->query("SELECT id, `desc` FROM warehouse WHERE `desc` IN ('subgudang', 'stok', 'costcenter')")->result();
           foreach ($get_sub_prod_warehouse as $item_ware) {
             if ($item_ware->desc == 'subgudang' || $item_ware->desc == 'stok') {
-              $arr_warehouse_sub[] = $item_ware->id;
+              $arr_warehouse_sub[] = (int) $item_ware->id;
             } else {
-              $arr_warehouse_prod[] = $item_ware->id;
+              $arr_warehouse_prod[] = (int) $item_ware->id;
             }
           }
 
@@ -457,17 +506,20 @@ class Outgoing_stok_atk extends Admin_Controller
           $ttl_qty_prod = 0;
           $ttl_qty_pusat = 0;
 
-          $get_ttl_qty_sub = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_sub FROM warehouse_stock WHERE id_material = '" . $item_detail->id_material . "' AND id_gudang IN ('" . str_replace(",", "','", implode(',', $arr_warehouse_sub)) . "')")->row();
+          // Daftar gudang berasal dari tabel warehouse dan dipaksa angka; nilai lain lewat binding.
+          $sub_ids  = $arr_warehouse_sub ?: array(0);
+          $prod_ids = $arr_warehouse_prod ?: array(0);
+          $get_ttl_qty_sub = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_sub FROM warehouse_stock WHERE id_material = ? AND id_gudang IN (" . implode(',', array_fill(0, count($sub_ids), '?')) . ")", array_merge(array((int) $item_detail->id_material), $sub_ids))->row();
           if (!empty($get_ttl_qty_sub)) {
             $ttl_qty_sub = $get_ttl_qty_sub->ttl_qty_sub;
           }
 
-          $get_ttl_qty_prod = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_prod FROM warehouse_stock WHERE id_material = '" . $item_detail->id_material . "' AND id_gudang IN ('" . str_replace(",", "','", implode(',', $arr_warehouse_prod)) . "')")->row();
+          $get_ttl_qty_prod = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_prod FROM warehouse_stock WHERE id_material = ? AND id_gudang IN (" . implode(',', array_fill(0, count($prod_ids), '?')) . ")", array_merge(array((int) $item_detail->id_material), $prod_ids))->row();
           if (!empty($get_ttl_qty_prod)) {
             $ttl_qty_prod = $get_ttl_qty_prod->ttl_qty_prod;
           }
 
-          $get_ttl_qty_pusat = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_pusat FROM warehouse_stock WHERE id_material = '" . $item_detail->id_material . "'  AND id_gudang = '1'")->row();
+          $get_ttl_qty_pusat = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_pusat FROM warehouse_stock WHERE id_material = ? AND id_gudang = 1", array((int) $item_detail->id_material))->row();
           if (!empty($get_ttl_qty_pusat)) {
             $ttl_qty_pusat = $get_ttl_qty_pusat->ttl_qty_pusat;
           }
@@ -483,25 +535,33 @@ class Outgoing_stok_atk extends Admin_Controller
             'updated_by' => $this->auth->user_id(),
             'updated_date' => date('Y-m-d H:i:s')
           ]);
+          if (!$insert_price_book) {
+            $this->auditReason = 'write_failed';
+            break;
+          }
         }
-      }
-      // $this->db->trans_complete();
 
-      if ($this->db->trans_status() === FALSE || $valid_qty_stock < 1) {
+        if ($this->auditReason === null) {
+          move_warehouse_stok($ArrStock, 1, $id_costcenter, $kode_trans, null);
+          if ($this->db->trans_status() === FALSE) {
+            $this->auditReason = 'write_failed';
+          } elseif (!$this->db->trans_commit()) {
+            $this->auditReason = 'commit_failed';
+          }
+        }
+      } catch (Throwable $e) {
         $this->db->trans_rollback();
+        throw $e;
+      }
 
-        $msg = 'Save gagal disimpan ...';
-        if ($valid_qty_stock < 1) {
-          $msg = 'Sorry, the stock is less than the request !';
-        }
-
+      if ($this->auditReason !== null) {
+        $this->db->trans_rollback();
         $Arr_Data  = array(
-          'pesan'    => $msg,
+          'pesan'    => 'Save gagal disimpan ...',
           'status'  => 0
         );
       } else {
-        move_warehouse_stok($ArrStock, 1, $id_costcenter, $kode_trans, null);
-        $this->db->trans_commit();
+        $this->auditId($kode_trans);
         $Arr_Data  = array(
           'pesan'    => 'Save berhasil disimpan. Thanks ...',
           'status'  => 1,
@@ -765,17 +825,30 @@ class Outgoing_stok_atk extends Admin_Controller
 
   public function request_to_subgudang()
   {
-    $data         = $this->input->post();
-    $session      = $this->session->userdata('app_session');
+    $this->audited(__FUNCTION__, 'Request SPK ke subgudang', 'runRequestToSubgudang');
+  }
 
-    $id        = $data['id'];
-    $getdata = $this->db->get_where('so_internal_spk', array('id' => $id))->result_array();
+  private function runRequestToSubgudang()
+  {
+    $this->requireAny(array($this->addPermission));
+    $this->auditData['action'] = 'update';
+    $id = $this->input->post('id');
+    if (!$this->isId($id)) {
+      return $this->rejectInput();
+    }
+    $this->auditData['id'] = (string) (int) $id;
+    $getdata = $this->db->get_where('so_internal_spk', array('id' => (int) $id))->result_array();
+    if (empty($getdata)) {
+      return $this->failPage('SPK tidak ditemukan.', 404, 'not_found');
+    }
 
-    $this->db->where('id', $id);
-    $this->db->update('so_internal_spk', array('sts_request' => 'Y', 'request_by' => $this->id_user, 'request_date' => $this->datetime));
+    $this->db->where('id', (int) $id);
+    if ($this->db->update('so_internal_spk', array('sts_request' => 'Y', 'request_by' => $this->id_user, 'request_date' => $this->datetime)) === false) {
+      return $this->failPage('Request gagal diproses.', 500, 'write_failed');
+    }
 
     $Arr_Data  = array(
-      'id'    => $id,
+      'id'    => (int) $id,
       'kode_det'    => $getdata[0]['kode_det'],
     );
     echo json_encode($Arr_Data);
@@ -783,28 +856,63 @@ class Outgoing_stok_atk extends Admin_Controller
 
   public function add($id = null)
   {
+    $this->audited(__FUNCTION__, $this->input->post() ? 'Simpan produksi SPK outgoing ATK' : 'Membuka form produksi SPK outgoing ATK', 'runAdd', true, array($id));
+  }
+
+  private function runAdd($id = null)
+  {
+    $this->requireAny(array($this->addPermission));
+
     if ($this->input->post()) {
       $data         = $this->input->post();
-      $session      = $this->session->userdata('app_session');
+      $this->auditData['action'] = 'create';
 
-      $id        = $data['id_uniq'];
-      $Detail    = $data['detail'];
+      $id        = isset($data['id_uniq']) ? $data['id_uniq'] : null;
+      $Detail    = isset($data['detail']) ? $data['detail'] : null;
+      if (!$this->isId($id) || !is_array($Detail) || !$Detail || count($Detail) > 500) {
+        return $this->rejectJson('Data tidak valid.', 'invalid_input');
+      }
+      $id = (int) $id;
+      $this->auditData['id'] = (string) $id;
+
+      $getData = $this->db->get_where('so_internal_spk', array('id' => $id))->result_array();
+      if (empty($getData)) {
+        return $this->rejectJson('SPK tidak ditemukan.', 'not_found');
+      }
+      $kode_trans = $getData[0]['kode_det'];
+
+      // Setiap baris harus milik SPK ini; sebelumnya id baris dipercaya dari form.
+      $spkRows = array();
+      foreach ($this->db->get_where('so_internal_spk_material', array('kode_det' => $kode_trans))->result_array() as $row) {
+        $spkRows[(int) $row['id']] = true;
+      }
 
       $ArrInsert = [];
       $ArrStock = [];
       foreach ($Detail as $key => $value) {
-        $ArrInsert[$key]['id_det_spk'] = $value['id'];
+        $berat        = (is_array($value) && isset($value['berat'])) ? $this->qtyValue($value['berat']) : null;
+        $berat_aktual = (is_array($value) && isset($value['berat_aktual'])) ? $this->qtyValue($value['berat_aktual']) : null;
+        if (
+          !is_array($value) || !isset($value['id']) || !$this->isId($value['id']) || !isset($spkRows[(int) $value['id']])
+          || !isset($value['code_material']) || !$this->isCode($value['code_material'])
+          || !isset($value['code_material_aktual']) || !$this->isCode($value['code_material_aktual'])
+          || $berat === null || $berat_aktual === null
+        ) {
+          return $this->rejectJson('Data tidak valid.', 'invalid_input');
+        }
+        $ArrInsert[$key]['id_det_spk'] = (int) $value['id'];
         $ArrInsert[$key]['code_material'] = $value['code_material'];
-        $ArrInsert[$key]['weight'] = str_replace(',', '', $value['berat']);
+        $ArrInsert[$key]['weight'] = $berat;
         $ArrInsert[$key]['code_material_aktual'] = $value['code_material_aktual'];
-        $ArrInsert[$key]['weight_aktual'] = str_replace(',', '', $value['berat_aktual']);
+        $ArrInsert[$key]['weight_aktual'] = $berat_aktual;
         $ArrInsert[$key]['created_by'] = $this->id_user;
         $ArrInsert[$key]['created_date'] = $this->datetime;
         $ArrInsert[$key]['gudang'] = 'produksi';
 
         $ArrStock[$key]['id'] = $value['code_material'];
-        $ArrStock[$key]['qty'] = str_replace(',', '', $value['berat_aktual']);
+        $ArrStock[$key]['qty'] = $berat_aktual;
       }
+      $this->auditData['row_count'] = count($ArrInsert);
 
       $ArrUpdate = [
         'sts_produksi' => 'P',
@@ -812,33 +920,35 @@ class Outgoing_stok_atk extends Admin_Controller
         'produksi_date' => $this->datetime
       ];
 
-      $getData = $this->db->get_where('so_internal_spk', array('id' => $id))->result_array();
-      // print_r($getData);
-      $kode_trans = $getData[0]['kode_det'];
       $id_gudang_dari = $getData[0]['id_gudang'];
       $id_costcenter  = $getData[0]['id_costcenter'];
       $nm_costcenter  = strtoupper(get_name('ms_costcenter', 'nama_costcenter', 'id_costcenter', $getData[0]['id_costcenter']));
 
-      // exit;
-
-      $this->db->trans_start();
-      if (!empty($ArrInsert)) {
-        $this->db->insert_batch('so_internal_spk_material_pengeluaran', $ArrInsert);
+      // Sukses hanya setelah commit berhasil.
+      if (!$this->db->trans_begin()) {
+        return $this->rejectJson('Save gagal disimpan ...', 'write_failed');
+      }
+      try {
+        $this->db->where('id', $id);
+        if ($this->db->insert_batch('so_internal_spk_material_pengeluaran', $ArrInsert) === false || $this->db->update('so_internal_spk', $ArrUpdate) === false) {
+          $this->auditReason = 'write_failed';
+        } elseif ($this->db->trans_status() === FALSE) {
+          $this->auditReason = 'write_failed';
+        } elseif (!$this->db->trans_commit()) {
+          $this->auditReason = 'commit_failed';
+        }
+      } catch (Throwable $e) {
+        $this->db->trans_rollback();
+        throw $e;
       }
 
-      $this->db->where('id', $id);
-      $this->db->update('so_internal_spk', $ArrUpdate);
-
-      $this->db->trans_complete();
-
-      if ($this->db->trans_status() === FALSE) {
+      if ($this->auditReason !== null) {
         $this->db->trans_rollback();
         $Arr_Data  = array(
           'pesan'    => 'Save gagal disimpan ...',
           'status'  => 0
         );
       } else {
-        $this->db->trans_commit();
         $Arr_Data  = array(
           'pesan'    => 'Save berhasil disimpan. Thanks ...',
           'status'  => 1,
@@ -848,14 +958,21 @@ class Outgoing_stok_atk extends Admin_Controller
       }
       echo json_encode($Arr_Data);
     } else {
+      if (!$this->isId($id)) {
+        return $this->rejectInput();
+      }
+      $this->auditData['id'] = (string) (int) $id;
 
       $getData = $this->db
         ->select('b.*, a.*, a.id AS id_uniq')
         ->join('so_internal b', 'a.id_so=b.id', 'left')
         ->get_where('so_internal_spk a', array(
-          'a.id' => $id
+          'a.id' => (int) $id
         ))
         ->result_array();
+      if (empty($getData)) {
+        return $this->failPage('SPK tidak ditemukan.', 404, 'not_found');
+      }
 
 
       $id_gudang = 2;
@@ -933,25 +1050,59 @@ class Outgoing_stok_atk extends Admin_Controller
 
   public function kurang_stock()
   {
+    $this->audited(__FUNCTION__, 'Kurangi stok outgoing ATK', 'runKurangStock');
+  }
+
+  /** Respons tetap angka mentah 1/0 (kontrak klien: result == 1). */
+  private function runKurangStock()
+  {
+    $this->requireAny(array($this->managePermission));
+    $this->auditData['action'] = 'update';
     $kode_trans = $this->input->post('kode_trans');
+    if (!$this->isCode($kode_trans)) {
+      $this->auditReason = 'invalid_input';
+      echo 0;
+      return;
+    }
+    $this->auditData['id'] = $kode_trans;
 
-    $get_data = $this->db->get_where('warehouse_adjustment', ['kode_trans' => $kode_trans])->row();
-
-    $this->db->trans_start();
+    $get_data = $this->db->get_where('warehouse_adjustment', ['kode_trans' => $kode_trans, 'category' => 'outgoing stok', 'deleted_date' => NULL])->row();
+    if (!$get_data) {
+      $this->auditReason = 'not_found';
+      echo 0;
+      return;
+    }
     $get_adjustment_detail = $this->db->get_where('warehouse_adjustment_detail', ['kode_trans' => $kode_trans])->result();
-    foreach ($get_adjustment_detail as $item) {
-      $get_stock = $this->db->get_where('warehouse_stock', ['id_material' => $item->id_material, 'id_gudang' => 21])->row();
-      $stock_awal = $get_stock->qty_stock;
-      $stock_pengurang = $item->qty_oke;
+    if (empty($get_adjustment_detail)) {
+      $this->auditReason = 'not_found';
+      echo 0;
+      return;
+    }
+    $this->auditData['row_count'] = count($get_adjustment_detail);
 
-      $nilai_hasil = ($stock_awal - $stock_pengurang);
-
-      $update_stock = $this->db->update('warehouse_stock', ['qty_stock' => $nilai_hasil], ['id' => $get_stock->id]);
-      if (!$update_stock) {
-        print_r($this->db->error($update_stock));
-        exit;
-      } else {
+    if (!$this->db->trans_begin()) {
+      $this->auditReason = 'write_failed';
+      echo 0;
+      return;
+    }
+    try {
+      foreach ($get_adjustment_detail as $item) {
+        $get_stock = $this->db->get_where('warehouse_stock', ['id_material' => $item->id_material, 'id_gudang' => 21])->row();
         $get_accessories = $this->db->get_where('accessories', ['id' => $item->id_material])->row();
+        if (!$get_stock || !$get_accessories) {
+          $this->auditReason = 'stock_not_found';
+          break;
+        }
+        $stock_awal = $get_stock->qty_stock;
+        $stock_pengurang = $item->qty_oke;
+
+        $nilai_hasil = ($stock_awal - $stock_pengurang);
+
+        $update_stock = $this->db->update('warehouse_stock', ['qty_stock' => $nilai_hasil], ['id' => $get_stock->id]);
+        if (!$update_stock) {
+          $this->auditReason = 'write_failed';
+          break;
+        }
         $get_gudang_dari = $this->db->get_where('warehouse', ['id' => $get_data->id_gudang_dari])->row();
         $get_gudang_ke = $this->db->get_where('warehouse', ['id' => $get_data->id_gudang_ke])->row();
 
@@ -959,11 +1110,11 @@ class Outgoing_stok_atk extends Admin_Controller
           'id_material' => $item->id_material,
           'nm_material' => $get_accessories->stock_name,
           'id_gudang' => $get_data->id_gudang_dari,
-          'kd_gudang' => $get_gudang_dari->kd_gudang,
+          'kd_gudang' => isset($get_gudang_dari->kd_gudang) ? $get_gudang_dari->kd_gudang : null,
           'id_gudang_dari' => $get_data->id_gudang_dari,
-          'kd_gudang_dari' => $get_gudang_dari->kd_gudang,
+          'kd_gudang_dari' => isset($get_gudang_dari->kd_gudang) ? $get_gudang_dari->kd_gudang : null,
           'id_gudang_ke' => $get_data->id_gudang_ke,
-          'kd_gudang_ke' => $get_gudang_ke->kd_gudang,
+          'kd_gudang_ke' => isset($get_gudang_ke->kd_gudang) ? $get_gudang_ke->kd_gudang : null,
           'qty_stock_awal' => $stock_awal,
           'qty_stock_akhir' => $nilai_hasil,
           'no_ipp' => $kode_trans,
@@ -973,20 +1124,28 @@ class Outgoing_stok_atk extends Admin_Controller
           'update_date' => date('Y-m-d H:i:s')
         ]);
         if (!$insert_history) {
-          print_r($this->db->error($insert_history));
-          exit;
+          $this->auditReason = 'write_failed';
+          break;
         }
       }
-    }
 
-    if ($this->db->trans_status() !== false) {
-      $this->db->trans_commit();
-      $valid = 1;
-    } else {
+      if ($this->auditReason === null) {
+        if ($this->db->trans_status() === false) {
+          $this->auditReason = 'write_failed';
+        } elseif (!$this->db->trans_commit()) {
+          $this->auditReason = 'commit_failed';
+        }
+      }
+    } catch (Throwable $e) {
       $this->db->trans_rollback();
-      $valid = 0;
+      throw $e;
     }
 
-    echo $valid;
+    if ($this->auditReason !== null) {
+      $this->db->trans_rollback();
+      echo 0;
+      return;
+    }
+    echo 1;
   }
 }
