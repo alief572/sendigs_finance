@@ -1,6 +1,44 @@
 <?php
 class Budget_rutin_model extends BF_Model {
 
+	/** Alasan dan metadata terakhir untuk Audit Trail; dibaca controller. */
+	public $auditReason = null;
+	public $auditData = array();
+
+	private function reject($message, $reason, $extra = array())
+	{
+		$this->auditReason = $reason;
+		echo json_encode(array('pesan' => $message, 'status' => 0) + $extra);
+	}
+
+	private function finishWrite()
+	{
+		if ($this->db->trans_status() === false) {
+			$this->auditReason = 'write_failed';
+		} elseif (!$this->db->trans_commit()) {
+			$this->auditReason = 'commit_failed';
+		}
+		if ($this->auditReason === null) return true;
+		$this->db->trans_rollback();
+		return false;
+	}
+
+	/** Parameter DataTables disambung ke SQL, jadi dinormalkan. */
+	private function normalizeTable($requestData, $maxColumn)
+	{
+		$column = $requestData['order'][0]['column'] ?? null;
+		$dir = $requestData['order'][0]['dir'] ?? null;
+		$start = $requestData['start'] ?? null;
+		$length = $requestData['length'] ?? null;
+		$requestData['order'] = array(array(
+			'column' => (is_scalar($column) && ctype_digit((string) $column) && $column <= $maxColumn) ? (int) $column : 0,
+			'dir' => ($dir === 'desc') ? 'desc' : 'asc',
+		));
+		$requestData['start'] = is_scalar($start) ? max(0, (int) $start) : 0;
+		$requestData['length'] = is_scalar($length) ? (int) $length : 10;
+		return $requestData;
+	}
+
 	public function __construct() {
 		parent::__construct();
 	}
@@ -64,7 +102,7 @@ class Budget_rutin_model extends BF_Model {
 		}
 		
 		$code = $this->uri->segment(3);
-		$header = $this->db->query("SELECT * FROM budget_rutin_header WHERE code_budget='".$code."' ")->result();
+		$header = $this->db->query("SELECT * FROM budget_rutin_header WHERE code_budget=? ", array($code))->result();
 		
 		$data = array(
 			'title'			=> 'Add Budget Rutin',
@@ -142,7 +180,11 @@ class Budget_rutin_model extends BF_Model {
 			// print_r($ArrDetail);
 			// exit;
 			
-			$this->db->trans_start();
+			if(!$this->db->trans_begin()){
+				$this->auditReason = 'begin_failed';
+				echo json_encode(array('pesan' => 'Process data failed. Please try again later ...', 'status' => 0));
+				return;
+			}
 				if(!empty($code_budgetx)){
 					$this->db->where(array('code_budget' => $code_budget));
 					$this->db->update('budget_rutin_header', $ArrHeader);
@@ -154,18 +196,15 @@ class Budget_rutin_model extends BF_Model {
 					$this->db->delete('budget_rutin_detail', array('code_budget' => $code_budget));
 					$this->db->insert_batch('budget_rutin_detail', $ArrDetail);
 				}
-			$this->db->trans_complete();
 
-
-			if($this->db->trans_status() === FALSE){
-				$this->db->trans_rollback();
+			$this->auditData['id'] = $code_budget;
+			if(!$this->finishWrite()){
 				$Arr_Kembali	= array(
 					'pesan'		=> 'Process data failed. Please try again later ...',
 					'status'	=> 0
 				);
 			}
 			else{
-				$this->db->trans_commit();
 				$Arr_Kembali	= array(
 					'pesan'		=> 'Process data success. Thanks ...',
 					'status'	=> 1
@@ -183,7 +222,7 @@ class Budget_rutin_model extends BF_Model {
 			}
 			
 			$code = $this->uri->segment(3);
-			$header = $this->db->query("SELECT * FROM budget_rutin_header WHERE code_budget='".$code."' ")->result();
+			$header = $this->db->query("SELECT * FROM budget_rutin_header WHERE code_budget=? ", array($code))->result();
 			$jns_brg = (!empty($header[0]->jenis_barang))?$header[0]->jenis_barang:0;
 			$satuan				= $this->db->query("SELECT * FROM raw_pieces WHERE flag_active = 'Y' AND `delete` = 'N' ORDER BY kode_satuan ASC")->result_array();
 			
@@ -203,6 +242,11 @@ class Budget_rutin_model extends BF_Model {
 		$id 			= $this->uri->segment(3);
 		$jenis_barangx 	= $this->uri->segment(4);
 		$class_no 		= $this->uri->segment(5);
+		foreach (array($id, $jenis_barangx, $class_no) as $segment) {
+			if (!is_string($segment) || !preg_match('/^[A-Za-z0-9_-]{1,20}$/', $segment)) {
+				return $this->reject('Data tidak valid.', 'invalid_input', array('header' => ''));
+			}
+		}
 
 		// $jenis_barang		= $this->db->query("SELECT * FROM con_nonmat_new WHERE category_awal='".$jenis_barangx."' ORDER BY material_name ASC, spec ASC ")->result_array();
 		$satuan				= $this->db->query("SELECT * FROM raw_pieces WHERE flag_active = 'Y' AND `delete` = 'N' ORDER BY kode_satuan ASC")->result_array();
@@ -257,7 +301,10 @@ class Budget_rutin_model extends BF_Model {
 	
 	public function get_spec(){
 		$id 		= $this->uri->segment(3);
-		$spec		= $this->db->query("SELECT spec, satuan FROM con_nonmat_new WHERE code_group='".$id."' LIMIT 1")->result();
+		$spec		= $this->db->query("SELECT spec, satuan FROM con_nonmat_new WHERE code_group=? LIMIT 1", array($id))->result();
+		if (!$spec) {
+			return $this->reject('Data tidak ditemukan.', 'not_found', array('spec' => '', 'option' => ''));
+		}
 		$satuan		= $this->db->query("SELECT * FROM raw_pieces WHERE flag_active = 'Y' AND `delete` = 'N' ORDER BY kode_satuan ASC")->result_array();
 		
 		$option = '';
@@ -279,7 +326,7 @@ class Budget_rutin_model extends BF_Model {
 		$controller			= ucfirst(strtolower($this->uri->segment(1)))."/index_rutin";
 		$Arr_Akses			= getAcccesmenu($controller);
 
-		$requestData	= $_REQUEST;
+		$requestData	= $this->normalizeTable($_REQUEST, 4);
 		$fetch			= $this->query_data_json_rutin(
 			$requestData['search']['value'],
 			$requestData['order'][0]['column'],
@@ -380,8 +427,10 @@ class Budget_rutin_model extends BF_Model {
 			4 => 'costcenter'
 		);
 
-		$sql .= " ORDER BY ".$columns_order_by[$column_order]." ".$column_dir." ";
-		$sql .= " LIMIT ".$limit_start." ,".$limit_length." ";
+		$sql .= " ORDER BY ".$columns_order_by[(int) $column_order]." ".($column_dir === 'desc' ? 'desc' : 'asc')." ";
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT ".max(0, (int) $limit_start)." ,".max(0, (int) $limit_length)." ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;

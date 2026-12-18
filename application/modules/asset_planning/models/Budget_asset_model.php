@@ -2,6 +2,26 @@
 class Budget_asset_model extends BF_Model
 {
 
+	/** Alasan dan metadata terakhir untuk Audit Trail; dibaca controller. */
+	public $auditReason = null;
+	public $auditData = array();
+
+	/** Parameter DataTables disambung ke SQL, jadi dinormalkan. */
+	private function normalizeTable($requestData, $maxColumn)
+	{
+		$column = $requestData['order'][0]['column'] ?? null;
+		$dir = $requestData['order'][0]['dir'] ?? null;
+		$start = $requestData['start'] ?? null;
+		$length = $requestData['length'] ?? null;
+		$requestData['order'] = array(array(
+			'column' => (is_scalar($column) && ctype_digit((string) $column) && $column <= $maxColumn) ? (int) $column : 0,
+			'dir' => ($dir === 'desc') ? 'desc' : 'asc',
+		));
+		$requestData['start'] = is_scalar($start) ? max(0, (int) $start) : 0;
+		$requestData['length'] = is_scalar($length) ? (int) $length : 10;
+		return $requestData;
+	}
+
 	protected $hris;
 
 	public function __construct()
@@ -81,21 +101,39 @@ class Budget_asset_model extends BF_Model
 			'deleted_date'	=> $dateTime
 		);
 
-		$this->db->trans_start();
+		if (!is_string($code_plan) || !preg_match('/^[A-Za-z0-9_-]{1,30}$/', $code_plan)) {
+			$this->auditReason = 'invalid_input';
+			echo json_encode(array('pesan' => 'Data tidak valid.', 'status' => 0));
+			return;
+		}
+		if (!$this->db->get_where('asset_planning', array('code_plan' => $code_plan, 'deleted' => 'N'))->row()) {
+			$this->auditReason = 'not_found';
+			echo json_encode(array('pesan' => 'Data tidak ditemukan.', 'status' => 0));
+			return;
+		}
+		$this->auditData['id'] = $code_plan;
+		$this->auditData['action'] = 'delete';
+		if (!$this->db->trans_begin()) {
+			$this->auditReason = 'begin_failed';
+			echo json_encode(array('pesan' => 'Process data failed. Please try again later ...', 'status' => 0));
+			return;
+		}
 		$this->db->where(array('code_plan' => $code_plan));
 		$this->db->update('asset_planning', $ArrHeader);
 
-		$this->db->trans_complete();
+		if ($this->db->trans_status() === false) {
+			$this->auditReason = 'write_failed';
+		} elseif (!$this->db->trans_commit()) {
+			$this->auditReason = 'commit_failed';
+		}
+		if ($this->auditReason !== null) $this->db->trans_rollback();
 
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
+		if ($this->auditReason !== null) {
 			$Arr_Kembali	= array(
 				'pesan'		=> 'Process data failed. Please try again later ...',
 				'status'	=> 0
 			);
 		} else {
-			$this->db->trans_commit();
 			$Arr_Kembali	= array(
 				'pesan'		=> 'Process data success. Thanks ...',
 				'status'	=> 1
@@ -112,7 +150,7 @@ class Budget_asset_model extends BF_Model
 	public function get_data_json_asset()
 	{
 
-		$requestData	= $_REQUEST;
+		$requestData	= $this->normalizeTable($_REQUEST, 7);
 		$fetch			= $this->query_data_json_asset(
 			$requestData['tanda'],
 			$requestData['search']['value'],
@@ -221,7 +259,7 @@ class Budget_asset_model extends BF_Model
 	public function get_data_json_asset_app_manage()
 	{
 
-		$requestData	= $_REQUEST;
+		$requestData	= $this->normalizeTable($_REQUEST, 7);
 		$fetch			= $this->query_data_json_asset_app_manage(
 			$requestData['tanda'],
 			$requestData['search']['value'],
@@ -377,8 +415,10 @@ class Budget_asset_model extends BF_Model
 			7 => 'budget_po'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . $columns_order_by[(int) $column_order] . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -434,8 +474,10 @@ class Budget_asset_model extends BF_Model
 			7 => 'budget_po'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . $columns_order_by[(int) $column_order] . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
