@@ -763,6 +763,10 @@ Status: **Fase 8 selesai** 16 Desember 2026 (127/127). Penutupan: `docs/audits/p
 
 Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock`, (2) izin dan cakupan dokumen, (3) SQL injection, (4) reset approval dan kunci PR yang sudah diproses, (5) XSS dan cookie HttpOnly, (6) budget server dan POST-only. Status: keenam fase selesai. Urutan level approval tidak ditegakkan (keputusan user). CSRF global di luar cakupan.
 
+## Audit Trail Fase 12 — Master inventory (dimulai 19 Desember 2026)
+
+17 endpoint: `accessories` 6, `accessories_category` 3, `unit` 4, `unit_packing` 4. Batch: (1, selesai 19 Desember 2026) `accessories` 6, laporan `docs/audits/phase-12-master-inventory-batch-1.md`; (2) `accessories_category`, `unit`, `unit_packing` 11 endpoint (dipecah bila jalur berbeda). Keputusan terbuka: apakah penghapusan master yang masih dipakai harus ditolak (saat ini perilaku lama dipertahankan).
+
 ## Audit Trail Fase 11 — Outgoing dan Stock (dimulai 18 Desember 2026)
 
 29 endpoint (bukan 28; `export_excel` belum ada di manifest): `stok_gudang_barang` 5, `costbook_stock` 5, `adjustment_stock` 7, `outgoing_stok_atk` 12. Batch: (1, selesai) `stok_gudang_barang` + `costbook_stock` 10; (2, selesai 18 Desember 2026) `adjustment_stock` 7, laporan `docs/audits/phase-11-outgoing-stock-batch-2.md`; (3, selesai 18 Desember 2026) `outgoing_stok_atk` 8 endpoint baca/cetak/edit request (`index`, `data_side_request_material`, `export_excel`, `server_side_request_produksi`, `data_side_spk_material`, `print_spk`, `print_spk_request`, `modal_request_edit`), laporan `docs/audits/phase-11-outgoing-stock-batch-3.md`; (4, selesai 18 Desember 2026) `outgoing_stok_atk` penulis (request, add, request_to_subgudang, kurang_stock), laporan `docs/audits/phase-11-outgoing-stock-batch-4.md`, dan penutupan `docs/audits/phase-11-completion.md`. **Fase 11 selesai 29/29.**; batch 3-4 boleh digabung bila berbagi helper transaksi. Pola, kriteria, dan keputusan sama dengan Fase 9-10 (izin yang sudah ada, tanpa migrasi, bug ditutup dan dilaporkan).

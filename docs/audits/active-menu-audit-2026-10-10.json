@@ -1076,7 +1076,7 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1084,7 +1084,7 @@
                     "line": 51,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1098,7 +1098,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1106,7 +1106,7 @@
                     "line": 164,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1120,7 +1120,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1128,7 +1128,7 @@
                     "line": 217,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -1143,12 +1143,12 @@
             "classification": "partial",
             "rollout": {
                 "phase": 12,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "55d4d8a50428a1539b1e5886504a285dd6172d709a3c14369ec5a8c0a607e877",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "38e347b78036eb5cfa878bcafb9587cbcb3c26143552a44b7e9b78ec48b9ba80",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "data_side_accessories",
@@ -1157,8 +1157,16 @@
                             "hapus",
                             "download_excel"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "accessories/tests/Batch1_audit_test.php (611 pemeriksaan; RED 0 event pada kode HEAD, GREEN)",
+                            "php -l controller, model, tes",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/accessories/controllers/Accessories.php",
+                            "application/modules/accessories/models/Accessories_model.php",
+                            "application/modules/accessories/tests/Batch1_audit_test.php"
+                        ]
                     }
                 ],
                 "note": "Baseline hook presence is not completed instrumentation."
@@ -17765,12 +17773,12 @@
     ],
     "rollout": {
         "schema_version": 1,
-        "updated_at_wib": "2026-12-18",
-        "current_phase": 10,
-        "phase_status": "selesai (35/35); Fase 11 belum dimulai",
-        "next_phase": 11,
-        "next_module": "outgoing_stok_atk",
-        "next_batch": 1,
+        "updated_at_wib": "2026-12-19",
+        "current_phase": 12,
+        "phase_status": "Fase 11 selesai (29/29); Fase 12 sedang dikerjakan: batch 1 accessories selesai (6/17)",
+        "next_phase": 12,
+        "next_module": "accessories_category",
+        "next_batch": 2,
         "maximum_endpoints_per_batch": 10,
         "phases": [
             {
@@ -17936,24 +17944,32 @@
             {
                 "phase": 11,
                 "title": "Outgoing dan stock",
-                "status": "belum dikerjakan",
+                "status": "selesai",
                 "modules": [
                     "outgoing_stok_atk",
                     "adjustment_stock",
                     "stok_gudang_barang",
                     "costbook_stock"
-                ]
+                ],
+                "completed_endpoints": 29,
+                "total_endpoints": 29,
+                "remaining_endpoints": 0,
+                "note": "Fase 11 selesai 29/29. Penutupan: docs/audits/phase-11-completion.md."
             },
             {
                 "phase": 12,
                 "title": "Master inventory",
-                "status": "belum dikerjakan",
+                "status": "sedang dikerjakan",
                 "modules": [
                     "accessories",
                     "accessories_category",
                     "unit",
                     "unit_packing"
-                ]
+                ],
+                "completed_endpoints": 6,
+                "total_endpoints": 17,
+                "remaining_endpoints": 11,
+                "note": "Batch 1 accessories selesai (6). Batch 2: accessories_category 3, unit 4, unit_packing 4. Laporan: docs/audits/phase-12-master-inventory-batch-1.md."
             },
             {
                 "phase": 13,

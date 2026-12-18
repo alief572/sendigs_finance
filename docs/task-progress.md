@@ -1,3 +1,14 @@
+# Audit Trail Fase 12 batch 1 SELESAI — `accessories` (19 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi, belum di-commit. Fase 12: 6/17 endpoint. Laporan: `docs/audits/phase-12-master-inventory-batch-1.md`.
+- **File**: `accessories/controllers/Accessories.php`, `accessories/models/Accessories_model.php`, tes baru `accessories/tests/Batch1_audit_test.php`, manifest (`accessories` selesai; rollout 12; status Fase 11 yang basi dikoreksi), laporan batch.
+- **Keputusan**: sebelumnya hanya `index` yang berizin. Kini View untuk baca/unduh, Add untuk baru, Manage untuk edit, Delete untuk `hapus`. SQL daftar memakai binding dan daftar putih kolom urut; keluaran di-escape; `min_order` dibersihkan dari koma ribuan (sebelumnya terpotong). Sukses simpan/hapus hanya setelah commit. Perilaku `hapus` (soft delete tanpa cek pemakaian) dipertahankan karena belum ada keputusan bisnis.
+- **Validasi**: RED (0 event pada kode HEAD) lalu GREEN 611 (PHP 8.5.12); lint dan `git diff --check` bersih. Tes menemukan dua kesalahan saya sendiri sebelum hijau: wrapper `hapus` hilang karena skrip patch, dan `failPage` belum mencatat audit sebelum `show_error`. DB, browser, dan isi Excel tidak diuji.
+- **Sebelum deploy**: cek pemegang `Master_Indirect.Add/Manage/Delete`.
+- **Langkah berikutnya**: batch 2 — `accessories_category` (3), `unit` (4), `unit_packing` (4).
+
+---
+
 # Audit Trail Fase 11 SELESAI (29/29) — batch 4 `outgoing_stok_atk` penulis stok (18 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi, belum di-commit. Batch 1-3 sudah di-commit/push (terakhir `2a138239`). Penutupan: `docs/audits/phase-11-completion.md`; batch 4: `docs/audits/phase-11-outgoing-stock-batch-4.md`.

@@ -33,9 +33,177 @@ class Accessories extends Admin_Controller
     $this->accounting = $this->load->database('accounting', true);
   }
 
+  //============================================= AUDIT TRAIL =============================================
+
+  private $auditReason = null;
+  private $auditData = array();
+
+  private function completeAudit($message, $status, $data = array())
+  {
+    if (isset($this->module_audit_recorder)) {
+      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+    }
+  }
+
+  /** Satu event per request; gagal bila ada alasan yang tercatat, exception, atau JSON status 0. Metadata hanya id angka, aksi, dan jumlah baris. */
+  private function audited($method, $label, $run, $capture = true, $args = array())
+  {
+    $this->auditReason = null;
+    $this->auditData = array();
+    if (isset($this->load)) $this->load->library('Module_audit_recorder');
+    if (isset($this->module_audit_recorder)) {
+      $this->module_audit_recorder->begin('accessories', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+    }
+    if ($capture) ob_start();
+    try {
+      call_user_func_array(array($this, $run), $args);
+    } catch (Throwable $e) {
+      if ($capture) ob_end_clean();
+      $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+      throw $e;
+    }
+    echo $capture ? ob_get_clean() : '';
+    if ($this->auditReason !== null) {
+      $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+      return;
+    }
+    $this->completeAudit($label, 1, array('outcome' => 'success'));
+  }
+
+  private function requirePermission($permission)
+  {
+    if (has_permission($permission)) return;
+    $this->completeAudit('Akses master barang stok ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+    $this->auth->restrict($permission);
+  }
+
+  private function failPage($message, $code, $reason)
+  {
+    $this->auditReason = $reason;
+    $this->completeAudit('Permintaan master barang stok ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+    return show_error($message, $code);
+  }
+
+  private function rejectInput()
+  {
+    return $this->failPage('Permintaan tidak valid.', 400, 'invalid_input');
+  }
+
+  /** Penolakan untuk endpoint JSON: kontrak {pesan,status} tetap. */
+  private function rejectJson($message, $reason)
+  {
+    $this->auditReason = $reason;
+    echo json_encode(array('pesan' => $message, 'status' => 0));
+  }
+
+  private function isId($value)
+  {
+    return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/', (string) $value) === 1;
+  }
+
+  /** Teks bebas: string, panjang dibatasi kolom DB. */
+  private function isText($value, $max)
+  {
+    return is_string($value) && mb_strlen($value) <= $max;
+  }
+
+  /** Angka dari autoNumeric ("1,000.50"); kosong dianggap 0. Mengembalikan string angka atau null bila tidak sah. */
+  private function numberValue($value)
+  {
+    if (!is_string($value)) return null;
+    $value = str_replace(',', '', trim($value));
+    if ($value === '') return '0';
+    return preg_match('/^[0-9]{1,16}(\.[0-9]{1,4})?$/', $value) === 1 ? $value : null;
+  }
+
+  private function auditId($value)
+  {
+    return $this->isId($value) ? (string) (int) $value : null;
+  }
+
+  //============================================= ENDPOINT =============================================
+
   public function index()
   {
-    $this->auth->restrict($this->viewPermission);
+    $this->audited(__FUNCTION__, 'Membuka master barang stok', 'runIndex');
+  }
+
+  public function data_side_accessories()
+  {
+    $this->audited(__FUNCTION__, 'Data master barang stok', 'runDataSide');
+  }
+
+  public function add()
+  {
+    $this->audited(__FUNCTION__, 'Menyimpan master barang stok', 'runAdd');
+  }
+
+  public function detail($id = '')
+  {
+    $this->audited(__FUNCTION__, 'Membuka detail barang stok', 'runDetail', true, array($id));
+  }
+
+  public function hapus()
+  {
+    $this->audited(__FUNCTION__, 'Menghapus master barang stok', 'runHapus');
+  }
+
+  private function runHapus()
+  {
+    $this->requirePermission($this->deletePermission);
+    $data = $this->input->post();
+    $id = isset($data['id']) ? $data['id'] : null;
+    if (!$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+    $this->auditData['id'] = (string) (int) $id;
+    $this->auditData['action'] = 'delete';
+    if ($this->db->get_where('accessories', array('id' => (int) $id, 'deleted_date' => NULL))->row() === null) {
+      return $this->rejectJson('Data barang tidak ditemukan.', 'not_found');
+    }
+
+    $ArrHeader    = array(
+      'deleted_by'    => $this->id_user,
+      'deleted_date'  => date('Y-m-d H:i:s')
+    );
+
+    $this->db->trans_begin();
+    try {
+      $this->db->where('id', (int) $id);
+      $written = $this->db->update('accessories', $ArrHeader);
+      $committed = false;
+      if ($written && $this->db->trans_status() !== FALSE) {
+        $committed = $this->db->trans_commit();
+      }
+      if (!$committed) $this->db->trans_rollback();
+    } catch (Throwable $e) {
+      $this->db->trans_rollback();
+      throw $e;
+    }
+
+    if (!$written || !$committed) {
+      $this->auditReason = $written ? 'commit_failed' : 'write_failed';
+      $Arr_Data  = array(
+        'pesan'    => 'Save gagal diproses ...',
+        'status'  => 0
+      );
+    } else {
+      $Arr_Data  = array(
+        'pesan'    => 'Save berhasil diproses. Thanks ...',
+        'status'  => 1
+      );
+      history("Delete data barang stok " . $id);
+    }
+
+    echo json_encode($Arr_Data);
+  }
+
+  public function download_excel()
+  {
+    $this->audited(__FUNCTION__, 'Mengunduh master barang stok', 'runDownloadExcel', false);
+  }
+
+  private function runIndex()
+  {
+    $this->requirePermission($this->viewPermission);
     $session = $this->session->userdata('app_session');
     $this->template->page_icon('fa fa-users');
 
@@ -48,39 +216,67 @@ class Accessories extends Admin_Controller
     $this->template->render('index', $data);
   }
 
-  public function data_side_accessories()
+  private function runDataSide()
   {
+    $this->requirePermission($this->viewPermission);
+    $req = $_REQUEST;
+    $category = isset($req['id_category']) ? $req['id_category'] : '';
+    $order = (isset($req['order'][0]) && is_array($req['order'][0])) ? $req['order'][0] : array();
+    $dir = isset($order['dir']) ? $order['dir'] : 'asc';
+    $search = (isset($req['search']) && is_array($req['search']) && isset($req['search']['value'])) ? $req['search']['value'] : '';
+    if (!($category === '' || $category === 'null' || $this->isId($category)) || !$this->isId(isset($req['draw']) ? $req['draw'] : '0')
+      || !$this->isId(isset($req['start']) ? $req['start'] : null) || !$this->isId(isset($req['length']) ? $req['length'] : null)
+      || !$this->isId(isset($order['column']) ? $order['column'] : '0') || !in_array($dir, array('asc', 'desc'), true) || !$this->isText($search, 255)) {
+      return $this->rejectInput();
+    }
+    if ($this->isId($category)) $this->auditData['id'] = (string) (int) $category;
     $this->accessories_model->get_json_accessories();
   }
 
-  public function add()
+  private function runAdd()
   {
     if ($this->input->post()) {
       $data = $this->input->post();
-      // print_r($data); exit;
+      $id = isset($data['id']) ? $data['id'] : '';
+      if (!is_string($id) || ($id !== '' && !$this->isId($id))) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+      $this->requirePermission($id !== '' ? $this->managePermission : $this->addPermission);
+      $this->auditData['action'] = $id !== '' ? 'update' : 'insert';
+      if ($id !== '') $this->auditData['id'] = (string) (int) $id;
 
-      $session       = $this->session->userdata('app_session');
-      $id           = $data['id'];
-      $id_category  = $data['id_category'];
-      $id_stock     = $data['id_stock'];
-      $stock_name   = $data['stock_name'];
-      $trade_name   = trim(strtoupper($data['trade_name']));
-      $brand        = trim(strtolower($data['brand']));
-      $spec         = trim(strtolower($data['spec']));
-      $id_unit_gudang = $data['id_unit_gudang'];
-      $konversi         = str_replace(',', '', $data['konversi']);
-      $konversi         = (empty($konversi) || (float)$konversi <= 0) ? 1 : (float)$konversi;
-      $id_unit          = $data['id_unit'];
-      $status           = (!empty($id)) ? $data['status'] : 1;
-      $min_order = $data['min_order'];
-      $coa = $data['coa'];
+      $id_category    = isset($data['id_category']) ? $data['id_category'] : null;
+      $id_stock       = isset($data['id_stock']) ? $data['id_stock'] : '';
+      $stock_name     = isset($data['stock_name']) ? $data['stock_name'] : '';
+      $trade_raw      = isset($data['trade_name']) ? $data['trade_name'] : '';
+      $brand_raw      = isset($data['brand']) ? $data['brand'] : '';
+      $spec_raw       = isset($data['spec']) ? $data['spec'] : '';
+      $id_unit_gudang = isset($data['id_unit_gudang']) ? $data['id_unit_gudang'] : '';
+      $id_unit        = isset($data['id_unit']) ? $data['id_unit'] : '';
+      $konversi_raw   = $this->numberValue(isset($data['konversi']) ? $data['konversi'] : '');
+      $min_order      = $this->numberValue(isset($data['min_order']) ? $data['min_order'] : '');
+      $coa            = isset($data['coa']) ? $data['coa'] : '';
+      $status_raw     = isset($data['status']) ? $data['status'] : '1';
 
-      $coa_detail = $this->accessories_model->coa_detail($coa);
+      if (!$this->isId($id_category) || !$this->isText($id_stock, 100) || !$this->isText($stock_name, 100) || trim($stock_name) === ''
+        || !$this->isText($trade_raw, 100) || !$this->isText($brand_raw, 100) || !$this->isText($spec_raw, 255)
+        || !($id_unit_gudang === '' || $this->isId($id_unit_gudang)) || !($id_unit === '' || $this->isId($id_unit))
+        || $konversi_raw === null || $min_order === null || !$this->isText($coa, 100) || !in_array($status_raw, array('0', '1', 0, 1), true)) {
+        return $this->rejectJson('Data tidak valid.', 'invalid_input');
+      }
+      if ($this->db->get_where('accessories_category', array('id' => (int) $id_category, 'deleted_date' => NULL))->row() === null) {
+        return $this->rejectJson('Kategori tidak ditemukan.', 'category_not_found');
+      }
+      if ($id !== '' && $this->db->get_where('accessories', array('id' => (int) $id, 'deleted_date' => NULL))->row() === null) {
+        return $this->rejectJson('Data barang tidak ditemukan.', 'not_found');
+      }
 
+      $trade_name   = trim(strtoupper($trade_raw));
+      $brand        = trim(strtolower($brand_raw));
+      $spec         = trim(strtolower($spec_raw));
+      $konversi     = ((float) $konversi_raw <= 0) ? 1 : (float) $konversi_raw;
+      $status       = ($id !== '') ? $status_raw : 1;
+
+      $coa_detail = ($coa !== '') ? $this->accessories_model->coa_detail($coa) : null;
       $nm_coa = (!empty($coa_detail)) ? $coa_detail->nama : '';
-
-      // $max_stok         = str_replace(',', '', $data['max_stok']);
-      // $min_stok         = str_replace(',', '', $data['min_stok']);
 
       $created_by   = 'updated_by';
       $created_date = 'updated_date';
@@ -104,27 +300,28 @@ class Accessories extends Admin_Controller
         $created_date    => $this->datetime
       );
 
-      // print_r($ArrHeader);
-      // exit;
-
-      $this->db->trans_start();
-      if (empty($id)) {
-        $this->db->insert('accessories', $ArrHeader);
-      }
-      if (!empty($id)) {
-        $this->db->where('id', $id);
-        $this->db->update('accessories', $ArrHeader);
-      }
-      $this->db->trans_complete();
-
-      if ($this->db->trans_status() === FALSE) {
+      $this->db->trans_begin();
+      try {
+        $written = ($id === '')
+          ? $this->db->insert('accessories', $ArrHeader)
+          : ($this->db->where('id', (int) $id) && $this->db->update('accessories', $ArrHeader));
+        $committed = false;
+        if ($written && $this->db->trans_status() !== FALSE) {
+          $committed = $this->db->trans_commit();
+        }
+        if (!$committed) $this->db->trans_rollback();
+      } catch (Throwable $e) {
         $this->db->trans_rollback();
+        throw $e;
+      }
+
+      if (!$written || !$committed) {
+        $this->auditReason = $written ? 'commit_failed' : 'write_failed';
         $Arr_Data  = array(
           'pesan'    => 'Save gagal disimpan ...',
           'status'  => 0
         );
       } else {
-        $this->db->trans_commit();
         $Arr_Data  = array(
           'pesan'    => 'Save berhasil disimpan. Thanks ...',
           'status'  => 1
@@ -134,10 +331,14 @@ class Accessories extends Admin_Controller
 
       echo json_encode($Arr_Data);
     } else {
-      $session  = $this->session->userdata('app_session');
       $id   = $this->uri->segment(3);
       $tanda   = $this->uri->segment(4);
-      $header       = $this->db->get_where('accessories', array('id' => $id))->result();
+      $id   = ($id === null || $id === false) ? '' : $id;
+      if ($id !== '' && !$this->isId($id)) return $this->rejectInput();
+      $this->requirePermission($id === '' ? $this->addPermission : ($tanda == 'view' ? $this->viewPermission : $this->managePermission));
+      if ($id !== '') $this->auditData['id'] = (string) (int) $id;
+      $header       = $this->db->get_where('accessories', array('id' => ($id === '' ? '' : (int) $id)))->result();
+      if ($id !== '' && empty($header)) return $this->failPage('Data barang tidak ditemukan.', 404, 'not_found');
 
       $satuan         = $this->db->get_where('ms_satuan', array('deleted_date' => NULL, 'category' => 'unit'))->result();
       $satuan_packing = $this->db->get_where('ms_satuan', array('deleted_date' => NULL, 'category' => 'packing'))->result();
@@ -173,9 +374,13 @@ class Accessories extends Admin_Controller
     }
   }
 
-  public function detail($id = '')
+  private function runDetail($id = '')
   {
-    $header         = $this->db->get_where('accessories', array('id' => $id))->result();
+    $this->requirePermission($this->viewPermission);
+    if (!$this->isId($id)) return $this->rejectInput();
+    $this->auditData['id'] = (string) (int) $id;
+    $header         = $this->db->get_where('accessories', array('id' => (int) $id))->result();
+    if (empty($header)) return $this->failPage('Data barang tidak ditemukan.', 404, 'not_found');
     $satuan         = $this->db->get_where('ms_satuan', array('deleted_date' => NULL, 'category' => 'unit'))->result();
     $satuan_packing = $this->db->get_where('ms_satuan', array('deleted_date' => NULL, 'category' => 'packing'))->result();
     $category       = $this->db->get_where('accessories_category', array('deleted_date' => NULL))->result();
@@ -192,42 +397,9 @@ class Accessories extends Admin_Controller
     $this->load->view('accessories/detail', $data);
   }
 
-  public function hapus()
+  private function runDownloadExcel()
   {
-    $data = $this->input->post();
-    $session     = $this->session->userdata('app_session');
-    $id  = $data['id'];
-
-    $ArrHeader    = array(
-      'deleted_by'    => $session['id_user'],
-      'deleted_date'  => date('Y-m-d H:i:s')
-    );
-
-    $this->db->trans_start();
-    $this->db->where('id', $id);
-    $this->db->update('accessories', $ArrHeader);
-    $this->db->trans_complete();
-
-    if ($this->db->trans_status() === FALSE) {
-      $this->db->trans_rollback();
-      $Arr_Data  = array(
-        'pesan'    => 'Save gagal diproses ...',
-        'status'  => 0
-      );
-    } else {
-      $this->db->trans_commit();
-      $Arr_Data  = array(
-        'pesan'    => 'Save berhasil diproses. Thanks ...',
-        'status'  => 1
-      );
-      history("Delete data barang stok " . $id);
-    }
-
-    echo json_encode($Arr_Data);
-  }
-
-  public function download_excel()
-  {
+    $this->requirePermission($this->viewPermission);
     set_time_limit(0);
     ini_set('memory_limit', '1024M');
     $this->load->library("PHPExcel");
