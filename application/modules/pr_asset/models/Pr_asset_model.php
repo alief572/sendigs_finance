@@ -227,12 +227,28 @@ class Pr_asset_model extends BF_model
 		return $data;
 	}
 
+	/** Parameter DataTables disambung ke SQL, jadi dinormalkan: kolom angka, arah asc/desc, start/length angka. */
+	private function normalizeTable($requestData, $maxColumn)
+	{
+		$column = $requestData['order'][0]['column'] ?? null;
+		$dir = $requestData['order'][0]['dir'] ?? null;
+		$start = $requestData['start'] ?? null;
+		$length = $requestData['length'] ?? null;
+		$requestData['order'] = array(array(
+			'column' => (is_scalar($column) && ctype_digit((string) $column) && $column <= $maxColumn) ? (int) $column : 0,
+			'dir' => ($dir === 'desc') ? 'desc' : 'asc',
+		));
+		$requestData['start'] = is_scalar($start) ? max(0, (int) $start) : 0;
+		$requestData['length'] = is_scalar($length) ? (int) $length : 10;
+		return $requestData;
+	}
+
 	//CATEGORY
 	public function get_json_category()
 	{
 		$controller			= ucfirst(strtolower($this->uri->segment(1)));
 		$Arr_Akses			= getAcccesmenu($controller);
-		$requestData	= $_REQUEST;
+		$requestData	= $this->normalizeTable($_REQUEST, 1);
 		$fetch			= $this->get_query_json_category(
 			$requestData['search']['value'],
 			$requestData['order'][0]['column'],
@@ -331,8 +347,11 @@ class Pr_asset_model extends BF_model
 			1 => 'nm_category'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . $columns_order_by[(int) $column_order] . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		// length -1 = pilihan "tampilkan semua" DataTables
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -550,7 +569,7 @@ class Pr_asset_model extends BF_model
 	public function get_data_json_pr_asset()
 	{
 
-		$requestData	= $_REQUEST;
+		$requestData	= $this->normalizeTable($_REQUEST, 5);
 		$fetch			= $this->query_data_json_pr_asset(
 			$requestData['tanda'],
 			$requestData['search']['value'],
@@ -863,8 +882,11 @@ class Pr_asset_model extends BF_model
 			1 => 'id'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . $columns_order_by[(int) $column_order] . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		// length -1 = pilihan "tampilkan semua" DataTables
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;

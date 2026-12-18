@@ -1,6 +1,10 @@
 # Checkpoint rollout Audit Trail
 
-## Terbaru — Fase 9 batch 4 (39/86 endpoint), 17 Desember 2026
+## Terbaru — Fase 9 batch 5 (49/86 endpoint), 18 Desember 2026
+
+`pr_asset` 20/40. `Batch5_audit_test.php` 358 PASS; izin dan SQL injection 10 endpoint ditutup. Berikutnya batch 6. [Laporan](phase-9-pr-departemen-asset-batch-5.md).
+
+## Sebelumnya — Fase 9 batch 4 (39/86 endpoint), 17 Desember 2026
 
 `pr_asset` 10/40. `Batch4_audit_test.php` 380 PASS; izin dan SQL injection 10 endpoint ditutup. Berikutnya batch 5. [Laporan](phase-9-pr-departemen-asset-batch-4.md).
 

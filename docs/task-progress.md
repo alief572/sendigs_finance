@@ -1,3 +1,14 @@
+# Audit Trail Fase 9 batch 5 — `pr_asset` kategori dan PR/approval (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 49/86. Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-5.md`.
+- **File**: controller dan model `pr_asset`, tes `Batch5_audit_test.php` dan `Query_injection_batch5_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: pola izin batch 4 (`Assets.*`, `PR_Asset.View`, View approval); commit diperiksa.
+- **Validasi**: RED lalu GREEN 358 dan 56; PHP 8.5.12. DB/browser tidak diuji.
+- **Sebelum deploy**: cek pemegang izin tersebut.
+- **Langkah berikutnya**: batch 6 (10 endpoint `pr_asset`: `add_pr` sampai `modal_jurnal`).
+
+---
+
 # Audit Trail Fase 9 batch 4 — `pr_asset` (17 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 39/86. Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-4.md`.

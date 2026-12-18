@@ -11373,8 +11373,10 @@
                     "line": 569,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "category",
@@ -11387,16 +11389,20 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "data_side_category",
                     "line": 604,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "add_category",
@@ -11409,8 +11415,10 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "hapus_category",
@@ -11423,8 +11431,10 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "pr",
@@ -11437,8 +11447,10 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "approval_head",
@@ -11451,8 +11463,10 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "approval_cost_control",
@@ -11465,8 +11479,10 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "approval_management",
@@ -11479,16 +11495,20 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "server_side_pr_asset",
                     "line": 754,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 2
+                    "rollout_status": "selesai",
+                    "rollout_batch": 5,
+                    "verified_audit_hook": "Module_audit_recorder",
+                    "verified_at_wib": "2026-12-18"
                 },
                 {
                     "name": "add_pr",
@@ -11727,8 +11747,8 @@
             "classification": "partial",
             "rollout": {
                 "phase": 9,
-                "status": "sedang dikerjakan (10/40)",
-                "controller_sha256_at_checkpoint": "34ed3d709ed30167f038a65dcd4cf740b936a42544daba37c0ec2f4206550a2e",
+                "status": "sedang dikerjakan (20/40)",
+                "controller_sha256_at_checkpoint": "36f2bc1bb770a4e99cff5a81f31df42ccdab2316a63a455c4142f8e97258602b",
                 "batches": [
                     {
                         "batch": 4,
@@ -11753,6 +11773,31 @@
                             "application/modules/pr_asset/tests/Batch4_audit_test.php",
                             "application/modules/pr_asset/models/Pr_asset_model.php",
                             "application/modules/pr_asset/tests/Query_injection_test.php"
+                        ]
+                    },
+                    {
+                        "batch": 5,
+                        "status": "selesai",
+                        "endpoints": [
+                            "get_jangka_waktu",
+                            "category",
+                            "data_side_category",
+                            "add_category",
+                            "hapus_category",
+                            "pr",
+                            "approval_head",
+                            "approval_cost_control",
+                            "approval_management",
+                            "server_side_pr_asset"
+                        ],
+                        "checks": [
+                            "pr_asset/tests/Batch5_audit_test.php 358 dan Query_injection_batch5_test.php 56 PASS di PHP 8.5.12 (RED 0 event); Batch4 380 dan Query_injection 27 PASS"
+                        ],
+                        "changed_files": [
+                            "application/modules/pr_asset/controllers/Pr_asset.php",
+                            "application/modules/pr_asset/models/Pr_asset_model.php",
+                            "application/modules/pr_asset/tests/Batch5_audit_test.php",
+                            "application/modules/pr_asset/tests/Query_injection_batch5_test.php"
                         ]
                     }
                 ],
@@ -17399,12 +17444,12 @@
     ],
     "rollout": {
         "schema_version": 1,
-        "updated_at_wib": "2026-12-17",
+        "updated_at_wib": "2026-12-18",
         "current_phase": 9,
-        "phase_status": "sedang dikerjakan (39/86)",
+        "phase_status": "sedang dikerjakan (49/86)",
         "next_phase": 9,
         "next_module": "pr_asset",
-        "next_batch": 5,
+        "next_batch": 6,
         "maximum_endpoints_per_batch": 10,
         "phases": [
             {
@@ -17550,9 +17595,9 @@
                     "asset_planning",
                     "closed_pr"
                 ],
-                "completed_endpoints": 39,
+                "completed_endpoints": 49,
                 "total_endpoints": 86,
-                "remaining_endpoints": 47
+                "remaining_endpoints": 37
             },
             {
                 "phase": 10,
