@@ -66,6 +66,7 @@
 							<th class="text-center" width='10%'>Tanggal PR</th>
 							<th class="text-center">Material Name</th>
 							<th class="text-center" width='10%'>Category</th>
+							<th class="text-center" width='9%'>Nominal</th>
 							<!-- <th class="text-center" width='7%'>Qty</th> -->
 							<th class="text-center" width='10%'>Dibutuhkan</th>
 							<th class="text-center" width='9%'>Request By</th>
