@@ -1162,3 +1162,8 @@ Batch1 telah selesai (bukan lagi RED/implementasi aktif):394skenario+2shutdownPA
 
 - Alamat yang diketik di modal Print Alamat Amplop disimpan otomatis saat Cetak ke `tr_invoicing.address` bila tidak kosong dan berbeda dari yang tersimpan; semua user dengan izin View. Kegagalan simpan tidak membatalkan cetakan; audit hanya mencatat penanda `amplop_tersimpan`.
 - Dokumen spesifikasi (INV-R-30, README mockup invoicing) hanya ada di `development`; branch ini tidak memilikinya, jadi tidak ikut.
+
+## Checkpoint 2026-12-18 — Follow Up Piutang: kolom Alamat dan filter Dikirim Via (cherry-pick dari development 2842ad02)
+
+- Kolom Alamat setelah Customer di semua tab dan di Excel (sumber `tr_invoicing.address`, cadangan alamat SPK lalu penawaran non-konsultasi); filter Dikirim Via (Semua / JNE / Driver / Belum dikirim) untuk daftar, hitungan tab, dan Excel (`kirim`, `Piutang_aging::KIRIM_FILTERS`).
+- Query `Monitoring_piutang_model::base_sql` branch ini tidak memuat `dihapus` (fitur Penghapusan Piutang hanya di `development`); hanya field `alamat` yang ditambahkan.

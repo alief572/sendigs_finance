@@ -13,7 +13,7 @@ class Follow_up_piutang extends Admin_Controller
     const LUAR_CAKUPAN = 'Invoice di luar cakupan Follow Up Piutang.';
     const TAB_LABEL = ['all' => 'Semua', '1' => '1. Kirim Invoice', '2' => '2. Konfirmasi Diterima', '3' => '3. Follow Up Customer', '4' => '4. Tunggu Bayar & Close',
         'late' => 'FU Terlambat', 'bermasalah' => 'Invoice Bermasalah', 'close' => 'Invoice Close (Laporan)'];
-    const FILTER_KEYS = ['tab', 'company', 'customer', 'cari', 'fu', 'plan_bulan', 'plan_tahun', 'close_tahun', 'inv_tahun', 'inv_bulan', 'inv_dari', 'inv_sampai'];
+    const FILTER_KEYS = ['tab', 'company', 'customer', 'kirim', 'cari', 'fu', 'plan_bulan', 'plan_tahun', 'close_tahun', 'inv_tahun', 'inv_bulan', 'inv_dari', 'inv_sampai'];
 
     public function __construct()
     {
@@ -332,7 +332,7 @@ class Follow_up_piutang extends Admin_Controller
         // Urutan kolom dan judul mengikuti mockup exportFU (satu informasi per kolom supaya bisa difilter; tanpa PPh 23 dan Divisi).
         $cols = [['h' => 'No', 'k' => '#', 't' => 'int'], ['h' => 'No Invoice', 'k' => 'no_invoice'], ['h' => 'Tgl Invoice', 'k' => 'tgl_invoice', 't' => 'date'],
             ['h' => 'No Faktur', 'k' => 'no_faktur'], ['h' => 'No SPK', 'k' => 'no_spk'], ['h' => 'TOP', 'k' => 'top_text'], ['h' => 'PO', 'k' => 'no_po'],
-            ['h' => 'Customer', 'k' => 'customer'], ['h' => 'Company', 'k' => 'company_name'], ['h' => 'Project', 'k' => 'project'], ['h' => 'Konsultan', 'k' => 'konsultan'],
+            ['h' => 'Customer', 'k' => 'customer'], ['h' => 'Alamat', 'k' => 'alamat'], ['h' => 'Company', 'k' => 'company_name'], ['h' => 'Project', 'k' => 'project'], ['h' => 'Konsultan', 'k' => 'konsultan'],
             ['h' => 'DPP', 'k' => 'dpp', 't' => 'num'], ['h' => 'PPN', 'k' => 'ppn', 't' => 'num'], ['h' => 'Nilai Invoice', 'k' => 'nilai', 't' => 'num'],
             ['h' => 'Terbayar', 'k' => 'terbayar', 't' => 'num'], ['h' => 'Sisa Piutang', 'k' => 'saldo', 't' => 'num'],
             ['h' => 'Tgl Kirim', 'k' => 'tgl_kirim', 't' => 'date'], ['h' => 'Dikirim Via', 'k' => 'kirim_via'], ['h' => 'Ket Kirim', 'k' => 'ket_kirim'], ['h' => 'No Resi', 'k' => 'no_resi'],
