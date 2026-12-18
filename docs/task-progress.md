@@ -1,3 +1,15 @@
+# Audit Trail Fase 11 batch 2 SELESAI — `adjustment_stock` (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi, belum di-commit. Fase 11: 17/29 (batch 1 sudah di-commit/push `dafe546f`). Laporan: `docs/audits/phase-11-outgoing-stock-batch-2.md`.
+- **File**: controller dan model `adjustment_stock`, tes `adjustment_stock/tests/Batch2_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: `add` wajib `Adjustment_Stock.Add` (sebelumnya tanpa izin); perpindahan stok dipindah ke dalam transaksi, sukses hanya setelah commit; SQL injection di `get_stock`, `list_gudang_ke`, model daftar ditutup; output daftar dan dropdown di-escape; tanpa migrasi.
+- **Validasi**: RED (0 event pada kode HEAD) lalu GREEN 448; regresi `Batch1_audit_test` 350 dan Fase 10 batch 3 558 PASS (PHP 8.5.12). DB, browser, dan helper stok asli tidak diuji.
+- **Terbuka**: stok negatif tidak dicegah (perilaku lama); nomor `TRA` `MAX()+1` tanpa kunci; JS lama `/detail` dan `/hapus` di index. Lihat laporan.
+- **Sebelum deploy**: cek pemegang `Adjustment_Stock.Add`.
+- **Langkah berikutnya**: batch 3-4 `outgoing_stok_atk` (12 endpoint; request, add, request_to_subgudang, kurang_stock menulis stok) dan `phase-11-completion.md`.
+
+---
+
 # Audit Trail Fase 11 batch 1 SELESAI — `stok_gudang_barang` dan `costbook_stock` (18 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi, belum di-commit. Fase 11: 10/29. Laporan: `docs/audits/phase-11-outgoing-stock-batch-1.md`.

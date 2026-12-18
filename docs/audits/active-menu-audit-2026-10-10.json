@@ -1444,7 +1444,7 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1452,7 +1452,7 @@
                     "line": 42,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1466,7 +1466,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1474,7 +1474,7 @@
                     "line": 173,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1482,7 +1482,7 @@
                     "line": 222,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1490,7 +1490,7 @@
                     "line": 258,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1498,7 +1498,7 @@
                     "line": 271,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],

@@ -765,7 +765,7 @@ Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock
 
 ## Audit Trail Fase 11 — Outgoing dan Stock (dimulai 18 Desember 2026)
 
-29 endpoint (bukan 28; `export_excel` belum ada di manifest): `stok_gudang_barang` 5, `costbook_stock` 5, `adjustment_stock` 7, `outgoing_stok_atk` 12. Batch: (1, selesai) `stok_gudang_barang` + `costbook_stock` 10; (2) `adjustment_stock` 7; (3) `outgoing_stok_atk` baca/cetak; (4) `outgoing_stok_atk` penulis (request, add, request_to_subgudang, kurang_stock) dan `docs/audits/phase-11-completion.md`; batch 3-4 boleh digabung bila berbagi helper transaksi. Pola, kriteria, dan keputusan sama dengan Fase 9-10 (izin yang sudah ada, tanpa migrasi, bug ditutup dan dilaporkan).
+29 endpoint (bukan 28; `export_excel` belum ada di manifest): `stok_gudang_barang` 5, `costbook_stock` 5, `adjustment_stock` 7, `outgoing_stok_atk` 12. Batch: (1, selesai) `stok_gudang_barang` + `costbook_stock` 10; (2, selesai 18 Desember 2026) `adjustment_stock` 7, laporan `docs/audits/phase-11-outgoing-stock-batch-2.md`; (3) `outgoing_stok_atk` baca/cetak; (4) `outgoing_stok_atk` penulis (request, add, request_to_subgudang, kurang_stock) dan `docs/audits/phase-11-completion.md`; batch 3-4 boleh digabung bila berbagi helper transaksi. Pola, kriteria, dan keputusan sama dengan Fase 9-10 (izin yang sudah ada, tanpa migrasi, bug ditutup dan dilaporkan).
 
 ## Audit Trail Fase 10 — Incoming (dimulai 18 Desember 2026)
 
