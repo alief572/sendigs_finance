@@ -33,9 +33,127 @@ class Incoming_stok extends Admin_Controller
     $this->datetime = date('Y-m-d H:i:s');
   }
 
+  //============================================= AUDIT TRAIL =============================================
+
+  private $auditReason = null;
+  private $auditData = array();
+
+  private function completeAudit($message, $status, $data = array())
+  {
+    if (isset($this->module_audit_recorder)) {
+      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+    }
+  }
+
+  private function auditId($value)
+  {
+    if (is_scalar($value) && preg_match('/^[A-Za-z0-9_\-]{1,64}$/', (string) $value)) $this->auditData['id'] = (string) $value;
+  }
+
+  /** Satu event per request; gagal bila JSON {status} bukan 1, ada alasan yang tercatat, atau exception. */
+  private function audited($method, $label, $run, $capture = true)
+  {
+    $this->auditReason = null;
+    $this->auditData = array();
+    if (isset($this->load)) $this->load->library('Module_audit_recorder');
+    if (isset($this->module_audit_recorder)) {
+      $this->module_audit_recorder->begin('incoming_stok', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+    }
+    if ($capture) ob_start();
+    try {
+      $this->$run();
+    } catch (Throwable $e) {
+      if ($capture) ob_end_clean();
+      $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+      throw $e;
+    }
+    $output = $capture ? ob_get_clean() : '';
+    echo $output;
+    $json = json_decode($output, true);
+    if ($this->auditReason !== null || (is_array($json) && isset($json['status']) && $json['status'] != 1)) {
+      $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason ?: 'rejected', 'outcome' => 'rejected'));
+      return;
+    }
+    $this->completeAudit($label, 1, array('outcome' => 'success'));
+  }
+
+  /** Cukup salah satu izin; penolakan dicatat karena restrict() mengakhiri request. */
+  private function requireAny($permissions)
+  {
+    foreach ($permissions as $permission) {
+      if (has_permission($permission)) return;
+    }
+    $this->completeAudit('Akses incoming stok ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+    $this->auth->restrict($permissions[0]);
+  }
+
+  private function failPage($message, $code, $reason)
+  {
+    $this->completeAudit('Akses incoming stok ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+    return show_error($message, $code);
+  }
+
+  private function rejectJson($message, $reason, $extra = array())
+  {
+    $this->auditReason = $reason;
+    echo json_encode(array('pesan' => $message, 'status' => 0) + $extra);
+  }
+
+  /** Daftar kode dokumen dari POST: array string tanpa koma. */
+  private function documentList($value)
+  {
+    if (!is_array($value) || !$value) return null;
+    foreach ($value as $item) {
+      if (!is_string($item) || $item === '' || strlen($item) > 50 || strpos($item, ',') !== false) return null;
+    }
+    return array_values($value);
+  }
+
+  //============================================= ENDPOINT =============================================
+
   public function index()
   {
-    $this->auth->restrict($this->viewPermission);
+    $this->audited(__FUNCTION__, 'Membuka daftar incoming stok', 'runIndex');
+  }
+
+  public function data_side_request_material()
+  {
+    $this->audited(__FUNCTION__, 'Data incoming stok', 'runDataSide');
+  }
+
+  public function request_stok($id = null)
+  {
+    $this->audited(__FUNCTION__, $this->input->post() ? 'Simpan incoming stok' : 'Membuka form incoming stok', 'runRequestStok');
+  }
+
+  public function print_incoming_stok()
+  {
+    $this->audited(__FUNCTION__, 'Mencetak incoming stok', 'runPrint', false);
+  }
+
+  public function detail()
+  {
+    $this->audited(__FUNCTION__, 'Membuka detail incoming stok', 'runDetail');
+  }
+
+  public function detail_purchasing_order()
+  {
+    $this->audited(__FUNCTION__, 'Data barang dokumen pembelian', 'runDetailPo');
+  }
+
+  public function pilih_supplier()
+  {
+    $this->audited(__FUNCTION__, 'Daftar dokumen pembelian supplier', 'runPilihSupplier');
+  }
+
+  public function set_jurnal()
+  {
+    $this->audited(__FUNCTION__, 'Menyusun jurnal incoming stok', 'runSetJurnal');
+  }
+
+  private function runIndex()
+  {
+    $this->requireAny(array($this->viewPermission));
     $session  = $this->session->userdata('app_session');
 
     history("View data incoming stok");
@@ -43,8 +161,9 @@ class Incoming_stok extends Admin_Controller
     $this->template->render('index');
   }
 
-  public function data_side_request_material()
+  private function runDataSide()
   {
+    $this->requireAny(array($this->viewPermission));
     $this->incoming_stok_model->data_side_request_material();
   }
 
@@ -57,14 +176,42 @@ class Incoming_stok extends Admin_Controller
     return (bool)$this->incoming_cash_model->references(implode(',', $documents));
   }
 
-  public function request_stok($id = null)
+  private function runRequestStok($id = null)
   {
+    $this->requireAny(array($this->addPermission));
     if ($this->input->post()) {
       $data           = $this->input->post();
+      $this->auditData['action'] = 'create';
       $hasCashDocument = $this->containsCashDocuments($data['no_po'] ?? []);
       if (($data['supplier'] ?? '') === 'cash' || $hasCashDocument) {
-        echo json_encode($this->incoming_cash_model->receive($data, $this->id_user));
+        $result = $this->incoming_cash_model->receive($data, $this->id_user);
+        if (isset($result['kode_trans'])) $this->auditId($result['kode_trans']);
+        if (($result['status'] ?? 0) != 1) $this->auditReason = 'rejected';
+        echo json_encode($result);
         return;
+      }
+      $documents = $this->documentList($data['no_po'] ?? null);
+      $valid = $documents !== null && isset($data['id_gudang'], $data['pic'], $data['keterangan'], $data['tanggal'])
+        && is_scalar($data['id_gudang']) && ctype_digit((string) $data['id_gudang']) && is_scalar($data['pic']) && is_scalar($data['keterangan'])
+        && is_string($data['tanggal']) && strtotime($data['tanggal']) !== false && !empty($data['Detail']) && is_array($data['Detail']);
+      if ($valid) {
+        foreach ($data['Detail'] as $row) {
+          if (!is_array($row)) { $valid = false; break; }
+          foreach (array('qty_in', 'id', 'id_barang', 'nm_barang', 'qty_po', 'ket') as $field) {
+            if (!isset($row[$field]) || !is_scalar($row[$field])) $valid = false;
+          }
+          if ($valid && (!is_numeric(str_replace(',', '', (string) $row['qty_in'])) || (float) str_replace(',', '', (string) $row['qty_in']) < 0 || !ctype_digit((string) $row['id']))) $valid = false;
+        }
+      }
+      if (!$valid) {
+        return $this->rejectJson('Data tidak valid.', 'invalid_input');
+      }
+      $hasQty = false;
+      foreach ($data['Detail'] as $row) {
+        if ((float) str_replace(',', '', (string) $row['qty_in']) > 0) $hasQty = true;
+      }
+      if (!$hasQty) {
+        return $this->rejectJson('Isi minimal satu jumlah penerimaan.', 'invalid_input');
       }
       $session        = $this->session->userdata('app_session');
       $no_po          = $data['no_po'];
@@ -79,7 +226,11 @@ class Incoming_stok extends Admin_Controller
       }
       // exit;
       $kode_trans = generateNoTransaksiLainnya();
+      $this->auditId($kode_trans);
       $GET_ACC    = get_accessories();
+      if (!$this->db->trans_begin()) {
+        return $this->rejectJson('Save gagal disimpan ...', 'begin_failed');
+      }
 
       $ArrInsertDetail  = array();
       $ArrStock         = [];
@@ -222,8 +373,7 @@ class Incoming_stok extends Admin_Controller
               'created_on' => date('Y-m-d H:i:s')
             ]);
             if (!$insert_costbook) {
-              print_r($this->db->error($insert_costbook));
-              exit;
+              $this->auditReason = 'write_failed';
             }
 
             $arr_warehouse_sub = [];
@@ -243,17 +393,17 @@ class Incoming_stok extends Admin_Controller
             $ttl_qty_prod = 0;
             $ttl_qty_pusat = 0;
 
-            $get_ttl_qty_sub = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_sub FROM warehouse_stock WHERE id_material = '" . $valx['id_barang'] . "' AND id_gudang IN ('" . str_replace(",", "','", implode(',', $arr_warehouse_sub)) . "')")->row();
+            $get_ttl_qty_sub = $this->db->select_sum('qty_stock', 'ttl_qty_sub')->where('id_material', $valx['id_barang'])->where_in('id_gudang', $arr_warehouse_sub ?: array(''))->get('warehouse_stock')->row();
             if (!empty($get_ttl_qty_sub)) {
               $ttl_qty_sub = $get_ttl_qty_sub->ttl_qty_sub;
             }
 
-            $get_ttl_qty_prod = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_prod FROM warehouse_stock WHERE id_material = '" . $valx['id_barang'] . "' AND id_gudang IN ('" . str_replace(",", "','", implode(',', $arr_warehouse_prod)) . "')")->row();
+            $get_ttl_qty_prod = $this->db->select_sum('qty_stock', 'ttl_qty_prod')->where('id_material', $valx['id_barang'])->where_in('id_gudang', $arr_warehouse_prod ?: array(''))->get('warehouse_stock')->row();
             if (!empty($get_ttl_qty_prod)) {
               $ttl_qty_prod = $get_ttl_qty_prod->ttl_qty_prod;
             }
 
-            $get_ttl_qty_pusat = $this->db->query("SELECT SUM(qty_stock) as ttl_qty_pusat FROM warehouse_stock WHERE id_material = '" . $valx['id_barang'] . "'  AND id_gudang = '1'")->row();
+            $get_ttl_qty_pusat = $this->db->select_sum('qty_stock', 'ttl_qty_pusat')->where('id_material', $valx['id_barang'])->where('id_gudang', '1')->get('warehouse_stock')->row();
             if (!empty($get_ttl_qty_pusat)) {
               $ttl_qty_pusat = $get_ttl_qty_pusat->ttl_qty_pusat;
             }
@@ -269,6 +419,9 @@ class Incoming_stok extends Admin_Controller
               'updated_by' => $this->auth->user_id(),
               'updated_date' => date('Y-m-d H:i:s')
             ]);
+            if (!$insert_price_book) {
+              $this->auditReason = 'write_failed';
+            }
 
             $get_stock_barang = $this->db->get_where('warehouse_stock', ['id_material' => $valx['id_barang'], 'id_gudang' => $id_gudang])->row();
             $stock_barang = 0;
@@ -322,7 +475,6 @@ class Incoming_stok extends Admin_Controller
         }
       }
 
-      $this->db->trans_start();
       if (!empty($ArrInsertDetail)) {
         $this->db->insert('warehouse_adjustment', $ArrInsert);
         $this->db->insert_batch('warehouse_adjustment_detail', $ArrInsertDetail);
@@ -343,16 +495,21 @@ class Incoming_stok extends Admin_Controller
       if (!empty($ArrInsertJurnal)) {
         $this->db->insert_batch('tr_jurnal', $ArrInsertJurnal);
       }
-      $this->db->trans_complete();
 
-      if ($this->db->trans_status() === FALSE) {
+      if ($this->auditReason === null) {
+        if ($this->db->trans_status() === false) {
+          $this->auditReason = 'write_failed';
+        } elseif (!$this->db->trans_commit()) {
+          $this->auditReason = 'commit_failed';
+        }
+      }
+      if ($this->auditReason !== null) {
         $this->db->trans_rollback();
         $Arr_Data  = array(
           'pesan'    => 'Save gagal disimpan ...',
           'status'  => 0
         );
       } else {
-        $this->db->trans_commit();
         $Arr_Data  = array(
           'pesan'    => 'Save berhasil disimpan. Thanks ...',
           'status'  => 1,
@@ -417,8 +574,9 @@ class Incoming_stok extends Admin_Controller
     }
   }
 
-  public function print_incoming_stok()
+  private function runPrint()
   {
+    $this->requireAny(array($this->viewPermission));
     // Bersihkan semua output buffer terlebih dahulu
     while (ob_get_level()) {
       ob_end_clean();
@@ -428,8 +586,9 @@ class Incoming_stok extends Admin_Controller
 
     // Validasi kode_trans
     if (empty($kode_trans)) {
-      show_error('Kode transaksi tidak valid');
+      return $this->failPage('Kode transaksi tidak valid', 400, 'invalid_input');
     }
+    $this->auditId($kode_trans);
 
     $data_session = $this->session->userdata;
     $session = $this->session->userdata('app_session');
@@ -446,7 +605,7 @@ class Incoming_stok extends Admin_Controller
     ))->result_array();
 
     if (empty($getData)) {
-      show_error('Data tidak ditemukan untuk kode: ' . $kode_trans);
+      return $this->failPage('Data tidak ditemukan.', 404, 'not_found');
     }
 
     $getDataDetail = $this->db->get_where('warehouse_adjustment_detail a', array(
@@ -455,7 +614,7 @@ class Incoming_stok extends Admin_Controller
 
     $no_po = [];
     if (!empty($getData[0]['no_ipp'])) {
-      $get_no_po = $this->db->query("SELECT a.no_surat FROM tr_purchase_order a WHERE a.no_po IN ('" . str_replace(",", "','", $getData[0]['no_ipp']) . "')")->result();
+      $get_no_po = $this->db->select('a.no_surat')->from('tr_purchase_order a')->where_in('a.no_po', explode(',', $getData[0]['no_ipp']))->get()->result();
       foreach ($get_no_po as $item) {
         $no_po[] = $item->no_surat;
       }
@@ -508,18 +667,18 @@ class Incoming_stok extends Admin_Controller
 
       $mpdf->WriteHTML($html);
       $mpdf->Output('Incoming Stock - ' . $kode_trans . '.pdf', \Mpdf\Output\Destination::INLINE);
-
-      exit; // Pastikan berhenti setelah output PDF
-
     } catch (Exception $e) {
       log_message('error', 'PDF Generation Error: ' . $e->getMessage());
-      show_error('Gagal generate PDF: ' . $e->getMessage());
+      $this->completeAudit('Mencetak incoming stok gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+      show_error('Gagal generate PDF.');
     }
   }
 
-  public function detail()
+  private function runDetail()
   {
+    $this->requireAny(array($this->viewPermission));
     $kode_trans  = $this->uri->segment(3);
+    $this->auditId($kode_trans);
 
     $data_url    = base_url();
     $Split_Beda    = explode('/', $data_url);
@@ -536,8 +695,11 @@ class Incoming_stok extends Admin_Controller
     ))
       ->result_array();
 
+    if (empty($getData)) {
+      return $this->failPage('Data tidak ditemukan.', 404, 'not_found');
+    }
     $no_po = [];
-    $get_no_po = $this->db->query("SELECT a.no_surat FROM tr_purchase_order a WHERE a.no_po IN ('" . str_replace(",", "','", $getData[0]['no_ipp']) . "')")->result();
+    $get_no_po = $this->db->select('a.no_surat')->from('tr_purchase_order a')->where_in('a.no_po', explode(',', $getData[0]['no_ipp']))->get()->result();
     foreach ($get_no_po as $item) {
       $no_po[] = $item->no_surat;
     }
@@ -565,17 +727,22 @@ class Incoming_stok extends Admin_Controller
     $this->load->view('detail', $data);
   }
 
-  public function detail_purchasing_order()
+  private function runDetailPo()
   {
+    $this->requireAny(array($this->addPermission, $this->managePermission));
     if ($this->input->post('supplier') === 'cash' || $this->containsCashDocuments($this->input->post('no_po'))) {
       $documents = $this->input->post('no_po');
       $items = is_array($documents) && $documents ? $this->incoming_cash_model->items($documents) : [];
       echo json_encode(['header' => $this->load->view('cash_items', ['items'=>$items], true)]);
       return;
     }
-    $no_po       = $this->input->post('no_po');
-    $no_po = implode(',', $no_po);
+    $documents = $this->documentList($this->input->post('no_po'));
     $id_gudang   = $this->input->post('id_gudang');
+    if ($documents === null || !is_scalar($id_gudang) || !ctype_digit((string) $id_gudang)) {
+      return $this->rejectJson('Data tidak valid.', 'invalid_input', array('header' => ''));
+    }
+    $no_po = implode(',', $documents);
+    $d_Header = '';
 
     $categoryGudang = getPembedaAccessories($id_gudang);
 
@@ -684,9 +851,9 @@ class Incoming_stok extends Admin_Controller
                     LEFT JOIN accessories_category c ON b.id_category = c.id
                     LEFT JOIN ms_satuan d ON d.id = b.id_unit
                   WHERE
-                    a.no_po IN ('" . str_replace(",", "','", $no_po) . "')
+                    a.no_po IN (" . implode(',', array_fill(0, count($documents), '?')) . ")
                     AND a.qty_in < a.qty
-                ")->result_array();
+                ", $documents)->result_array();
       // print_r($detail);
       // echo $this->db->last_query();
       $d_Header = "";
@@ -730,9 +897,13 @@ class Incoming_stok extends Admin_Controller
     ));
   }
 
-  public function pilih_supplier()
+  private function runPilihSupplier()
   {
+    $this->requireAny(array($this->addPermission, $this->managePermission));
     $kode_supplier = $this->input->post('kode_supplier');
+    if (!is_string($kode_supplier) || $kode_supplier === '') {
+      return $this->rejectJson('Data tidak valid.', 'invalid_input');
+    }
     if ($kode_supplier === 'cash') {
       foreach ($this->incoming_cash_model->documents() as $document) {
         $doc = htmlspecialchars($document['no_non_po'], ENT_QUOTES, 'UTF-8');
@@ -849,11 +1020,15 @@ class Incoming_stok extends Admin_Controller
     echo $hasil;
   }
 
-  public function set_jurnal()
+  private function runSetJurnal()
   {
+    $this->requireAny(array($this->addPermission, $this->managePermission));
     if ($this->input->post('supplier') === 'cash' || $this->containsCashDocuments($this->input->post('no_po'))) {
       echo json_encode(['hasil_jurnal'=>'','ttl_debit'=>0,'ttl_kredit'=>0]);
       return;
+    }
+    if ($this->documentList($this->input->post('no_po')) === null) {
+      return $this->rejectJson('Data tidak valid.', 'invalid_input');
     }
     $this->incoming_stok_model->set_jurnal();
   }

@@ -47,6 +47,17 @@ class Incoming_stok_model extends BF_Model
     $controller      = ucfirst(strtolower($this->uri->segment(1)));
     // $Arr_Akses			= getAcccesmenu($controller);
     $requestData    = $_REQUEST;
+    // Nilai ini disambung ke SQL, jadi dinormalkan lebih dulu.
+    $column = $requestData['order'][0]['column'] ?? null;
+    $dir = $requestData['order'][0]['dir'] ?? null;
+    $start = $requestData['start'] ?? null;
+    $length = $requestData['length'] ?? null;
+    $requestData['order'] = array(array(
+      'column' => (is_scalar($column) && ctype_digit((string) $column) && $column <= 8) ? (int) $column : 0,
+      'dir' => ($dir === 'desc') ? 'desc' : 'asc',
+    ));
+    $requestData['start'] = is_scalar($start) ? max(0, (int) $start) : 0;
+    $requestData['length'] = is_scalar($length) ? (int) $length : 10;
     $fetch          = $this->get_query_json_request_material(
       $requestData['search']['value'],
       $requestData['order'][0]['column'],
@@ -217,8 +228,10 @@ class Incoming_stok_model extends BF_Model
       8 => 'created_date',
     );
 
-    $sql .= " ORDER BY a.id DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-    $sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+    $sql .= " ORDER BY a.id DESC, " . $columns_order_by[(int) $column_order] . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+    if ((int) $limit_length !== -1) {
+      $sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+    }
 
     $data['query'] = $this->db->query($sql);
     return $data;
