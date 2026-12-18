@@ -1,4 +1,4 @@
-"""Generator ERD & flow Expense PPN/PPh (ER-R-01..07).
+"""Generator ERD & flow Expense PPN/PPh (ER-R-01..12).
 
 Style disalin dari diagram proyek yang sudah dirender benar:
 pembayaran-periodik/erd-pembayaran-periodik.drawio dan flow-pengajuan-periodik.drawio.
@@ -66,7 +66,7 @@ def entity(id_, title, style, x, y, w, rows):
 
 
 def build_erd():
-    c = [cell("title", '<b>ERD Expense: PPN &amp; PPh (to-be, ER-R-01..10)</b><br><font style="font-size:11px">Menu Pengeluaran Non Pembelian → Expense. DB: DBERP (db_sendigs_ss), coa_master di DB accounting company. '
+    c = [cell("title", '<b>ERD Expense: PPN &amp; PPh (to-be, ER-R-01..12)</b><br><font style="font-size:11px">Menu Pengeluaran Non Pembelian → Expense. DB: DBERP (db_sendigs_ss), coa_master di DB accounting company. '
               'Kolom dari kode origin/development: expense/controllers/Expense.php (save, approve, _post_jurnal_expense_report, verifikasi_pengembalian_approve) dan fixture tr_jurnal. Kolom bertanda BARU = usulan.</font>',
               TITLE, 40, 10, 1460, 50)]
     c += entity("kb", "tr_kasbon", ENT_GREY, 40, 90, 240, [
@@ -81,13 +81,14 @@ def build_erd():
         ("", "approved_by / approved_on", "varchar / datetime"), ("", "tgl_approval_direktur", "datetime"),
         ("", "transfer_tanggal / transfer_jumlah", "date / decimal"), ("", "transfer_coa_bank", "varchar"),
         ("", "bukti_pengembalian", "varchar"), ("", "verified_by / verified_on", "varchar / datetime"),
-        ("new", "nilai_ppn", "decimal(15,2) default 0"), ("new", "nilai_pph", "decimal(15,2) default 0"), ("new", "pph_jenis", "21 / 23  (1 jenis per laporan)"), ("new", "pph_mode", "potong (default) / tanggung")])
+        ("new", "nilai_ppn", "decimal(15,2) default 0"), ("new", "nilai_pph", "decimal(15,2) default 0"), ("new", "pph_jenis", "21 / 23  (1 jenis per laporan)")])
     c += entity("dt", "tr_expense_detail  (Rincian per item)", ENT_BLUE, 780, 90, 300, [
         ("pk", "id", "int"), ("fk", "no_doc", "varchar"), ("", "id_kasbon", "varchar"), ("fk", "coa", "varchar"),
         ("", "deskripsi", "text  Barang / Jasa"), ("", "keterangan", "text  Spesifikasi"), ("", "tanggal", "date"),
         ("", "kasbon", "decimal  total kasbon awal"), ("", "qty", "decimal"), ("", "harga", "decimal"),
-        ("", "expense", "decimal  realisasi = DPP"), ("", "status", "int")])
-    c += entity("df", "tr_expense_detail_file  (Bon / Bukti)", ENT_GREY, 780, 400, 300, [
+        ("", "expense", "decimal  realisasi = dibayar ke vendor"), ("", "status", "int"),
+        ("new", "kena_pph", "tinyint default 0"), ("new", "nilai_pph", "decimal  alokasi PPh; biaya = expense + nilai_pph")])
+    c += entity("df", "tr_expense_detail_file  (Bon / Bukti)", ENT_GREY, 780, 440, 300, [
         ("pk", "id", "int"), ("", "no_doc", "varchar"), ("fk", "id_detail", "int"), ("", "doc_file", "varchar")])
     c += entity("jr", "tr_jurnal  (staging Jurnal All)", ENT_PURP, 780, 560, 320, [
         ("pk", "id", "int"), ("", "no_jurnal", "varchar  NNNNN-AJV / BUM-{bln}-{th}"), ("", "tgl_jurnal", "date"),
@@ -108,16 +109,14 @@ def build_erd():
           edge("r6", "coa", "dt", rel("ERmandOne", "ERzeroToMany") + "exitX=0;exitY=0.35;exitDx=0;exitDy=0;entryX=1;entryY=0.4;entryDx=0;entryDy=0;", "coa"),
           edge("r7", "ex", "rp", rel("ERmandOne", "ERzeroToOne") + "dashed=1;", "lebih expense")]
     c.append(cell("note", "<b>Baris jurnal Expense Report (to-be)</b><br>"
-                  "Dr COA item = DPP<br>"
+                  "Dr COA item = realisasi + PPh (item kena_pph) <b>BARU</b><br>"
                   "Dr 1106-01-06 PPN DN Disetor = nilai_ppn <b>BARU</b><br>"
                   "Hutang PPh 21 / 23 sesuai pph_jenis, sebesar nilai_pph <b>BARU</b><br>"
-                  "Cr 2104-01-02 / 2104-01-03 Hutang PPh 21 / 23 (dipotong) <b>BARU</b><br>"
-                  "Dr 2104-01-02 / 2104-01-03 (disetor karyawan) <b>BARU</b><br>"
-                  "Dr Beban PPh ditanggung perusahaan (COA diisi user) bila pph_mode = tanggung <b>BARU</b><br>"
-                  "Dr 1103-01-15 Piutang Kelebihan Kasbon (bila lebih kasbon)<br>"
-                  "Cr 1103-01-14 Piutang Lain-lain Konsultan = kasbon<br>"
-                  "Cr 9999-99-99 Hutang Expense (bila lebih expense; Expense Langsung = DPP + PPN)<br><br>"
-                  "<b>Selisih</b> = Kasbon − DPP − PPN (− PPh bila ditanggung perusahaan). Jurnal 2 Pengembalian Kasbon: Dr Bank / Cr 1103-01-15. "
+                  "Cr 2104-01-02 / 2104-01-03 Hutang PPh 21 / 23, disetor perusahaan manual <b>BARU</b><br>"
+                  "Dr 1103-01-15 Piutang Kelebihan Kasbon (hanya lebih kasbon sungguhan)<br>"
+                  "Cr 1103-01-14 Piutang Lain-lain Konsultan = kasbon − lebih kasbon dari PPh <b>BARU</b><br>"
+                  "Cr 9999-99-99 Hutang Expense (bila lebih expense; Expense Langsung = dibayar ke vendor)<br><br>"
+                  "<b>Lebih kasbon</b> = Kasbon − Dibayar; bagian dari PPh jurnalnya ke Hutang PPh, bukan 1103-01-15 (ER-R-11). Jurnal 2 (seperti sistem, migrasi 007): Dr Bank / Cr 1103-01-14. "
                   "Tidak ada kolom baru di tr_jurnal.", NOTE, 1180, 200, 320, 300))
     (HERE / "erd-expense-pajak.drawio").write_text(doc("erd-expense-pajak", "ERD Expense PPN & PPh", c, 1540, 920), encoding="utf-8")
 
@@ -143,28 +142,28 @@ def build_flow():
     c += [cell("st", "Mulai", EV_START, 60, Y[P] + 40, 40, 40),
           box("p1", "<b>Tambah Expense Report</b>: pilih kasbon di modal, <i>Proses Report</i>", T_USER, P, 130),
           box("p1b", "<b>Tambah Expense</b> (Expense Langsung, tanpa kasbon): isi baris pengeluaran", T_USER, P, 130, 1),
-          box("p2", "Isi Realisasi per item sebesar <b>DPP</b> (nilai nota, tidak dikurangi PPh)", T_USER, P, 340),
-          box("p3", "Isi <b>PPN</b>; baris <b>PPh</b>: jenis (PPh 21 / 23) + <b>perlakuan</b> (dipotong / ditanggung) + nominal. Tanpa upload", T_USER + NEW, P, 550, 0, 170, 76),
-          box("s1", "Hitung: Dibayar ke vendor = DPP + PPN − PPh (ditanggung: DPP + PPN); PPh disetor; <b>Selisih = Kasbon − Dibayar − PPh</b>; pratinjau jurnal", T_SYS + NEW, S, 640, 0, 210, 78),
+          box("p2", "Isi Realisasi = uang <b>dibayar ke vendor</b>; centang <b>Kena PPh</b> per item", T_USER + NEW, P, 340),
+          box("p3", "Isi <b>PPN</b>; baris <b>PPh</b>: jenis (PPh 21 / 23) + nominal. Tanpa upload", T_USER + NEW, P, 550, 0, 170, 76),
+          box("s1", "Hitung: Biaya = Realisasi + PPh; Dibayar = Realisasi + PPN; lebih kasbon (termasuk dari PPh) / lebih expense; pratinjau jurnal", T_SYS + NEW, S, 640, 0, 210, 78),
           box("p4", "Simpan", T_USER, P, 890, 0, 120),
           box("s2", "Status: Menunggu Approval Finance", T_SYS, S, 1050, 0, 150),
-          cell("g1", "Setujui?", GW, 1230, Y[Hh] + 30, 90, 80),
-          cell("g2", "Setujui?", GW, 1400, Y[D] + 30, 90, 80),
+          cell("g1", "Setujui?<br><font style=\"font-size:9px\">Approval By Finance</font>", GW, 1230, Y[Hh] + 30, 90, 80),
+          cell("g2", "Setujui?<br><font style=\"font-size:9px\">Approval By Management</font>", GW, 1400, Y[D] + 30, 90, 80),
           cell("xr", "Ditolak", EV_END, 1253, Y[Hh] + 135, 44, 44),
           cell("xr2", "Ditolak", EV_END, 1423, Y[D] + 135, 44, 44),
-          box("s3", "Simpan jurnal ke <b>tr_jurnal</b> (Pending, nomor AJV) → tampil di <b>Jurnal All</b>, termasuk Dr PPN, Cr/Dr Hutang PPh", T_SYS + NEW, S, 1530, 0, 230, 78),
+          box("s3", "Simpan jurnal ke <b>tr_jurnal</b> (Pending, nomor AJV) → tampil di <b>Jurnal All</b>, termasuk Dr PPN, Cr Hutang PPh", T_SYS + NEW, S, 1530, 0, 230, 78),
           cell("g3", "Selisih?", GW, 1800, Y[S] + 50, 90, 80),
           box("s4", "Status: Menunggu Pengembalian (lebih kasbon)", T_SYS, S, 1980, 0, 180, 56),
           box("s6", "Status: Disetujui (selisih 0, tidak ada lanjutan)", T_OK, S, 1980, 1, 180, 56),
-          box("p5", "Transfer kelebihan kasbon & <b>Upload Bukti</b> (tab Pengembalian Kasbon)", T_USER, P, 2220),
-          box("h1", "<b>Verifikasi</b> pengembalian", T_OK, Hh, 2220),
-          box("s5", "Jurnal 2: Dr Bank / Cr 1103-01-15 (nomor BUM) → Jurnal All; status Selesai", T_SYS, S, 2440, 0, 190),
+          box("p5", "Transfer & <b>Upload Bukti</b>: form Pengembalian Kasbon (bank, tanggal, nominal, bukti) + <b>Daftar Jurnal draft</b>", T_USER + NEW, P, 2220, 0, 190, 70),
+          box("h1", "Menu Approval → <b>Verifikasi Pengembalian Kasbon</b> (3 checklist, Preview Jurnal 2)", T_OK + NEW, Hh, 2220, 0, 190, 70),
+          box("s5", "Verifikasi Pengembalian Kasbon (menu Approval, 3 checklist) → Jurnal 2: Dr Bank / Cr 1103-01-14 (nomor BUM) → Jurnal All; status Selesai", T_SYS + NEW, S, 2440, 0, 190, 70),
           box("f1", "Lebih expense: ajukan dari tab Lebih Expense → <b>Request Payment</b> → approval", T_FIN, F, 1760),
           box("f2", "<b>Payment</b>: Dr 9999-99-99 / Cr Bank (field PPN/PPh dikosongkan)", T_FIN + NEW, F, 2000),
           box("f3", "<b>Posting</b> jurnal di Jurnal All (tab Expense Report) → Report Jurnal All", T_FIN, F, 2700, 0, 190),
           cell("en", "Selesai", EV_END, 2960, Y[F] + 34, 44, 44),
-          cell("nt", "<b>Legenda</b>: kotak bergaris putus oranye = berubah (BARU).<br>PPh disetor karyawan langsung dari sisa uang kasbon, jadi tidak jadi lebih kasbon.<br>"
-                     "PPN/PPh dicatat sekali di jurnal Expense Report; lanjutan (Pengembalian / Payment) tanpa PPN/PPh.<br>PPh ditanggung perusahaan: vendor terima penuh, + Dr Beban PPh ditanggung (COA diisi user), talangan jadi lebih expense.<br>Expense Langsung: selisih selalu &lt; 0 (tanpa kasbon) → kredit 9999-99-99 sebesar DPP + PPN.",
+          cell("nt", "<b>Legenda</b>: kotak bergaris putus oranye = berubah (BARU).<br>ER-R-11: sisa uang sebesar PPh tetap lebih kasbon, jurnalnya ke Hutang PPh (Cr 1103-01-14, bukan 1103-01-15); PPh dibayar perusahaan manual.<br>"
+                     "PPN/PPh dicatat sekali di jurnal Expense Report; lanjutan (Pengembalian / Payment) tanpa PPN/PPh.<br>Expense Langsung: kredit 9999-99-99 sebesar dibayar ke vendor.",
                NOTE_FLOW, 40, Y[F] + 100, 900, 80)]
     E = lambda i, a, b, lab="", extra="": edge(i, a, b, EDGE + extra, lab)
     c += [E("e1", "st", "p1"), E("e2", "p1", "p2"), E("e2b", "p1b", "p2"), E("e3", "p2", "p3"), E("e4", "p3", "s1"),
