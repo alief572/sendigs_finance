@@ -2415,6 +2415,15 @@ class Request_payment_model extends BF_Model
             }
         }
 
+        // Jalur 1c: Cash (tr_pr_non_po) -> company mengikuti departemen PEMBUAT PR, bukan Finance pembuat
+        // dokumen Cash. Sama dengan Request By di daftar; tanpa ini kartu menampilkan company Finance (STM).
+        if ((isset($r->kategori) ? $r->kategori : '') == 'Cash') {
+            $cash_comp = $this->resolve_cash_pr_company($r->no_dokumen ?? '');
+            if (!empty($cash_comp['company_nama'])) {
+                return $cash_comp;
+            }
+        }
+
         // Jalur 2: dokumen Petty Cash (PHP / RPC)
         $no_dok   = isset($r->no_dokumen) ? $r->no_dokumen : '';
         $kategori = isset($r->kategori) ? $r->kategori : '';
@@ -3051,6 +3060,29 @@ class Request_payment_model extends BF_Model
      */
     public function resolve_cash_pr_maker($no_non_po)
     {
+        $maker = $this->cash_pr_maker_row($no_non_po);
+        return (!empty($maker) && !empty($maker->nm_lengkap)) ? $maker->nm_lengkap : null;
+    }
+
+    /**
+     * Company dokumen Cash = company departemen pembuat PR asal (bukan departemen Finance
+     * pembuat dokumen Cash), sama dengan Request By. Kosong bila PR/pembuat/departemen tak ketemu,
+     * sehingga pemanggil jatuh ke jalur resolusi berikutnya.
+     *
+     * @return array ['company_id' => string|null, 'company_nama' => string]
+     */
+    public function resolve_cash_pr_company($no_non_po)
+    {
+        $maker = $this->cash_pr_maker_row($no_non_po);
+        if (empty($maker) || empty($maker->department_id)) {
+            return ['company_id' => null, 'company_nama' => ''];
+        }
+        return $this->resolve_company_via_hris_dept($maker->department_id);
+    }
+
+    /** Pembuat PR asal satu dokumen Cash (tr_pr_non_po): nm_lengkap + department_id, atau null. */
+    private function cash_pr_maker_row($no_non_po)
+    {
         $cash = $this->db->get_where('tr_pr_non_po', ['no_non_po' => $no_non_po])->row();
         $this->trackAuditDbError();
         if (empty($cash) || empty($cash->no_pr)) {
@@ -3065,13 +3097,13 @@ class Request_payment_model extends BF_Model
         if (!$tbl) {
             return null;
         }
-        $maker = $this->db->select('u.nm_lengkap')
+        $maker = $this->db->select('u.nm_lengkap, u.department_id')
             ->from($tbl . ' h')
             ->join('users u', 'u.id_user = h.created_by', 'left')
             ->where('h.no_pr', $cash->no_pr)
             ->limit(1)->get()->row();
         $this->trackAuditDbError();
-        return (!empty($maker) && !empty($maker->nm_lengkap)) ? $maker->nm_lengkap : null;
+        return !empty($maker) ? $maker : null;
     }
 
     /**
