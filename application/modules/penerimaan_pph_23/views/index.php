@@ -85,23 +85,25 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
             <div class="modal-body">
                 <input type="hidden" name="id">
                 <table class="table table-bordered bp-ringkas"><tbody></tbody></table>
+                <div class="alert alert-info" id="bp-draft-info" style="display:none"></div>
                 <div class="row">
                     <div class="col-sm-6 form-group"><label for="bp-nomor">No Bukti Potong <span class="text-danger">*</span></label><input class="form-control" id="bp-nomor" name="no_bukti_potong" maxlength="60" required></div>
                     <div class="col-sm-6 form-group"><label for="bp-tgl">Tanggal Bukti Potong <span class="text-danger">*</span></label><input type="date" class="form-control" id="bp-tgl" name="tanggal" required></div>
                     <div class="clearfix"></div>
-                    <div class="col-sm-6 form-group"><label for="bp-npwp">NPWP / NITKU Pemotong <span class="text-danger">*</span></label><input class="form-control" id="bp-npwp" name="npwp" maxlength="60" required><small class="text-muted">Terisi dari master customer, bisa diubah.</small></div>
+                    <div class="col-sm-6 form-group"><label for="bp-npwp">NPWP / NITKU Pemotong <small class="text-muted">(opsional)</small></label><input class="form-control" id="bp-npwp" name="npwp" maxlength="60"><small class="text-muted">Terisi dari master customer, bisa diubah.</small></div>
                     <div class="col-sm-6 form-group"><label for="bp-nilai"><span class="bp-pph"></span> di Bukti Potong untuk invoice ini <span class="text-danger">*</span></label><input class="form-control text-right" id="bp-nilai" name="nilai" inputmode="decimal" placeholder="0.00" required></div>
                     <div class="clearfix"></div>
                     <div class="col-sm-12 form-group"><label for="bp-pick">File Bukti Potong (PDF/JPG/PNG) <span class="text-danger">*</span></label>
                         <div class="bp-drop" id="bp-drop"><i class="fa fa-cloud-upload" aria-hidden="true"></i> Seret file ke sini, tekan <b>Ctrl+V</b> untuk paste, atau <button type="button" class="btn btn-default btn-sm" id="bp-pick">Pilih file</button><input type="file" id="bp-file" accept=".pdf,.jpg,.jpeg,.png" multiple style="display:none"></div>
                         <small class="text-muted">Bisa lebih dari satu file: maksimal 10 file, 10 MB per file, total 40 MB.</small>
                         <ul class="bp-files" id="bp-files"></ul>
+                        <ul class="bp-files" id="bp-files-draft"></ul>
                     </div>
                 </div>
                 <div class="alert" id="bp-banner" role="status"></div>
                 <p class="bp-note">Tanpa jurnal: bukti potong hanya dicatat sebagai dokumen.</p>
             </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-success">Proses</button><button type="button" class="btn btn-danger" data-dismiss="modal">Batal</button></div>
+            <div class="modal-footer"><button type="button" class="btn btn-warning" id="bp-draft">Save as Draft</button><button type="submit" class="btn btn-primary">Proses</button><button type="button" class="btn btn-danger" data-dismiss="modal">Batal</button></div>
         </form>
     </div></div>
 </div>
@@ -170,6 +172,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     var BASE = <?= json_encode(site_url('penerimaan_pph_23') . '/', $flags) ?>;
     var URL_RP = <?= json_encode(site_url('request_payment'), $flags) ?>;
     var FILE_BUPOT = <?= json_encode(site_url('penerimaan_pph_23/berkas/bupot') . '/', $flags) ?>;
+    var FILE_DRAFT = <?= json_encode(site_url('penerimaan_pph_23/berkas/draft') . '/', $flags) ?>;
     var FILE_LAMA = <?= json_encode(site_url('penerimaan_pph_23/berkas/lama') . '/', $flags) ?>;
     var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     var PER = 25, tab = 'dipotong', page = 1;
@@ -193,7 +196,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
             if ((tab === 'dipotong' || tab === 'tidak') && st) {
                 if (st === 'belum' ? (x.status === 'selesai' || x.status === 'closed') : x.status !== st) return false;
             }
-            return !q || [x.no_invoice, x.customer, x.company, x.penerimaan, x.project, x.keterangan, x.bupot ? x.bupot.nomor + ' ' + x.bupot.no_record : ''].join(' ').toLowerCase().indexOf(q) !== -1;
+            return !q || [x.no_invoice, x.customer, x.company, x.penerimaan, x.project, x.keterangan, x.bupot ? x.bupot.nomor + ' ' + x.bupot.no_record : '', x.draft ? x.draft.nomor : ''].join(' ').toLowerCase().indexOf(q) !== -1;
         });
     }
 
@@ -217,7 +220,8 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         if (x.status === 'proses') return '<span class="label label-info">Proses Request Payment</span><br><small>' + esc(x.refund.no) + '<br>' + esc(x.refund.tahap) + '</small>';
         if (x.status === 'closed') return '<span class="label label-default">Closed</span><br><small>' + esc(x.close.alasan) + '</small>';
         var umur = x.umur === null ? '' : '<br><small class="' + (x.umur > 30 ? 'bp-late' : '') + '">' + x.umur + ' hari</small>';
-        return '<span class="label label-warning">' + (x.status === 'menunggu' ? 'Menunggu Bukti Potong' : 'Belum Diproses') + '</span>' + umur + dikembalikan(x);
+        var draft = x.draft && x.status === 'menunggu' ? '<br><span class="label label-default">Draft</span>' : '';
+        return '<span class="label label-warning">' + (x.status === 'menunggu' ? 'Menunggu Bukti Potong' : 'Belum Diproses') + '</span>' + draft + umur + dikembalikan(x);
     }
     // Kolom Aksi seperti mockup: tombol gear berisi menu.
     function item(act, id, icon, label) { return '<li><button type="button" data-act="' + act + '" data-id="' + id + '"><i class="fa ' + icon + '" aria-hidden="true"></i> ' + label + '</button></li>'; }
@@ -232,7 +236,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         if (CAN_ADD && REFUND && x.bisa_refund) items.push(item('refund', x.id, 'fa-share', 'Process to Request Payment'));
         if (CAN_MANAGE && x.bisa_close) items.push(item('close', x.id, 'fa-times-circle', 'Close'));
         if (x.status === 'proses') items.push(link(URL_RP, 'fa-external-link', 'Buka Request Payment'));
-        if (CAN_ADD && x.bisa_bukti) items.push(item('input', x.id, 'fa-file-text-o', 'Input Bukti Potong'));
+        if (CAN_ADD && x.bisa_bukti) items.push(item('input', x.id, 'fa-file-text-o', x.draft ? 'Lanjutkan Draft' : 'Input Bukti Potong'));
         return gear(items);
     }
     function closeGear(refocus) {
@@ -299,12 +303,19 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     // Modal Input Bukti Potong: ringkasan invoice dan pemeriksaan isian. Server tetap memeriksa ulang.
     var BP = null;
     // File yang dipilih, diseret, atau di-paste dikumpulkan di sini; input file hanya pintu masuk.
-    var PICKED = [], PASTE_NO = 0, MAX_FILE = 10, MAX_SIZE = 10 * 1048576, MAX_TOTAL = 40 * 1048576;
+    var PICKED = [], KEPT = [], PASTE_NO = 0, MAX_FILE = 10, MAX_SIZE = 10 * 1048576, MAX_TOTAL = 40 * 1048576;
     function ukuran(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
     function renderFiles() {
         $('#bp-files').html(PICKED.map(function (f, i) {
             return '<li><span><i class="fa fa-file-o" aria-hidden="true"></i> ' + esc(f.name) + ' <small class="text-muted">' + ukuran(f.size) + '</small></span>'
                 + '<button type="button" class="btn btn-danger btn-xs" data-i="' + i + '" aria-label="Hapus ' + esc(f.name) + '">&times;</button></li>';
+        }).join(''));
+    }
+    // File draft yang sudah tersimpan di server; hanya yang masih ada di KEPT dikirim sebagai keep_files[].
+    function renderDraftFiles() {
+        $('#bp-files-draft').html(KEPT.map(function (f, i) {
+            return '<li><span><i class="fa fa-file-o" aria-hidden="true"></i> <a target="_blank" href="' + FILE_DRAFT + encodeURIComponent(BP.id) + '/' + f.urut + '">' + esc(f.name) + '</a> <small class="text-muted">draft</small></span>'
+                + '<button type="button" class="btn btn-danger btn-xs" data-k="' + i + '" aria-label="Hapus ' + esc(f.name) + '">&times;</button></li>';
         }).join(''));
     }
     function addFiles(list) {
@@ -315,8 +326,8 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         banner();
     }
     function cekFile() {
-        if (!PICKED.length) return 'Upload file bukti potong.';
-        if (PICKED.length > MAX_FILE) return 'Maksimal ' + MAX_FILE + ' file bukti potong.';
+        if (!PICKED.length && !KEPT.length) return 'Upload file bukti potong.';
+        if (PICKED.length + KEPT.length > MAX_FILE) return 'Maksimal ' + MAX_FILE + ' file bukti potong.';
         var total = 0, i;
         for (i = 0; i < PICKED.length; i++) {
             if (!/\.(pdf|jpe?g|png)$/i.test(PICKED[i].name)) return 'File "' + PICKED[i].name + '" harus PDF/JPG/PNG.';
@@ -337,6 +348,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     }
     $('#bp-pick').on('click', function () { $('#bp-file')[0].click(); });
     $('#bp-file').on('change', function () { addFiles(this.files); this.value = ''; });
+    $('#bp-files-draft').on('click', '[data-k]', function () { KEPT.splice($(this).data('k'), 1); renderDraftFiles(); banner(); });
     $('#bp-files').on('click', '[data-i]', function () { PICKED.splice($(this).data('i'), 1); renderFiles(); banner(); });
     // Seluruh modal menerima drop, supaya file yang meleset dari kotak tidak dibuka browser.
     $('#bp-modal-input').on('dragenter dragover', function (e) { if (!seretFile(e)) return; e.preventDefault(); $('#bp-drop').addClass('over'); });
@@ -368,7 +380,6 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         if (!nomor) return {err: 'Isi nomor bukti potong.'};
         if (sama.some(function (x) { return x.id_customer !== BP.id_customer; })) return {err: 'Nomor bukti potong ini sudah dipakai untuk customer lain.'};
         if (!f.find('[name="tanggal"]').val()) return {err: 'Isi tanggal bukti potong.'};
-        if (!$.trim(f.find('[name="npwp"]').val())) return {err: 'Isi NPWP / NITKU pemotong.'};
         if (!raw || !isFinite(nilai) || !nilai) return {err: 'Isi nilai ' + jenis(BP) + ' untuk invoice ini sesuai bukti potong.'};
         if (nilai !== BP.nilai) return {beda: true, err: 'Nilai di bukti potong (' + money(nilai) + ') berbeda ' + money(Math.abs(nilai - BP.nilai)) + ' dari ' + jenis(BP) + ' di sistem (' + money(BP.nilai) + '). Konfirmasi ke customer dulu.'};
         if (salahFile) return {err: salahFile};
@@ -382,7 +393,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     }
 
     function submit(form, url, data) {
-        var button = form.find('[type="submit"]').prop('disabled', true);
+        var button = form.find('[type="submit"], #bp-draft').prop('disabled', true);
         $.ajax({url: BASE + url, type: 'POST', dataType: 'json', data: data || new FormData(form[0]), processData: false, contentType: false})
             .done(function (r) { swal(r.msg); if (r.status === 1) setTimeout(function () { window.location.reload(); }, 900); else button.prop('disabled', false); })
             .fail(function () { swal('Gagal menyimpan. Muat ulang halaman dan periksa datanya sebelum mencoba lagi.'); button.prop('disabled', false); });
@@ -430,7 +441,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         if (act === 'detail') { $('#bp-detail').html(detail(x)); $('#bp-modal-detail').modal('show'); return; }
         var modal = $('#bp-modal-' + act), form = modal.find('form');
         form[0].reset();
-        form.find('[type="submit"]').prop('disabled', false);
+        form.find('[type="submit"], #bp-draft').prop('disabled', false);
         form.find('[name="id"]').val(x.id);
         form.find('.bp-info').html(info(x));
         form.find('[name="npwp"]').val(x.npwp);
@@ -440,6 +451,17 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
             modal.find('.bp-pph').text(jenis(x));
             form.find('.bp-ringkas tbody').html(ringkas(x));
             form.find('[name="tanggal"]').val(<?= json_encode(date('Y-m-d')) ?>);
+            KEPT = [];
+            var dr = x.draft;
+            if (dr) {
+                form.find('[name="no_bukti_potong"]').val(dr.nomor);
+                if (dr.tanggal) form.find('[name="tanggal"]').val(dr.tanggal);
+                form.find('[name="npwp"]').val(dr.npwp);
+                form.find('[name="nilai"]').val(dr.nilai);
+                KEPT = dr.files.map(function (n, i) { return {name: n, urut: i}; });
+            }
+            $('#bp-draft-info').toggle(!!dr).text(dr ? 'Draft disimpan oleh ' + dr.oleh + ' pada ' + dr.diubah + '. Lengkapi lalu tekan Proses, atau simpan lagi sebagai draft.' : '');
+            renderDraftFiles();
             banner();
         }
         if (act === 'refund') {
@@ -472,12 +494,22 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
         el.setSelectionRange(pos, pos);
     });
     $('#bp-form-input').on('input change', banner);
+    function dataBukti(form) {
+        var data = new FormData(form[0]);
+        PICKED.forEach(function (f) { data.append('file[]', f, f.name); });
+        KEPT.forEach(function (f) { data.append('keep_files[]', f.name); });
+        return data;
+    }
     $('#bp-form-input').on('submit', function (e) {
         e.preventDefault();
         if (!banner()) return;
-        var data = new FormData(this);
-        PICKED.forEach(function (f) { data.append('file[]', f, f.name); });
-        submit($(this), 'save_bukti', data);
+        submit($(this), 'save_bukti', dataBukti($(this)));
+    });
+    // Draft tidak melewati cekBukti(): semua isian boleh kosong; ukuran/tipe file tetap diperiksa server.
+    $('#bp-draft').on('click', function () {
+        var f = $('#bp-form-input'), salah = PICKED.length ? cekFile() : '';
+        if (salah) { swal(salah); return; }
+        submit(f, 'save_draft', dataBukti(f));
     });
     // Modal Process to Request Payment: ringkasan, banner isian, dan preview jurnal ikut isian. Server tetap memeriksa ulang.
     var RF = null;

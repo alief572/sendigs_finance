@@ -168,8 +168,24 @@ class Pph_bukti_potong
         return array(
             'no_bukti_potong' => self::text($in['no_bukti_potong'] ?? null, 'No. Bukti Potong', 60),
             'tanggal' => $tanggal,
-            'npwp' => self::text($in['npwp'] ?? null, 'NPWP / NITKU', 60),
+            'npwp' => self::text($in['npwp'] ?? null, 'NPWP / NITKU', 60, false),
             'nilai_pph' => number_format($nilaiSistem / 100, 2, '.', ''),
+        );
+    }
+
+    /** Draft: semua isian opsional; hanya tipe, panjang, dan format tanggal yang diperiksa. Nilai disimpan apa adanya. */
+    public static function validate_draft(array $in)
+    {
+        $tanggal = self::text($in['tanggal'] ?? null, 'Tanggal bukti potong', 10, false);
+        if ($tanggal !== '') {
+            $parsed = DateTime::createFromFormat('!Y-m-d', $tanggal);
+            if (!$parsed || $parsed->format('Y-m-d') !== $tanggal) throw new InvalidArgumentException('Tanggal bukti potong tidak valid.');
+        }
+        return array(
+            'no_bukti_potong' => self::text($in['no_bukti_potong'] ?? null, 'No. Bukti Potong', 60, false),
+            'tanggal' => $tanggal === '' ? null : $tanggal,
+            'npwp' => self::text($in['npwp'] ?? null, 'NPWP / NITKU', 60, false),
+            'nilai' => self::text($in['nilai'] ?? null, 'Nilai PPh', 32, false),
         );
     }
 

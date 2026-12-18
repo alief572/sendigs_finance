@@ -56,7 +56,8 @@ ok(Pph_bukti_potong::age_days('2026-10-15 10:00:00', '2026-11-27') === 43, 'umur
 
 // ---- Validasi
 $isi = array('no_bukti_potong' => ' 2600 ', 'tanggal' => '2026-11-26', 'npwp' => '01.2', 'nilai' => '300,000.00');
-ok(ditolak(function () use ($isi) { Pph_bukti_potong::validate_bukti(array('npwp' => ' ') + $isi, 30000000); }) !== false, 'NPWP wajib');
+$tanpaNpwp = Pph_bukti_potong::validate_bukti(array('npwp' => ' ') + $isi, 30000000);
+ok($tanpaNpwp['npwp'] === '', 'NPWP opsional, kosong disimpan string kosong');
 ok(Pph_bukti_potong::validate_bukti($isi, 30000000) === array('no_bukti_potong' => '2600', 'tanggal' => '2026-11-26', 'npwp' => '01.2', 'nilai_pph' => '300000.00'), 'isian valid');
 ok(strpos(ditolak(function () use ($isi) { Pph_bukti_potong::validate_bukti(array('nilai' => '299999') + $isi, 30000000); }), 'harus sama') !== false, 'nilai beda ditolak');
 foreach (array(array('no_bukti_potong' => ' '), array('tanggal' => '2026-02-30'), array('nilai' => '-1'), array('nilai' => array('1')), array('npwp' => str_repeat('1', 61))) as $bad) {
@@ -90,6 +91,7 @@ class FakeModel {
         if ($this->gagal) throw new RuntimeException('Data gagal disimpan.');
         $this->writes[] = $data; return 'BPT/2026/11/0001';
     }
+    function save_draft($row, $data, $user) { if ($this->gagal) throw new RuntimeException('Data gagal disimpan.'); $this->writes[] = $data; return true; }
     public $ada = true, $multi = true;
     function multi_file_installed() { return $this->multi; }
     function refund_installed() { return $this->ada; }
@@ -136,6 +138,35 @@ list($c, $r) = jalankan('save_bukti', array('multi' => false, 'files' => array('
 ok($r['status'] === 0 && !$c->upload->seen && strpos($r['msg'], '005') !== false, 'multi file: tanpa migrasi ditolak');
 list($c, $r) = jalankan('save_bukti', array('multi' => false));
 ok($r['status'] === 1, 'satu file tetap bisa tanpa migrasi');
+// ---- Draft: tanpa isian wajib, file lama dipertahankan/dibuang, file asing ditolak
+$kosongPost = array('no_bukti_potong' => '', 'tanggal' => '', 'npwp' => '', 'nilai' => '');
+list($c, $r) = jalankan('save_draft', array('files' => array('')), $kosongPost);
+ok($r['status'] === 1 && !$c->upload->seen && $c->Penerimaan_pph_23_model->writes[0] === array('no_bukti_potong' => '', 'tanggal' => null, 'npwp' => '', 'nilai' => '', 'files' => array()), 'draft kosong tanpa file tersimpan');
+$punyaDraft = array('draft' => array('files' => array('k1.pdf', 'k2.png'))) + $baris;
+@mkdir(FCPATH . 'uploads/pph_bukti_potong', 0777, true); chdir(FCPATH);
+foreach (array('k1.pdf', 'k2.png', 'abc.pdf') as $nama) file_put_contents('uploads/pph_bukti_potong/' . $nama, 'x');
+list($c, $r) = jalankan('save_draft', array('row' => $punyaDraft), array('keep_files' => array('k1.pdf')));
+ok($r['status'] === 1 && $c->Penerimaan_pph_23_model->writes[0]['files'] === array('k1.pdf', 'abc.pdf') && is_file('uploads/pph_bukti_potong/k1.pdf') && !is_file('uploads/pph_bukti_potong/k2.png'), 'draft: file dipertahankan + baru, yang dibuang terhapus dari disk');
+foreach (array('k1.pdf', 'abc.pdf') as $nama) @unlink('uploads/pph_bukti_potong/' . $nama);
+file_put_contents('uploads/pph_bukti_potong/k2.png', 'x');
+list($c, $r) = jalankan('save_draft', array('row' => $punyaDraft, 'gagal' => true), array('keep_files' => array('k1.pdf')));
+ok($r['status'] === 0 && is_file('uploads/pph_bukti_potong/k2.png') && !is_file('uploads/pph_bukti_potong/abc.pdf'), 'draft gagal simpan: file draft lama utuh, unggahan baru dibersihkan');
+unlink('uploads/pph_bukti_potong/k2.png');
+chdir($asal); rmdir(FCPATH . 'uploads/pph_bukti_potong'); rmdir(FCPATH . 'uploads');
+list($c, $r) = jalankan('save_draft', array('row' => $punyaDraft), array('keep_files' => array('orang-lain.pdf')));
+ok($r['status'] === 0 && !$c->Penerimaan_pph_23_model->writes, 'draft: nama file bukan milik draft ditolak');
+list($c, $r) = jalankan('save_draft', array('files' => array_fill(0, 10, 'a.pdf')), array('keep_files' => array('k1.pdf')) );
+ok($r['status'] === 0, 'draft: tanpa draft di baris, keep_files ditolak');
+list($c, $r) = jalankan('save_draft', array('row' => array('bisa_bukti' => false) + $baris));
+ok($r['status'] === 0 && !$c->Penerimaan_pph_23_model->writes, 'draft ditolak untuk baris yang tidak menunggu bukti');
+list($c, $r) = jalankan('save_bukti', array('row' => $punyaDraft, 'files' => array('')), array('keep_files' => array('k1.pdf')));
+$w = $c->Penerimaan_pph_23_model->writes[0] ?? array();
+ok($r['status'] === 1 && !$c->upload->seen && $w['file'] === 'k1.pdf' && !isset($w['file_lain']), 'Proses dengan file draft saja tanpa unggahan baru');
+list($c, $r) = jalankan('save_bukti', array('row' => $punyaDraft, 'files' => array('a.pdf', 'b.png')), array('keep_files' => array('k1.pdf', 'k2.png')));
+$w = $c->Penerimaan_pph_23_model->writes[0] ?? array();
+ok($r['status'] === 1 && $w['file'] === 'k1.pdf' && $w['file_lain'] === '["k2.png","abc.pdf","abc2.png"]', 'Proses: file draft di depan, file baru sesudahnya');
+list($c, $r) = jalankan('save_bukti', array('files' => array('')));
+ok($r['status'] === 0 && strpos($r['msg'], 'wajib') !== false && !$c->Penerimaan_pph_23_model->writes, 'Proses tanpa file apa pun tetap ditolak');
 $_FILES = array();
 foreach (array(array('row' => null), array('row' => array('bisa_bukti' => false) + $baris), array('dipakai' => true), array('upload' => true), array('gagal' => true)) as $set) {
     list($c, $r) = jalankan('save_bukti', $set);
@@ -149,7 +180,7 @@ foreach (array(array(), array('row' => array('bisa_close' => true) + $baris, 'ga
     list($c, $r) = jalankan('close_pph', $set);
     ok($r['status'] === 0, 'close ditolak');
 }
-foreach (array('save_bukti' => 'Penerimaan_PPH_23.Add', 'close_pph' => 'Penerimaan_PPH_23.Manage') as $method => $perm) {
+foreach (array('save_bukti' => 'Penerimaan_PPH_23.Add', 'save_draft' => 'Penerimaan_PPH_23.Add', 'close_pph' => 'Penerimaan_PPH_23.Manage') as $method => $perm) {
     $GLOBALS['deny'] = array($perm => true);
     try { jalankan($method); ok(false, 'tanpa izin harus ditolak'); } catch (Denied $e) { ob_end_clean(); ok(true, 'izin ' . $perm); }
     $GLOBALS['deny'] = array();

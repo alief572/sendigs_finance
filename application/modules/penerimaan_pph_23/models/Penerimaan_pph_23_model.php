@@ -12,6 +12,7 @@ class Penerimaan_pph_23_model extends BF_Model
     const BERKAS = array(
         'bupot' => array('dir' => 'uploads/pph_bukti_potong/', 'table' => 'tr_pph_bukti_potong', 'column' => 'file', 'key' => 'id_detail_penerimaan'),
         'surat' => array('dir' => 'uploads/pph_pengembalian/', 'table' => 'tr_pph_pengembalian', 'column' => 'surat', 'key' => 'id_detail_penerimaan'),
+        'draft' => array('dir' => 'uploads/pph_bukti_potong/', 'table' => 'tr_pph_bukti_potong_draft', 'column' => 'files', 'key' => 'id_detail_penerimaan'),
         'lama' => array('dir' => 'uploads/penerimaan_pph_23/', 'table' => 'tr_penerimaan_pph_23', 'column' => 'upload_bukti_setor', 'key' => 'id'),
     );
 
@@ -45,6 +46,12 @@ class Penerimaan_pph_23_model extends BF_Model
         return $this->db->field_exists('file_lain', 'tr_pph_bukti_potong');
     }
 
+    /** Tabel draft Input Bukti Potong (migrasi 007). */
+    public function draft_installed()
+    {
+        return $this->db->table_exists('tr_pph_bukti_potong_draft');
+    }
+
     /** Nama file tambahan dari kolom file_lain (array JSON). */
     private static function file_lain($json)
     {
@@ -61,13 +68,17 @@ class Penerimaan_pph_23_model extends BF_Model
         if (!is_string($jenis) || !isset(self::BERKAS[$jenis]) || !is_scalar($id)) return null;
         $b = self::BERKAS[$jenis];
         if (!$this->db->table_exists($b['table'])) return null;
-        if ($urut > 0) {
+        if ($urut > 0 && $jenis !== 'draft') {
             if ($jenis !== 'bupot' || !$this->multi_file_installed()) return null;
             $b['column'] = 'file_lain';
         }
         $rows = $this->rows_of($this->db->query('SELECT ' . $b['column'] . ' AS name FROM ' . $b['table'] . ' WHERE ' . $b['key'] . ' = ? LIMIT 1', array((string) $id)));
         $name = $rows ? (string) $rows[0]['name'] : '';
-        if ($urut > 0) {
+        if ($jenis === 'draft') {
+            // Draft menyimpan semua file di satu array JSON; urutan mulai dari 0.
+            $all = self::file_lain($name);
+            $name = isset($all[$urut]) ? $all[$urut] : '';
+        } elseif ($urut > 0) {
             $lain = self::file_lain($name);
             $name = isset($lain[$urut - 1]) ? $lain[$urut - 1] : '';
         }
@@ -89,6 +100,10 @@ class Penerimaan_pph_23_model extends BF_Model
                     WHERE pd.no_dokumen = g.no_dokumen AND ph.deleted = 0 AND ph.status = 'pending' LIMIT 1) AS pgj_pending,"
             : "NULL AS kpph_no, NULL AS pay_status,";
         $join = $refund ? ' LEFT JOIN tr_pph_pengembalian g ON g.id_detail_penerimaan = d.id' : '';
+        $draft = $this->draft_installed()
+            ? 'dr.no_bukti_potong AS dr_nomor, dr.tanggal AS dr_tanggal, dr.npwp AS dr_npwp, dr.nilai AS dr_nilai, dr.files AS dr_files, dr.updated_by AS dr_by, dr.updated_date AS dr_date, dr.id AS dr_id,'
+            : 'NULL AS dr_id,';
+        $kolom = $draft . ' ' . $kolom;
         return "SELECT $kolom d.id, d.id_header, d.id_inv, d.id_customer, d.nm_customer, d.dpp, d.pph23, d.penerimaan, d.sisa_piutang, d.sts_pph_23,
                 d.consulting_version, d.consulting_snapshot, h.pph23_dipotong, h.created_date AS tgl_penerimaan,
                 i.no_invoice, i.tipe_invoice, i.tax_treatment, i.total_nominal, i.total_nominal_jurnal, i.total_akhir, i.total_akhir_jurnal,
@@ -101,7 +116,8 @@ class Penerimaan_pph_23_model extends BF_Model
             JOIN tr_penerimaan_piutang h ON h.no_surat = d.id_header
             JOIN tr_invoicing i ON i.id = d.id_inv
             LEFT JOIN tr_pph_bukti_potong b ON b.id_detail_penerimaan = d.id
-            LEFT JOIN tr_pph_tindak t ON t.id_detail_penerimaan = d.id" . $join;
+            LEFT JOIN tr_pph_tindak t ON t.id_detail_penerimaan = d.id" . $join
+            . ($this->draft_installed() ? ' LEFT JOIN tr_pph_bukti_potong_draft dr ON dr.id_detail_penerimaan = d.id' : '');
     }
 
     /** Baris menu (sudah diklasifikasi); $id membatasi ke satu detail penerimaan. */
@@ -111,6 +127,7 @@ class Penerimaan_pph_23_model extends BF_Model
         $sql .= $id === null ? ' ORDER BY d.id DESC' : ' WHERE d.id = ' . (int) $id;
         $raw = $this->rows_of($this->db->query($sql));
         $meta = $this->lookups($raw);
+        $names = $this->user_names(array_column($raw, 'dr_by'));
         $out = array();
         foreach ($raw as $r) {
             $info = Pph_bukti_potong::classify($r);
@@ -128,6 +145,8 @@ class Penerimaan_pph_23_model extends BF_Model
                 'bupot' => $r['bupot_id'] ? array('no_record' => $r['no_record'], 'nomor' => $r['no_bukti_potong'], 'tanggal' => $r['bupot_tanggal'],
                     'npwp' => (string) $r['bupot_npwp'], 'nilai' => (int) round($r['bupot_nilai'] * 100), 'file' => $r['bupot_file'],
                     'files' => array_merge(array($r['bupot_file']), self::file_lain($r['bupot_file_lain'] ?? ''))) : null,
+                'draft' => empty($r['dr_id']) ? null : array('nomor' => (string) $r['dr_nomor'], 'tanggal' => (string) $r['dr_tanggal'], 'npwp' => (string) $r['dr_npwp'],
+                    'nilai' => (string) $r['dr_nilai'], 'files' => self::file_lain($r['dr_files'] ?? ''), 'oleh' => $names[(string) $r['dr_by']] ?? (string) $r['dr_by'], 'diubah' => (string) $r['dr_date']),
                 'refund' => empty($r['kpph_no']) ? null : array('no' => $r['kpph_no'], 'tahap' => Pph_bukti_potong::refund_stage($r), 'tanggal' => $r['kpph_tanggal'],
                     'bank' => $r['kpph_bank'], 'no_rekening' => $r['kpph_rekening'], 'nama_rekening' => $r['kpph_nama'], 'surat' => $r['kpph_surat'],
                     'no_payment' => $r['pay_no'], 'tanggal_bayar' => $r['pay_date']),
@@ -135,6 +154,18 @@ class Penerimaan_pph_23_model extends BF_Model
             );
         }
         return $out;
+    }
+
+    /** id_user => nm_lengkap untuk penyimpan draft; kosong bila tabel users tidak ada (mis. tes SQLite), pemanggil memakai id. */
+    private function user_names(array $ids)
+    {
+        $ids = array_values(array_unique(array_filter(array_map('strval', $ids), 'strlen')));
+        if (!$ids || !$this->db->table_exists('users')) return array();
+        $map = array();
+        foreach ($this->rows_of($this->db->select('id_user, nm_lengkap')->from('users')->where_in('id_user', $ids)->get()) as $u) {
+            if ((string) $u['nm_lengkap'] !== '') $map[(string) $u['id_user']] = (string) $u['nm_lengkap'];
+        }
+        return $map;
     }
 
     /** Data lama menu Penerimaan PPH 23 (read-only). */
@@ -277,7 +308,32 @@ class Penerimaan_pph_23_model extends BF_Model
             $ok = $this->db->insert('tr_pph_bukti_potong', $data + array('no_record' => $number, 'id_detail_penerimaan' => $row['id'],
                 'id_inv' => $row['id_inv'] ?? null, 'id_customer' => $row['id_customer'], 'created_by' => $user, 'created_date' => date('Y-m-d H:i:s')));
             if ($ok === false) throw new RuntimeException('Bukti potong gagal disimpan; mungkin sudah pernah diinput.');
+            // Draft sudah menjadi bukti potong final: dihapus di transaksi yang sama.
+            if ($this->draft_installed() && $this->db->delete('tr_pph_bukti_potong_draft', array('id_detail_penerimaan' => (int) $row['id'])) === false) {
+                throw new RuntimeException('Draft gagal dihapus.');
+            }
             return $number;
+        });
+    }
+
+    /**
+     * Simpan draft (insert atau update; satu per detail penerimaan). $data: hasil validate_draft() + 'files' (array nama file).
+     * Baris tetap harus menunggu bukti potong (guard), tetapi isian tidak diperiksa lebih jauh.
+     */
+    public function save_draft(array $row, array $data, $user)
+    {
+        if (!$this->draft_installed()) throw new InvalidArgumentException('Migrasi 007_bukti_potong_draft belum dijalankan.');
+        return $this->transaction(function () use ($row, $data, $user) {
+            $this->guard($row['id'], 'bisa_bukti');
+            $files = $data['files'];
+            $data['files'] = $files ? json_encode(array_values($files)) : null;
+            $data += array('updated_by' => $user, 'updated_date' => date('Y-m-d H:i:s'));
+            $exists = $this->rows_of($this->db->query('SELECT id FROM tr_pph_bukti_potong_draft WHERE id_detail_penerimaan = ?' . $this->lock_clause(), array((int) $row['id'])));
+            $ok = $exists
+                ? $this->db->update('tr_pph_bukti_potong_draft', $data, array('id_detail_penerimaan' => (int) $row['id']))
+                : $this->db->insert('tr_pph_bukti_potong_draft', $data + array('id_detail_penerimaan' => (int) $row['id']));
+            if ($ok === false) throw new RuntimeException('Draft gagal disimpan.');
+            return true;
         });
     }
 

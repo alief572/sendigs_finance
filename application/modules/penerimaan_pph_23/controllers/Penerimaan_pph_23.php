@@ -86,16 +86,68 @@ class Penerimaan_pph_23 extends Admin_Controller
                 'npwp' => $this->input->post('npwp'), 'nilai' => $this->input->post('nilai'),
             ), $row['nilai']);
             // Aturan nomor bukti potong per customer diperiksa di model, di dalam transaksi (bersama status baris).
-            $this->upload_bukti_files($files);
-            $data['file'] = $files[0];
-            if (count($files) > 1) $data['file_lain'] = json_encode(array_slice($files, 1));
+            $kept = $this->kept_draft_files($row);
+            $this->upload_bukti_files($files, count($kept));
+            $all = array_merge($kept, $files);
+            if (!$all) throw new InvalidArgumentException('File bukti potong wajib PDF/JPG/PNG, maksimal 10 MB.');
+            $data['file'] = $all[0];
+            if (count($all) > 1) $data['file_lain'] = json_encode(array_slice($all, 1));
             $number = $this->Penerimaan_pph_23_model->save_bukti($row, $data, $this->auth->user_id());
+            $this->discard_draft_files($row, $kept);
             $this->completeAudit('Menyimpan bukti potong', 1, array('id_detail_penerimaan' => $row['id'], 'id' => $number, 'outcome' => 'committed'));
             echo json_encode(array('status' => 1, 'msg' => 'Bukti potong tersimpan: ' . $number));
         } catch (Throwable $e) {
             foreach ($files as $name) $this->remove_file(self::UPLOAD_DIR, $name);
             $this->fail('Menyimpan bukti potong gagal', $e);
         }
+    }
+
+    /** Simpan sementara isian Input Bukti Potong; tidak ada isian wajib dan tidak mengubah status baris. */
+    public function save_draft()
+    {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->addPermission);
+        $files = array();
+        try {
+            $row = $this->posted_row();
+            if (!$row['bisa_bukti']) throw new InvalidArgumentException('Baris ini tidak menunggu bukti potong.');
+            $data = Pph_bukti_potong::validate_draft(array(
+                'no_bukti_potong' => $this->input->post('no_bukti_potong'), 'tanggal' => $this->input->post('tanggal'),
+                'npwp' => $this->input->post('npwp'), 'nilai' => $this->input->post('nilai'),
+            ));
+            $kept = $this->kept_draft_files($row);
+            $this->upload_bukti_files($files, count($kept));
+            $data['files'] = array_merge($kept, $files);
+            $this->Penerimaan_pph_23_model->save_draft($row, $data, $this->auth->user_id());
+            $this->discard_draft_files($row, $kept);
+            $this->completeAudit('Menyimpan draft bukti potong', 1, array('id_detail_penerimaan' => $row['id'], 'outcome' => 'committed'));
+            echo json_encode(array('status' => 1, 'msg' => 'Draft tersimpan.'));
+        } catch (Throwable $e) {
+            foreach ($files as $name) $this->remove_file(self::UPLOAD_DIR, $name);
+            $this->fail('Menyimpan draft bukti potong gagal', $e);
+        }
+    }
+
+    /** File draft yang dipertahankan user (keep_files[]); hanya nama yang memang milik draft baris ini yang diterima. */
+    private function kept_draft_files(array $row)
+    {
+        $keep = $this->input->post('keep_files');
+        if ($keep === null || $keep === '') return array();
+        if (!is_array($keep)) throw new InvalidArgumentException('Daftar file draft tidak valid.');
+        $own = !empty($row['draft']['files']) ? $row['draft']['files'] : array();
+        $out = array();
+        foreach ($own as $name) {
+            if (in_array($name, $keep, true)) $out[] = $name;
+        }
+        if (count(array_unique($keep)) !== count($out)) throw new InvalidArgumentException('File draft tidak ditemukan, muat ulang halaman.');
+        return $out;
+    }
+
+    /** File draft yang dibuang user dihapus dari disk, hanya setelah data tersimpan. */
+    private function discard_draft_files(array $row, array $kept)
+    {
+        $own = !empty($row['draft']['files']) ? $row['draft']['files'] : array();
+        foreach (array_diff($own, $kept) as $name) $this->remove_file(self::UPLOAD_DIR, $name);
     }
 
     public function close_pph()
@@ -226,12 +278,19 @@ class Penerimaan_pph_23 extends Admin_Controller
      * Unggah semua file bukti potong (input file[]). $saved diisi satu per satu supaya pemanggil bisa
      * menghapus yang sudah terunggah bila file berikutnya atau penyimpanan data gagal.
      */
-    private function upload_bukti_files(array &$saved)
+    private function upload_bukti_files(array &$saved, $kept = 0)
     {
         $in = isset($_FILES['file']) ? $_FILES['file'] : array('name' => '');
         $names = (array) $in['name'];
-        if (count($names) > self::MAX_FILE_BUPOT) throw new InvalidArgumentException('Maksimal ' . self::MAX_FILE_BUPOT . ' file bukti potong.');
-        if (count($names) > 1 && !$this->Penerimaan_pph_23_model->multi_file_installed()) {
+        // Tidak ada file baru dipilih: tidak diunggah; pemanggil memutuskan apakah file wajib.
+        if (!array_filter($names, 'strlen')) {
+            if ($kept > 1 && !$this->Penerimaan_pph_23_model->multi_file_installed()) {
+                throw new InvalidArgumentException('Migrasi 005_bukti_potong_file_lain belum dijalankan; sementara hanya bisa satu file.');
+            }
+            return;
+        }
+        if (count($names) + $kept > self::MAX_FILE_BUPOT) throw new InvalidArgumentException('Maksimal ' . self::MAX_FILE_BUPOT . ' file bukti potong.');
+        if (count($names) + $kept > 1 && !$this->Penerimaan_pph_23_model->multi_file_installed()) {
             throw new InvalidArgumentException('Migrasi 005_bukti_potong_file_lain belum dijalankan; sementara hanya bisa satu file.');
         }
         foreach (array_keys($names) as $i) {

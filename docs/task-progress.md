@@ -6307,3 +6307,12 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Belum dibuat: badge jumlah di menu samping (FR-12), timeline di detail (FR-13; riwayat ada).
 - Berikutnya untuk server: jalankan `001_penghapusan_piutang.sql`, atur permission user, cek jumlah invoice tanpa jurnal piutang yang cocok.
 - 2026-12-17 (UI): tampilan daftar, form, detail, approval disamakan dengan mockup (`assets/css/penghapusan-piutang.css`), timeline dan badge menu samping (`Menu_generator::badge`) ditambahkan, invoice terkunci di Penerimaan Piutang tampil dengan checkbox nonaktif. Diuji di browser 1366px sebagai admin; data uji dikembalikan.
+
+## Checkpoint 2026-12-18 — Bukti Potong PPh: NPWP opsional dan Save as Draft (lokal, belum commit/deploy)
+
+- NPWP / NITKU Pemotong tidak wajib lagi (library `validate_bukti`, view, tes). Kolom DB sudah nullable.
+- Save as Draft di modal Input Bukti Potong: tombol kuning `Save as Draft`, `Proses` jadi biru. Draft tanpa isian wajib, satu per baris (dipakai bersama), file ikut tersimpan di `uploads/pph_bukti_potong/`. Baris tetap `menunggu` + badge "Draft"; aksi menjadi "Lanjutkan Draft".
+- File: migrasi `007_bukti_potong_draft.sql` + `008_rollback_...`; `Pph_bukti_potong::validate_draft`; model (`draft_installed`, `save_draft`, join draft di `source_sql`, `berkas('draft')`, `save_bukti` menghapus draft di transaksi yang sama); controller (`save_draft`, `keep_files[]`, helper `kept_draft_files`/`discard_draft_files`, `upload_bukti_files` boleh tanpa file baru); view; tes Bukti_potong (111), Concurrency (86).
+- Keputusan: tabel draft terpisah supaya `tr_pph_bukti_potong` dan klasifikasi status tidak berubah; file draft yang dibuang dihapus dari disk hanya setelah commit; `has_dependency` tidak menghitung draft.
+- Validasi: Bukti_potong, Transaction, Concurrency, File_lain, Refund_status, Batch3_audit PASS; `php -l` bersih. Tidak diuji: `Upload_client_test.js` (butuh `jsdom`, tidak terpasang, gagal sebelum perubahan), browser, DB MySQL.
+- Berikutnya: jalankan `007_bukti_potong_draft.sql` di tiap environment sebelum fitur draft dipakai; uji manual di browser.
