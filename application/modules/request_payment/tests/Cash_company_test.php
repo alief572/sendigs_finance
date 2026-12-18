@@ -85,9 +85,15 @@ check('bukan cash', model_with('pr asset', 'tran_pr_header', $syabani)->resolve_
 $ovr = clone $row; $ovr->no_dokumen = 'RQ-2026-00225';
 check('override menang', model_with('pr asset', 'tran_pr_header', $syabani)->resolve_row_company($ovr), array('company_id' => '4', 'company_nama' => 'Vuca'));
 
+// 8b. DPM-2026-00141: PR dari Finance (tanpa override = STM), dibebankan ke Vuca lewat override
+$d141 = clone $row; $d141->no_dokumen = 'DPM-2026-00141';
+$fin = array('nm_lengkap' => 'Finance', 'department_id' => 'DEP006');
+check('dpm 00141 override vuca', model_with('pr asset', 'tran_pr_header', $fin)->resolve_row_company($d141), array('company_id' => '4', 'company_nama' => 'Vuca'));
+check('dpm 00142 tanpa override', model_with('pr asset', 'tran_pr_header', $fin)->resolve_row_company((object) array_merge((array) $row, array('no_dokumen' => 'DPM-2026-00142'))), $stm);
+
 // 9. Request By dan company memakai pembuat PR yang sama
 $m = model_with('pr asset', 'tran_pr_header', $syabani);
 check('request by', $m->resolve_cash_pr_maker('DPM-2026-00140'), 'Syabani');
 check('request by tanpa PR', model_with('pr asset', null, null)->resolve_cash_pr_maker('DPM-2026-00140'), null);
 
-echo "PASS Cash company dari pembuat PR: 13 scenarios\n";
+echo "PASS Cash company dari pembuat PR: 15 scenarios\n";
