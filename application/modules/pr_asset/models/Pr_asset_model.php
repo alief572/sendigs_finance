@@ -5,6 +5,47 @@ class Pr_asset_model extends BF_model
 
 	protected $hris;
 
+	/** Alasan kegagalan terakhir untuk Audit Trail; dibaca controller. */
+	public $auditReason = null;
+	public $auditData = array();
+
+	private function beginWrite()
+	{
+		if ($this->db->trans_begin()) return true;
+		$this->auditReason = 'begin_failed';
+		return false;
+	}
+
+	private function finishWrite()
+	{
+		if ($this->db->trans_status() === false) {
+			$this->auditReason = 'write_failed';
+		} elseif (!$this->db->trans_commit()) {
+			$this->auditReason = 'commit_failed';
+		}
+		if ($this->auditReason === null) return true;
+		$this->db->trans_rollback();
+		return false;
+	}
+
+	private function reject($message, $reason, $extra = array())
+	{
+		$this->auditReason = $reason;
+		echo json_encode(array('pesan' => $message, 'status' => 0) + $extra);
+	}
+
+	/** PR milik user sendiri yang belum diproses approval dan belum punya dokumen (hasil add_pr yang baru dibuat). */
+	private function ownDraftPr($no_pr)
+	{
+		if (!is_string($no_pr) || $no_pr === '') return null;
+		$header = $this->db->get_where('tran_pr_header', array('no_pr' => $no_pr))->row();
+		if (!$header || (string) $header->created_by !== (string) $this->auth->user_id()) return null;
+		foreach (array('app_status_1', 'app_status_2', 'app_status_3') as $field) {
+			if (!empty($header->$field)) return null;
+		}
+		return $header;
+	}
+
 	public function __construct()
 	{
 		parent::__construct();
@@ -426,22 +467,29 @@ class Pr_asset_model extends BF_model
 	{
 		if ($this->input->post()) {
 			$data = $this->input->post();
-			$code_plan 	= $data['code_plan'];
-			$qty_rev 	= $data['qty_rev'];
-			$nil_pr 	= $data['nil_pr'];
-			$tgl_butuh 	= $data['tgl_butuh'];
+			$code_plan 	= $data['code_plan'] ?? null;
+			$qty_rev 	= $data['qty_rev'] ?? null;
+			$nil_pr 	= $data['nil_pr'] ?? null;
+			$tgl_butuh 	= $data['tgl_butuh'] ?? null;
+			if (!is_string($code_plan) || $code_plan === '' || !is_scalar($qty_rev) || !is_numeric($qty_rev) || !is_scalar($nil_pr) || !is_numeric($nil_pr)
+				|| !is_string($tgl_butuh) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl_butuh)) {
+				return $this->reject('Data tidak valid.', 'invalid_input');
+			}
+
+			$get_asset = $this->db->query("SELECT * FROM asset_planning WHERE code_plan=? LIMIT 1", array($code_plan))->result();
+			if (!$get_asset) {
+				return $this->reject('Data tidak valid.', 'not_found');
+			}
 
 			$Ym = date('y');
 			$qIPP			= "SELECT MAX(no_pr) as maxP FROM tran_pr_header WHERE no_pr LIKE 'PRA" . $Ym . "%' ";
-			$numrowIPP		= $this->db->query($qIPP)->num_rows();
 			$resultIPP		= $this->db->query($qIPP)->result_array();
 			$angkaUrut2		= $resultIPP[0]['maxP'];
 			$urutan2		= (int)substr($angkaUrut2, 5, 4);
 			$urutan2++;
 			$urut2			= sprintf('%04s', $urutan2);
 			$no_pr			= "PRA" . $Ym . $urut2;
-
-			$get_asset = $this->db->query("SELECT * FROM asset_planning WHERE code_plan='" . $code_plan . "' LIMIT 1")->result();
+			$this->auditData['id'] = $no_pr;
 
 			$ArrHeader = array(
 				'no_pr' => $no_pr,
@@ -470,23 +518,20 @@ class Pr_asset_model extends BF_model
 			$ArrUpdate = array(
 				'no_pr' => $no_pr
 			);
-			// print_r($ArrHeader);
-			// exit;
-			$this->db->trans_start();
+			if (!$this->beginWrite()) {
+				return print json_encode(array('pesan' => 'Save process failed. Please try again later ...', 'status' => 0));
+			}
 			$this->db->insert('tran_pr_header', $ArrHeader);
 			$this->db->insert('tran_pr_detail', $ArrDetail);
 
 			$this->db->where('code_plan', $code_plan);
 			$this->db->update('asset_planning', $ArrUpdate);
-			$this->db->trans_complete();
-			if ($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
+			if (!$this->finishWrite()) {
 				$Arr_Data	= array(
 					'pesan'		=> 'Save process failed. Please try again later ...',
 					'status'	=> 0
 				);
 			} else {
-				$this->db->trans_commit();
 				$Arr_Data	= array(
 					'pesan'		=> 'Save process success. Thanks ...',
 					'status'	=> 1,
@@ -508,13 +553,18 @@ class Pr_asset_model extends BF_model
 	public function upload_dokumen_pendukung()
 	{
 		$post = $this->input->post();
+		$id_pr = $post['id_pr'] ?? null;
+		// Hanya PR yang baru dibuat user ini lewat add_pr dan belum diproses.
+		$header = $this->ownDraftPr($id_pr);
+		if (!$header || !empty($header->dokumen_pendukung)) {
+			return $this->reject('Data tidak valid.', 'invalid_input');
+		}
+		$this->auditData['id'] = $id_pr;
 
 		$config['upload_path'] = './assets/pr/';
-		$config['allowed_types'] = '*';
+		$config['allowed_types'] = 'pdf|doc|docx|xls|xlsx|jpg|jpeg|png|zip';
 		$config['remove_spaces'] = TRUE;
 		$config['encrypt_name'] = TRUE;
-
-		$this->db->trans_begin();
 
 		$file_name = '';
 		$this->load->library('upload');
@@ -522,48 +572,32 @@ class Pr_asset_model extends BF_model
 		if ($this->upload->do_upload('dokumen_pendukung')) {
 			$uploadData = $this->upload->data();
 			$file_name = $uploadData['file_name'];
-
 			$valid_upload = 1;
 		} else {
 			$valid_upload = 0;
 		}
 
-		if ($valid_upload == '1') {
-			$arr_update = [
-				'dokumen_pendukung' => $file_name
-			];
-
-			$this->db->update('tran_pr_header', $arr_update, array('no_pr' => $post['id_pr']));
-
-			if ($this->db->trans_status() === FALSE || $valid_upload !== 1) {
-				$this->db->trans_rollback();
-				$Arr_Data	= array(
-					'pesan'		=> 'Save process failed. Please try again later ...',
-					'status'	=> 0,
-					'id_pr' => $post['id_pr']
-				);
-			} else {
-				$this->db->trans_commit();
-				$Arr_Data	= array(
-					'pesan'		=> 'Save process success. Thanks ...',
-					'status'	=> 1,
-				);
-			}
-		} else {
-			$this->db->delete('tran_pr_header', ['no_pr' => $post['id_pr']]);
-			$this->db->delete('tran_pr_detail', ['no_pr' => $post['id_pr']]);
-			$this->db->update('asset_planning', ['no_pr' => null], ['no_pr' => $post['id']]);
-
-
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save process success. Thanks ...',
-				'status'	=> 1,
-			);
+		if (!$this->beginWrite()) {
+			return print json_encode(array('pesan' => 'Save process failed. Please try again later ...', 'status' => 0, 'id_pr' => $id_pr));
 		}
-
-
-		echo json_encode($Arr_Data);
+		if ($valid_upload == 1) {
+			$this->db->update('tran_pr_header', array('dokumen_pendukung' => $file_name), array('no_pr' => $id_pr));
+			$ok = $this->finishWrite();
+			echo json_encode($ok
+				? array('pesan' => 'Save process success. Thanks ...', 'status' => 1)
+				: array('pesan' => 'Save process failed. Please try again later ...', 'status' => 0, 'id_pr' => $id_pr));
+			return;
+		}
+		// Upload gagal: PR yang baru dibuat dibatalkan dan klien diberi tahu.
+		$this->db->delete('tran_pr_header', array('no_pr' => $id_pr));
+		$this->db->delete('tran_pr_detail', array('no_pr' => $id_pr));
+		$this->db->update('asset_planning', array('no_pr' => null), array('no_pr' => $id_pr));
+		$this->auditReason = 'upload_failed';
+		if ($this->db->trans_status() === false || !$this->db->trans_commit()) {
+			$this->auditReason = 'commit_failed';
+			$this->db->trans_rollback();
+		}
+		echo json_encode(array('pesan' => 'Upload dokumen gagal.', 'status' => 0, 'id_pr' => $id_pr));
 	}
 
 	public function get_data_json_pr_asset()
@@ -895,7 +929,7 @@ class Pr_asset_model extends BF_model
 	public function get_data_json_add_pr_asset()
 	{
 
-		$requestData	= $_REQUEST;
+		$requestData	= $this->normalizeTable($_REQUEST, 3);
 		$fetch			= $this->query_data_json_add_pr_asset(
 			$requestData['search']['value'],
 			$requestData['order'][0]['column'],
@@ -1007,8 +1041,10 @@ class Pr_asset_model extends BF_model
 			3 => 'nm_costcenter'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . $columns_order_by[(int) $column_order] . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -1017,11 +1053,23 @@ class Pr_asset_model extends BF_model
 	public function approve_pr()
 	{
 		$data = $this->input->post();
-		$no_pr 		= $data['no_pr'];
-		$action 	= $data['action'];
-		$tipe_approve = $data['tipe_approve'];
-		$reason 	= strtolower($data['reason']);
-
+		$no_pr 		= $data['no_pr'] ?? null;
+		$action 	= $data['action'] ?? null;
+		$tipe_approve = $data['tipe_approve'] ?? null;
+		$reason 	= $data['reason'] ?? '';
+		// Level menentukan nama kolom yang ditulis, jadi harus 1/2/3 dan sudah dicek izinnya oleh controller.
+		if (!in_array($tipe_approve, array('1', '2', '3', 1, 2, 3), true) || !in_array($action, array('Y', 'D'), true)
+			|| !is_string($no_pr) || $no_pr === '' || !is_string($reason)) {
+			return $this->reject('Data tidak valid.', 'invalid_input');
+		}
+		$tipe_approve = (string) $tipe_approve;
+		$this->auditData['id'] = $no_pr;
+		$this->auditData['level'] = $tipe_approve;
+		$this->auditData['action'] = $action === 'Y' ? 'approve' : 'reject';
+		if (!$this->db->get_where('tran_pr_header', array('no_pr' => $no_pr, 'category' => 'asset'))->row()) {
+			return $this->reject('Data tidak valid.', 'not_found');
+		}
+		$reason = strtolower($reason);
 
 		$ArrUpdate = array(
 			'app_status_' . $tipe_approve => $action,
@@ -1029,23 +1077,20 @@ class Pr_asset_model extends BF_model
 			'app_by_' . $tipe_approve => $this->auth->user_id(),
 			'app_date_' . $tipe_approve => date('Y-m-d H:i:s')
 		);
-		// print_r($ArrUpdate);
-		// exit;
-		$this->db->trans_start();
+		if (!$this->beginWrite()) {
+			return print json_encode(array('pesan' => 'Save process failed. Please try again later ...', 'status' => 0));
+		}
 		$this->db->where('no_pr', $no_pr);
 		$this->db->update('tran_pr_header', $ArrUpdate);
 
 		$this->db->where('no_pr', $no_pr);
 		$this->db->update('tran_pr_detail', $ArrUpdate);
-		$this->db->trans_complete();
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
+		if (!$this->finishWrite()) {
 			$Arr_Data	= array(
 				'pesan'		=> 'Save process failed. Please try again later ...',
 				'status'	=> 0
 			);
 		} else {
-			$this->db->trans_commit();
 			$Arr_Data	= array(
 				'pesan'		=> 'Save process success. Thanks ...',
 				'status'	=> 1
@@ -1055,12 +1100,17 @@ class Pr_asset_model extends BF_model
 		echo json_encode($Arr_Data);
 	}
 
-	//DEPRESIASI
 	public function data_side_depreciation()
 	{
 		$controller			= ucfirst(strtolower($this->uri->segment(1)));
 		$Arr_Akses			= getAcccesmenu($controller);
-		$requestData	= $_REQUEST;
+		$requestData	= $this->normalizeTable($_REQUEST, 9);
+		// Nilai berikut disambung ke SQL; nilai tidak sah dikosongkan.
+		$requestData['kdcab'] = (is_string($requestData['kdcab'] ?? null) && preg_match('/^[A-Za-z0-9_-]{0,20}$/', $requestData['kdcab'])) ? $requestData['kdcab'] : '';
+		$requestData['kategori'] = (is_string($requestData['kategori'] ?? null) && ctype_digit($requestData['kategori'])) ? $requestData['kategori'] : '0';
+		$requestData['bulan'] = (is_string($requestData['bulan'] ?? null) && preg_match('/^\d{1,2}$/', $requestData['bulan'])) ? $requestData['bulan'] : '0';
+		$requestData['tahun'] = (is_string($requestData['tahun'] ?? null) && preg_match('/^\d{1,4}$/', $requestData['tahun'])) ? $requestData['tahun'] : '0';
+		$requestData['tgl'] = (is_string($requestData['tgl'] ?? null) && preg_match('/^[0-9-]{0,10}$/', $requestData['tgl'])) ? $requestData['tgl'] : '0';
 		$fetch			= $this->query_depreciation(
 			$requestData['kdcab'],
 			$requestData['tgl'],
@@ -1292,8 +1342,10 @@ class Pr_asset_model extends BF_model
 
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . $columns_order_by[(int) $column_order] . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -1304,7 +1356,7 @@ class Pr_asset_model extends BF_model
 	{
 		$controller		= ucfirst(strtolower($this->uri->segment(1)));
 		$Arr_Akses		= getAcccesmenu($controller);
-		$requestData	= $_REQUEST;
+		$requestData	= $this->normalizeTable($_REQUEST, 1);
 		$fetch			= $this->get_query_json_asset_coa(
 			$requestData['search']['value'],
 			$requestData['order'][0]['column'],
@@ -1382,8 +1434,10 @@ class Pr_asset_model extends BF_model
 			1 => 'keterangan'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . $columns_order_by[(int) $column_order] . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		if ((int) $limit_length !== -1) {
+			$sql .= " LIMIT " . max(0, (int) $limit_start) . " ," . max(0, (int) $limit_length) . " ";
+		}
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -1392,17 +1446,22 @@ class Pr_asset_model extends BF_model
 	public function reset_pr_asset()
 	{
 		$post = $this->input->post();
-
-		$this->db->trans_begin();
-
-		$this->db->delete('tran_pr_header', ['no_pr' => $post['id_pr']]);
-		$this->db->delete('tran_pr_detail', ['no_pr' => $post['id_pr']]);
-		$this->db->update('asset_planning', ['no_pr' => null], ['no_pr' => $post['id_pr']]);
-
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-		} else {
-			$this->db->trans_commit();
+		$id_pr = $post['id_pr'] ?? null;
+		// Hanya membatalkan PR yang baru dibuat user ini dan belum diproses.
+		if (!$this->ownDraftPr($id_pr)) {
+			return $this->reject('Data tidak valid.', 'invalid_input');
 		}
+		$this->auditData['id'] = $id_pr;
+		if (!$this->beginWrite()) {
+			return print json_encode(array('pesan' => 'Reset gagal.', 'status' => 0));
+		}
+
+		$this->db->delete('tran_pr_header', ['no_pr' => $id_pr]);
+		$this->db->delete('tran_pr_detail', ['no_pr' => $id_pr]);
+		$this->db->update('asset_planning', ['no_pr' => null], ['no_pr' => $id_pr]);
+
+		echo json_encode($this->finishWrite()
+			? array('pesan' => 'Reset berhasil.', 'status' => 1)
+			: array('pesan' => 'Reset gagal.', 'status' => 0));
 	}
 }

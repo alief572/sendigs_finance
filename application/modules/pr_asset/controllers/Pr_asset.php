@@ -55,30 +55,55 @@ class Pr_asset extends Admin_Controller
 	}
 
 	/** Satu event per request; gagal bila JSON {status} bukan 1 atau ada alasan yang tercatat. */
-	private function audited($method, $label, $run)
+	private function audited($method, $label, $run, $args = array(), $capture = true)
 	{
 		$this->auditReason = null;
 		$this->auditData = array();
 		if (isset($this->load)) $this->load->library('Module_audit_recorder');
 		if (isset($this->module_audit_recorder)) {
-			$this->module_audit_recorder->begin('pr_asset', $method, array(), array('id', 'action', 'reason', 'outcome'));
+			$this->module_audit_recorder->begin('pr_asset', $method, array(), array('id', 'level', 'action', 'reason', 'outcome'));
 		}
-		ob_start();
+		if ($capture) ob_start();
 		try {
-			$this->$run();
+			$this->$run(...$args);
 		} catch (Throwable $e) {
-			ob_end_clean();
+			if ($capture) ob_end_clean();
 			$this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
 			throw $e;
 		}
-		$output = ob_get_clean();
+		$output = $capture ? ob_get_clean() : '';
 		echo $output;
 		$json = json_decode($output, true);
+		// Alasan dan metadata yang dicatat model (add_pr, approve_pr, dst.)
+		if ($this->auditReason === null && isset($this->Pr_asset_model->auditReason)) $this->auditReason = $this->Pr_asset_model->auditReason;
+		if (isset($this->Pr_asset_model->auditData) && is_array($this->Pr_asset_model->auditData)) {
+			foreach ($this->Pr_asset_model->auditData as $key => $value) $this->auditData[$key] = $value;
+		}
 		if ($this->auditReason !== null || (is_array($json) && isset($json['status']) && $json['status'] != 1)) {
 			$this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason ?: 'rejected', 'outcome' => 'rejected'));
 			return;
 		}
 		$this->completeAudit($label, 1, array('outcome' => 'success'));
+	}
+
+	/** Level approval dari POST menentukan kolom yang ditulis, jadi izin dicek sesuai level. */
+	private function approveGuard()
+	{
+		$level = $this->input->post('tipe_approve');
+		$map = array('1' => $this->viewPermission_head, '2' => $this->viewPermission_cost_control, '3' => $this->viewPermission_management);
+		if (!is_scalar($level) || !isset($map[(string) $level])) {
+			$this->auditReason = 'invalid_input';
+			echo json_encode(array('pesan' => 'Data tidak valid.', 'status' => 0));
+			return false;
+		}
+		$this->requireAny(array($map[(string) $level]));
+		return true;
+	}
+
+	private function failPage($message, $code, $reason)
+	{
+		$this->completeAudit('Akses asset ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+		return show_error($message, $code);
 	}
 
 	/** Cukup salah satu izin; penolakan dicatat karena restrict() mengakhiri request. */
@@ -975,43 +1000,152 @@ class Pr_asset extends Admin_Controller
 
 	public function add_pr()
 	{
-		$this->Pr_asset_model->add_pr();
+		$this->audited(__FUNCTION__, $this->input->post() ? 'Simpan PR Asset' : 'Membuka form PR Asset', 'runAddPr', array());
 	}
 
 	public function upload_dokumen_pendukung()
 	{
-		$this->Pr_asset_model->upload_dokumen_pendukung();
+		$this->audited(__FUNCTION__, 'Upload dokumen pendukung PR Asset', 'runUploadDokumen', array());
 	}
 
 	public function server_side_add_pr_asset()
 	{
-		$this->Pr_asset_model->get_data_json_add_pr_asset();
+		$this->audited(__FUNCTION__, 'Data asset planning untuk PR Asset', 'runServerSideAddPr', array());
 	}
 
 	public function approve_pr()
 	{
-		$this->Pr_asset_model->approve_pr();
+		$this->audited(__FUNCTION__, 'Approval PR Asset', 'runApprovePr', array());
 	}
 
 	public function reset_pr_asset()
 	{
-		$this->Pr_asset_model->reset_pr_asset();
+		$this->audited(__FUNCTION__, 'Membatalkan PR Asset baru', 'runResetPr', array());
 	}
 
 	public function print_pr_asset()
 	{
-		ob_clean();
-		ob_start();
+		$this->audited(__FUNCTION__, 'Mencetak PR Asset', 'runPrintPr', array(), false);
+	}
 
+	public function generate_asset_manual()
+	{
+		$this->audited(__FUNCTION__, 'Generate jadwal penyusutan asset', 'runGenerateAsset', array());
+	}
+
+	public function modal_jurnal()
+	{
+		$this->audited(__FUNCTION__, 'Membuka form jurnal penyusutan', 'runModalJurnal', array());
+	}
+
+	public function saved_jurnal()
+	{
+		$this->audited(__FUNCTION__, 'Posting jurnal penyusutan asset', 'runSavedJurnal', array());
+	}
+
+	public function download_excel($category = null, $bulan = null, $tahun = null)
+	{
+		$this->audited(__FUNCTION__, 'Unduh Excel asset', 'runDownloadExcel', array($category, $bulan, $tahun), false);
+	}
+
+	public function download_excel_all($category = null)
+	{
+		$this->audited(__FUNCTION__, 'Unduh Excel asset (semua periode)', 'runDownloadExcelAll', array($category), false);
+	}
+
+	public function download_excel_all_default($category = null)
+	{
+		$this->audited(__FUNCTION__, 'Unduh Excel asset (default)', 'runDownloadExcelAllDefault', array($category), false);
+	}
+
+	public function saved_jurnal_erp()
+	{
+		$this->audited(__FUNCTION__, 'Posting jurnal asset ke ERP', 'runSavedJurnalErp', array());
+	}
+
+	public function depreciation()
+	{
+		$this->audited(__FUNCTION__, 'Membuka daftar depresiasi asset', 'runDepreciation', array());
+	}
+
+	public function data_side_depreciation()
+	{
+		$this->audited(__FUNCTION__, 'Data depresiasi asset', 'runDataSideDepreciation', array());
+	}
+
+	public function asset_coa()
+	{
+		$this->audited(__FUNCTION__, 'Membuka daftar COA asset', 'runAssetCoa', array());
+	}
+
+	public function data_side_asset_coa()
+	{
+		$this->audited(__FUNCTION__, 'Data COA asset', 'runDataSideAssetCoa', array());
+	}
+
+	public function add_asset_coa()
+	{
+		$this->audited(__FUNCTION__, $this->input->post() ? 'Simpan COA asset' : 'Membuka form COA asset', 'runAddAssetCoa', array());
+	}
+
+	public function hapus_asset_coa()
+	{
+		$this->audited(__FUNCTION__, 'Menghapus COA asset', 'runHapusAssetCoa', array());
+	}
+
+	public function edit_asset()
+	{
+		$this->audited(__FUNCTION__, 'Mengubah asset planning', 'runEditAsset', array());
+	}
+
+	private function runAddPr()
+	{
+		$this->requireAny(array('PR_Asset.Add'));
+		$this->Pr_asset_model->add_pr();
+	}
+
+	private function runUploadDokumen()
+	{
+		$this->requireAny(array('PR_Asset.Add'));
+		$this->Pr_asset_model->upload_dokumen_pendukung();
+	}
+
+	private function runServerSideAddPr()
+	{
+		$this->requireAny(array('PR_Asset.Add'));
+		$this->Pr_asset_model->get_data_json_add_pr_asset();
+	}
+
+	private function runApprovePr()
+	{
+		if (!$this->approveGuard()) return;
+		$this->Pr_asset_model->approve_pr();
+	}
+
+	private function runResetPr()
+	{
+		$this->requireAny(array('PR_Asset.Add'));
+		$this->Pr_asset_model->reset_pr_asset();
+	}
+
+	private function runPrintPr()
+	{
+		$this->requireAny($this->prAssetPermissions());
 		$no_pr 	= $this->uri->segment(3);
+		$this->auditId($no_pr);
 		$sql	= "	SELECT
 						a.*
 					FROM
 						tran_pr_detail a LEFT JOIN tran_pr_header b ON a.no_pr = b.no_pr
-					WHERE  1=1 AND a.category='asset' AND a.no_pr = '" . $no_pr . "'";
-		$result = $this->db->query($sql)->result_array();
+					WHERE  1=1 AND a.category='asset' AND a.no_pr = ?";
+		$result = $this->db->query($sql, array($no_pr))->result_array();
 
 		$result_header = $this->db->get_where('tran_pr_header', ['no_pr' => $no_pr])->row_array();
+		if (!$result_header) {
+			return $this->failPage('Data tidak ditemukan.', 404, 'not_found');
+		}
+		if (ob_get_level() > 0) ob_clean();
+		ob_start();
 
 		$data = array(
 			'no_pr'		=> $no_pr,
@@ -1038,8 +1172,9 @@ class Pr_asset extends Admin_Controller
 	}
 
 	//generate asset manual
-	public function generate_asset_manual()
+	private function runGenerateAsset()
 	{
+		$this->requireAny(array('Assets.Manage'));
 		// $get_asset = $this->db->get_where('asset',array('depresiasi >'=>0,'id'=>'4'))->result_array();
 		$get_asset = $this->db->order_by('kd_asset', 'asc')->get_where('asset', array('depresiasi >' => 0))->result_array();
 		$ArrDetailAsset = [];
@@ -1080,22 +1215,31 @@ class Pr_asset extends Admin_Controller
 		// print_r($ArrDetailAsset);
 		$whereNotIN = array('ORI-22000000-000001', 'ORI-22000000-000002', 'ORI-22000000-000419');
 		// $whereNotIN = array('ORI-22000000-000001', 'ORI-22000000-000002');
+		if (!$this->beginWrite('Failed Insert !')) return;
 		$this->db->where_not_in('kd_asset', $whereNotIN);
 		$this->db->delete('asset_generate');
 
-		$this->db->insert_batch('asset_generate', $ArrDetailAsset);
-		echo 'Success Insert !';
+		if ($ArrDetailAsset) $this->db->insert_batch('asset_generate', $ArrDetailAsset);
+		echo $this->finishWrite() ? 'Success Insert !' : 'Failed Insert !';
 	}
 
 
 	//JURNAL
-	public function modal_jurnal()
+	private function runModalJurnal()
 	{
+		$this->requireAny(array('Assets.View'));
 		$this->load->view('Asset/modal_jurnal');
 	}
 
-	public function saved_jurnal()
+	private function runSavedJurnal()
 	{
+		$this->requireAny(array('Assets.Manage'));
+		$tglJurnal = $this->input->post('tgl_jurnal');
+		if (!empty($tglJurnal) && (!is_string($tglJurnal) || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $tglJurnal))) {
+			$this->auditReason = 'invalid_input';
+			echo json_encode(array('pesan' => 'Periode tidak valid.', 'status' => 0));
+			return;
+		}
 		$session 		= $this->session->userdata('app_session');
 		$ArrDel = $this->db->query("SELECT nomor FROM jurnaltras WHERE jenis_trans = 'asset jurnal' AND SUBSTRING_INDEX(tanggal, '-', 2) = '" . date('Y-m') . "' GROUP BY nomor ")->result_array();
 
@@ -1111,8 +1255,8 @@ class Pr_asset extends Admin_Controller
 		$thn		= date('Y');
 		$bulanx		= date('m');
 
-		if (!empty($this->input->post('tgl_jurnal'))) {
-			$date_now	= $this->input->post('tgl_jurnal') . "-01";
+		if (!empty($tglJurnal)) {
+			$date_now	= $tglJurnal . "-01";
 			$DtExpl		= explode('-', $date_now);
 			$bln		= ltrim($DtExpl[1], 0);
 			$thn		= $DtExpl[0];
@@ -1188,24 +1332,21 @@ class Pr_asset extends Admin_Controller
 		// print_r($ArrJavh);
 		// exit;
 
-		$this->db->trans_start();
+		if (!$this->beginWrite('Asset gagal disimpan ...')) return;
 		$this->db->query("DELETE FROM jurnaltras WHERE nomor IN " . $dtImplode . " ");
 		$this->db->query("DELETE FROM javh WHERE nomor IN " . $dtImplode . " ");
 		$this->db->insert_batch('jurnaltras', $ArrDebit);
 		$this->db->insert_batch('jurnaltras', $ArrKredit);
 		$this->db->insert_batch('javh', $ArrJavh);
-		$this->db->query("UPDATE asset_generate SET flag='Y' WHERE bulan='" . $bulanx . "' AND tahun='" . $thn . "' ");
-		$this->db->trans_complete();
+		$this->db->query("UPDATE asset_generate SET flag='Y' WHERE bulan=? AND tahun=? ", array($bulanx, $thn));
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
+		if (!$this->finishWrite()) {
 			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket, jurnal_by, bulan, tahun, kdcab) VALUES ('" . date('Y-m-d H:i:s') . "', 'FAILED', '" . $this->session->userdata['app_session']['username'] . "', '" . $bulanx . "', '" . $thn . "', '" . $session['kdcab'] . "')");
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset gagal disimpan ...',
 				'status'	=> 0
 			);
 		} else {
-			$this->db->trans_commit();
 			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket, jurnal_by, bulan, tahun, kdcab) VALUES ('" . date('Y-m-d H:i:s') . "', 'SUCCESS', '" . $this->session->userdata['app_session']['username'] . "', '" . $bulanx . "', '" . $thn . "', '" . $session['kdcab'] . "')");
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset berhasil disimpan. Terimakasih ...',
@@ -1216,8 +1357,12 @@ class Pr_asset extends Admin_Controller
 		echo json_encode($Arr_Data);
 	}
 
-	public function download_excel($category = null, $bulan = null, $tahun = null)
+	private function runDownloadExcel($category = null, $bulan = null, $tahun = null)
 	{
+		$this->requireAny(array('Assets.View'));
+		if (!is_string($category) || !ctype_digit($category) || !is_string($bulan) || !preg_match('/^\d{1,2}$/', $bulan) || !is_string($tahun) || !preg_match('/^\d{1,4}$/', $tahun)) {
+			return $this->failPage('Parameter tidak valid.', 400, 'invalid_input');
+		}
 		//membuat objek PHPExcel
 		set_time_limit(0);
 		ini_set('memory_limit', '1024M');
@@ -1548,8 +1693,12 @@ class Pr_asset extends Admin_Controller
 		$objWriter->save("php://output");
 	}
 
-	public function download_excel_all($category = null)
+	private function runDownloadExcelAll($category = null)
 	{
+		$this->requireAny(array('Assets.View'));
+		if (!is_string($category) || !ctype_digit($category)) {
+			return $this->failPage('Parameter tidak valid.', 400, 'invalid_input');
+		}
 		//membuat objek PHPExcel
 		set_time_limit(0);
 		ini_set('memory_limit', '1024M');
@@ -1871,8 +2020,12 @@ class Pr_asset extends Admin_Controller
 		$objWriter->save("php://output");
 	}
 
-	public function download_excel_all_default($category = null)
+	private function runDownloadExcelAllDefault($category = null)
 	{
+		$this->requireAny(array('Assets.View'));
+		if (!is_string($category) || !ctype_digit($category)) {
+			return $this->failPage('Parameter tidak valid.', 400, 'invalid_input');
+		}
 		//membuat objek PHPExcel
 		set_time_limit(0);
 		ini_set('memory_limit', '1024M');
@@ -2146,13 +2299,21 @@ class Pr_asset extends Admin_Controller
 		$objWriter->save("php://output");
 	}
 
-	public function saved_jurnal_erp()
+	private function runSavedJurnalErp()
 	{
+		$this->requireAny(array('Assets.Manage'));
 		$data_session	= $this->session->userdata;
 		$username = $data_session['ORI_User']['username'];
 		$datetime = date('Y-m-d H:i:s');
 
 		$get_jurnal = $this->db->get_where('asset_jurnal_temp', array('created_by' => $username, 'kredit' => 0))->result_array();
+		if (!$get_jurnal) {
+			$this->auditReason = 'not_found';
+			echo json_encode(array('pesan' => 'Tidak ada jurnal untuk disimpan.', 'status' => 0));
+			return;
+		}
+		$this->auditData['action'] = 'create';
+		$value = end($get_jurnal);
 		$ArrJurnal = [];
 		foreach ($get_jurnal as $key => $value) {
 			$ArrJurnal[$key]['category'] 		= 'assets';
@@ -2177,19 +2338,16 @@ class Pr_asset extends Admin_Controller
 			'category' => 'assets'
 		];
 
-		$this->db->trans_start();
+		if (!$this->beginWrite('Asset gagal disimpan ...')) return;
 		$this->db->delete('jurnal', $ArrDelete);
 		$this->db->insert_batch('jurnal', $ArrJurnal);
-		$this->db->trans_complete();
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
+		if (!$this->finishWrite()) {
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset gagal disimpan ...',
 				'status'	=> 0
 			);
 		} else {
-			$this->db->trans_commit();
 			$Arr_Data	= array(
 				'pesan'		=> 'Asset berhasil disimpan. Terimakasih ...',
 				'status'	=> 1
@@ -2204,11 +2362,13 @@ class Pr_asset extends Admin_Controller
 	//======================================================================================================================
 	//===================================================PR ASSET============================================================
 	//======================================================================================================================
-	public function depreciation()
+	private function runDepreciation()
 	{
+		$this->requireAny(array('Assets.View'));
 		$controller			= ucfirst(strtolower($this->uri->segment(1)));
 		$Arr_Akses			= getAcccesmenu($controller);
 		if ($Arr_Akses['read'] != '1') {
+			$this->completeAudit('Akses asset ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
 			$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
 			redirect(site_url('dashboard'));
 		}
@@ -2226,8 +2386,9 @@ class Pr_asset extends Admin_Controller
 		$this->load->view('Asset/depreciation', $data);
 	}
 
-	public function data_side_depreciation()
+	private function runDataSideDepreciation()
 	{
+		$this->requireAny(array('Assets.View'));
 		$this->Pr_asset_model->data_side_depreciation();
 	}
 
@@ -2235,11 +2396,13 @@ class Pr_asset extends Admin_Controller
 	//===================================================ASSET COA============================================================
 	//======================================================================================================================
 
-	public function asset_coa()
+	private function runAssetCoa()
 	{
+		$this->requireAny(array('Assets.View'));
 		$controller			= ucfirst(strtolower($this->uri->segment(1)));
 		$Arr_Akses			= getAcccesmenu($controller);
 		if ($Arr_Akses['read'] != '1') {
+			$this->completeAudit('Akses asset ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
 			$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
 			redirect(site_url('dashboard'));
 		}
@@ -2255,12 +2418,13 @@ class Pr_asset extends Admin_Controller
 		$this->load->view('Asset/asset_coa', $data);
 	}
 
-	public function data_side_asset_coa()
+	private function runDataSideAssetCoa()
 	{
+		$this->requireAny(array('Assets.View'));
 		$this->Pr_asset_model->get_json_asset_coa();
 	}
 
-	public function add_asset_coa()
+	private function runAddAssetCoa()
 	{
 		if ($this->input->post()) {
 			$Arr_Kembali	= array();
@@ -2269,11 +2433,20 @@ class Pr_asset extends Admin_Controller
 			$dateTime		= date('Y-m-d H:i:s');
 
 			//header
-			$id 		    = $data['id'];
-			$keterangan		= strtoupper($data['keterangan']);
-			$coa			= $data['coa'];
-			$coa_kredit		= $data['coa_kredit'];
-			$status			= $data['status'];
+			$id 		    = $data['id'] ?? '';
+			$keterangan		= $data['keterangan'] ?? null;
+			$coa			= $data['coa'] ?? null;
+			$coa_kredit		= $data['coa_kredit'] ?? null;
+			$status			= $data['status'] ?? null;
+			$this->requireAny(array(empty($id) ? 'Assets.Add' : 'Assets.Manage'));
+			$this->auditData['action'] = empty($id) ? 'create' : 'update';
+			$this->auditId($id);
+			if (!is_scalar($id) || !is_string($keterangan) || trim($keterangan) === '' || !is_string($coa) || !is_string($coa_kredit) || !is_string($status) || $status === '') {
+				$this->auditReason = 'invalid_input';
+				echo json_encode(array('pesan' => 'Data tidak valid.', 'status' => 2));
+				return;
+			}
+			$keterangan		= strtoupper($keterangan);
 
 			if (empty($id)) {
 				$ArrHeader = array(
@@ -2295,7 +2468,7 @@ class Pr_asset extends Admin_Controller
 				$TandaI = "Update";
 			}
 
-			$this->db->trans_start();
+			if (!$this->beginWrite($TandaI . ' data failed. Please try again later ...', 2)) return;
 			if (empty($id)) {
 				$this->db->insert('asset_coa', $ArrHeader);
 			}
@@ -2303,17 +2476,13 @@ class Pr_asset extends Admin_Controller
 				$this->db->where('id', $id);
 				$this->db->update('asset_coa', $ArrHeader);
 			}
-			$this->db->trans_complete();
 
-
-			if ($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
+			if (!$this->finishWrite()) {
 				$Arr_Kembali	= array(
 					'pesan'		=> $TandaI . ' data failed. Please try again later ...',
 					'status'	=> 2
 				);
 			} else {
-				$this->db->trans_commit();
 				$Arr_Kembali	= array(
 					'pesan'		=> $TandaI . ' data success. Thanks ...',
 					'status'	=> 1
@@ -2323,17 +2492,20 @@ class Pr_asset extends Admin_Controller
 
 			echo json_encode($Arr_Kembali);
 		} else {
+			$this->requireAny(array('Assets.Add', 'Assets.Manage'));
 			$this->load->model('All_model');
 			$controller			= ucfirst(strtolower($this->uri->segment(1)));
 			$Arr_Akses			= getAcccesmenu($controller);
 			if ($Arr_Akses['create'] != '1') {
+				$this->completeAudit('Akses asset ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
 				$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
 				redirect(site_url('users'));
 			}
 
 			$id = $this->uri->segment(3);
-			$query = "SELECT * FROM asset_coa WHERE id ='" . $id . "' LIMIT 1 ";
-			$result = $this->db->query($query)->result();
+			$this->auditId($id);
+			$query = "SELECT * FROM asset_coa WHERE id =? LIMIT 1 ";
+			$result = $this->db->query($query, array($id))->result();
 			$data_coa = $this->All_model->GetCoaCombo();
 			$data = array(
 				'title'		=> 'Add Asset COA',
@@ -2345,9 +2517,12 @@ class Pr_asset extends Admin_Controller
 		}
 	}
 
-	public function hapus_asset_coa()
+	private function runHapusAssetCoa()
 	{
+		$this->requireAny(array('Assets.Delete'));
 		$id = $this->uri->segment(3);
+		$this->auditId($id);
+		$this->auditData['action'] = 'delete';
 		$data_session	= $this->session->userdata;
 
 		$ArrPlant		= array(
@@ -2355,19 +2530,16 @@ class Pr_asset extends Admin_Controller
 		);
 
 
-		$this->db->trans_start();
+		if (!$this->beginWrite('Delete data failed. Please try again later ...')) return;
 		$this->db->where('id', $id);
 		$this->db->update('asset_coa', $ArrPlant);
-		$this->db->trans_complete();
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
+		if (!$this->finishWrite()) {
 			$Arr_Data	= array(
 				'pesan'		=> 'Delete data failed. Please try again later ...',
 				'status'	=> 0
 			);
 		} else {
-			$this->db->trans_commit();
 			$Arr_Data	= array(
 				'pesan'		=> 'Delete data success. Thanks ...',
 				'status'	=> 1
@@ -2377,11 +2549,30 @@ class Pr_asset extends Admin_Controller
 		echo json_encode($Arr_Data);
 	}
 
-	public function edit_asset()
+	private function runEditAsset()
 	{
+		$this->requireAny(array('PR_Asset.Manage', 'PR_Asset.Add'));
 		$post = $this->input->post();
+		$no_pr = $post['no_pr'] ?? null;
+		$fields = array('coa', 'coa_akum', 'nama_asset', 'id_dept', 'id_costcenter', 'tahun', 'bulan', 'budget', 'qty', 'keterangan');
+		$valid = is_string($no_pr) && $no_pr !== '';
+		foreach ($fields as $field) {
+			if (!isset($post[$field]) || !is_scalar($post[$field])) $valid = false;
+		}
+		if (!$valid) {
+			$this->auditReason = 'invalid_input';
+			echo json_encode(array('status' => 0));
+			return;
+		}
+		$this->auditId($no_pr);
+		$this->auditData['action'] = 'update';
+		if (!$this->db->get_where('tran_pr_header', array('no_pr' => $no_pr, 'category' => 'asset'))->row()) {
+			$this->auditReason = 'not_found';
+			echo json_encode(array('status' => 0));
+			return;
+		}
 
-		$this->db->trans_start();
+		if (!$this->beginWrite('', 0)) return;
 
 		$data_update = [
 			'coa' => $post['coa'],
@@ -2398,35 +2589,21 @@ class Pr_asset extends Admin_Controller
 			'keterangan' => $post['keterangan']
 		];
 
-		$update_asset = $this->db->update('asset_planning', $data_update, ['no_pr' => $post['no_pr']]);
-		if (!$update_asset) {
-			print_r($this->db->error($update_asset));
-			exit;
-		}
+		$update_asset = $this->db->update('asset_planning', $data_update, ['no_pr' => $no_pr]);
 
 		$data_update2 = [
 			'nm_barang' => $post['nama_asset'],
 			'qty' => str_replace(',', '', $post['qty']),
 			'nilai_pr' => str_replace(',', '', $post['budget'])
 		];
-		$update_pr_detail = $this->db->update('tran_pr_detail', $data_update2, ['no_pr' => $post['no_pr']]);
-		if (!$update_pr_detail) {
-			print_r($this->db->error($update_pr_detail));
-			exit;
-		}
-
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-
-			$valid = 0;
-		} else {
-			$this->db->trans_commit();
-
-			$valid = 1;
+		$update_pr_detail = $this->db->update('tran_pr_detail', $data_update2, ['no_pr' => $no_pr]);
+		if (!$update_asset || !$update_pr_detail) {
+			$this->auditReason = 'write_failed';
 		}
 
 		echo json_encode([
-			'status' => $valid
+			'status' => ($this->auditReason === null && $this->finishWrite()) ? 1 : 0
 		]);
+		if ($this->auditReason !== null) $this->db->trans_rollback();
 	}
 }
