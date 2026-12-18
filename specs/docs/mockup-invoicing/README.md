@@ -139,7 +139,7 @@ Nama company di bawah tanggal tanda terima: PT. Sentral Tehnologi Managemen / PT
 ### Catatan untuk developer
 
 - Pola sama dengan Print Invoice / Kwitansi: modal → buka cetakan di tab baru. Endpoint usulan: `print_tanda_terima/{id}/{company}` dan `print_alamat_amplop/{id}/{company}`, isian modal dikirim bersama permintaan cetak (tidak disimpan).
-- **Isian tidak disimpan** (INV-R-29): setiap kali modal dibuka, company, list lampiran, Attn, penanda tangan, dan Up/Attn amplop kembali ke default. Tidak perlu kolom / tabel baru; endpoint cukup `print_tanda_terima` dan `print_alamat_amplop` yang menerima isian dari modal.
+- **Isian tidak disimpan** (INV-R-29): setiap kali modal dibuka, company, list lampiran, Attn, penanda tangan, dan Up/Attn amplop kembali ke default. **Pengecualian (INV-R-30, 18-Des-2026): alamat amplop** disimpan ke `tr_invoicing.address` saat Cetak dan terisi otomatis di cetakan berikutnya. Tidak perlu kolom / tabel baru; endpoint cukup `print_tanda_terima` dan `print_alamat_amplop` yang menerima isian dari modal.
 - `assets/js/invoicing/action-menu.js`: tambah label `Print Tanda Terima` → "Cetak tanda terima" (fa-file-text-o) dan `Print Alamat Amplop` → "Cetak alamat amplop" (fa-envelope-o).
 - Tidak ada jurnal dan tidak mengubah data invoice.
 

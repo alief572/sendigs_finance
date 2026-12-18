@@ -6316,3 +6316,11 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Keputusan: tabel draft terpisah supaya `tr_pph_bukti_potong` dan klasifikasi status tidak berubah; file draft yang dibuang dihapus dari disk hanya setelah commit; `has_dependency` tidak menghitung draft.
 - Validasi: Bukti_potong, Transaction, Concurrency, File_lain, Refund_status, Batch3_audit PASS; `php -l` bersih. Tidak diuji: `Upload_client_test.js` (butuh `jsdom`, tidak terpasang, gagal sebelum perubahan), browser, DB MySQL.
 - Berikutnya: jalankan `007_bukti_potong_draft.sql` di tiap environment sebelum fitur draft dipakai; uji manual di browser.
+
+## Checkpoint 2026-12-18 — Invoicing: alamat amplop tersimpan ke tr_invoicing.address (lokal, belum commit/deploy)
+
+- Permintaan (INV-R-30): alamat yang diketik di modal Print Alamat Amplop disimpan otomatis saat Cetak ke kolom `tr_invoicing.address` (bukan kolom baru), berlaku untuk semua user dengan izin View. Mengubah INV-R-29 khusus alamat; Up/Attn dan Tanda Terima tetap tidak disimpan.
+- File: `controllers/Invoicing.php` (`print_alamat_amplop`, `receipt_print`, `save_envelope_address`), `assets/js/invoicing/receipt-print.js` (data-address tombol ikut diperbarui), `tests/Batch1_audit_test.php`, `specs/docs/requests.md`, `specs/docs/mockup-invoicing/README.md`.
+- Keputusan: disimpan hanya bila tidak kosong dan beda dari nilai tersimpan; kegagalan simpan tidak membatalkan cetakan; audit memakai field `amplop_tersimpan` (recorder menolak nama field berisi address/alamat) dan tidak mencatat isi alamat.
+- Risiko diterima user: alamat di dokumen invoice (termasuk yang sudah di-invoice) ikut berubah, alamat lama tidak dapat dipulihkan, dan user View-only bisa mengubahnya.
+- Validasi: Batch1_audit 173 skenario, Print_receipt 31, List_filter 74 PASS; `php -l` dan `node --check` bersih. Tidak diuji: browser.

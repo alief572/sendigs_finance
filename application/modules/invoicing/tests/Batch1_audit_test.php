@@ -531,7 +531,9 @@ $receiptPost = array('attn' => 'PRIVATE attn', 'ttd' => 'PRIVATE ttd', 'alamat' 
 foreach (array('print_tanda_terima', 'print_alamat_amplop') as $m) {
     list($e, $out, , $c) = iv_run($m, array(), $receiptPost, array('00001-INV-XI-26', '3'));
     check($e['status'] === 1 && iv_data($e)['outcome'] === 'rendered' && strpos($out, 'view ' . $m) !== false, "$m: rendered");
-    check($c->db->writes === array(), "$m: tidak menulis database");
+    // Tanda terima tidak menulis; alamat amplop yang diketik dan berbeda dari tr_invoicing.address disimpan (menggantikan INV-R-29 untuk alamat).
+    check($c->db->writes === ($m === 'print_alamat_amplop' ? array(array('update', 'tr_invoicing')) : array()), "$m: penulisan database sesuai aturan");
+    if ($m === 'print_alamat_amplop') check(iv_data($e)['amplop_tersimpan'] === true, "$m: audit mencatat alamat tersimpan (tanpa isinya)");
     list($e, , $stopped) = iv_run($m, array('deny_perm' => true), $receiptPost, array('00001-INV-XI-26', '3'));
     check($stopped && iv_data($e)['outcome'] === 'denied', "$m: denied tanpa izin View");
     list($e) = iv_run($m, array('invoice_missing' => true), $receiptPost, array('x', '3'));
@@ -542,6 +544,15 @@ foreach (array('print_tanda_terima', 'print_alamat_amplop') as $m) {
     check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_input' && strpos($out, 'view ') === false, "$m: Attn kosong ditolak");
     iv_writers($m, $receiptPost, array('00001-INV-XI-26', '3'), function ($e, $out, $w) use ($m) { check(strpos($out, 'view ' . $m) !== false, "$m: utuh saat $w"); });
 }
+// Alamat amplop: sama dengan yang tersimpan, kosong, atau gagal simpan -> tidak ada penulisan / cetakan tetap jalan
+list($e, $out, , $c) = iv_run('print_alamat_amplop', array(), array_merge($receiptPost, array('alamat' => ' PRIVATE ')), array('00001-INV-XI-26', '3'));
+check($c->db->writes === array() && iv_data($e)['amplop_tersimpan'] === false && strpos($out, 'view print_alamat_amplop') !== false, 'print_alamat_amplop: alamat sama dengan tersimpan tidak menulis');
+list($e, $out, , $c) = iv_run('print_alamat_amplop', array(), array_merge($receiptPost, array('alamat' => '')), array('00001-INV-XI-26', '3'));
+check($c->db->writes === array() && iv_data($e)['amplop_tersimpan'] === false && strpos($out, 'view print_alamat_amplop') !== false, 'print_alamat_amplop: alamat kosong tidak menghapus/menulis');
+list($e, $out, , $c) = iv_run('print_alamat_amplop', array('update_fail' => true), $receiptPost, array('00001-INV-XI-26', '3'));
+check(iv_data($e)['outcome'] === 'rendered' && iv_data($e)['amplop_tersimpan'] === false && strpos($out, 'view print_alamat_amplop') !== false, 'print_alamat_amplop: gagal simpan, cetakan tetap tampil');
+list($e, $out, , $c) = iv_run('print_alamat_amplop', array('deny_perm' => true), $receiptPost, array('00001-INV-XI-26', '3'));
+check($c->db->writes === array(), 'print_alamat_amplop: tanpa izin View tidak menulis');
 list($e) = iv_run('print_tanda_terima', array(), array_merge($receiptPost, array('lampiran_qty' => array('0'))), array('00001-INV-XI-26', '3'));
 check($e['status'] === 0 && iv_data($e)['reason'] === 'invalid_input', 'print_tanda_terima: jumlah 0 ditolak');
 list($e, $out) = iv_run('print_alamat_amplop', array('invoice_extra' => array('non_kons' => '1', 'address' => '')), $receiptPost, array('00001-INV-XI-26', '3'));
