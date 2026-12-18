@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pembatalan Invoice</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<!-- CSS disalin dari specs/docs/penghapusan-piutang/index.html (kerangka sistem, gear, stepper, timeline, Jurnal All) -->
+<style>
+/* ===== Shell AdminLTE (skin-blue) seperti aplikasi SENDIGS SS ===== */
+:root{--header:#3c8dbc;--logo:#367fa9;--side:#222d32;--side-sub:#2c3b41;--side-text:#b8c7ce;--bg:#ecf0f5;--chg:#f39c12;}
+*{box-sizing:border-box;}
+html,body{margin:0;}
+body{font-family:"Source Sans Pro","Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:14px;color:#333;background:var(--bg);}
+a{color:#3c8dbc;text-decoration:none;cursor:pointer;}
+.main-header{position:fixed;top:0;left:0;right:0;height:50px;z-index:100;background:var(--header);display:flex;}
+.logo{width:230px;background:var(--logo);color:#fff;font-size:20px;font-weight:700;text-align:center;line-height:50px;flex:none;}
+.navbar{flex:1;display:flex;align-items:center;justify-content:space-between;padding:0 15px;color:#fff;}
+.navbar .burger{background:none;border:0;color:#fff;font-size:18px;cursor:pointer;padding:0 10px 0 0;}
+.nav-right{display:flex;align-items:center;gap:22px;font-size:14px;}
+.nav-right a{color:#fff;}
+.nav-right .user{display:flex;align-items:center;gap:8px;}
+.avatar{width:22px;height:22px;border-radius:50%;background:#f5d6a8;border:2px solid #e6b97a;display:inline-block;}
+.chg-toggle{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;}
+.nav-right button{background:#fff;color:#3c8dbc;border:0;border-radius:3px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;}
+.sidebar{position:fixed;top:50px;bottom:0;left:0;width:230px;background:var(--side);overflow-y:auto;z-index:90;}
+.sidebar .menu-search{padding:12px 10px 22px;}
+.sidebar .menu-search div{display:flex;align-items:center;gap:8px;border:1px solid #4b5a61;border-radius:4px;padding:10px;color:#b8c7ce;font-size:13px;}
+.sidebar ul{list-style:none;margin:0;padding:0;}
+.sidebar .item>a{display:flex;align-items:center;gap:10px;padding:12px 15px;color:var(--side-text);}
+.sidebar .item>a .fa{width:16px;text-align:center;}
+.sidebar .item>a .chev{margin-left:auto;font-size:11px;}
+.sidebar .item.open>a{background:#1e282c;color:#fff;border-left:3px solid var(--header);padding-left:12px;}
+.sidebar .sub{background:var(--side-sub);padding:5px 0;}
+.sidebar .sub a{display:flex;justify-content:space-between;align-items:center;padding:7px 10px 7px 22px;color:#8aa4af;font-size:14px;white-space:nowrap;}
+.sidebar .sub a span:first-child::before{content:"\203A  ";}
+.sidebar .sub a.active{color:#fff;font-weight:600;}
+.sidebar .cnt{background:#f39c12;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:0 6px;}
+.sidebar .cnt:empty{display:none;}
+.content-wrapper{margin-left:230px;margin-top:50px;padding:15px;min-height:calc(100vh - 50px);}
+.content-header h1{font-size:24px;font-weight:400;margin:4px 0 14px;color:#333;}
+.content-header h1 .fa{margin-right:6px;}
+.hidden{display:none !important;}
+@media (max-width:900px){.sidebar{display:none;}.content-wrapper{margin-left:0;padding:12px 16px;}.logo{width:auto;padding:0 14px;font-size:17px;}.nav-right .hide-sm{display:none;}}
+
+/* ===== Bootstrap 3 / AdminLTE dasar ===== */
+.box{position:relative;background:#fff;border-top:3px solid #d2d6de;border-radius:3px;margin-bottom:20px;box-shadow:0 1px 1px rgba(0,0,0,.1);}
+.box.box-primary{border-top-color:#3c8dbc;}
+.box-header{padding:10px;position:relative;}
+.box-header.with-border{border-bottom:1px solid #f4f4f4;}
+.box-header .box-title{display:inline-block;margin:0;font-size:18px;line-height:1.1;}
+.box-body{padding:10px;}
+.pull-right{float:right;}
+.clearfix::after{content:"";display:table;clear:both;}
+.breadcrumb{list-style:none;display:flex;gap:6px;background:none;padding:0;margin:0 0 5px;font-size:12px;}
+.breadcrumb li+li::before{content:"/";color:#ccc;margin-right:6px;}
+.breadcrumb .active{color:#777;}
+.badge{display:inline-block;min-width:10px;padding:3px 7px;font-size:12px;font-weight:700;color:#fff;line-height:1;vertical-align:middle;white-space:nowrap;text-align:center;background:#777;border-radius:10px;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px;font-size:14px;line-height:1.42857;border:1px solid transparent;border-radius:3px;cursor:pointer;font-family:inherit;color:#fff;white-space:nowrap;}
+.btn-sm{padding:5px 10px;font-size:12px;line-height:1.5;}
+.btn-xs{padding:1px 5px;font-size:12px;}
+.btn-block{display:flex;width:100%;}
+.btn-default{background:#f4f4f4;color:#444;border-color:#ddd;}
+.btn-primary{background:#3c8dbc;border-color:#367fa9;}
+.btn-success{background:#00a65a;border-color:#008d4c;}
+.btn-warning{background:#f39c12;border-color:#e08e0b;}
+.btn-danger{background:#dd4b39;border-color:#d73925;}
+.btn-info{background:#00c0ef;border-color:#00acd6;}
+.btn-link{background:none;color:#3c8dbc;border:0;padding-left:0;}
+.btn:disabled{opacity:.65;cursor:not-allowed;}
+.form-control{display:block;width:100%;height:34px;padding:6px 12px;font-size:14px;color:#555;background:#fff;border:1px solid #d2d6de;border-radius:0;font-family:inherit;}
+.input-sm,.form-control.input-sm{height:30px;padding:5px 10px;font-size:12px;}
+textarea.form-control{height:auto;}
+.form-control:disabled,.form-control[readonly]{background:#eee;}
+.input-group{display:flex;}
+.input-group-addon{padding:5px 10px;font-size:12px;background:#fff;border:1px solid #d2d6de;border-left:0;border-right:0;}
+.row{display:flex;flex-wrap:wrap;margin:0 -8px;}
+.row>[class*=col-]{padding:0 8px;}
+.col-md-2{width:16.6667%}.col-md-3{width:25%}.col-md-4{width:33.3333%}.col-md-6{width:50%}.col-md-12{width:100%}
+.col-sm-4{width:33.3333%}
+@media (max-width:991px){.row>[class*=col-]{width:50%;}}
+@media (max-width:600px){.row>[class*=col-]{width:100%;}}
+.text-right{text-align:right !important;}.text-center{text-align:center !important;}.text-muted{color:#777;}.text-danger{color:#dd4b39;}
+.table{width:100%;max-width:100%;border-collapse:collapse;margin-bottom:20px;}
+.table>thead>tr>th,.table>tbody>tr>td,.table>tfoot>tr>td,.table>tfoot>tr>th{padding:8px;line-height:1.42857;vertical-align:top;border-top:1px solid #f4f4f4;}
+.table-bordered,.table-bordered>thead>tr>th,.table-bordered>tbody>tr>td{border:1px solid #f4f4f4;}
+.table-striped>tbody>tr:nth-of-type(odd){background:#f9f9f9;}
+.bg-blue>th,thead.bg-primary th,.bg-primary>th{background:#3c8dbc !important;color:#fff;}
+tfoot.bg-primary th,tfoot.bg-primary td{background:#3c8dbc;color:#fff;}
+.alert{padding:15px;margin-bottom:20px;border:1px solid transparent;border-radius:3px;color:#fff;}
+.alert-info{background:#00c0ef;border-color:#00acd6;}
+.alert-warning{background:#f39c12;border-color:#e08e0b;}
+.alert-danger{background:#dd4b39;border-color:#d73925;}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:12px;}
+.dash-card{background:#fff;border:1px solid #d9dee5;border-left:4px solid #f39c12;border-radius:4px;padding:12px 14px;cursor:pointer;}
+.dash-card:hover{box-shadow:0 2px 6px rgba(0,0,0,.12);}
+.dash-card.sel{outline:2px solid #3c8dbc;box-shadow:0 2px 8px rgba(60,141,188,.35);background:#f4f9fd;}
+.dash-card.done{border-left-color:#00a65a;}
+.dash-card .dc-t{font-size:12px;font-weight:700;text-transform:uppercase;color:#555;}
+.dash-card .dc-n{font-size:13px;color:#666;margin-top:4px;}
+.dash-card .dc-v{font-size:20px;font-weight:700;margin-top:2px;}
+.dash-card .dc-a{font-size:11.5px;color:#777;margin-top:6px;}
+.dash-card .dc-a span{display:inline-block;padding:1px 6px;border-radius:8px;background:#f1f1f1;margin-right:3px;}
+.dash-card .dc-a span.old{background:#f8d7da;color:#a94442;}
+.dash-filter{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+.dash-filter label{display:block;font-size:12px;margin-bottom:3px;}
+.nav-tabs{display:flex;list-style:none;margin:0;padding:0;border-bottom:1px solid #ddd;}
+.nav-tabs>li>a{display:block;padding:10px 15px;margin-right:2px;color:#444;border:1px solid transparent;border-radius:0;}
+.nav-tabs>li.active>a{color:#555;background:#fff;border:1px solid #ddd;border-bottom-color:transparent;border-top:3px solid #3c8dbc;font-weight:600;margin-bottom:-1px;}
+.dt-info{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:13px;}
+.pager{display:flex;}
+.pager button{border:1px solid #ddd;background:#fff;color:#555;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;margin-left:-1px;}
+.pager button.on{background:#3c8dbc;border-color:#3c8dbc;color:#fff;}
+.pager button:disabled{color:#bbb;cursor:default;}
+.dt-empty{text-align:center;color:#777;padding:18px !important;}
+
+/* ===== penanda mockup ===== */
+body.show-chg .chg{outline:2px dashed var(--chg);outline-offset:2px;}
+.newtag{display:none;background:var(--chg);color:#fff;font-size:9px;font-weight:700;border-radius:2px;padding:1px 4px;margin-left:4px;vertical-align:middle;letter-spacing:.3px;}
+body.show-chg .newtag{display:inline-block;}
+.legend{background:#fffbe6;border:1px dashed #e0b84a;border-radius:4px;padding:8px 12px;margin:0 0 12px;font-size:12.5px;color:#6b5513;}
+details.cases{border:1px solid #e3e8ee;border-left:3px solid var(--chg);border-radius:3px;padding:8px 12px;margin-bottom:12px;background:#fff;font-size:13px;}
+details.cases summary{cursor:pointer;font-weight:600;}
+details.cases ol{margin:8px 0 2px;padding-left:20px;}
+details.cases li{margin:3px 0;}
+ul.chg-list{margin:6px 0 0 18px;padding:0;}ul.chg-list li{margin-bottom:6px;}
+
+/* ===== modal & swal ===== */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:200;padding-top:60px;}
+.modal-bg.on{display:flex;}
+.modal{background:#fff;border-radius:4px;width:620px;max-width:95vw;box-shadow:0 5px 15px rgba(0,0,0,.5);max-height:85vh;display:flex;flex-direction:column;}
+.modal-header{padding:15px;border-bottom:1px solid #e5e5e5;display:flex;justify-content:space-between;align-items:center;}
+.modal-header h4{margin:0;font-size:18px;font-weight:500;}
+.modal-header .close{background:none;border:0;font-size:21px;font-weight:700;opacity:.4;cursor:pointer;}
+.modal-body{padding:15px;overflow:auto;}
+.modal-footer{padding:15px;border-top:1px solid #e5e5e5;text-align:right;display:flex;justify-content:flex-end;gap:6px;}
+.modal.swal{width:470px;text-align:center;}
+.modal.swal .modal-header{display:none;}
+.modal.swal .modal-body{padding:24px 20px 6px;}
+.modal.swal .modal-footer{justify-content:center;border:0;padding-bottom:22px;}
+.swal-ic{width:70px;height:70px;border-radius:50%;border:4px solid;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:32px;}
+.swal-ic.warning{border-color:#f8bb86;color:#f8bb86;}.swal-ic.success{border-color:#a5dc86;color:#a5dc86;}.swal-ic.error{border-color:#f27474;color:#f27474;}
+.swal-t{font-size:26px;font-weight:600;color:#575757;margin-bottom:8px;}
+.swal-x{color:#797979;font-size:15px;}
+.dlg-err{color:#dd4b39;font-size:13px;margin-top:8px;}
+/* ===== tambahan: Petty Cash (meniru expense_petty_cash, petty_cash_vuca_sustain, pembayaran_material) ===== */
+.bg-blue{background:#0073b7 !important;}.bg-green{background:#00a65a !important;}.bg-gray{background:#999 !important;}.bg-yellow{background:#f39c12 !important;}.bg-red{background:#dd4b39 !important;}.bg-purple{background:#605ca8 !important;}.bg-aqua{background:#00c0ef !important;}
+.money{text-align:right;white-space:nowrap;}
+.tamp-note{background:#f4f8fb;border:1px solid #d6e4ef;border-radius:3px;padding:8px 12px;font-size:12.5px;color:#31708f;margin-bottom:10px;}
+.asis-note{background:#fdf3f2;border:1px solid #f1c9c4;border-radius:3px;padding:8px 12px;font-size:12.5px;color:#a94442;margin:6px 0 10px;}
+.modal.lg{width:980px;}
+.du{background:#fff3cd;color:#8a6d3b;padding:0 4px;border-radius:2px;font-weight:600;white-space:nowrap;}
+.sum-card{background:linear-gradient(135deg,#3c8dbc,#00c0ef);color:#fff;border-radius:6px;padding:14px 16px;margin-bottom:14px;}
+.sum-card .card-row{display:flex;flex-wrap:wrap;gap:10px 26px;}
+.sum-card .label-text{font-size:11px;text-transform:uppercase;opacity:.85;letter-spacing:.3px;}
+.sum-card .value-text{font-size:18px;font-weight:700;}
+.sum-card .value-text.text-sm{font-size:14px;}
+.kontrol{border:2px dashed var(--chg);border-radius:6px;background:#fffdf5;padding:12px 14px;margin-bottom:14px;}
+.kontrol h4{margin:0 0 8px;font-size:15px;}
+.kontrol table{margin:0;max-width:640px;}
+.kontrol td{padding:5px 8px !important;font-size:13.5px;}
+.kontrol .tot td{font-weight:700;border-top:2px solid #ccc !important;}
+.sel-ok{color:#00a65a;font-weight:700;}.sel-no{color:#dd4b39;font-weight:700;}
+.sel-warn{background:#fcf8e3;border:2px solid #f39c12;border-left-width:6px;border-radius:4px;padding:10px 14px;margin:10px 0 0;font-size:13.5px;color:#8a6d3b;}
+.sel-warn .fa{color:#e08e0b;}
+tr.row-sel>td{background:#fff3cd !important;}
+.pc-panel{border:1px solid #e3e8ee;border-radius:4px;margin-bottom:10px;background:#fff;}
+.pc-panel .ph{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#f7f9fb;border-bottom:1px solid #e3e8ee;}
+.pc-panel .ph b{font-size:14px;}.pc-panel .pm{font-size:12px;color:#777;}
+.pc-panel .pb{padding:8px 12px;}
+.pc-panel table{font-size:12.5px;margin-bottom:8px;}
+.jv-h{font-size:12px;font-weight:700;color:#555;margin:6px 0 4px;}
+.ja-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;margin:0 0 10px;padding:12px;border:1px solid #d8e0eb;border-radius:6px;background:#f8fafc}.ja-meta dt{margin-bottom:3px;font-size:12px;font-weight:500;color:#526176}.ja-meta dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+@media (max-width:900px){.ja-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ja-lines{width:100%;font-size:12.5px;border-collapse:collapse;margin-bottom:4px}.ja-lines thead th,.ja-lines tfoot th{padding:7px 9px;background:#1a78b1;color:#fff;font-weight:600}.ja-lines td{padding:7px 9px;border:1px solid #d8e0eb;vertical-align:top}.ja-money{text-align:right;white-space:nowrap}
+.ja-lines td:nth-child(1),.ja-lines td:nth-child(4),.ja-lines td:nth-child(7){white-space:nowrap}.ja-lines td:nth-child(6){min-width:200px}
+.jvT{font-size:12.5px;}
+.row-lock{opacity:.45;}
+.label{display:inline;padding:.2em .6em .3em;font-size:75%;font-weight:700;line-height:1;color:#fff;text-align:center;white-space:nowrap;vertical-align:baseline;border-radius:.25em;}
+.label-default{background:#d2d6de;color:#444;}.label-warning{background:#f39c12;}.label-success{background:#00a65a;}.label-danger{background:#dd4b39;}.label-info{background:#00c0ef;}.label-primary{background:#3c8dbc;}
+.small-box{border-radius:2px;position:relative;display:block;margin-bottom:20px;box-shadow:0 1px 1px rgba(0,0,0,.1);color:#fff;overflow:hidden;}
+.small-box .inner{padding:10px;}.small-box h3{font-size:30px;font-weight:700;margin:0 0 10px;white-space:nowrap;}.small-box p{font-size:15px;margin:0;}
+.small-box .icon{position:absolute;top:-5px;right:10px;font-size:70px;color:rgba(0,0,0,.15);}
+.callout{border-radius:3px;margin:0 0 20px;padding:15px 30px 15px 15px;border-left:5px solid #eee;}
+.callout h4{margin-top:0;font-weight:600;}.callout p:last-child{margin-bottom:0;}
+.callout-danger{background:#dd4b39;border-color:#c23321;color:#fff;}
+.form-group label{display:block;font-weight:700;font-size:13px;margin-bottom:5px;}
+.text-red{color:#dd4b39 !important;}
+.bg-primary{background:#3c8dbc !important;color:#fff;}
+.jlab{display:inline-block;font-size:12px;font-weight:700;color:#fff;padding:3px 8px;border-radius:3px;margin:4px 0 6px;}
+.jl-stm{background:#3c8dbc;}.jl-co{background:#f39c12;}.jl-ic{background:#00c0ef;}
+table.jtbl{font-size:12px;margin-bottom:8px;}table.jtbl thead{background:#f5f5f5;}table.jtbl tfoot{background:#f9f9f9;font-weight:700;}
+.jurnal-section h5{font-size:12px;font-weight:600;color:#555;margin:10px 0 6px;}
+.pc-panel .pt{font-size:14px;font-weight:600;}
+.pel-intro h2{font-size:20px;margin:0 0 2px;}.pel-intro p{color:#777;margin:0 0 10px;font-size:13px;}
+.pel-reason{font-size:11.5px;color:#a94442;margin-top:4px;}.pel-reason strong{display:block;}
+.dv label{font-size:12px;color:#777;font-weight:600;margin:0;}.dv div{font-size:14px;margin-bottom:10px;}
+.trf-blk{border:1px solid #d2d6de;border-left:4px solid #3c8dbc;border-radius:4px;padding:10px 12px;margin:10px 0;background:#fff;}
+.trf-h{font-size:14px;margin-bottom:6px;}.trf-h a{margin-left:8px;font-size:12px;cursor:pointer;}
+.detail-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px;}
+.sumx{display:flex;gap:18px;flex-wrap:wrap;}.sumx div{font-size:11px;color:#777;text-align:right;}.sumx b{display:block;font-size:18px;color:#333;}
+.detail-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;border-top:1px solid #eee;padding-top:10px;}
+tr.rej-row>td{background:#fdecea !important;}
+.form-tbl td{padding:4px 6px;vertical-align:top;font-size:13px;}
+.ro-box{background:#eee;border:1px solid #d2d6de;padding:5px 10px;font-size:12.5px;border-radius:3px;}
+.pc-card{display:block;padding:12px 14px;margin-bottom:8px;border:1px solid #e0e0e0;border-left:4px solid #00a65a;border-radius:4px;cursor:pointer;color:#333 !important;}
+.pc-card:hover{background:#f0faff;border-left-color:#00c0ef;}
+.pc-card small{display:block;color:#888;}
+.it-in{min-width:80px;}
+.binfo{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.binfo div{flex:1;min-width:150px;border:1px solid #d9dee5;border-left:4px solid #3c8dbc;border-radius:4px;padding:6px 10px;font-size:12px;background:#fff;}
+.binfo b{display:block;font-size:16px;}
+.binfo .warn{border-left-color:#dd4b39;}
+.flt{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:10px;}
+.flt label{font-weight:600;color:#555;margin-right:6px;font-size:13px;}
+.flt .grp{display:flex;align-items:center;}
+.flt select{min-width:150px;width:auto;}
+.ev{font-size:11.5px;}
+.print-doc{font-size:12.5px;}
+.print-doc h3{text-align:center;margin:0 0 4px;}
+.print-doc .ttd{display:flex;justify-content:space-around;margin-top:24px;text-align:center;}
+.print-doc .ttd div{width:30%;}
+.print-doc .ttd span{display:block;height:50px;}
+.driver-popover{font-family:inherit;max-width:340px;}.driver-popover-title{font-size:15px;}.driver-popover-description{font-size:13px;line-height:1.5;}
+/* ===== Tutorial v2: tombol di baris atas konten (tidak menutupi Simpan), menu halaman ini + alur proses ===== */
+.tour-bar{float:right;position:relative;z-index:20;margin:0 0 8px 12px}
+.tour-btn{display:inline-flex;align-items:center;gap:7px;background:#00a65a;color:#fff;border:0;border-radius:18px;padding:7px 16px 7px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.tour-btn:hover{background:#008d4c}.tour-btn .tb-ic{font-size:16px;line-height:1}
+.tour-menu{position:absolute;right:0;top:calc(100% + 6px);width:380px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;background:#fff;color:#333;border:1px solid #ccc;border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.22);font-size:13px;text-align:left}
+.tour-menu[hidden]{display:none}
+.tour-menu h4{margin:0;padding:8px 14px;font-size:12px;letter-spacing:.3px;text-transform:uppercase;color:#666;background:#f4f4f4;border-bottom:1px solid #e3e3e3}
+.tour-menu button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;padding:9px 14px;cursor:pointer;font:inherit;color:#333}
+.tour-menu button:hover,.tour-menu button:focus{background:#eef6fb;outline:none}
+.tour-menu button small{display:block;color:#777;margin-top:2px;font-size:12px}
+.tour-pg{display:inline-block;background:#3c8dbc;color:#fff;border-radius:3px;padding:1px 7px;font-size:11px;font-weight:600;margin-bottom:6px}
+.driver-popover.tour-pop{max-width:400px;min-width:340px}
+.driver-popover.tour-pop .driver-popover-navigation-btns button{white-space:nowrap}
+.driver-popover.tour-pop .driver-popover-footer{gap:10px}
+.tour-fl{font-size:11.5px;color:#888;margin-bottom:3px}
+.driver-popover.tour-pop .driver-popover-progress-text{font-size:11.5px}
+.coa-na{color:#c0392b;font-size:11.5px;font-style:italic;white-space:nowrap}.lock-tag{display:inline-block;margin-top:3px;font-size:11px;color:#8a6d3b;background:#fcf8e3;border:1px solid #faebcc;border-radius:3px;padding:1px 6px}
+</style>
+<style>
+/* Tampilan menu Expense (application/modules/expense/views/index.php & form_report.php, origin/development) */
+.role-sel{font-size:12.5px;color:#fff;display:inline-flex;align-items:center;gap:6px}.role-sel select{font-size:12px;padding:2px 4px;border-radius:3px;border:0;color:#333}
+.box-custom{background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.04);margin-bottom:20px}
+.ntc{padding:10px 15px 20px}
+.ntabs{list-style:none;margin:0 0 15px;padding:0;display:flex;border-bottom:2px solid #e2e8f0}
+.ntabs li a{display:block;padding:12px 18px;color:#444;font-weight:600;font-size:13.5px;cursor:pointer;border-top:3px solid transparent}
+.ntabs li.active a{color:#3c8dbc;border-top-color:#3c8dbc;background:#fff}
+.tcnt{display:inline-block;min-width:18px;padding:1px 6px;border-radius:10px;background:#6f42c1;color:#fff;font-size:11px;text-align:center}.tcnt.green{background:#00a65a}.tcnt:empty{display:none}
+.bc-head{display:flex;justify-content:space-between;align-items:center;margin:4px 0 14px}.bc-title{font-size:16px;font-weight:700;color:#2d3748;margin:0}
+.chips{display:flex;gap:8px;margin-bottom:14px}.chips button{border:1px solid #d2d6de;background:#fff;border-radius:20px;padding:7px 15px;font-size:12.5px;font-weight:600;color:#555;cursor:pointer}
+.chips button span{display:inline-block;min-width:18px;border-radius:9px;background:#edf2f7;color:#555;font-size:11px;margin-left:4px}
+.chips button.on{background:#6f42c1;border-color:#6f42c1;color:#fff}#rbChips button.on{background:#00a65a;border-color:#00a65a}.chips button.on span{background:#fff;color:#333}
+.thead-blue thead th{background:#3c8dbc;color:#fff}.thead-purple thead th{background:#6f42c1;color:#fff}.thead-green thead th{background:#00a65a;color:#fff}
+.bdg{display:inline-block;color:#fff;font-size:11px;font-weight:700;padding:4px 8px;border-radius:10px;white-space:nowrap}
+.kb{display:inline-block;background:#3c8dbc;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px}
+.coa-b{display:inline-block;background:#3c8dbc;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
+.fl-dot{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:6px}
+.ter{font-size:12px}.ter thead th{color:#fff;text-align:center;vertical-align:middle;font-size:12px}.ter td{vertical-align:middle}
+.ter .h1{background:#3c8dbc}.ter .h2{background:#2e59d9}.ter .h2b{background:#4e73df}.ter .h3{background:#00a65a}.ter .h3b{background:#28a745}.ter .h4{background:#e67e22}.ter .h4b{background:#f39c12}
+.ter input.form-control{min-width:62px}
+.tax-row td{background:#fffaf2;border-top:0}.taxbox{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.taxbox label{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;margin:0;color:#8a4b12}
+.taxbox input.form-control{width:95px!important;min-width:0}.taxbox select.form-control{width:118px!important}.taxbox label{white-space:nowrap}
+.kb-in{background:#eaf2fd!important}.ex-in{background:#e8fadf!important;font-weight:bold;color:#00a65a}
+.sumf{font-weight:bold;font-size:14px;text-align:right;background:#fff!important}
+.pnl{border:1px solid #d2d6de;border-radius:6px;background:#fff}.pnl-h{padding:10px 15px;font-weight:700;border-bottom:1px solid #d2d6de}.pnl-b{padding:15px;font-size:13px}
+.pnl-info{border-color:#c2e0ec}.pnl-info .pnl-h{background:#dceff6;color:#2b7b9d}.pnl-danger{border-color:#ebccd1}.pnl-danger .pnl-h{background:#f2dede;color:#a94442}
+.form-tbl th{width:140px;text-align:right;padding:6px 12px;font-size:13px;vertical-align:top}.form-tbl td{padding:6px 0}
+.mk-head{background:#3c8dbc;color:#fff}.mk-head h4{color:#fff}.mk-head .close{color:#fff;cursor:pointer;font-size:20px}
+.in-tax{background:#fffdf5!important;border-color:#f0c36d!important}.text-green{color:#00a65a}
+/* Jurnal All (assets/css/jurnal-all.css via specs/docs/po) */
+.jaw{--ja-blue:#1a78b1;--ja-action:#2876a3;--ja-green:#008548;--ja-red:#c63f2f;--ja-line:#d8e0eb;--ja-muted:#526176;color:#1e293b;font-size:14px;line-height:1.5}
+.jaw .ja-intro{color:var(--ja-muted);margin:0 0 16px}
+.jaw .ja-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.jaw .ja-card{display:flex;flex-direction:column;gap:6px;padding:14px;min-width:0;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid var(--ja-line);border-left:4px solid var(--ja-source);border-radius:6px;cursor:pointer}
+.jaw [data-src="INV"]{--ja-source:#1e88c8;--ja-source-ink:#1a78b1;--ja-source-soft:#edf7fd}
+.jaw [data-src="RCV"]{--ja-source:#00a65a;--ja-source-ink:#08783f;--ja-source-soft:#eef9f2}
+.jaw [data-src="PAY"]{--ja-source:#605ca8;--ja-source-ink:#605ca8;--ja-source-soft:#f3f1fb}
+.jaw [data-src="EXP"]{--ja-source:#f39c12;--ja-source-ink:#9a5b00;--ja-source-soft:#fff7e8}
+.jaw [data-src="PCS"]{--ja-source:#d81b60;--ja-source-ink:#b51652;--ja-source-soft:#fff0f5}
+.jaw [data-src="BANK"]{--ja-source:#00838f;--ja-source-ink:#006064;--ja-source-soft:#e8f7f8}
+.jaw .ja-card:hover,.jaw .ja-card.active{background:var(--ja-source-soft);border-color:var(--ja-source)}
+.jaw .ja-card.active{box-shadow:inset 0 0 0 1px var(--ja-source)}
+.jaw .ja-card-title{font-weight:600;min-height:40px}
+.jaw .ja-card-count{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.jaw .ja-card-count strong{color:var(--ja-source-ink);font-size:28px;font-weight:700;line-height:1.2}
+.jaw .ja-card-count>span,.jaw .ja-card small{font-size:12px;color:var(--ja-muted)}
+.jaw .ja-card .ja-age{color:#b91c1c}
+.jaw .ja-hint{margin:8px 0 16px;color:var(--ja-muted);font-size:12px}
+.jaw .ja-tabs{display:flex;gap:4px;overflow-x:auto;margin-top:18px;border-bottom:1px solid var(--ja-line)}
+.jaw .ja-tab{flex-shrink:0;display:inline-flex;align-items:center;gap:8px;padding:12px 14px;border:0;border-bottom:3px solid transparent;background:transparent;font:inherit;color:var(--ja-muted);cursor:pointer}
+.jaw .ja-tab.active{background:#edf7fd;border-bottom-color:var(--ja-blue);color:#176999;font-weight:600}
+.jaw .ja-badge:not(:empty){min-width:22px;padding:1px 6px;border-radius:4px;background:#e2e8f0;color:#334155;font-size:12px;text-align:center}
+.jaw .ja-tab.active .ja-badge{background:var(--ja-blue);color:#fff}
+.jaw .ja-panel{margin:14px 0 20px;border:1px solid var(--ja-line);border-radius:8px;background:#fff;padding:20px}
+.jaw .ja-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+.jaw .ja-section-head h2{margin:0 0 4px;font-size:18px;font-weight:600}
+.jaw .ja-section-head p{margin:0;color:var(--ja-muted);font-size:13px}
+.jaw .ja-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:16px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc}
+.jaw .ja-filters label{display:flex;flex:1 1 140px;flex-direction:column;gap:6px;min-width:120px;max-width:240px;margin:0;font-size:12px;font-weight:600;color:#334155}
+.jaw .ja-buttons{display:flex;gap:8px}
+.jaw .form-control{height:36px;border:1px solid #8392a7;border-radius:5px;font-size:13px}
+.jaw .btn{border-radius:5px;font-size:13px;font-weight:600}
+.jaw .ja-btn-apply{background:var(--ja-action);border-color:var(--ja-action);color:#fff}
+.jaw .ja-btn-reset{background:var(--ja-red);border-color:var(--ja-red);color:#fff}
+.jaw .ja-btn-export{background:var(--ja-green);border-color:var(--ja-green);color:#fff}
+.jaw .ja-table-tools{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:18px 0 12px}
+.jaw .ja-table-tools label{display:flex;align-items:center;gap:8px;margin:0;color:var(--ja-muted);font-size:13px;font-weight:400}
+.jaw .ja-search{width:340px;max-width:100%}
+.jaw .ja-scroll{border:1px solid var(--ja-line);border-radius:6px;overflow-x:auto}
+.jaw .ja-table{min-width:1000px;width:100%;margin:0;font-size:13px;border-collapse:collapse}
+.jaw .ja-table thead th{padding:11px;background:var(--ja-blue);border-right:1px solid #176999;color:#fff;font-weight:600;white-space:nowrap}
+.jaw .ja-table tbody td{padding:13px 11px;border-top:1px solid #e2e8f0;vertical-align:middle}
+.jaw .ja-table tbody tr:nth-child(odd){background:#f9f9f9}
+.jaw .ja-transaction{color:#1e6fa8;font-weight:600}
+.jaw .ja-reference{color:var(--ja-muted);white-space:nowrap}
+.jaw .ja-money{text-align:right;white-space:nowrap}
+.jaw .ja-desc{min-width:240px;max-width:360px;overflow-wrap:anywhere}
+.jaw .ja-post{background:var(--ja-action);border-color:var(--ja-action);color:#fff}
+.jaw .ja-empty{text-align:center;padding:40px 16px !important;color:var(--ja-muted)}
+.jaw .ja-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px;color:var(--ja-muted);font-size:13px}
+.ja-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 20px;margin:0 0 18px;padding:16px;border:1px solid #d8e0eb;border-radius:6px;background:#f8fafc}
+.ja-meta dt{margin-bottom:4px;font-size:12px;font-weight:500;color:#526176}.ja-meta dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.ja-lines{width:100%;font-size:13px;border-collapse:collapse}
+.ja-lines thead th,.ja-lines tfoot th{padding:10px;background:#1a78b1;color:#fff;font-weight:600}
+.ja-lines td{padding:10px;border:1px solid #d8e0eb}
+.jv-all .ja-lines td{padding:7px 9px;font-size:12.5px;vertical-align:top}.jv-all .ja-lines td:nth-child(5){min-width:200px}.jv-all .ja-lines td:nth-child(4){min-width:120px}.jv-all .ja-lines td:nth-child(1),.jv-all .ja-lines td:nth-child(3),.jv-all .ja-lines td:nth-child(6){white-space:nowrap}.jv-all .ja-lines th{padding:8px 9px;font-size:12.5px}.jv-all .ja-meta{padding:12px;gap:10px 16px;margin-bottom:10px}.ja-money{text-align:right;white-space:nowrap}
+@media (max-width:1100px){.jaw .ja-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.ja-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.jaw .ja-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ja-meta{grid-template-columns:1fr}}
+.jaw [data-src="PO"]{--ja-source:#3c8dbc;--ja-source-ink:#1f5f8b;--ja-source-soft:#eaf4fb}
+.jaw .ja-card.dim{opacity:.6}
+.jaw .ja-filters label .newtag{align-self:flex-start}
+.modal.lg.jm-modal{width:min(1250px,96vw)!important;max-width:none!important}.jm-modal .ja-lines td,.jm-modal .ja-lines th{font-size:12px}.text-red{color:#dd4b39}
+</style>
+<style>
+/* pola halaman pengajuan (dari Penghapusan Piutang) */
+.sum-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 14px}
+.sum-c{border:1px solid #e2e8f0;border-left:4px solid #3c8dbc;border-radius:6px;padding:10px 14px;cursor:pointer;background:#fff}
+.sum-c .sc-t{font-size:12.5px;color:#526176;font-weight:600}.sum-c .sc-n{font-size:22px;font-weight:700}.sum-c .sc-v{font-size:12.5px;color:#334155}
+.flt-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}.flt-row label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;min-width:150px;margin:0}
+.file-chip{display:inline-flex;align-items:center;gap:5px;background:#eef4ff;border:1px solid #c9d8f7;border-radius:12px;padding:2px 9px;font-size:12px;margin:0 4px 4px 0}.file-chip a{cursor:pointer;color:#a94442;font-weight:700}
+.inv-chip{background:#e8fadf;border-color:#b7e1a1}
+tr.row-sel>td{background:#eaf4fb!important}tr.row-lock>td{background:#f4f4f4!important;color:#888}
+.form-control.err{border-color:#dd4b39!important;box-shadow:0 0 0 2px #f8d7da}
+.ja-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:0 0 16px;padding:14px;border:1px solid #d8e0eb;border-radius:6px;background:#f8fafc}
+.ja-meta dt{font-size:12px;color:#526176;font-weight:500;margin-bottom:3px}.ja-meta dd{margin:0;font-weight:600}
+/* UX-R: gear, kartu, stepper, timeline */
+.gear{position:relative;display:inline-block}.gear>.btn{padding:3px 9px}
+.gear-m{display:none;position:absolute;right:0;top:100%;margin-top:3px;z-index:30;background:#fff;border:1px solid #d2d6de;border-radius:4px;box-shadow:0 6px 16px rgba(0,0,0,.15);min-width:170px;text-align:left;padding:4px 0}
+.gear.on .gear-m{display:block}.gear-m a{display:block;padding:7px 14px;color:#333;cursor:pointer;font-size:12.5px;white-space:nowrap}.gear-m a:hover{background:#f4f6f8}.gear-m a .fa{width:18px;color:#3c8dbc}
+.sum-c{display:flex;gap:12px;align-items:center;transition:box-shadow .15s,transform .15s}.sum-c:hover{box-shadow:0 4px 14px rgba(0,0,0,.08);transform:translateY(-1px)}.sum-c.on{box-shadow:inset 0 0 0 2px currentColor}
+.sum-c .sc-ic{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;flex-shrink:0}
+.page-intro{color:#526176;font-size:13px;margin:-6px 0 14px}
+.steps{display:flex;gap:0;margin:0 0 18px;counter-reset:st}.steps .st{flex:1;position:relative;padding:10px 12px 10px 44px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#64748b}
+.steps .st:first-child{border-radius:6px 0 0 6px}.steps .st:last-child{border-radius:0 6px 6px 0}.steps .st b{display:block;color:#334155;font-size:13px}
+.steps .st::before{counter-increment:st;content:counter(st);position:absolute;left:12px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:#cbd5e1;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12px}
+.steps .st.done{background:#ecfdf3;border-color:#b7e1c6}.steps .st.done::before{content:"✓";background:#00a65a}.steps .st.cur{background:#eaf4fb;border-color:#9cc9e8}.steps .st.cur::before{background:#3c8dbc}
+.umur{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;background:#e2e8f0;color:#334155}.umur.u2{background:#fff3cd;color:#8a6d3b}.umur.u3{background:#f8d7da;color:#a94442}
+.sticky-sum{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;padding:12px 16px;background:#fff;border:1px solid #d8e0eb;border-radius:8px;box-shadow:0 -4px 14px rgba(0,0,0,.06)}
+.sticky-sum .tot{font-size:13px;color:#526176}.sticky-sum .tot b{font-size:20px;color:#1e293b;margin-left:6px}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 18px;margin-bottom:14px;border-radius:8px;background:linear-gradient(135deg,#eaf4fb,#f8fafc);border:1px solid #d8e0eb}
+.hero .h-l{font-size:13px;color:#526176}.hero .h-l b{display:block;font-size:17px;color:#1e293b}.hero .h-r{text-align:right;font-size:12px;color:#526176}.hero .h-r b{display:block;font-size:24px;color:#1e293b}
+.tl{display:flex;margin:4px 0 16px}.tl .t{flex:1;text-align:center;position:relative;font-size:12px;color:#64748b}.tl .t::after{content:"";position:absolute;top:15px;left:50%;width:100%;height:3px;background:#e2e8f0;z-index:0}.tl .t:last-child::after{display:none}
+.tl .t .d{position:relative;z-index:1;width:32px;height:32px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;background:#e2e8f0;color:#fff}
+.tl .t.ok .d{background:#00a65a}.tl .t.ok::after{background:#00a65a}.tl .t.cur .d{background:#f39c12}.tl .t.bad .d{background:#dd4b39}.tl .t b{display:block;color:#334155}
+.empty-st{text-align:center;padding:28px 10px!important;color:#94a3b8}.empty-st .fa{font-size:26px;display:block;margin-bottom:6px}
+</style>
+<style>
+/* Pembatalan Invoice: tambahan */
+.sum-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:700px){.sum-cards{grid-template-columns:1fr}.steps{flex-direction:column}.steps .st{border-radius:0!important}}
+.jbdg{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:#fff;white-space:nowrap}
+.tbdg{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;background:#edf2f7;color:#334155;white-space:nowrap}
+.inv-pick tbody tr[data-inv]{cursor:pointer}.inv-pick tbody tr[data-inv]:hover>td{background:#f4f9fd}
+.inv-pick .rd{width:16px;height:16px;border-radius:50%;border:2px solid #94a3b8;display:inline-block;vertical-align:middle}
+.inv-pick tr.row-sel .rd{border-color:#3c8dbc;background:radial-gradient(#3c8dbc 45%,#fff 50%)}
+.jchips{display:flex;gap:6px;flex-wrap:wrap}.jchips button{border:1px solid #d2d6de;background:#fff;border-radius:16px;padding:5px 12px;font-size:12px;font-weight:600;color:#555;cursor:pointer}.jchips button.on{background:#3c8dbc;border-color:#3c8dbc;color:#fff}
+.sec{border:1px solid #e2e8f0;border-radius:8px;margin-bottom:16px;background:#fff}
+.sec-h{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #edf2f7;font-weight:700;font-size:14.5px;color:#1e293b}
+.sec-h .n{width:26px;height:26px;border-radius:50%;background:#3c8dbc;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px}
+.sec-h .n.ok{background:#00a65a}.sec-h small{font-weight:400;color:#64748b;font-size:12.5px}
+.sec-b{padding:14px 16px}
+.inv-card{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 18px;padding:12px 14px;border:1px solid #cfe3f1;border-radius:6px;background:#f4f9fd;margin-top:10px}
+.inv-card dt{font-size:11.5px;color:#526176;margin-bottom:2px}.inv-card dd{margin:0;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+@media (max-width:900px){.inv-card{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.up-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:700px){.up-grid{grid-template-columns:1fr}}
+.up{border:2px dashed #cbd5e1;border-radius:8px;padding:14px;text-align:center;background:#f8fafc;transition:border-color .15s}
+.up.done{border-style:solid;border-color:#00a65a;background:#f0fbf5}.up.err{border-color:#dd4b39;background:#fdf3f2}
+.up .ui{font-size:24px;color:#94a3b8}.up.done .ui{color:#00a65a}.up b{display:block;font-size:13.5px;color:#1e293b;margin:4px 0 2px}.up small{color:#64748b;font-size:12px}
+.up .fn{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;background:#fff;border:1px solid #b7e1c6;border-radius:12px;padding:2px 10px}.up .fn a{color:#a94442;font-weight:700;cursor:pointer}
+.req{color:#dd4b39}
+.impact{list-style:none;margin:0;padding:0}.impact li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed #e2e8f0;font-size:13px}.impact li:last-child{border:0}
+.impact .fa{width:26px;height:26px;border-radius:50%;background:#eaf4fb;color:#3c8dbc;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px}
+.miss{font-size:12px;color:#a94442}.miss span{display:inline-block;background:#fdecea;border-radius:10px;padding:1px 8px;margin:2px 3px 2px 0}
+.jgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:1100px){.jgrid{grid-template-columns:1fr}}
+.jgrid h5{margin:0 0 6px;font-size:13px;font-weight:700;color:#334155}
+.move{display:inline-flex;align-items:center;gap:8px;font-weight:600}.move s{color:#94a3b8;font-weight:400}
+.att-list a{display:inline-flex;align-items:center;gap:6px;margin:0 8px 6px 0;padding:4px 10px;border:1px solid #c9d8f7;border-radius:14px;background:#eef4ff;font-size:12.5px}
+.prev-doc{border:1px solid #d8e0eb;border-radius:6px;background:#f8fafc;height:260px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#64748b;gap:8px}
+.prev-doc .fa{font-size:46px;color:#dd4b39}
+.sidebar .sub a span:first-child{white-space:normal}
+.sec-b .form-group{margin-bottom:14px}
+.jgrid td:nth-child(1),.jgrid td:nth-child(2),.jgrid td:nth-child(5),.jgrid td:nth-child(6){white-space:nowrap}
+#detLog td:first-child{width:160px}#detLog td:nth-child(2){width:120px}
+.up .fl{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 6px}.up .fl .fn{margin-top:6px}
+.sts-dot{display:inline-block;padding:3px 9px;border-radius:10px;font-size:11px;font-weight:700;color:#fff}
+</style>
+</head>
+<body class="show-chg">
+<header class="main-header">
+  <div class="logo">SENDIGS SS</div>
+  <div class="navbar">
+    <button class="burger" type="button"><i class="fa fa-bars"></i></button>
+    <div class="nav-right">
+      <label class="chg-toggle hide-sm"><input type="checkbox" id="chgToggle" checked> Tandai perubahan</label>
+      <a id="navSum"><i class="fa fa-list-ul"></i> <span class="hide-sm">Ringkasan perubahan</span></a>
+      <button type="button" id="btnReset"><i class="fa fa-refresh"></i> Reset data</button>
+      <label class="role-sel">Login sebagai <select id="role"><option value="fin">Finance (pengaju)</option><option value="apv">Direktur (approver)</option></select></label>
+      <span class="user"><span class="avatar"></span><span id="uName">finance</span></span>
+    </div>
+  </div>
+</header>
+<aside class="sidebar">
+  <div class="menu-search"><div><i class="fa fa-search"></i>Cari menu...</div></div>
+  <ul>
+    <li class="item"><a><i class="fa fa-dashboard"></i>Dashboard</a></li>
+    <li class="item open">
+      <a><i class="fa fa-file-text-o"></i>Invoicing<i class="fa fa-angle-down chev"></i></a>
+      <ul class="sub">
+        <li><a data-go="tagih"><span>Daftar Tagihan (cek dampak)</span></a></li>
+        <li class="chg"><a data-go="list"><span>Pengajuan Pembatalan Invoice <span class="newtag">BARU</span></span><span class="cnt" id="c_rej"></span></a></li>
+      </ul>
+    </li>
+    <li class="item open">
+      <a><i class="fa fa-check"></i>Approval<i class="fa fa-angle-down chev"></i></a>
+      <ul class="sub">
+        <li><a><span>Approval Request Payment</span></a></li>
+        <li class="chg"><a data-go="apv"><span>Approval Pembatalan Invoice <span class="newtag">BARU</span></span><span class="cnt" id="c_apv"></span></a></li>
+      </ul>
+    </li>
+    <li class="item open">
+      <a><i class="fa fa-book"></i>Accounting<i class="fa fa-angle-down chev"></i></a>
+      <ul class="sub"><li><a data-go="jur"><span>Jurnal All</span><span class="cnt" id="c_jur"></span></a></li><li><a data-go="jrep"><span>Report Jurnal All</span></a></li></ul>
+    </li>
+    <li class="item"><a><i class="fa fa-cog"></i>Settings<i class="fa fa-angle-left chev"></i></a></li>
+  </ul>
+</aside>
+
+<main class="content-wrapper">
+<p class="legend"><b>Mockup to-be: Pembatalan Invoice (PB-R-01..03).</b> Konsep dari papan tulis <code>specs/input/Pembatalan Invoice.png</code>. Invoice yang bisa dibatalkan: <b>Konsultasi</b> dan <b>Non Konsultasi</b> yang <b>belum ada penerimaan sama sekali</b>; selalu batal penuh. Saat disetujui: jurnal retur (penjualan → <b>Retur Penjualan</b>), invoice dibatalkan dan tagihannya kembali <b>Uninvoiced</b>. Ganti peran di <b>Login sebagai</b>. Tanggal hari ini di mockup: 17-Dec-2026. Semua aksi di tabel lewat <i class="fa fa-cog"></i> gear.</p>
+
+<!-- ================= DAFTAR PENGAJUAN ================= -->
+<section class="page" id="pg-list">
+  <div class="content-header"><h1><i class="fa fa-ban"></i> Pengajuan Pembatalan Invoice</h1></div>
+  <div class="box-custom" style="padding:15px 20px">
+    <div class="bc-head"><h4 class="bc-title"><i class="fa fa-list-alt text-primary"></i> Daftar Pengajuan</h4><button class="btn btn-success btn-sm" type="button" id="btnNew"><i class="fa fa-plus"></i>&nbsp; Ajukan Pembatalan</button></div>
+    <p class="page-intro">Batalkan invoice yang belum dibayar. Pengajuan berlaku setelah disetujui <b>Direktur</b>. Klik kartu status untuk menyaring daftar.</p>
+    <div class="sum-cards" id="sumCards"></div>
+    <div class="flt-row">
+      <label>Bulan Pengajuan<select class="form-control input-sm" id="fBln"></select></label>
+      <label>Company<select class="form-control input-sm" id="fCo"></select></label>
+      <label>Jenis Invoice<select class="form-control input-sm" id="fJn"><option value="">Semua Jenis</option><option value="K">Konsultasi</option><option value="N">Non Konsultasi</option></select></label>
+      <label>Status<select class="form-control input-sm" id="fSts"><option value="">Semua Status</option><option value="PENDING">Menunggu Approval</option><option value="REJECTED">Ditolak</option><option value="APPROVED">Disetujui</option></select></label>
+      <label style="flex:1 1 220px">Cari<input class="form-control input-sm" id="fQ" placeholder="No pengajuan, no invoice, customer… (Enter)"></label>
+    </div>
+    <div style="overflow-x:auto"><table class="table table-bordered table-striped thead-blue" id="pbT"><thead><tr><th width="30">#</th><th>No Pengajuan</th><th>Tgl Pengajuan</th><th>No Invoice</th><th>Jenis</th><th>Customer</th><th>Company</th><th class="text-right">Nilai Piutang</th><th>Tgl Jurnal Retur</th><th class="text-center">Status</th><th class="text-center">Aksi</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= FORM ================= -->
+<section class="page hidden" id="pg-form">
+  <div class="content-header"><h1><i class="fa fa-ban"></i> Pengajuan Pembatalan Invoice</h1></div>
+  <div class="box-custom">
+    <div class="bc-head" style="padding:15px 20px;border-bottom:1px solid #edf2f7;margin:0"><h4 class="bc-title" id="fTitle"></h4><button class="btn btn-default btn-sm" type="button" data-back="list"><i class="fa fa-reply"></i> Kembali</button></div>
+    <div style="padding:20px" id="fBody"></div>
+  </div>
+</section>
+
+<!-- ================= APPROVAL ================= -->
+<section class="page hidden" id="pg-apv">
+  <div class="content-header"><h1><i class="fa fa-check"></i> Approval Pembatalan Invoice</h1></div>
+  <div class="box-custom" style="padding:15px 20px">
+    <ul class="ntabs" id="apvTabs"><li data-t="wait" class="active"><a>Menunggu Approval <span class="tcnt" id="c_apv2"></span></a></li><li data-t="done"><a>Riwayat</a></li></ul>
+    <div style="overflow-x:auto"><table class="table table-bordered table-striped thead-blue" id="apvT"><thead><tr><th width="30">#</th><th>No Pengajuan</th><th>Tgl Pengajuan</th><th>No Invoice</th><th>Jenis</th><th>Customer</th><th class="text-right">Nilai Piutang</th><th>Diajukan oleh</th><th class="text-center">Status</th><th class="text-center">Aksi</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= DETAIL / REVIEW ================= -->
+<section class="page hidden" id="pg-det">
+  <div class="content-header"><h1 id="dH1"></h1></div>
+  <div class="box-custom">
+    <div class="bc-head" style="padding:15px 20px;border-bottom:1px solid #edf2f7;margin:0"><h4 class="bc-title" id="dTitle"></h4><button class="btn btn-default btn-sm" type="button" id="dBack"><i class="fa fa-reply"></i> Kembali</button></div>
+    <div style="padding:20px" id="dBody"></div>
+  </div>
+</section>
+
+<!-- ================= DAFTAR TAGIHAN (dampak) ================= -->
+<section class="page hidden" id="pg-tagih">
+  <div class="content-header"><h1><i class="fa fa-file-text-o"></i> Daftar Tagihan</h1></div>
+  <div class="tamp-note chg">Hanya untuk melihat <b>dampak pembatalan</b>: Konsultasi mengikuti <b>Actual Plan Tagih</b> (tanggal pindah ke bulan yang dipilih, TOP kembali Uninvoiced). Non Konsultasi mengikuti <b>Penawaran Non Konsultasi</b> (penawaran bisa dibuatkan invoice lagi). Pembuatan invoice tidak dimockup. <span class="newtag">BARU</span></div>
+  <div class="box-custom" style="padding:15px 20px">
+    <ul class="ntabs" id="tgTabs"><li data-t="K" class="active"><a>Konsultasi (Actual Plan Tagih)</a></li><li data-t="N"><a>Non Konsultasi (Penawaran)</a></li></ul>
+    <div style="overflow-x:auto"><table class="table table-bordered table-striped thead-blue" id="tgT"><thead></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= JURNAL ALL ================= -->
+<section class="page hidden" id="pg-jur"><div class="content-header"><h1>Jurnal All</h1></div><div class="jaw" id="jaWs"></div></section>
+<section class="page hidden" id="pg-jrep"><div class="content-header"><h1>Report Jurnal All</h1></div><div class="jaw" id="jaRep"></div></section>
+
+<!-- ================= RINGKASAN ================= -->
+<section class="page hidden" id="pg-sum">
+  <div class="content-header"><h1>Ringkasan perubahan</h1></div>
+  <div class="box"><div class="box-body">
+    <h4 style="margin-top:0">Keputusan user (2026-12-17, PB-R-01..03)</h4>
+    <ol class="chg-list" id="sumK" style="list-style:decimal;padding-left:20px">
+      <li>Dua menu baru: <b>Pengajuan Pembatalan Invoice</b> (Invoicing) dan <b>Approval Pembatalan Invoice</b> (Approval). Approval 1 level, aktor menyusul.</li>
+      <li>Invoice yang bisa dipilih: <b>Konsultasi</b> dan <b>Non Konsultasi</b> (keduanya <code>tr_invoicing</code>, dibedakan <code>non_kons</code>) yang <b>belum ada penerimaan sama sekali</b>. Yang sudah dibayar sebagian tidak bisa dibatalkan.</li>
+      <li>1 pengajuan = 1 invoice, <b>selalu batal penuh</b>.</li>
+      <li>Wajib diisi: alasan pembatalan, <b>bukti komunikasi dengan client</b>, <b>faktur pajak pembatalan (retur)</b>, tanggal jurnal retur. Konsultasi juga wajib <b>pindah ke bulan</b>. <b>Setiap lampiran bisa lebih dari 1 file</b> (minimal 1).</li>
+      <li>Form pengajuan: <b>pilih customer dulu</b>, baru tampil invoice milik customer tersebut.</li>
+      <li>Saat disetujui, jurnal retur <b>sama dengan kondisi jurnal invoicenya, dibalik, dan akun penjualan diganti Retur Penjualan</b>. PKP: Dr Retur Penjualan / Dr Hutang PPN / Cr Piutang. WAPU: Dr Retur Penjualan / Dr Hutang PPN WAPU / Cr Piutang / Cr Uang Muka PPN WAPU. Non-PKP: Dr Retur Penjualan / Cr Piutang. Tanggal jurnal = tanggal yang diisi saat pengajuan.</li>
+      <li>Konsultasi: tanggal di <b>Actual Plan Tagih</b> pindah ke bulan yang dipilih dan TOP kembali Uninvoiced. Non Konsultasi: tidak punya plan tagih, jadi tanpa pindah bulan; invoice bisa dibuat lagi dari Penawaran Non Konsultasi.</li>
+      <li>Pengajuan yang <b>ditolak bisa diajukan ulang</b> (alasan penolakan wajib diisi Direktur).</li>
+      <li class="chg"><b>PB-R-04 (18-12)</b>: approver = <b>Direktur</b>. COA <b>Retur Penjualan</b> belum dibuat Finance: nama akun Retur Penjualan, nomor ditandai <i>(COA belum ada)</i>. Selama Menunggu Approval invoice <b>dikunci</b> (tidak bisa penerimaan). Tanggal jurnal retur <b>tanpa batas</b>. Konsultasi cukup pilih <b>bulan</b> Actual Plan Tagih (tanpa tanggal). Penagihan ulang memakai <b>nomor invoice baru</b>; nomor yang dibatalkan <b>hangus</b>.</li>
+      <li>Nomor pengajuan <code>PB-YYMM-NNN</code> (bulan tanggal pengajuan, urut per bulan).</li>
+    </ol>
+    <h4>Usulan di mockup (bisa diubah)</h4>
+    <ol class="chg-list" style="list-style:decimal;padding-left:20px">
+      <li>Ajukan ulang memakai <b>nomor pengajuan yang sama</b>; riwayat penolakan tetap tercatat. Invoice yang pernah ditolak tidak bisa dibuat pengajuan baru; arahkan ke <b>Ajukan Ulang</b>.</li>
+      <li>Invoice yang sedang Menunggu Approval tidak bisa diajukan lagi. Saat Approve, sistem cek ulang bahwa invoice masih belum ada penerimaan.</li>
+      <li>Jurnal retur masuk <b>Jurnal All tab Invoicing</b>, Kategori Transaksi <i>Pembatalan Invoice</i> (pola sama dengan Penghapusan Piutang), lalu diposting Accounting.</li>
+      <li>Invoice lama tetap tersimpan dengan status <b>Dibatalkan</b> (nomor hangus) dan sisa piutang 0; tagihan dibuat ulang lewat Invoicing dengan nomor baru.</li>
+      <li class="chg">Non Konsultasi (PB-R-05, disetujui user): saat pembatalan disetujui, Penawaran Non Konsultasi yang sudah <b>Close</b> (<code>sts_close</code> = 1) <b>dibuka lagi otomatis</b> supaya bisa ditagih ulang dengan nomor baru. Nilai "sudah diinvoice" penawaran tidak menghitung invoice yang dibatalkan. Contoh: PNK-2026-0027.</li>
+      <li>Daftar customer di form hanya customer yang punya invoice belum dibayar; di sebelah nama tampil jumlah invoice yang bisa dipilih.</li>
+    </ol>
+    <h4>Perlu dikonfirmasi (diisi user)</h4>
+    <ol class="chg-list" id="sumQ" style="list-style:decimal;padding-left:20px">
+      </ol><p class="text-muted" id="sumQnone" style="font-size:13px">Tidak ada pertanyaan terbuka; semua sudah dijawab (PB-R-04, PB-R-05).</p>
+  </div></div>
+</section>
+</main>
+
+<div class="modal-bg" id="jm"><div class="modal lg jm-modal"><div class="modal-header"><h4 id="jmT">Detail jurnal</h4><span class="close" id="jmX" style="cursor:pointer;font-size:20px">×</span></div><div class="modal-body" id="jmB"></div><div class="modal-footer"><button class="btn btn-default" type="button" id="jmClose">Tutup</button> <button class="btn btn-primary" type="button" id="jmPost">Posting</button></div></div></div>
+<div class="modal-bg" id="pv"><div class="modal"><div class="modal-header"><h4 id="pvT">Lampiran</h4><span class="close" id="pvX" style="cursor:pointer;font-size:20px">×</span></div><div class="modal-body"><div class="prev-doc"><i class="fa fa-file-pdf-o"></i><b id="pvN"></b><small>Pratinjau dokumen (mockup)</small></div></div><div class="modal-footer"><button class="btn btn-default" type="button" id="pvClose">Tutup</button> <button class="btn btn-primary" type="button"><i class="fa fa-download"></i> Unduh</button></div></div></div>
+<div class="modal-bg" id="dlg"><div class="modal swal" id="dlgM"><div class="modal-header"><h4 id="dlgT"></h4></div><div class="modal-body" id="dlgB"></div><div class="dlg-err" id="dlgErr"></div><div class="modal-footer"><button class="btn btn-default" type="button" id="dlgNo">Batal</button> <button class="btn btn-primary" type="button" id="dlgOk">OK</button></div></div></div>
+
+<script>
+const TODAY='2026-12-17';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nf=n=>Math.round(+n||0).toLocaleString('en-US');
+const nf2=n=>(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const ROM=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+const tglI=s=>s?s.slice(8,10)+'-'+s.slice(5,7)+'-'+s.slice(0,4):'-';
+const tglL=s=>{if(!s)return '-';const d=s.slice(0,10).split('-');return d[2]+' '+BLN[+d[1]-1]+' '+d[0];};
+const blnL=s=>s?BLN[+s.slice(5,7)-1]+' '+s.slice(0,4):'-';
+const COS=[[7,'STM'],[4,'VUCA'],[3,'SUSTAIN']];
+const coName=id=>(COS.find(c=>c[0]===+id)||[0,'-'])[1];
+const JENIS={K:['Konsultasi','#3c8dbc'],N:['Non Konsultasi','#605ca8']};
+const jb=j=>`<span class="jbdg" style="background:${JENIS[j][1]}">${JENIS[j][0]}</span>`;
+const TAX={PKP:'PKP (PPN)',WAPU:'WAPU',NON:'Non-PKP (tanpa PPN)'};
+/* COA: Retur Penjualan BELUM ADA, contoh (lihat Ringkasan) */
+const A={piut:['1102-01-01','Piutang Dagang Usaha'],ppn:['2104-01-07','Hutang PPN DN'],wapuPre:['1105-02-01','Uang Muka PPN WAPU'],wapuPay:['2104-01-09','Hutang PPN WAPU'],
+  retur:['','Retur Penjualan'],sales_consulting:['4101-01-01','Penjualan Konsultasi'],sales_inhouse:['4101-02-01','Penjualan In House Training'],sales_hse:['4101-04-01','Penjualan HSE Pengujian']};
+const USERS={fin:'finance',apv:'direktur'};
+/* PB-R-04: COA Retur Penjualan belum ada dari Finance: nomor kosong, ditandai */
+const coaTxt=c=>c?c:'<span class="coa-na" title="COA belum dibuat Finance">(COA belum ada)</span>';
+const STS={PENDING:['Menunggu Approval','#3c8dbc','fa-hourglass-half'],REJECTED:['Ditolak','#dd4b39','fa-times'],APPROVED:['Disetujui','#00a65a','fa-check']};
+const badge=s=>`<span class="bdg" style="background:${STS[s][1]}">${STS[s][0]}</span>`;
+const I_=(id,no,jenis,co,cu,tgl,dpp,ppn,tax,bayar,src,sales)=>({id,no,jenis,co,cu,tgl,dpp,ppn,tax,bayar,sts:'AKTIF',src,sales:sales||'sales_consulting'});
+
+function seed(){return {
+  seqPb:{'2611':1,'2612':2},seqAjv:{'XI-26':180,'XII-26':211},
+  inv:[
+   I_(1,'INV/STM/2026/0412','K',7,'PT Prima Karya Mandiri','2026-11-10',10000000,1100000,'PKP',0,{t:'plan',id:1}),
+   I_(2,'INV/STM/2026/0431','K',7,'PT Baja Nusantara','2026-12-02',25000000,2750000,'WAPU',0,{t:'plan',id:2}),
+   I_(3,'INV/VSB/2026/0118','K',4,'PT Anugerah Metrologi','2026-12-05',8000000,0,'NON',0,{t:'plan',id:3}),
+   I_(4,'INV/STM/2026/0398','K',7,'PT Cahaya Industri Mandiri','2026-10-20',15000000,1650000,'PKP',5000000,{t:'plan',id:4}),
+   I_(5,'INV/STM/2026/0407','N',7,'PT Sinar Kalibrasi Teknik','2026-11-28',12000000,1320000,'PKP',0,{t:'pnw',id:1},'sales_inhouse'),
+   I_(6,'INV/SSC/2026/0033','N',3,'PT Cahaya Industri Mandiri','2026-12-08',6500000,715000,'PKP',0,{t:'pnw',id:2},'sales_hse'),
+   I_(7,'INV/STM/2026/0377','K',7,'PT Prima Karya Mandiri','2026-10-02',7000000,770000,'PKP',7770000,{t:'plan',id:5}),
+   Object.assign(I_(8,'INV/VSB/2026/0102','K',4,'PT Mitra Uji Sejahtera','2026-10-15',9000000,990000,'PKP',0,{t:'plan',id:6}),{sts:'BATAL'}),
+   I_(9,'INV/STM/2026/0420','K',7,'PT Global Inspeksi','2026-11-18',4000000,440000,'PKP',0,{t:'plan',id:7}),
+   I_(10,'INV/STM/2026/0399','N',7,'PT Baja Nusantara','2026-11-20',18000000,1980000,'PKP',0,{t:'pnw',id:3},'sales_inhouse')],
+  plan:[
+   {id:1,spk:'SPK-2026-0088',co:7,cu:'PT Prima Karya Mandiri',termin:'Termin 2 (40%)',nominal:10000000,tgl:'2026-11-05',inv:1,hist:[]},
+   {id:2,spk:'SPK-2026-0102',co:7,cu:'PT Baja Nusantara',termin:'Termin 1 (50%)',nominal:25000000,tgl:'2026-12-01',inv:2,hist:[]},
+   {id:3,spk:'SPK-2026-0115',co:4,cu:'PT Anugerah Metrologi',termin:'Pelunasan (100%)',nominal:8000000,tgl:'2026-12-03',inv:3,hist:[]},
+   {id:4,spk:'SPK-2026-0071',co:7,cu:'PT Cahaya Industri Mandiri',termin:'Termin 3 (30%)',nominal:15000000,tgl:'2026-10-15',inv:4,hist:[]},
+   {id:5,spk:'SPK-2026-0066',co:7,cu:'PT Prima Karya Mandiri',termin:'Termin 1 (50%)',nominal:7000000,tgl:'2026-10-01',inv:7,hist:[]},
+   {id:6,spk:'SPK-2026-0059',co:4,cu:'PT Mitra Uji Sejahtera',termin:'Termin 2 (50%)',nominal:9000000,tgl:'2026-12-01',blnOnly:1,inv:null,hist:[['2026-11-26','Invoice INV/VSB/2026/0102 dibatalkan (PB-2611-001), nomor hangus. Actual Plan Tagih 13-10-2026 → bulan Desember 2026']]},
+   {id:7,spk:'SPK-2026-0097',co:7,cu:'PT Global Inspeksi',termin:'Termin 1 (30%)',nominal:4000000,tgl:'2026-11-15',inv:9,hist:[]},
+   {id:8,spk:'SPK-2026-0120',co:3,cu:'PT Cahaya Industri Mandiri',termin:'Termin 1 (50%)',nominal:5000000,tgl:'2026-12-20',inv:null,hist:[]}],
+  pnw:[
+   {id:1,no:'PNK-2026-0031',ket:'In House Training ISO 17025',co:7,cu:'PT Sinar Kalibrasi Teknik',nominal:12000000,inv:5,hist:[]},
+   {id:2,no:'PNK-2026-0040',ket:'Pengujian HSE Lingkungan Kerja',co:3,cu:'PT Cahaya Industri Mandiri',nominal:6500000,inv:6,hist:[]},
+   {id:3,no:'PNK-2026-0027',ket:'In House Training K3 Listrik',co:7,cu:'PT Baja Nusantara',nominal:18000000,inv:10,close:1,hist:[]}],
+  pb:[
+   {no:'PB-2611-001',tgl:'2026-11-24',inv:8,alasan:'Client minta tagihan termin 2 digeser ke Desember karena pekerjaan belum diterima user.',f1:['email-client-mitra-uji.pdf'],f2:['faktur-retur-0102.pdf'],bulan:'2026-12',tglJur:'2026-11-25',
+    sts:'APPROVED',by:'finance',note:'',apvBy:'direktur',apvAt:'2026-11-26 10:05',jurNo:'00181-AJV-XI-26',fromTgl:'2026-10-13',
+    log:[['2026-11-24 09:10','finance','Diajukan'],['2026-11-26 10:05','direktur','Disetujui · jurnal 00181-AJV-XI-26']]},
+   {no:'PB-2612-001',tgl:'2026-12-14',inv:9,alasan:'Nilai termin salah hitung, client minta invoice diterbitkan ulang Januari.',f1:['wa-client-global-inspeksi.png','email-konfirmasi-global.pdf'],f2:['faktur-retur-0420.pdf'],bulan:'2027-01',tglJur:'2026-12-15',
+    sts:'PENDING',by:'finance',note:'',log:[['2026-12-14 13:40','finance','Diajukan']]},
+   {no:'PB-2612-002',tgl:'2026-12-11',inv:10,alasan:'PO client berubah, invoice diterbitkan ulang setelah PO revisi.',f1:['email-po-revisi.pdf'],f2:['faktur-0399.pdf'],bulan:'',tglJur:'2026-12-11',
+    sts:'REJECTED',by:'finance',note:'Faktur pajak yang dilampirkan masih faktur normal, lampirkan faktur pajak pembatalan.',
+    log:[['2026-12-11 10:00','finance','Diajukan'],['2026-12-12 08:45','direktur','Ditolak: Faktur pajak yang dilampirkan masih faktur normal, lampirkan faktur pajak pembatalan.']]}],
+  jur:[{no:'INV/STM/2026/0431',jenis:'Invoicing',co:7,tgl:'2026-12-02',noJ:'00205-AJV-XII-26',sts:'pending',ref:'SPK-2026-0102',ket:'Invoice INV/STM/2026/0431 - PT Baja Nusantara',lines:null,inv:2},
+       {no:'PB-2611-001',jenis:'Pembatalan Invoice',co:4,tgl:'2026-11-25',noJ:'00181-AJV-XI-26',sts:'posted',postedAt:'27 November 2026 09:00 WIB',ref:'INV/VSB/2026/0102',ket:'Pembatalan Invoice INV/VSB/2026/0102 - PT Mitra Uji Sejahtera',lines:null,inv:8,retur:1}]};}
+let S,U;
+function initState(){S=seed();S.jur.forEach(j=>{const i=invOf(j.inv);j.lines=j.retur?returLines(i):invLines(i);});}
+const blankU=()=>({page:'list',role:$('role').value,f:{bln:'',co:'',jn:'',sts:'',q:''},form:null,det:null,apvT:'wait',tgT:'K',ja:null});
+const invOf=id=>S.inv.find(i=>i.id===id), pbOf=no=>S.pb.find(p=>p.no===no);
+const piut=i=>i.tax==='WAPU'?i.dpp:i.dpp+i.ppn;
+const saldo=i=>i.sts==='BATAL'?0:piut(i)-i.bayar;
+const srcOf=i=>i.src.t==='plan'?S.plan.find(p=>p.id===i.src.id):S.pnw.find(b=>b.id===i.src.id);
+const openPb=(invId,except)=>S.pb.find(p=>p.no!==except&&p.inv===invId&&p.sts!=='APPROVED');
+const user=()=>USERS[U.role];
+
+/* jurnal invoice asal (sesuai Invoice_consulting::journal) dan jurnal retur = dibalik, penjualan → Retur Penjualan */
+function invLines(i){const L=[],ln=(a,d,c,x)=>L.push({coa:a[0],nm:a[1],desc:a[1]+' - '+i.no,d,c,x});
+  if(i.tax==='WAPU')ln(A.wapuPre,i.ppn,0);ln(A.piut,piut(i),0);
+  if(i.tax==='PKP')ln(A.ppn,0,i.ppn);if(i.tax==='WAPU')ln(A.wapuPay,0,i.ppn);ln(A[i.sales],0,i.dpp,'sales');return L;}
+function returLines(i){const L=invLines(i).map(l=>{const a=l.x==='sales'?A.retur:[l.coa,l.nm];return {coa:a[0],nm:a[1],desc:(l.x==='sales'?'Retur Penjualan':a[1])+' - pembatalan '+i.no,d:l.c,c:l.d,x:l.x};});
+  return L.filter(l=>l.x==='sales').concat(L.filter(l=>l.x!=='sales'&&l.d),L.filter(l=>l.x!=='sales'&&l.c).sort((a,b)=>(b.coa===A.piut[0])-(a.coa===A.piut[0])));}
+function jurTable(L,co,tgl,id){let d=0,c=0;return `<table class="table table-bordered table-striped" style="font-size:12px;margin-bottom:0" id="${id}"><thead><tr style="background:#e2e8f0"><th class="text-center">Tanggal</th><th class="text-center">COA</th><th>Nama Account</th><th>Keterangan</th><th class="text-right">Debit</th><th class="text-right">Kredit</th></tr></thead><tbody>${
+  L.map(l=>{d+=l.d;c+=l.c;return `<tr${l.x==='sales'&&/Retur/.test(l.nm)?' class="chg"':''}><td class="text-center" style="white-space:nowrap">${tgl?tglI(tgl):'-'}</td><td class="text-center">${coaTxt(l.coa)}</td><td>${esc(l.nm)}</td><td>${esc(l.desc)}</td><td class="text-right">${l.d?nf(l.d):''}</td><td class="text-right">${l.c?nf(l.c):''}</td></tr>`;}).join('')
+  }</tbody><tfoot><tr style="background:#edf2f7;font-weight:bold"><td colspan="4" class="text-center">TOTAL ${coName(co)}</td><td class="text-right" id="${id}D">${nf(d)}</td><td class="text-right" id="${id}C">${nf(c)}</td></tr></tfoot></table>`;}
+
+/* ---------- render ---------- */
+function go(p,arg){U.page=p;if(p==='form')U.form=arg;if(p==='det')U.det=arg;render();try{window.scrollTo(0,0);}catch(x){}}
+function render(){document.querySelectorAll('.page').forEach(s=>s.classList.toggle('hidden',s.id!=='pg-'+U.page));$('uName').textContent=user();
+  const pend=S.pb.filter(p=>p.sts==='PENDING').length,rej=S.pb.filter(p=>p.sts==='REJECTED').length;
+  $('c_apv').textContent=pend||'';$('c_apv2').textContent=pend||'';$('c_rej').textContent=rej||'';$('c_jur').textContent=S.jur.filter(j=>j.sts!=='posted').length||'';
+  document.querySelectorAll('.sidebar [data-go]').forEach(a=>a.classList.toggle('active',a.dataset.go===U.page||(a.dataset.go==='list'&&U.page==='form')));
+  ({list:rList,form:rForm,apv:rApv,det:rDet,tagih:rTagih,jur:()=>rJaws(false),jrep:()=>rJaws(true),sum:()=>{}})[U.page]();}
+
+/* gear (⚙) untuk setiap aksi */
+function gear(items){return '<div class="gear"><button type="button" class="btn btn-default btn-sm" data-gear title="Aksi"><i class="fa fa-cog"></i> <i class="fa fa-caret-down"></i></button><div class="gear-m">'+items.map(([ic,l,a])=>'<a '+a+'><i class="fa '+ic+'"></i> '+l+'</a>').join('')+'</div></div>';}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-gear]');document.querySelectorAll('.gear.on').forEach(x=>{if(!g||x!==g.parentNode)x.classList.remove('on');});if(g)g.parentNode.classList.toggle('on');else if(e.target.closest('.gear-m a'))document.querySelectorAll('.gear.on').forEach(x=>x.classList.remove('on'));});
+function pbGear(p,apv){const it=[];
+  if(apv&&p.sts==='PENDING')it.push(['fa-gavel','Review (Approve / Tolak)','data-rw="'+p.no+'"']);
+  it.push(['fa-eye','Lihat Detail','data-vw="'+p.no+'"']);
+  if(!apv&&p.sts==='REJECTED')it.push(['fa-repeat','Ajukan Ulang','data-re="'+p.no+'"']);
+  if(p.sts==='APPROVED')it.push(['fa-book','Lihat Jurnal Retur','data-jv="'+p.no+'"']);
+  return gear(it);}
+function bindPbGear(root,apv){root.querySelectorAll('[data-vw]').forEach(b=>b.onclick=()=>go('det',{no:b.dataset.vw,mode:apv?'apvview':'view'}));
+  root.querySelectorAll('[data-rw]').forEach(b=>b.onclick=()=>go('det',{no:b.dataset.rw,mode:'review'}));
+  root.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>openUlang(b.dataset.re));
+  root.querySelectorAll('[data-jv]').forEach(b=>b.onclick=()=>{const j=S.jur.find(x=>x.no===b.dataset.jv);jaDetail(j.noJ,j.sts==='posted');});}
+
+function rList(){const F=U.f;$('fBln').value=F.bln;$('fCo').value=F.co;$('fJn').value=F.jn;$('fSts').value=F.sts;$('fQ').value=F.q;
+  const base=S.pb.filter(p=>{const i=invOf(p.inv);return (!F.bln||+p.tgl.slice(5,7)===+F.bln)&&(!F.co||i.co===+F.co)&&(!F.jn||i.jenis===F.jn);});
+  $('sumCards').innerHTML=['PENDING','REJECTED','APPROVED'].map(s=>{const L=base.filter(p=>p.sts===s);return `<div class="sum-c${F.sts===s?' on':''}" style="border-left-color:${STS[s][1]};color:${STS[s][1]}" data-sc="${s}" title="Saring: ${STS[s][0]}"><span class="sc-ic" style="background:${STS[s][1]}"><i class="fa ${STS[s][2]}"></i></span><span style="color:#334155"><div class="sc-t">${STS[s][0]}</div><div class="sc-n">${L.length}</div><div class="sc-v">Rp ${nf(L.reduce((a,p)=>a+piut(invOf(p.inv)),0))}</div></span></div>`;}).join('');
+  const q=F.q.toLowerCase();
+  const L=base.filter(p=>{const i=invOf(p.inv);return (!F.sts||p.sts===F.sts)&&(!q||[p.no,i.no,i.cu].join(' ').toLowerCase().includes(q));}).sort((a,b)=>b.tgl.localeCompare(a.tgl)||b.no.localeCompare(a.no));
+  document.querySelector('#pbT tbody').innerHTML=L.map((p,k)=>{const i=invOf(p.inv);return `<tr data-row="${p.no}"><td>${k+1}</td><td><b>${p.no}</b></td><td>${tglI(p.tgl)}</td><td>${i.no}${p.sts==='PENDING'?'<br>'+lockTxt(p):''}</td><td>${jb(i.jenis)}</td><td>${esc(i.cu)}</td><td>${coName(i.co)}</td><td class="text-right">${nf(piut(i))}</td><td>${tglI(p.tglJur)}</td><td class="text-center">${badge(p.sts)}${p.sts==='REJECTED'?'<div style="font-size:11px;color:#a94442;margin-top:3px">bisa diajukan ulang</div>':''}</td><td class="text-center">${pbGear(p,false)}</td></tr>`;}).join('')||'<tr><td colspan="11" class="empty-st"><i class="fa fa-inbox"></i>Belum ada pengajuan sesuai filter.</td></tr>';
+  bindPbGear($('pbT'),false);
+  document.querySelectorAll('#sumCards [data-sc]').forEach(c=>c.onclick=()=>{U.f.sts=U.f.sts===c.dataset.sc?'':c.dataset.sc;rList();});}
+
+/* ---------- form pengajuan / ajukan ulang ---------- */
+const newForm=()=>({mode:'new',no:'',cu:'',inv:null,alasan:'',f1:[],f2:[],bulan:'',tglJur:TODAY,jn:'',q:'',qi:'',tried:false});
+function openUlang(no){const p=pbOf(no);if(!p||p.sts!=='REJECTED')return info('Tidak bisa diajukan ulang','Hanya pengajuan berstatus Ditolak yang bisa diajukan ulang.');
+  go('form',{mode:'re',no,cu:invOf(p.inv).cu,inv:p.inv,alasan:p.alasan,f1:p.f1.slice(),f2:p.f2.slice(),bulan:p.bulan,tglJur:p.tglJur,jn:'',q:'',qi:'',tried:false});}
+const eligible=i=>i.sts==='AKTIF'&&i.bayar===0;
+/* PB-R-04: selama pengajuan Menunggu Approval, invoice dikunci: tidak bisa dipilih di Penerimaan Piutang / Alokasi Penerimaan */
+const lockPb=invId=>S.pb.find(p=>p.inv===invId&&p.sts==='PENDING');
+const lockTxt=p=>`<span class="lock-tag" title="Tidak bisa penerimaan sampai pengajuan diputuskan"><i class="fa fa-lock"></i> Terkunci untuk penerimaan (${p.no})</span>`;
+/* customer yang punya invoice belum dibayar (termasuk yang terkunci, supaya alasannya terlihat) */
+function custList(){const m={};S.inv.filter(eligible).forEach(i=>{m[i.cu]=m[i.cu]||{n:0,lk:0};openPb(i.id)?m[i.cu].lk++:m[i.cu].n++;});return Object.keys(m).sort().map(c=>[c,m[c].n,m[c].lk]);}
+function missing(F){const i=F.inv?invOf(F.inv):null,m=[];
+  if(!F.cu)m.push('Pilih customer');
+  if(!i)m.push('Pilih invoice');
+  if(!F.alasan.trim())m.push('Alasan pembatalan');
+  if(!F.f1.length)m.push('Bukti komunikasi client');
+  if(!F.f2.length)m.push('Faktur pajak pembatalan');
+  if(i&&i.jenis==='K'&&!F.bulan)m.push('Pindah ke bulan');
+  if(!F.tglJur)m.push('Tanggal jurnal retur');return m;}
+const FILE_HINT={f1:['Bukti komunikasi client','Email / WA / surat dari client · PDF/JPG/PNG maks 5 MB per file','bukti-komunikasi-client'],f2:['Faktur pajak pembatalan','Faktur pajak retur / pembatalan · PDF maks 5 MB per file','faktur-pajak-pembatalan']};
+function rForm(){const F=U.form,re=F.mode==='re',p=re?pbOf(F.no):null,i=F.inv?invOf(F.inv):null;
+  $('fTitle').innerHTML='<i class="fa fa-ban text-primary"></i> '+(re?'Ajukan Ulang '+F.no:'Ajukan Pembatalan Invoice');
+  const m=missing(F);
+  const s1=!!i,s2=!!(F.alasan.trim()&&F.f1.length&&F.f2.length),s3=!!(i&&F.tglJur&&(i.jenis!=='K'||F.bulan));
+  const step=!s1?1:!s2?2:!s3?3:4;
+  const q=(F.q||'').toLowerCase();
+  const ofCu=F.cu?S.inv.filter(x=>x.sts==='AKTIF'&&x.cu===F.cu):[];
+  const pool=ofCu.filter(x=>(!F.jn||x.jenis===F.jn)&&(!q||x.no.toLowerCase().includes(q)));
+  const ok=pool.filter(eligible),paid=ofCu.filter(x=>!eligible(x)).length;
+  const row=x=>{const op=openPb(x.id,F.no),lk=!!op&&!re,sel=F.inv===x.id;return `<tr data-inv="${x.id}" class="${lk?'row-lock':sel?'row-sel':''}"><td class="text-center"><span class="rd"></span></td><td><b>${x.no}</b></td><td>${jb(x.jenis)}</td><td>${coName(x.co)}</td><td>${tglI(x.tgl)}</td><td><span class="tbdg">${x.tax==='NON'?'Non-PKP':x.tax}</span></td><td class="text-right"><b>${nf(piut(x))}</b></td></tr>${lk?`<tr class="row-lock"><td></td><td colspan="6" style="font-size:12px;color:#a94442"><i class="fa fa-lock"></i> ${op.sts==='PENDING'?`Sedang diajukan di <b>${op.no}</b> (Menunggu Approval).`:`Pernah ditolak di <b>${op.no}</b>. Gunakan <b>Ajukan Ulang</b> dari daftar pengajuan.`}</td></tr>`:''}`;};
+  const src=i?srcOf(i):null;
+  const sec=(n,done,t,sub,body)=>`<div class="sec"><div class="sec-h"><span class="n${done?' ok':''}">${done?'<i class="fa fa-check"></i>':n}</span>${t} <small>${sub}</small></div><div class="sec-b">${body}</div></div>`;
+  const err=k=>F.tried&&m.includes(k);
+  const up=k=>{const [label,hint]=FILE_HINT[k],L=F[k];return `<div class="up ${L.length?'done':err(label)?'err':''}" id="up_${k}"><div class="ui"><i class="fa ${L.length?'fa-check-circle':'fa-cloud-upload'}"></i></div><b>${label} <span class="req">*</span></b><small>${hint} · bisa lebih dari 1 file</small>
+    <div class="fl" id="fl_${k}">${L.map((f,n)=>`<span class="fn"><i class="fa fa-file-o"></i> ${esc(f)} <a data-rmf="${k}:${n}" title="Hapus">×</a></span>`).join('')}</div>
+    <button class="btn btn-default btn-xs" type="button" data-addf="${k}" style="margin-top:8px"><i class="fa fa-paperclip"></i> ${L.length?'Tambah file':'Pilih file'}</button>${L.length?` <small class="text-green" style="display:inline">${L.length} file</small>`:''}</div>`;};
+  const cl=custList();
+  const pickBody=re?'':`<div class="row"><div class="col-md-6"><div class="form-group" style="margin-bottom:6px"><label>Customer <span class="req">*</span></label><select class="form-control${err('Pilih customer')?' err':''}" id="fCu"><option value="">- Pilih customer -</option>${cl.map(([c,n,lk])=>`<option value="${esc(c)}"${F.cu===c?' selected':''}>${esc(c)} (${n} invoice${lk?', '+lk+' terkunci':''})</option>`).join('')}</select><small class="text-muted chg">Hanya customer yang punya invoice belum dibayar. Pilih customer dulu, baru daftar invoicenya tampil. <span class="newtag">BARU</span></small></div></div></div>
+    ${!F.cu?'<div class="empty-st" id="cuEmpty" style="padding:22px!important"><i class="fa fa-user-o"></i>Pilih customer untuk melihat invoicenya.</div>':`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px"><div class="jchips" id="jnChips">${[['','Semua'],['K','Konsultasi'],['N','Non Konsultasi']].map(([v,l])=>`<button type="button" data-jn="${v}" class="${F.jn===v?'on':''}">${l}</button>`).join('')}</div>
+       <span style="display:flex;gap:6px"><input class="form-control input-sm" id="fQi" style="width:240px" placeholder="Cari no invoice (Enter)" value="${esc(F.qi)}"><button class="btn btn-primary btn-sm" type="button" id="fCari"><i class="fa fa-search"></i> Cari</button></span></div>
+       <div style="overflow-x:auto;margin-top:10px"><table class="table table-bordered thead-blue inv-pick" id="invT" style="margin-bottom:6px"><thead><tr><th width="34"></th><th>No Invoice</th><th>Jenis</th><th>Company</th><th>Tgl Invoice</th><th>Pajak</th><th class="text-right">Nilai Piutang</th></tr></thead><tbody>${ok.map(row).join('')||'<tr><td colspan="7" class="empty-st"><i class="fa fa-search"></i>Tidak ada invoice belum dibayar sesuai pencarian.</td></tr>'}</tbody></table></div>
+       <small class="text-muted" id="paidNote">${paid?`<i class="fa fa-info-circle"></i> ${paid} invoice customer ini tidak tampil karena sudah ada penerimaan.`:''}</small>`}`;
+  $('fBody').innerHTML=`<div class="steps" id="fSteps">${[['Customer & invoice','Hanya yang belum dibayar'],['Alasan & lampiran','Lampiran wajib, bisa banyak'],['Penagihan ulang & jurnal','Bulan & tanggal jurnal'],['Ajukan','Cek preview, lalu kirim']].map((x,k)=>`<div class="st ${k+1<step?'done':k+1===step?'cur':''}"><b>${x[0]}</b>${x[1]}</div>`).join('')}</div>
+   ${re?`<div class="alert alert-warning" id="rejBanner"><i class="fa fa-times-circle"></i> <b>Ditolak Direktur:</b> ${esc(p.note)} <br><small>Perbaiki lalu klik <b>Ajukan Ulang</b>. Customer dan invoice tidak bisa diganti.</small></div>`:''}
+   ${sec(1,s1,'Pilih customer &amp; invoice','Invoice yang sudah ada penerimaan (walau sebagian) tidak tampil',pickBody
+     +(i?`<dl class="inv-card" id="invCard"><div><dt>No Invoice</dt><dd>${i.no}</dd></div><div><dt>Jenis</dt><dd>${jb(i.jenis)}</dd></div><div><dt>Customer</dt><dd>${esc(i.cu)}</dd></div><div><dt>Company</dt><dd>${coName(i.co)}</dd></div>
+       <div><dt>Tgl Invoice</dt><dd>${tglL(i.tgl)}</dd></div><div><dt>Pajak</dt><dd>${TAX[i.tax]}</dd></div><div><dt>DPP / PPN</dt><dd>${nf(i.dpp)} / ${nf(i.ppn)}</dd></div><div><dt>Nilai Piutang (dibatalkan penuh)</dt><dd>Rp ${nf(piut(i))}</dd></div>
+       <div style="grid-column:span 2"><dt>${i.jenis==='K'?'SPK · Termin (Actual Plan Tagih)':'Penawaran Non Konsultasi'}</dt><dd>${i.jenis==='K'?src.spk+' · '+src.termin+' · '+tglI(src.tgl):src.no+' · '+esc(src.ket)}</dd></div><div style="grid-column:span 2"><dt>Sudah dibayar</dt><dd class="text-green">Rp 0 (belum ada penerimaan)</dd></div></dl>`:'')
+   )}
+   ${sec(2,s2,'Alasan & lampiran','Semua wajib diisi; setiap lampiran bisa lebih dari 1 file',`<div class="form-group"><label>Alasan pembatalan <span class="req">*</span></label><textarea class="form-control${err('Alasan pembatalan')?' err':''}" id="fAls" rows="3" placeholder="Contoh: client minta termin digeser ke bulan depan karena pekerjaan belum diterima.">${esc(F.alasan)}</textarea></div>
+     <div class="up-grid">${up('f1')}${up('f2')}</div>`)}
+   ${sec(3,s3,'Penagihan ulang & jurnal retur',i&&i.jenis==='N'?'Penawaran Non Konsultasi bisa dibuatkan invoice lagi':'Actual Plan Tagih pindah ke bulan yang dipilih',
+     `<div class="row"><div class="col-md-6"><div class="form-group"><label>Pindah ke bulan ${!i||i.jenis==='K'?'<span class="req">*</span>':''}</label>${!i||i.jenis==='K'?`<input type="month" class="form-control${err('Pindah ke bulan')?' err':''}" id="fBulan" value="${F.bulan}" ${i?'':'disabled'}><small class="text-muted">${i?`Actual Plan Tagih ${src.spk} ${src.termin} sekarang <b>${tglI(src.tgl)}</b>${F.bulan?` → bulan <b>${blnL(F.bulan)}</b> <span class="chg">(cukup bulan, tanpa tanggal)</span>`:''}`:'Pilih invoice dulu'}</small>`:`<div class="ro-box" id="fBulanNa"><i class="fa fa-info-circle"></i> Tidak berlaku untuk Non Konsultasi (tanpa plan tagih). Invoice bisa dibuat lagi dari penawaran <b>${src.no}</b>.</div>`}</div></div>
+      <div class="col-md-6"><div class="form-group"><label>Tanggal jurnal retur <span class="req">*</span></label><input type="date" class="form-control${err('Tanggal jurnal retur')?' err':''}" id="fTglJ" value="${F.tglJur}"><small class="text-muted">Jurnal dibentuk saat disetujui, bertanggal ini.</small></div></div></div>`)}
+   ${sec(4,false,'Preview','Belum ada yang tersimpan sebelum klik Ajukan',i?`<div class="jgrid"><div><h5><i class="fa fa-file-text-o"></i> Jurnal invoice asal</h5>${jurTable(invLines(i),i.co,i.tgl,'jiT')}</div><div><h5 class="chg"><i class="fa fa-undo"></i> Jurnal retur (dibentuk saat disetujui) <span class="newtag">BARU</span></h5>${jurTable(returLines(i),i.co,F.tglJur,'jrT')}</div></div>
+     <h5 style="margin:14px 0 6px;font-size:13px;font-weight:700">Setelah disetujui</h5><ul class="impact" id="impact"><li><i class="fa fa-ban"></i><span>Invoice <b>${i.no}</b> berstatus <b>Dibatalkan</b>, sisa piutang menjadi 0.</span></li>
+      <li class="chg"><i class="fa fa-lock"></i><span>Selama <b>Menunggu Approval</b>, invoice <b>terkunci</b>: tidak bisa dipilih di Penerimaan Piutang / Alokasi Penerimaan.</span></li>
+      <li class="chg"><i class="fa fa-hashtag"></i><span>Nomor invoice <b>${i.no}</b> <b>hangus</b>; penagihan ulang memakai <b>nomor invoice baru</b>.</span></li>
+      <li><i class="fa fa-undo"></i><span>Jurnal retur Rp ${nf(piut(i))} masuk <b>Jurnal All</b> tab Invoicing (Kategori: Pembatalan Invoice) untuk diposting Accounting.</span></li>
+      <li><i class="fa fa-calendar"></i><span>${i.jenis==='K'?`TOP <b>${src.spk} ${src.termin}</b> kembali <b>Uninvoiced</b>; Actual Plan Tagih pindah ke bulan <b>${F.bulan?blnL(F.bulan):'(pilih bulan)'}</b> (cukup bulan, tanpa tanggal).`:`Penawaran <b>${src.no}</b> bisa dibuatkan invoice lagi (nomor baru)${src.close?'; penawaran ini sudah <b>ditutup (Close)</b> dan akan <b>dibuka lagi otomatis</b> saat disetujui':''}. Nilai "sudah diinvoice" penawaran tidak menghitung invoice yang dibatalkan.`}</span></li></ul>`:'<div class="text-muted" style="font-size:13px">Pilih invoice untuk melihat jurnal dan dampaknya.</div>')}
+   <div class="sticky-sum"><span class="tot">${i?`${i.no} · Nilai dibatalkan <b id="fTot">Rp ${nf(piut(i))}</b>`:'Belum ada invoice dipilih'}<div class="miss" id="fMiss">${m.length?'Belum lengkap: '+m.map(x=>`<span>${x}</span>`).join(''):'<span style="background:#e8fadf;color:#2d7a3e">Siap diajukan</span>'}</div></span>
+     <span><button class="btn btn-primary" type="button" id="fSave"><i class="fa fa-paper-plane"></i>&nbsp; ${re?'Ajukan Ulang':'Ajukan'}</button> <button class="btn btn-default" type="button" data-back="list">Batal</button></span></div>`;
+  document.querySelectorAll('#fBody [data-back]').forEach(b=>b.onclick=()=>go(b.dataset.back));
+  if(!re){$('fCu').onchange=()=>{F.cu=$('fCu').value;F.inv=null;F.bulan='';F.jn='';F.q='';F.qi='';rForm();};
+    if(F.cu){document.querySelectorAll('#jnChips [data-jn]').forEach(b=>b.onclick=()=>{F.jn=b.dataset.jn;rForm();});
+      $('fQi').oninput=()=>{F.qi=$('fQi').value;};$('fQi').onkeydown=e=>{if(e.key==='Enter'){F.q=F.qi;rForm();}};$('fCari').onclick=()=>{F.q=F.qi;rForm();};
+      document.querySelectorAll('#invT tr[data-inv]').forEach(tr=>{if(tr.classList.contains('row-lock'))return;tr.onclick=()=>{const id=+tr.dataset.inv;if(F.inv!==id){F.inv=id;F.bulan='';}rForm();};});}}
+  $('fAls').oninput=()=>{F.alasan=$('fAls').value;};$('fAls').onchange=()=>rForm();
+  document.querySelectorAll('[data-addf]').forEach(b=>b.onclick=()=>{const k=b.dataset.addf;F[k].push(FILE_HINT[k][2]+'-'+(F[k].length+1)+'.pdf');rForm();});
+  document.querySelectorAll('[data-rmf]').forEach(a=>a.onclick=()=>{const [k,n]=a.dataset.rmf.split(':');F[k].splice(+n,1);rForm();});
+  if($('fBulan'))$('fBulan').onchange=()=>{F.bulan=$('fBulan').value;rForm();};
+  $('fTglJ').onchange=()=>{F.tglJur=$('fTglJ').value;rForm();};
+  $('fSave').onclick=()=>save();}
+function save(){const F=U.form,re=F.mode==='re';F.alasan=$('fAls').value;const m=missing(F);
+  if(m.length){F.tried=true;rForm();return info('Belum lengkap','Lengkapi dulu: <b>'+m.join(', ')+'</b>.');}
+  const i=invOf(F.inv);
+  if(i.cu!==F.cu)return info('Tidak bisa diajukan','Invoice '+i.no+' bukan milik customer '+F.cu+'.');
+  if(!eligible(i))return info('Tidak bisa diajukan','Invoice '+i.no+' sudah ada penerimaan, sehingga tidak bisa dibatalkan.');
+  const op=openPb(i.id,F.no);if(op&&!re)return info('Tidak bisa diajukan','Invoice '+i.no+' sudah ada di pengajuan '+op.no+'.');
+  if(op&&re&&op.sts==='PENDING')return info('Tidak bisa diajukan','Invoice '+i.no+' sedang diajukan di '+op.no+'.');
+  const now=TODAY+' '+String(9+S.pb.length%8).padStart(2,'0')+':30';
+  const data={inv:i.id,alasan:F.alasan.trim(),f1:F.f1.slice(),f2:F.f2.slice(),bulan:i.jenis==='K'?F.bulan:'',tglJur:F.tglJur};
+  swal(re?'Ajukan ulang pembatalan?':'Ajukan pembatalan invoice?','Invoice <b>'+i.no+'</b> (Rp '+nf(piut(i))+') akan dikirim ke Direktur untuk approval dengan '+(F.f1.length+F.f2.length)+' lampiran. Jurnal dan status invoice baru berubah setelah disetujui.',()=>{
+    if(!re){const k=TODAY.slice(2,4)+TODAY.slice(5,7);S.seqPb[k]=(S.seqPb[k]||0)+1;const no='PB-'+k+'-'+String(S.seqPb[k]).padStart(3,'0');
+      S.pb.push(Object.assign({no,tgl:TODAY,sts:'PENDING',by:user(),note:'',log:[[now,user(),'Diajukan']]},data));go('list');
+      return info('Berhasil','Pengajuan <b>'+no+'</b> terkirim dan menunggu approval.');}
+    const p=pbOf(F.no);Object.assign(p,data,{sts:'PENDING',note:''});p.log.push([now,user(),'Diajukan ulang']);go('list');
+    info('Berhasil','Pengajuan <b>'+p.no+'</b> diajukan ulang dan menunggu approval.');});}
+
+/* ---------- detail / review ---------- */
+function rDet(){const {no,mode}=U.det,p=pbOf(no),i=invOf(p.inv),src=srcOf(i),review=mode==='review',fromApv=review||mode==='apvview';
+  $('dH1').innerHTML=fromApv?'<i class="fa fa-check"></i> Approval Pembatalan Invoice':'<i class="fa fa-ban"></i> Pengajuan Pembatalan Invoice';
+  $('dTitle').innerHTML=(review?'Review ':'Detail ')+p.no+' '+badge(p.sts);
+  const canAct=review&&p.sts==='PENDING',jr=p.sts==='APPROVED'?S.jur.find(j=>j.no===p.no):null;
+  const tl=[['fa-paper-plane','Diajukan',p.by,'ok'],['fa-gavel','Approval',p.sts==='PENDING'?'Menunggu':p.sts==='REJECTED'?'Ditolak':p.apvBy,p.sts==='PENDING'?'cur':p.sts==='REJECTED'?'bad':'ok'],['fa-check','Invoice dibatalkan',p.sts==='APPROVED'?p.jurNo:'-',p.sts==='APPROVED'?'ok':'']];
+  const fromTgl=p.sts==='APPROVED'?p.fromTgl:(i.jenis==='K'?src.tgl:'');
+  const att=(k,ic,l)=>p[k].map(f=>`<a data-pv="${esc(f)}"><i class="fa ${ic}"></i> ${l}: ${esc(f)}</a>`).join('');
+  $('dBody').innerHTML=`<div class="hero"><div class="h-l">${jb(i.jenis)} &nbsp;${coName(i.co)} · ${TAX[i.tax]}<b>${i.no} · ${esc(i.cu)}</b>Tgl invoice ${tglL(i.tgl)}</div><div class="h-r">Nilai dibatalkan<b>Rp ${nf(piut(i))}</b></div></div>
+   <div class="tl" id="detTl">${tl.map(t=>`<div class="t ${t[3]}"><div class="d"><i class="fa ${t[0]}"></i></div><b>${t[1]}</b>${esc(t[2]||'')}</div>`).join('')}</div>
+   ${p.sts==='REJECTED'?`<div class="alert alert-danger"><i class="fa fa-times-circle"></i> <b>Ditolak:</b> ${esc(p.note)}${fromApv?'':' &nbsp;<button class="btn btn-default btn-xs" type="button" id="dUlang" style="color:#333"><i class="fa fa-repeat"></i> Ajukan Ulang</button>'}</div>`:''}
+   ${canAct&&saldo(i)!==piut(i)?`<div class="alert alert-danger" id="paidWarn"><i class="fa fa-exclamation-triangle"></i> Invoice ini sudah ada penerimaan sejak diajukan. Pengajuan tidak bisa disetujui; tolak pengajuan ini.</div>`:''}
+   <dl class="ja-meta"><div><dt>No Pengajuan</dt><dd>${p.no}</dd></div><div><dt>Tgl Pengajuan</dt><dd>${tglL(p.tgl)}</dd></div><div><dt>Diajukan oleh</dt><dd>${p.by}</dd></div><div><dt>Tgl Jurnal Retur</dt><dd>${tglL(p.tglJur)}</dd></div>${p.sts==='PENDING'?`<div style="grid-column:span 4" id="detLock"><dd>${lockTxt(p)}</dd></div>`:''}
+     <div style="grid-column:span 4"><dt>Alasan pembatalan</dt><dd style="font-weight:400">${esc(p.alasan)}</dd></div>
+     <div style="grid-column:span 4"><dt>Lampiran (${p.f1.length+p.f2.length} file)</dt><dd class="att-list" id="detAtt">${att('f1','fa-comments-o','Bukti komunikasi')}${att('f2','fa-file-pdf-o','Faktur pembatalan')}</dd></div></dl>
+   <div class="pnl" style="margin-bottom:14px"><div class="pnl-h" style="background:#f8fafc"><i class="fa fa-calendar text-primary"></i> Penagihan ulang</div><div class="pnl-b" id="detMove">${i.jenis==='K'?`Actual Plan Tagih <b>${src.spk} · ${src.termin}</b>: <span class="move"><s>${tglI(fromTgl)}</s> <i class="fa fa-long-arrow-right"></i> bulan <b>${blnL(p.bulan)}</b></span>${p.sts==='APPROVED'?' · <span class="text-green">sudah dipindah, status Uninvoiced</span>':''}`:`Penawaran Non Konsultasi <b>${src.no} · ${esc(src.ket)}</b> bisa dibuatkan invoice lagi (nomor baru)${src.close?' · penawaran <b>Close</b>, <b>dibuka lagi otomatis</b> saat disetujui':''}${p.sts==='APPROVED'?' · <span class="text-green">sudah diterapkan'+(src.reopened?', penawaran dibuka lagi':'')+'</span>':''}.`}</div></div>
+   <div class="jgrid"><div><h5><i class="fa fa-file-text-o"></i> Jurnal invoice asal</h5>${jurTable(invLines(i),i.co,i.tgl,'detJi')}</div><div><h5><i class="fa fa-undo"></i> ${jr?'Jurnal retur '+jr.noJ+` <small class="text-green">(${jr.sts==='posted'?'sudah diposting':'Pending di Jurnal All'})</small>`:'Jurnal retur <small class="text-muted">(dibentuk saat disetujui)</small>'}</h5>${jurTable(returLines(i),i.co,p.tglJur,'detJ')}</div></div>
+   <h4 style="font-size:15px;font-weight:700;margin-top:16px">Riwayat</h4>
+   <table class="table table-bordered" id="detLog" style="font-size:12.5px"><thead><tr><th>Waktu</th><th>User</th><th>Aktivitas</th></tr></thead><tbody>${p.log.map(l=>`<tr><td style="white-space:nowrap">${l[0]}</td><td>${l[1]}</td><td>${esc(l[2])}</td></tr>`).join('')}</tbody></table>
+   ${canAct?`<div class="sticky-sum" style="display:block"><label style="font-size:13px;font-weight:600">Alasan penolakan <small class="text-muted">(wajib bila Tolak)</small></label><textarea class="form-control input-sm" id="rjNote" rows="2" placeholder="Contoh: lampirkan faktur pajak pembatalan, bukan faktur normal."></textarea>
+     <div class="text-right" style="margin-top:10px"><button class="btn btn-danger" type="button" id="bRej"><i class="fa fa-times"></i> Tolak</button> <button class="btn btn-success" type="button" id="bApv"><i class="fa fa-check"></i> Approve</button></div></div>`:''}`;
+  $('dBack').onclick=()=>go(fromApv?'apv':'list');
+  if($('dUlang'))$('dUlang').onclick=()=>openUlang(p.no);
+  document.querySelectorAll('#detAtt [data-pv]').forEach(a=>a.onclick=()=>{$('pvN').textContent=a.dataset.pv;$('pv').classList.add('on');});
+  if(canAct){$('bApv').onclick=()=>approve(p);$('bRej').onclick=()=>{const n=$('rjNote').value.trim();if(!n){$('rjNote').classList.add('err');$('rjNote').focus();return info('Alasan wajib','Isi alasan penolakan agar pengaju tahu apa yang harus diperbaiki.');}
+    swal('Tolak pengajuan?','Pengajuan '+p.no+' dikembalikan ke pengaju dan bisa diajukan ulang.',()=>{p.sts='REJECTED';p.note=n;p.log.push([TODAY+' 14:00',user(),'Ditolak: '+n]);go('apv');info('Berhasil','Pengajuan '+p.no+' ditolak. Pengaju bisa mengajukan ulang.');});};}}
+function approve(p){const i=invOf(p.inv),src=srcOf(i);
+  if(!eligible(i))return info('Approve ditolak','Invoice '+i.no+' sudah ada penerimaan sejak diajukan, sehingga tidak bisa dibatalkan. Tolak pengajuan ini.');
+  swal('Approve pembatalan?','Invoice <b>'+i.no+'</b> dibatalkan. Jurnal retur Rp '+nf(piut(i))+' bertanggal '+tglL(p.tglJur)+' dibentuk, dan '+(i.jenis==='K'?'Actual Plan Tagih pindah ke '+blnL(p.bulan):'penawaran '+src.no+' bisa dibuatkan invoice lagi')+'.',()=>{
+    const k=ROM[+p.tglJur.slice(5,7)]+'-'+p.tglJur.slice(2,4);S.seqAjv[k]=(S.seqAjv[k]||0)+1;const noJ=String(S.seqAjv[k]).padStart(5,'0')+'-AJV-'+k;
+    S.jur.push({no:p.no,jenis:'Pembatalan Invoice',co:i.co,tgl:p.tglJur,noJ,sts:'pending',ref:i.no,ket:'Pembatalan Invoice '+i.no+' - '+i.cu,lines:returLines(i),inv:i.id,retur:1});
+    i.sts='BATAL';src.inv=null;
+    if(i.jenis==='K'){p.fromTgl=src.tgl;src.tgl=p.bulan+'-01';src.blnOnly=1;src.hist.push([TODAY,'Invoice '+i.no+' dibatalkan ('+p.no+'), nomor hangus. Actual Plan Tagih '+tglI(p.fromTgl)+' → bulan '+blnL(p.bulan)]);}
+    else{const wasClose=!!src.close;src.close=0;if(wasClose)src.reopened=1;src.hist.push([TODAY,'Invoice '+i.no+' dibatalkan ('+p.no+'), nomor hangus.'+(wasClose?' Penawaran dibuka lagi otomatis (sebelumnya Close).':'')+' Penawaran bisa dibuatkan invoice lagi (nomor baru)']);}
+    Object.assign(p,{sts:'APPROVED',apvBy:user(),apvAt:TODAY+' 15:00',jurNo:noJ});p.log.push([TODAY+' 15:00',user(),'Disetujui · jurnal '+noJ]);
+    go('apv');info('Berhasil','Pengajuan '+p.no+' disetujui. Invoice '+i.no+' dibatalkan dan <b>nomornya hangus</b> (penagihan ulang memakai nomor baru), jurnal '+noJ+' masuk <b>Jurnal All</b> (Pending).');});}
+
+/* ---------- approval list ---------- */
+function rApv(){document.querySelectorAll('#apvTabs li').forEach(li=>li.classList.toggle('active',li.dataset.t===U.apvT));
+  const L=S.pb.filter(p=>U.apvT==='wait'?p.sts==='PENDING':p.sts!=='PENDING').sort((a,b)=>U.apvT==='wait'?a.tgl.localeCompare(b.tgl):b.tgl.localeCompare(a.tgl));
+  document.querySelector('#apvT tbody').innerHTML=L.map((p,k)=>{const i=invOf(p.inv);return `<tr data-row="${p.no}"><td>${k+1}</td><td><b>${p.no}</b></td><td>${tglI(p.tgl)}</td><td>${i.no}${p.sts==='PENDING'?'<br>'+lockTxt(p):''}</td><td>${jb(i.jenis)}</td><td>${esc(i.cu)}</td><td class="text-right">${nf(piut(i))}</td><td>${p.by}</td><td class="text-center">${badge(p.sts)}</td><td class="text-center">${pbGear(p,true)}</td></tr>`;}).join('')||'<tr><td colspan="10" class="empty-st"><i class="fa fa-check-circle"></i>Tidak ada pengajuan di sini.</td></tr>';
+  bindPbGear($('apvT'),true);}
+
+/* ---------- daftar tagihan (dampak) ---------- */
+function rTagih(){document.querySelectorAll('#tgTabs li').forEach(li=>li.classList.toggle('active',li.dataset.t===U.tgT));
+  const st=r=>r.inv?`<span class="sts-dot" style="background:#00a65a">Invoiced</span>${lockPb(r.inv)?'<br>'+lockTxt(lockPb(r.inv)):''}`:`<span class="sts-dot" style="background:#f39c12">Uninvoiced</span>`;
+  const last=r=>r.hist.length?`<span class="chg" style="font-size:12px;color:#a94442"><i class="fa fa-ban"></i> ${esc(r.hist[r.hist.length-1][1])}</span>`:'-';
+  const T=$('tgT');
+  if(U.tgT==='K'){T.querySelector('thead').innerHTML='<tr><th>SPK</th><th>Customer</th><th>Company</th><th>Termin</th><th class="text-right">Nominal</th><th>Tgl Actual Plan Tagih</th><th class="text-center">Status</th><th>No Invoice</th><th>Catatan</th></tr>';
+    T.querySelector('tbody').innerHTML=S.plan.slice().sort((a,b)=>a.tgl.localeCompare(b.tgl)).map(r=>`<tr data-row="${r.spk}|${r.termin}"><td>${r.spk}</td><td>${esc(r.cu)}</td><td>${coName(r.co)}</td><td>${r.termin}</td><td class="text-right">${nf(r.nominal)}</td><td><b>${r.blnOnly?'Bulan '+blnL(r.tgl.slice(0,7)):tglI(r.tgl)}</b></td><td class="text-center">${st(r)}</td><td>${r.inv?invOf(r.inv).no:'-'}</td><td>${last(r)}</td></tr>`).join('');}
+  else{T.querySelector('thead').innerHTML='<tr><th>No Penawaran</th><th>Keterangan</th><th>Customer</th><th>Company</th><th class="text-right">Nilai</th><th class="text-center">Status</th><th>No Invoice</th><th>Catatan</th></tr>';
+    T.querySelector('tbody').innerHTML=S.pnw.map(r=>`<tr data-row="${r.no}"><td>${r.no}</td><td>${esc(r.ket)}</td><td>${esc(r.cu)}</td><td>${coName(r.co)}</td><td class="text-right">${nf(r.nominal)}</td><td class="text-center">${st(r)}${r.close?'<br><span class="sts-dot" style="background:#777">Close</span>':''}</td><td>${r.inv?invOf(r.inv).no:'-'}</td><td>${last(r)}</td></tr>`).join('');}}
+
+/* ---------- Jurnal All (tampilan sistem; tab INV + filter Kategori Transaksi) ---------- */
+const JA_SRC=[['INV','Invoicing','Jurnal Invoicing'],['RCV','Penerimaan','Jurnal Penerimaan'],['PAY','Pembayaran','Jurnal Pembayaran'],['EXP','Expense Report','Jurnal Expense Report'],['PCS','Pencatatan Petty Cash','Jurnal Pencatatan Petty Cash']];
+const JA_CAT=['Invoicing','Penghapusan Piutang','Pembatalan Invoice'];
+const jaTot=(j,k)=>j.lines.reduce((x,l)=>x+l[k],0);
+function rJaws(posted){U.ja=U.ja||{t:'INV',month:'',cat:'',q:''};const F=U.ja,host=posted?$('jaRep'):$('jaWs');(posted?$('jaWs'):$('jaRep')).innerHTML='';
+  const pend=k=>k==='INV'?S.jur.filter(j=>j.sts!=='posted'):[];
+  const card=([k,short])=>{const L=pend(k),mock=k==='INV',old=L.map(j=>j.tgl).sort()[0],age=old?Math.round((Date.parse(TODAY)-Date.parse(old))/864e5):0;
+    return `<button type="button" class="ja-card${F.t===k?' active':''}${mock?'':' dim'}" data-src="${k}" data-jcard="${k}"><span class="ja-card-title">${short}</span><span class="ja-card-count"><strong>${mock?L.length:'—'}</strong><span>belum posting</span></span><small>${mock?'Debit Rp '+nf2(L.reduce((x,j)=>x+jaTot(j,'d'),0)):'Tidak dimockup'}</small><small class="ja-age">${mock?(old?'Tertua: '+old.split('-').reverse().join('/')+' ('+age+' hari)':'Tertua: —'):''}</small></button>`;};
+  const q=(F.q||'').toLowerCase();
+  const L=F.t!=='INV'?[]:S.jur.filter(j=>(posted?j.sts==='posted':j.sts!=='posted')&&(!F.month||+j.tgl.slice(5,7)===+F.month)&&(!F.cat||j.jenis===F.cat)&&(!q||[j.no,j.ref,j.ket].concat(j.lines.map(l=>l.coa+' '+l.nm)).join(' ').toLowerCase().includes(q))).sort((x,y)=>x.tgl.localeCompare(y.tgl));
+  const cols=['No.'].concat(posted?['No. Jurnal Accounting','Tgl Posting']:[],['Tgl Jurnal','No. Transaksi','No. Referensi'],F.t==='INV'?['Kategori Transaksi']:[],['Keterangan','Company','Debit','Kredit','Aksi']);
+  host.innerHTML=`<p class="ja-intro">${posted?'Telusuri jurnal yang sudah diposting dan periksa detail pencatatannya.':'Periksa transaksi yang menunggu posting ke accounting.'}</p>
+   ${posted?'':'<div class="ja-cards" id="jaCards">'+JA_SRC.map(card).join('')+'</div><p class="ja-hint">Di mockup ini hanya <b>Invoicing</b> yang berisi data.</p>'}
+   <div class="ja-tabs" id="jaTabs">${JA_SRC.map(([k,short])=>`<button type="button" class="ja-tab${F.t===k?' active':''}" data-jt="${k}">${short}<span class="ja-badge">${posted||k!=='INV'?'':pend(k).length}</span></button>`).join('')}</div>
+   <div class="ja-panel"><div class="ja-section-head"><div><h2>${JA_SRC.find(x=>x[0]===F.t)[2]}</h2><p>${posted?'Riwayat jurnal sesuai filter yang dipilih.':'Pilih transaksi untuk memeriksa detail sebelum posting.'}</p></div><button type="button" class="btn ja-btn-export" id="jaExport"><i class="fa fa-download"></i> Export Excel</button></div>
+    <div class="ja-filters"><label>Tahun<select class="form-control"><option>2026</option></select></label>
+     <label>Bulan<select class="form-control" id="jaMonth"><option value="">Semua Bulan</option>${BLN.map((m,i)=>`<option value="${i+1}"${+F.month===i+1?' selected':''}>${m}</option>`).join('')}</select></label>
+     <label>Company<select class="form-control"><option value="">Semua Company</option><option>STM</option><option>VUCA</option><option>SUSTAIN</option></select></label>
+     ${F.t==='INV'?`<label class="chg">Kategori Transaksi <span class="newtag">BARU</span><select class="form-control" id="jaCat"><option value="">Semua Kategori</option>${JA_CAT.map(c=>`<option${F.cat===c?' selected':''}>${c}</option>`).join('')}</select></label>`:''}
+     <div class="ja-buttons"><button type="button" class="btn ja-btn-apply" id="jaApply">Terapkan filter</button><button type="button" class="btn ja-btn-reset" id="jaReset">Reset</button></div></div>
+    ${F.t==='INV'?'<p class="ja-hint chg">Jurnal retur Pembatalan Invoice masuk tab Invoicing saat pengajuan disetujui. Pisahkan dengan filter <b>Kategori Transaksi</b>. <span class="newtag">BARU</span></p>':''}
+    <div class="ja-table-tools"><label>Tampilkan <select class="form-control" style="width:70px"><option>10</option></select> baris</label><label><i class="fa fa-search"></i><input class="form-control ja-search" id="jaQ" type="search" placeholder="Cari transaksi, referensi, company atau COA" value="${esc(F.q||'')}"></label></div>
+    <div class="ja-scroll"><table class="ja-table" id="jaT"><thead><tr>${cols.map(x=>`<th${x==='Debit'||x==='Kredit'?' class="ja-money"':''}>${x}</th>`).join('')}</tr></thead><tbody>${L.map((j,k)=>`<tr data-row="${j.noJ}"><td>${k+1}</td>${posted?`<td>${j.noJ}</td><td>${esc(j.postedAt||'-')}</td>`:''}<td class="ja-reference">${tglL(j.tgl)}</td><td class="ja-transaction">${j.no}</td><td class="ja-reference">${esc(j.ref)}</td>${F.t==='INV'?`<td>${j.jenis==='Pembatalan Invoice'?'<span class="chg">Pembatalan Invoice</span>':j.jenis}</td>`:''}<td class="ja-desc">${esc(j.ket)}</td><td>${coName(j.co)}</td><td class="ja-money">${nf2(jaTot(j,'d'))}</td><td class="ja-money">${nf2(jaTot(j,'c'))}</td><td><button type="button" class="btn btn-sm ja-post" data-jdet="${j.noJ}">${posted?'<i class="fa fa-eye"></i> Detail':'+ Post'}</button></td></tr>`).join('')||`<tr><td colspan="${cols.length}" class="ja-empty">${F.t==='INV'?'Tidak ada transaksi.':'Sumber ini tidak dimockup.'}</td></tr>`}</tbody></table></div>
+    <div class="ja-footer"><span id="jaCount">Menampilkan ${L.length?1:0}–${L.length} dari ${L.length} transaksi</span><span>Halaman 1 / 1</span></div></div>`;
+  host.querySelectorAll('[data-jt],[data-jcard]').forEach(x=>x.onclick=()=>{U.ja={t:x.dataset.jt||x.dataset.jcard,month:'',cat:'',q:''};rJaws(posted);});
+  $('jaApply').onclick=()=>{F.month=$('jaMonth').value;F.cat=$('jaCat')?$('jaCat').value:'';rJaws(posted);};
+  $('jaReset').onclick=()=>{Object.assign(F,{month:'',cat:'',q:''});rJaws(posted);};
+  $('jaQ').onchange=ev=>{F.q=ev.target.value;rJaws(posted);};
+  $('jaExport').onclick=()=>info('Export Excel','Mockup: file berisi detail COA seluruh hasil filter dan pencarian.');
+  host.querySelectorAll('[data-jdet]').forEach(x=>x.onclick=()=>jaDetail(x.dataset.jdet,posted));}
+function jaDetail(noJ,posted){const j=S.jur.find(x=>x.noJ===noJ),done=posted||j.sts==='posted',D=jaTot(j,'d'),K=jaTot(j,'c');
+  const meta=[['No. Transaksi',j.no],['No. Referensi',j.ref],['Company',coName(j.co)],['Tgl Jurnal',tglL(j.tgl)],['Status',done?'Sudah posting':'Belum posting'],['Kategori Transaksi',j.jenis]].concat(done?[['No. Jurnal Accounting',j.noJ],['Tgl Posting',j.postedAt||'-']]:[]);
+  $('jmB').innerHTML=`<div class="jv-all"><dl class="ja-meta">${meta.map(([x,y])=>`<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
+   <div style="overflow-x:auto"><table class="ja-lines" id="jaLines"><thead><tr><th>Tanggal</th><th>Tipe</th><th>No. COA</th><th>Nama COA</th><th>Keterangan</th><th>No. Reff</th><th class="ja-money">Debit</th><th class="ja-money">Kredit</th></tr></thead>
+   <tbody>${j.lines.map(l=>`<tr><td>${tglL(j.tgl)}</td><td>${esc(j.jenis)}</td><td>${coaTxt(l.coa)}</td><td>${esc(l.nm)}</td><td>${esc(l.desc)}</td><td>${j.no}</td><td class="ja-money">${nf2(l.d)}</td><td class="ja-money">${nf2(l.c)}</td></tr>`).join('')}</tbody>
+   <tfoot><tr><th colspan="6">GRAND TOTAL</th><th class="ja-money" id="jaLinesD">${nf2(D)}</th><th class="ja-money" id="jaLinesC">${nf2(K)}</th></tr></tfoot></table></div>
+   <p class="${D===K?'text-green':'text-red'}" style="margin:8px 0 0">${D===K?'Debit dan kredit seimbang.':'Debit dan kredit tidak seimbang.'}</p></div>`;
+  $('jmT').textContent='Detail jurnal '+j.no;$('jmPost').style.display=done?'none':'';$('jm').classList.add('on');
+  $('jmPost').onclick=()=>{j.sts='posted';j.postedAt='17 Desember 2026 16:00 WIB';$('jm').classList.remove('on');render();info('Berhasil','Jurnal '+j.no+' diposting ke accounting (No. Jurnal Accounting '+j.noJ+').');};}
+
+/* ---------- dialog & init ---------- */
+let dlgOk=null;
+function swal(t,b,ok){$('dlgT').textContent=t;$('dlgB').innerHTML='<div class="swal-ic warning"><i class="fa fa-question"></i></div><div class="swal-t">'+esc(t)+'</div><div class="swal-x">'+b+'</div>';$('dlgNo').style.display='';$('dlgOk').textContent='Ya, lanjutkan';dlgOk=ok;$('dlg').classList.add('on');}
+function info(t,b){const okk=t==='Berhasil';$('dlgT').textContent=t;$('dlgB').innerHTML='<div class="swal-ic '+(okk?'success':'error')+'"><i class="fa '+(okk?'fa-check':'fa-exclamation')+'"></i></div><div class="swal-t">'+esc(t)+'</div><div class="swal-x">'+b+'</div>';$('dlgNo').style.display='none';$('dlgOk').textContent='OK';dlgOk=null;$('dlg').classList.add('on');}
+$('dlgOk').onclick=()=>{const f=dlgOk;$('dlg').classList.remove('on');dlgOk=null;if(f)f();};
+$('dlgNo').onclick=()=>{$('dlg').classList.remove('on');dlgOk=null;};
+$('jmX').onclick=$('jmClose').onclick=()=>$('jm').classList.remove('on');
+$('pvX').onclick=$('pvClose').onclick=()=>$('pv').classList.remove('on');
+$('fBln').innerHTML='<option value="">Semua Bulan</option>'+BLN.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+$('fCo').innerHTML='<option value="">Semua Company</option>'+COS.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('');
+['fBln','fCo','fJn','fSts'].forEach(id=>$(id).onchange=()=>{U.f={bln:$('fBln').value,co:$('fCo').value,jn:$('fJn').value,sts:$('fSts').value,q:U.f.q};rList();});
+$('fQ').onkeydown=e=>{if(e.key==='Enter'){U.f.q=$('fQ').value;rList();}};
+$('btnNew').onclick=()=>go('form',newForm());
+document.querySelectorAll('#apvTabs li').forEach(li=>li.onclick=()=>{U.apvT=li.dataset.t;rApv();});
+document.querySelectorAll('#tgTabs li').forEach(li=>li.onclick=()=>{U.tgT=li.dataset.t;rTagih();});
+document.querySelectorAll('.sidebar [data-go]').forEach(a=>a.onclick=()=>go(a.dataset.go));
+$('role').onchange=()=>{U.role=$('role').value;if(U.role==='apv'&&U.page==='list')U.page='apv';else if(U.role==='fin'&&U.page==='apv')U.page='list';render();};
+$('navSum').onclick=()=>go('sum');
+$('btnReset').onclick=()=>{initState();U=blankU();render();};
+$('chgToggle').onchange=()=>document.body.classList.toggle('show-chg',$('chgToggle').checked);
+initState();U=blankU();
+window.__S=()=>S;window.__U=()=>U;window.__go=go;
+render();
+</script>
+</body>
+</html>
