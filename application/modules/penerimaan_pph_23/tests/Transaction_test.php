@@ -12,7 +12,9 @@ function audit_log($message,$status=null,$context=array()){
     if($GLOBALS['writerFault']==='throw')throw new RuntimeException('PRIVATE');
     return $GLOBALS['writerFault']!=='false';
 }
-class Admin_Controller{}class BF_Model{}
+#[\AllowDynamicProperties]
+class Admin_Controller{}#[\AllowDynamicProperties]
+class BF_Model{}
 require BASEPATH.'database/DB.php';
 $bootstrap=DB(array('dbdriver'=>'pdo','subdriver'=>'sqlite','dsn'=>'sqlite::memory:','db_debug'=>false),true);$bootstrap->close();
 class Phase5Db extends CI_DB_pdo_sqlite_driver{
@@ -55,7 +57,7 @@ class NativeLoad{function library($name){}}
 class NativeUpload{function initialize($config){}function do_upload($field){return true;}function data(){return array('file_name'=>'proof.pdf');}}
 function bindModel($class,$db){
     $m=(new ReflectionClass($class))->newInstanceWithoutConstructor();$m->db=$db;$m->auth=new NativeAuth;
-    foreach(array('consultant','accounting') as $name)if(property_exists($class,$name)){$p=new ReflectionProperty($class,$name);$p->setAccessible(true);$p->setValue($m,$db);}
+    foreach(array('consultant','accounting') as $name)if(property_exists($class,$name)){$p=new ReflectionProperty($class,$name);if (PHP_VERSION_ID < 80100) { $p->setAccessible(true); }$p->setValue($m,$db);}
     return $m;
 }
 function callNative($class,$method,$post){
@@ -83,7 +85,9 @@ foreach(array('Historical_alokasi'=>'get_historical_alokasi') as $class=>$method
     seedNative();list($response,$event,$error)=callNative($class,$method,array('draw'=>1,'length'=>10,'start'=>0));check(!$error && count($response['data'])===1 && $event['context']['data']['row_count']===1,'Native DataTables row count '.$class.': '.($error?$error->getMessage().' '.json_encode($db->error()).' '.$db->last_query():json_encode(array($response,$event))));
     $db->fault='read';list($response,$event,$error)=callNative($class,$method,array('draw'=>1,'length'=>10,'start'=>0));$db->fault='';check($error && $event['status']===0 && $event['context']['data']['reason']==='query_failed','Native DataTables query failure '.$class);
 }
+set_error_handler(function () { return true; }, E_DEPRECATED);
 $db->conn_id->sqliteCreateFunction('YEAR',function($date){return (int)substr($date,0,4);},1);
+restore_error_handler();
 foreach(array('tanggal_invoice TEXT','print_keterangan TEXT','nm_project TEXT','no_invoice TEXT','total_nominal NUMERIC','id_detail_plan_tagih TEXT','id_spk_penawaran TEXT','pph_jurnal NUMERIC') as $column)$db->query('ALTER TABLE tr_invoicing ADD COLUMN '.$column);
 foreach(array('id_header TEXT','id_alokasi INTEGER','nm_customer TEXT','pph23 NUMERIC') as $column)$db->query('ALTER TABLE tr_penerimaan_piutang_detail ADD COLUMN '.$column);
 $db->query('CREATE TABLE tr_penerimaan_piutang(no_surat TEXT,pph23_dipotong TEXT)');

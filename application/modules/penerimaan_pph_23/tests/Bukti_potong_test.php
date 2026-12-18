@@ -9,7 +9,9 @@ function site_url($p = '') { return '/' . $p; }
 function show_error($m, $c = 500) { $GLOBALS['error'] = $c; }
 function show_404() { $GLOBALS['error'] = 404; }
 define('FCPATH', sys_get_temp_dir() . '/bp_fcpath_' . getmypid() . '/');
+#[\AllowDynamicProperties]
 class Admin_Controller {}
+#[\AllowDynamicProperties]
 class BF_Model {}
 class Denied extends RuntimeException {}
 require dirname(__DIR__) . '/controllers/Penerimaan_pph_23.php';
