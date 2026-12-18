@@ -4004,7 +4004,7 @@
                     "line": 29,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -4012,7 +4012,7 @@
                     "line": 53,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -4020,7 +4020,7 @@
                     "line": 69,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -4028,7 +4028,7 @@
                     "line": 96,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -4036,7 +4036,7 @@
                     "line": 130,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -16907,7 +16907,7 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -16915,7 +16915,7 @@
                     "line": 42,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -16923,7 +16923,7 @@
                     "line": 47,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -16931,7 +16931,7 @@
                     "line": 64,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -16939,7 +16939,7 @@
                     "line": 322,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],

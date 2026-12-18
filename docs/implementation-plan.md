@@ -763,6 +763,10 @@ Status: **Fase 8 selesai** 16 Desember 2026 (127/127). Penutupan: `docs/audits/p
 
 Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock`, (2) izin dan cakupan dokumen, (3) SQL injection, (4) reset approval dan kunci PR yang sudah diproses, (5) XSS dan cookie HttpOnly, (6) budget server dan POST-only. Status: keenam fase selesai. Urutan level approval tidak ditegakkan (keputusan user). CSRF global di luar cakupan.
 
+## Audit Trail Fase 11 — Outgoing dan Stock (dimulai 18 Desember 2026)
+
+29 endpoint (bukan 28; `export_excel` belum ada di manifest): `stok_gudang_barang` 5, `costbook_stock` 5, `adjustment_stock` 7, `outgoing_stok_atk` 12. Batch: (1, selesai) `stok_gudang_barang` + `costbook_stock` 10; (2) `adjustment_stock` 7; (3) `outgoing_stok_atk` baca/cetak; (4) `outgoing_stok_atk` penulis (request, add, request_to_subgudang, kurang_stock) dan `docs/audits/phase-11-completion.md`; batch 3-4 boleh digabung bila berbagi helper transaksi. Pola, kriteria, dan keputusan sama dengan Fase 9-10 (izin yang sudah ada, tanpa migrasi, bug ditutup dan dilaporkan).
+
 ## Audit Trail Fase 10 — Incoming (dimulai 18 Desember 2026)
 
 35 endpoint, 4 batch (maks. 10): (1, selesai) `incoming_stok` 8; (2, selesai) `incoming_departemen` 14 (satu controller utuh; dua penulis berbagi helper sehingga tidak dipecah); (3, selesai) `incoming_asset` 13. **Fase 10 selesai** 18 Desember 2026 (35/35); penutupan: `docs/audits/phase-10-completion.md`. Fase 11 hanya bila diminta. Pola dan kriteria sama dengan Fase 9. Izin memakai nama yang sudah ada; tanpa migrasi.

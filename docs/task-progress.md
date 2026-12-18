@@ -1,3 +1,15 @@
+# Audit Trail Fase 11 batch 1 SELESAI — `stok_gudang_barang` dan `costbook_stock` (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi, belum di-commit. Fase 11: 10/29. Laporan: `docs/audits/phase-11-outgoing-stock-batch-1.md`.
+- **Cakupan**: 29 endpoint, bukan 28; manifest lama mencatat `outgoing_stok_atk` 11 karena `export_excel` ditambahkan belakangan. Sisa: `adjustment_stock` 7 (batch 2), `outgoing_stok_atk` 12 (batch 3-4).
+- **File**: controller + model `stok_gudang_barang`, controller `costbook_stock`, tes `stok_gudang_barang/tests/Batch1_audit_test.php` (mencakup kedua modul), manifest, laporan, rencana, checkpoint.
+- **Keputusan**: izin yang sudah ada, tanpa migrasi; `neraca_gudang`/`get_costbook_data` menerima izin Neraca Gudang atau Per Item; bug SQL injection dan penomoran daftar diperbaiki (pola Fase 9-10).
+- **Validasi**: RED (0 event) lalu GREEN 350; regresi Fase 10 346/591/558 PASS. DB, browser, Excel asli tidak diuji.
+- **Sebelum deploy**: cek pemegang `StockGudangBarang.View` dan `Costbook_Stock_*.View`.
+- **Langkah berikutnya**: batch 2 `adjustment_stock` (7 endpoint; `add` menulis stok, `move_warehouse_stok_adjustment` berjalan setelah commit).
+
+---
+
 # Audit Trail Fase 10 SELESAI (35/35) — batch 3 `incoming_asset` (18 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi; Fase 9 batch 6-9 dan Fase 10 belum di-commit/push. Penutupan: `docs/audits/phase-10-completion.md`; batch 3: `docs/audits/phase-10-incoming-batch-3.md`.
