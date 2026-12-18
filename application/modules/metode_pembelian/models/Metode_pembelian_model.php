@@ -836,6 +836,7 @@ class Metode_pembelian_model extends BF_Model
 			}
 
 			$nestedData[]	= "<div align='center'><span class='badge' style='background-color: " . $warna . ";'>" . $this->_esc(strtoupper($category)) . "</span></div>";
+			$nestedData[]	= "<div align='right'>" . number_format((float) $row['nominal'], 0, ',', '.') . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d F Y', strtotime($row['tgl_pr'])) . "</div>";
 			$nestedData[]	= "<div align='center'>" . $this->_esc(strtoupper($row['request_by'])) . "</div>";
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y H:i:s', strtotime($row['request_date'])) . "</div>";
@@ -877,6 +878,23 @@ class Metode_pembelian_model extends BF_Model
 			$where = " AND category = '" . $category . "' ";
 		}
 
+		// Nominal sama dengan kolom Nominal di index PR (metode_pembelian/pr); asset memakai nilai PR baris.
+		$nominal_mat = "(
+			SELECT SUM(COALESCE(c.propose_rev, c.propose_purchase, 0) * COALESCE(
+				NULLIF(c.price_ref, 0),
+				IF(a.category = 'pr material', (SELECT n.price_ref FROM new_inventory_4 n WHERE n.code_lv4 = c.id_material LIMIT 1), NULL),
+				0
+			))
+			FROM material_planning_base_on_produksi_detail c
+			WHERE c.so_number = a.so_number AND c.status_app = 'Y'
+		)";
+		$nominal_dept = "(
+			SELECT COALESCE(SUM(COALESCE(d.qty_rev, d.qty, 0) * COALESCE(d.harga_rev, d.harga, 0)), 0)
+			FROM rutin_non_planning_detail d
+			WHERE d.no_pengajuan = a.no_pengajuan AND COALESCE(d.sts_app, 'N') <> 'D'
+		)";
+		$nominal_asset = "(SELECT COALESCE(SUM(d.nilai_pr), 0) FROM tran_pr_detail d WHERE d.no_pr = a.no_pr)";
+
 		// $sql = "
 		// 	SELECT
 		// 		(@row:=@row+1) AS nomor,
@@ -903,7 +921,8 @@ class Metode_pembelian_model extends BF_Model
 					b.nm_lengkap as request_by,
 					a.created_date as request_date,
 					"departemen" as category,
-					"" as so_number
+					"" as so_number,
+					' . $nominal_dept . ' as nominal
 				FROM
 					rutin_non_planning_header a
 					LEFT JOIN users b ON b.id_user = a.created_by
@@ -924,7 +943,8 @@ class Metode_pembelian_model extends BF_Model
 					b.nm_lengkap as request_by,
 					a.created_date as request_date,
 					"asset" as category,
-					"" as so_number
+					"" as so_number,
+					' . $nominal_asset . ' as nominal
 				FROM
 					tran_pr_header a
 					LEFT JOIN users b ON b.id_user = a.created_by
@@ -947,7 +967,8 @@ class Metode_pembelian_model extends BF_Model
 							b.nm_lengkap as request_by,
 							a.created_date as request_date,
 							IF(a.category = "pr stok", "stok", "material") as category,
-							a.so_number as so_number
+							a.so_number as so_number,
+							' . $nominal_mat . ' as nominal
 						FROM
 							material_planning_base_on_produksi a
 							LEFT JOIN users b ON b.id_user = a.created_by
@@ -970,7 +991,8 @@ class Metode_pembelian_model extends BF_Model
 							b.nm_lengkap as request_by,
 							a.created_date as request_date,
 							IF(a.category = "pr stok", "stok", "material") as category,
-							a.so_number as so_number
+							a.so_number as so_number,
+							' . $nominal_mat . ' as nominal
 						FROM
 							material_planning_base_on_produksi a
 							LEFT JOIN users b ON b.id_user = a.created_by
@@ -995,7 +1017,8 @@ class Metode_pembelian_model extends BF_Model
 					b.nm_lengkap as request_by,
 					a.created_date as request_date,
 					IF(a.category = "pr stok", "stok", "material") as category,
-					a.so_number as so_number
+					a.so_number as so_number,
+					' . $nominal_mat . ' as nominal
 				FROM
 					material_planning_base_on_produksi a
 					LEFT JOIN users b ON b.id_user = a.created_by
@@ -1017,7 +1040,8 @@ class Metode_pembelian_model extends BF_Model
 					b.nm_lengkap as request_by,
 					a.created_date as request_date,
 					"departemen" as category,
-					"" as so_number
+					"" as so_number,
+					' . $nominal_dept . ' as nominal
 				FROM
 					rutin_non_planning_header a
 					LEFT JOIN users b ON b.id_user = a.created_by
@@ -1039,7 +1063,8 @@ class Metode_pembelian_model extends BF_Model
 					b.nm_lengkap as request_by,
 					a.created_date as request_date,
 					"asset" as category,
-					"" as so_number
+					"" as so_number,
+					' . $nominal_asset . ' as nominal
 				FROM
 					tran_pr_header a
 					LEFT JOIN users b ON b.id_user = a.created_by
