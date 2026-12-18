@@ -34,14 +34,15 @@ foreach(['EXP','INV','RCV'] as $source){
 $posted=renderPreview($rows,'PAY',true);
 check(strpos($posted,'Bank OCBC NISP')<strpos($posted,'Transportasi'),'posted report order unchanged');
 check(strpos($posted,'<textarea')===false,'posted report stays read-only');
-// Penghapusan Piutang: No. Referensi header harus sama dengan No. Reff di tabel (nomor dokumen, bukan nomor invoice).
+// Penghapusan Piutang: No. Referensi header dan No. Reff tiap baris = nomor invoice; No. Transaksi tetap nomor dokumen penghapusan.
 $detail=['header'=>['source'=>'INV','jenis_transaksi'=>'Penghapusan Piutang','no_transaksi'=>'00001/WO/XII/26','display_no_transaksi'=>'00001/WO/XII/26','no_referensi'=>'063/STM/2026','invoice_number'=>'','nm_company'=>'STM','nm_divisi'=>'','tgl_jurnal'=>'2026-12-18','debit'=>'100.00','kredit'=>'100.00'],
     'rows'=>[
         ['id'=>1,'coa'=>'6206-01-07','nm_coa'=>'Employee Engagement','debit'=>'100.00','kredit'=>'0.00','tgl_jurnal'=>'2026-12-18','jenis_transaksi'=>'Penghapusan Piutang','no_transaksi'=>'00001/WO/XII/26','keterangan'=>'Penghapusan piutang 00001/WO/XII/26'],
         ['id'=>2,'coa'=>'1102-01-01','nm_coa'=>'Piutang Usaha','debit'=>'0.00','kredit'=>'100.00','tgl_jurnal'=>'2026-12-18','jenis_transaksi'=>'Penghapusan Piutang','no_transaksi'=>'00001/WO/XII/26','keterangan'=>'Penghapusan piutang 063/STM/2026'],
     ],'is_balance'=>true];
 $posted=false;ob_start();require dirname(__DIR__).'/views/preview.php';$html=ob_get_clean();
-check(preg_match('#<dt>No\. Referensi</dt><dd>00001/WO/XII/26</dd>#',$html)===1,'penghapusan piutang: No. Referensi header = nomor dokumen');
-check(strpos($html,'<dd>063/STM/2026</dd>')===false,'penghapusan piutang: header tidak menampilkan nomor invoice sebagai referensi');
-check(substr_count($html,'<td>00001/WO/XII/26</td>')===2,'penghapusan piutang: No. Reff tabel tetap nomor dokumen');
+check(preg_match('#<dt>No\. Transaksi</dt><dd>00001/WO/XII/26</dd>#',$html)===1,'penghapusan piutang: No. Transaksi header tetap nomor dokumen');
+check(preg_match('#<dt>No\. Referensi</dt><dd>063/STM/2026</dd>#',$html)===1,'penghapusan piutang: No. Referensi header = nomor invoice');
+check(substr_count($html,'<td>063/STM/2026</td>')===2,'penghapusan piutang: No. Reff tiap baris = nomor invoice');
+check(strpos($html,'<td>00001/WO/XII/26</td>')===false,'penghapusan piutang: nomor dokumen tidak muncul di kolom No. Reff');
 echo "PASS preview order: {$checks} checks\n";

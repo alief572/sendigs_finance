@@ -6357,3 +6357,23 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Uji browser: dilewati atas keputusan user (2026-12-18). Tidak ada tool browser di sesi ini; alur approve, posting Jurnal All, dan tampilan form belum diuji end-to-end.
 - FR/NFR spec sudah dirapikan (tanggal, NFR-05). Fase 7 selesai.
 - Berikutnya: jalankan migration 010 di dev/produksi sebelum deploy; cek dokumen berpajak yang belum dijurnal; konfirmasi Accounting soal 1103-01-15 vs 1103-01-14; commit hanya bila diminta.
+
+## Checkpoint 2026-12-18 — Porting paket Expense PPN/PPh (ER-R-01..13) ke `upgrade/php-8.5` (selesai, di-push)
+
+- Cakupan: 10 commit di-cherry-pick (`-x`) ke `upgrade/php-8.5`, tip `8fa63238` (push biasa, fast-forward dari `34a1fa44`). Kode: `c19e662f`, `c1c67480`, `1cbf24cd`, `e857bfe0`, `7e80a636`, `76bf9b48`. Docs spec: `58f5d268`, `7275ab6c`, `5b0476fe`, `a3206259`.
+- Tidak dibawa: `e981717c` (penghapusan_piutang, atas permintaan user) dan `1e535fb3` (jurnal_all khusus Penghapusan Piutang; php-8.5 tidak punya modulnya). `632f79b4` (chore runtime) dilewati karena php-8.5 sudah PHP 8.5. `ac924e77` (docs pembatalan invoice) tidak dicoba.
+- Sudah ada di php-8.5 sebelum porting (tidak diulang): pph_23 draft + modal (`77445e4e`), invoicing alamat (`7e1aea6f`), follow_up_piutang Alamat (`b163407a`), metode_pembelian Nominal (`e3e44b37`), audit_trail batch 5 (`37094745`).
+- Konflik: hanya `specs/docs/requests.md`, `docs/task-progress.md`, `docs/implementation-plan.md`. Diselesaikan dengan hanya mengambil entri ER-R/Expense; seksi PH-R (Penghapusan Piutang) dan checkpoint topik lain sengaja dibuang. Kode tidak konflik setelah rantai lengkap.
+- Migrasi dijalankan di production `206.84.97.107` DB `db_sendigs_ss` (izin eksplisit user): `009_add_expense_tax.sql` dan `010_add_expense_detail_kena_pph.sql`. Diverifikasi 6 kolom baru (`tr_expense`: nilai_ppn, nilai_pph, pph_jenis, pph_mode; `tr_expense_detail`: kena_pph, nilai_pph). Sebelumnya belum ada. Migrasi `penerimaan_pph_23/007` (tabel `tr_pph_bukti_potong_draft`) sudah ada di server, tidak dijalankan ulang. Rollback: `009_rollback_*`, `010_rollback_*`.
+- Validasi (PHP 8.5.12): `php -l` bersih untuk semua file PHP yang berubah. Tes expense + request_payment + pembayaran_material dibandingkan dengan checkout bersih `origin/upgrade/php-8.5`: hasil identik (28 PASS, 1 FAIL `Rp_transfer_test`, 3 dilewati karena butuh DB/remote). Kegagalan expense yang sama di baseline: Batch2_audit, Company_flow, Company_mysql, Query_state, Subtabs_expense, Upload_permission_failure.
+- Selisih sisa `development` vs php-8.5 di modul expense: hanya instrumentasi audit trail (`beginAudit/completeAudit` di `Expense.php`, `Batch8-10_audit_test`, penyesuaian `Batch1-7`); logika PPh identik. Itu aliran audit_trail terpisah.
+- Belum: uji browser alur approve, posting Jurnal All, dan form (dilewati sejak awal); konfirmasi Accounting soal COA `1103-01-15` vs `1103-01-14`; dokumen berpajak lama yang belum dijurnal dialokasikan ke semua item saat jurnal dibuat.
+- Berikutnya: smoke test di `apps.sendigs.com` setelah server menarik `upgrade/php-8.5`.
+
+## Checkpoint 2026-12-18 — Jurnal All: No. Referensi Penghapusan Piutang = nomor invoice (di-commit dan di-push ke `development`)
+
+- Permintaan: di Jurnal All tab Invoicing, data Penghapusan Piutang harus menampilkan nomor invoice sebagai No. Referensi. Ini membalik fix `1e535fb3` (yang menyamakan header dengan nomor dokumen).
+- Perubahan hanya di `jurnal_all/views/preview.php`: header No. Referensi kembali memakai `$h['no_referensi']` (model sudah mengisinya dengan daftar invoice, `Jurnal_all_model.php` ~baris 1064) dan kolom No. Reff tiap baris Penghapusan Piutang memakai nilai yang sama. No. Transaksi tetap nomor dokumen (`00001/WO/XII/26`). Model, daftar utama, dan Excel tidak diubah (sudah memakai nomor invoice).
+- Tes: `Preview_order_test.php` diperbarui (18 PASS). Seluruh tes `jurnal_all` dijalankan: tidak ada regresi; gagal karena lingkungan, bukan perubahan ini: `Challenger_stress` (DBACC_STM), `Payment_export_xlsx` (ext ZipArchive), `Payment_identity_mysql` dan 3 tes `rc=2` (MySQL tidak tersedia).
+- Catatan porting: `1e535fb3` bertentangan dengan perilaku baru; jangan di-cherry-pick ke `upgrade/php-8.5` saat modul Penghapusan Piutang dibawa, pakai commit pengganti ini.
+- Belum: uji browser (modal Detail jurnal baris Penghapusan Piutang, termasuk dokumen dengan beberapa invoice).
