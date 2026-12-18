@@ -88,7 +88,7 @@ class Penghapusan_piutang_rules
             $c = self::cents($d['saldo_before']);
             $total += $c;
             $credits[] = ['coa' => self::COA_PIUTANG, 'nm_coa' => self::NM_COA_PIUTANG, 'debit' => 0, 'kredit' => $c / 100,
-                'keterangan' => 'Penghapusan piutang ' . $d['no_invoice']];
+                'keterangan' => 'Penghapusan piutang ' . $d['no_invoice'] . ' - ' . $header['nm_customer']];
         }
         array_unshift($credits, ['coa' => $header['coa_biaya'], 'nm_coa' => $header['nm_coa_biaya'], 'debit' => $total / 100, 'kredit' => 0,
             'keterangan' => 'Penghapusan piutang ' . $header['no_doc'] . ' - ' . $header['nm_customer']]);

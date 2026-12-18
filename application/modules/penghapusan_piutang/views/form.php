@@ -150,14 +150,14 @@ $(function() {
             return;
         }
         var coaTeks = $('#ppCoa option:selected').text(), pisah = coaTeks.indexOf(' - '), hari = tglPanjang($('#ppTgl').val()), co = $('#ppCo option:selected').text();
-        var noDoc = <?= json_encode($rev ? $header['no_doc'] : '(baru)') ?>;
+        var noDoc = <?= json_encode($rev ? $header['no_doc'] : '(baru)') ?>, cust = $('#ppCu option:selected').text();
         var line = function(kode, nama, ket, d, k) {
             return '<tr><td class="text-center">' + hari + '</td><td class="text-center">' + esc(kode) + '</td><td class="text-center">' + esc(co) + '</td><td>' + esc(nama) + '</td><td>' + esc(ket) +
                 '</td><td class="text-right">' + nf(d) + '</td><td class="text-right">' + nf(k) + '</td></tr>';
         };
         $('#ppJurnal').html('<table class="table table-bordered table-striped jr-tbl"><thead><tr><th class="text-center">Tanggal Jurnal</th><th class="text-center">COA</th><th class="text-center">Company</th><th>Nama Account</th><th>Keterangan</th><th class="text-right">Debit (Rp)</th><th class="text-right">Kredit (Rp)</th></tr></thead><tbody>' +
-            line(coaTeks.slice(0, pisah), coaTeks.slice(pisah + 3), 'Penghapusan piutang ' + noDoc + ' - ' + $('#ppCu option:selected').text(), total, 0) +
-            list.map(function(i) { return line('<?= $R::COA_PIUTANG ?>', '<?= $R::NM_COA_PIUTANG ?>', 'Penghapusan piutang ' + i.no, 0, i.sisa); }).join('') +
+            line(coaTeks.slice(0, pisah), coaTeks.slice(pisah + 3), 'Penghapusan piutang ' + noDoc + ' - ' + cust, total, 0) +
+            list.map(function(i) { return line('<?= $R::COA_PIUTANG ?>', '<?= $R::NM_COA_PIUTANG ?>', 'Penghapusan piutang ' + i.no + ' - ' + cust, 0, i.sisa); }).join('') +
             '</tbody><tfoot><tr><td colspan="5" class="text-center">TOTAL BALANCING</td><td class="text-right">' + nf(total) + '</td><td class="text-right">' + nf(total) + '</td></tr></tfoot></table>' +
             '<p class="text-green" style="margin:6px 0 0;font-size:12px">Balance.</p>');
     }

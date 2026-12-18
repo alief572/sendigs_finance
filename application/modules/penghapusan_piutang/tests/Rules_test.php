@@ -45,6 +45,7 @@ $lines = $R::jurnal_lines(['coa_biaya' => '6204-01-01', 'nm_coa_biaya' => 'Beban
     [['saldo_before' => '5550000.10', 'no_invoice' => '101'], ['saldo_before' => '2210000.20', 'no_invoice' => '145']]);
 cek(count($lines) === 3 && $lines[0]['coa'] === '6204-01-01', 'baris pertama debit COA biaya');
 cek($R::cents($lines[0]['debit']) === 776000030, 'total debit tepat sampai sen');
+cek(count(array_filter($lines, function ($l) { return substr($l['keterangan'], -7) === ' - PT A'; })) === 3, 'keterangan semua baris jurnal memuat nama customer');
 cek($R::cents(array_sum(array_column($lines, 'debit'))) === $R::cents(array_sum(array_column($lines, 'kredit'))), 'jurnal balance');
 
 // Close dan laporan monitoring: invoice dihapus bukan pembayaran.
