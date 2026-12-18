@@ -51,6 +51,7 @@ $schema = array(
     'kons_tr_spk_penawaran(id_spk_penawaran TEXT,id_company TEXT,nm_customer TEXT)',
     'kons_tr_penawaran_non_konsultasi(id_penawaran TEXT,id_company TEXT,nm_customer TEXT)',
     'master_customers(id_customer TEXT,npwp TEXT)',
+    'tr_pph_bukti_potong_draft(id INTEGER PRIMARY KEY AUTOINCREMENT,id_detail_penerimaan INTEGER UNIQUE,no_bukti_potong TEXT,tanggal TEXT,npwp TEXT,nilai TEXT,files TEXT,updated_by TEXT,updated_date TEXT)',
 );
 foreach ($schema as $ddl) check($db->query('CREATE TABLE ' . $ddl) !== false, 'skema ' . substr($ddl, 0, 30));
 $tables = array_map(function ($d) { return substr($d, 0, strpos($d, '(')); }, $schema);
@@ -183,6 +184,35 @@ check(count($h) === 2 && $h[0]['id'] === '00002/PNR-PPH-23/II/26' && $h[1]['id']
 $db->query('DROP TABLE tr_pph_pengembalian');
 $db->data_cache = array(); // CI menyimpan daftar tabel; tanpa ini table_exists() masih menjawab "ada"
 check($m->berkas('surat', '5') === null, 'tabel pengembalian belum dimigrasi: null, bukan error');
+
+// ---- Draft Input Bukti Potong: upsert, tampil di baris, ikut terhapus saat Proses, ditolak untuk baris yang tidak menunggu bukti
+$kosong = Pph_bukti_potong::validate_draft(array());
+check($kosong === array('no_bukti_potong' => '', 'tanggal' => null, 'npwp' => '', 'nilai' => '') && $kosong + array('files' => array()) !== null, 'validate_draft: semua kosong diterima');
+seed('Y'); $s = stale($m);
+check($s['draft'] === null && $s['bisa_bukti'], 'tanpa draft: draft null');
+check($m->save_draft($s, $kosong + array('files' => array()), 7) === true && n('tr_pph_bukti_potong_draft') === 1, 'draft kosong tersimpan');
+$s = stale($m);
+check($s['draft'] !== null && $s['draft']['files'] === array() && $s['status'] === 'menunggu' && $s['bisa_bukti'], 'baris tetap menunggu, draft terbaca');
+$isi = Pph_bukti_potong::validate_draft(array('no_bukti_potong' => 'BP-D', 'tanggal' => '2026-11-26', 'npwp' => '01', 'nilai' => '1,000'));
+$m->save_draft($s, $isi + array('files' => array('a.pdf', 'b.png')), 8);
+$s = stale($m); $d = $s['draft'];
+check(n('tr_pph_bukti_potong_draft') === 1 && $d['nomor'] === 'BP-D' && $d['tanggal'] === '2026-11-26' && $d['nilai'] === '1,000' && $d['files'] === array('a.pdf', 'b.png') && $d['oleh'] === '8', 'simpan ulang = update satu baris');
+check($d['oleh'] === '8', 'tanpa tabel users: penyimpan draft tampil sebagai id');
+$db->query('CREATE TABLE users(id_user INTEGER,nm_lengkap TEXT)'); $db->query("INSERT INTO users VALUES(8,'Budi Santoso')"); $db->data_cache = array();
+check(stale($m)['draft']['oleh'] === 'Budi Santoso', 'penyimpan draft tampil sebagai nama lengkap');
+$db->query('DROP TABLE users'); $db->data_cache = array();
+check($m->berkas('draft', '5', 0) === array('dir' => 'uploads/pph_bukti_potong/', 'name' => 'a.pdf') && $m->berkas('draft', '5', 1)['name'] === 'b.png' && $m->berkas('draft', '5', 2) === null && $m->berkas('draft', '6') === null, 'berkas draft: urutan mulai 0');
+$m->save_bukti($s, $bukti, 7);
+check(n('tr_pph_bukti_potong') === 1 && n('tr_pph_bukti_potong_draft') === 0, 'Proses menghapus draft di transaksi yang sama');
+seed('Y'); $s = stale($m); $m->save_draft($s, $isi + array('files' => array()), 7); $s = stale($m); reset_log(); $db->fault = 'insert:tr_pph_bukti_potong';
+$e = attempt(function () use ($m, $s, $bukti) { $m->save_bukti($s, $bukti, 7); });
+check($e instanceof RuntimeException && n('tr_pph_bukti_potong') === 0 && n('tr_pph_bukti_potong_draft') === 1 && rolled_back(), 'Proses gagal: draft tetap ada');
+seed('N'); $s = stale($m); reset_log();
+$e = attempt(function () use ($m, $s, $isi) { $m->save_draft($s, $isi + array('files' => array()), 7); });
+check($e instanceof InvalidArgumentException && n('tr_pph_bukti_potong_draft') === 0 && rolled_back(), 'draft untuk baris yang tidak menunggu bukti: ditolak');
+foreach (array(array('tanggal' => '2026-02-30'), array('no_bukti_potong' => str_repeat('1', 61)), array('nilai' => array('1'))) as $bad) {
+    check(attempt(function () use ($bad) { Pph_bukti_potong::validate_draft($bad); }) instanceof InvalidArgumentException, 'validate_draft menolak isian tidak valid');
+}
 
 // ---- FOR UPDATE hanya untuk MySQL
 $lock = new ReflectionMethod('Penerimaan_pph_23_model', 'lock_clause');
