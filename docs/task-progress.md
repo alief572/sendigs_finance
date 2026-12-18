@@ -1,3 +1,80 @@
+# Audit Trail Fase 10 SELESAI (35/35) — batch 3 `incoming_asset` (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; Fase 9 batch 6-9 dan Fase 10 belum di-commit/push. Penutupan: `docs/audits/phase-10-completion.md`; batch 3: `docs/audits/phase-10-incoming-batch-3.md`.
+- **File (batch 3)**: controller `incoming_asset`, tes `tests/Batch3_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: `process_incoming_asset` tetap membalas angka mentah 1/0 (kontrak klien); `Incoming_Departemen.*` untuk sisi departemen dan `Incoming_Asset.*` untuk sisi asset; `asset_new` di dalam transaksi.
+- **Validasi**: batch 3 558 PASS (RED lalu GREEN); seluruh suite Fase 9-10 PASS di PHP 8.5.12 kecuali `audit_trail/Integration_test.php` (butuh DB lokal disposable). `incoming_stok/cash_receipt_test.php` (butuh MySQL) tidak dijalankan. DB/browser tidak diuji.
+- **Terbuka**: lihat laporan penutupan.
+- **Langkah berikutnya**: commit Fase 9 batch 6-9 dan Fase 10; Fase 11 (Outgoing dan stock) hanya bila diminta.
+
+---
+
+# Audit Trail Fase 10 batch 2 — `incoming_departemen` (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 10: 22/35. Laporan: `docs/audits/phase-10-incoming-batch-2.md`.
+- **File**: controller `incoming_departemen`, tes `tests/Batch2_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: 14 endpoint dalam satu batch (melebihi batas 10) karena satu controller utuh; `asset_new` kini ditulis di dalam transaksi; helper `query_data_json_*` tidak lagi publik; izin `Incoming_Departemen.*` dan `Incoming_Asset.*`.
+- **Validasi**: RED lalu GREEN 591; PHP 8.5.12. DB/browser tidak diuji.
+- **Sebelum deploy**: cek pemegang `Incoming_Departemen.*` dan `Incoming_Asset.*`.
+- **Langkah berikutnya**: batch 3 (`incoming_asset`, 13 endpoint) dan penutupan Fase 10.
+
+---
+
+# Audit Trail Fase 10 batch 1 — `incoming_stok` (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 10: 8/35. Laporan: `docs/audits/phase-10-incoming-batch-1.md`.
+- **File**: controller dan model `incoming_stok`, tes `tests/Batch1_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: jalur legacy kini satu transaksi (costbook dan price book sebelumnya di luar transaksi); izin `Incoming_Stok.View/Add/Manage`; jalur cash tidak diubah.
+- **Validasi**: RED lalu GREEN 346; PHP 8.5.12. `cash_receipt_test.php` (butuh MySQL) tidak dijalankan. DB/browser tidak diuji.
+- **Sebelum deploy**: cek pemegang `Incoming_Stok.Add`.
+- **Langkah berikutnya**: batch 2 (`incoming_departemen`, 10 endpoint).
+
+---
+
+# Audit Trail Fase 9 SELESAI (86/86) — batch 9 `asset_planning` (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; batch 6-9 belum di-commit/push. Penutupan: `docs/audits/phase-9-completion.md`; batch 9: `docs/audits/phase-9-pr-departemen-asset-batch-9.md`.
+- **File (batch 9)**: controller `asset_planning`, model `Budget_asset_model`, tes `Batch9_audit_test.php`, manifest, dua laporan, rencana, checkpoint.
+- **Keputusan**: aksi approve memerlukan izin approval (bukan izin perencana); `Rencana_Pembelian_Asset.*`, `Approval_Pembelian_Asset.View`, `Approval_Pembelian_Asset_Management.*`; commit diperiksa.
+- **Validasi**: batch 9 533 PASS (RED lalu GREEN); seluruh suite Fase 9 dan audit PASS di PHP 8.5.12 kecuali `audit_trail/Integration_test.php` (butuh DB lokal disposable). DB/browser tidak diuji.
+- **Terbuka**: lihat daftar di laporan penutupan (izin sebelum deploy dan bug lama).
+- **Langkah berikutnya**: commit batch 6-9; Fase 10 (Incoming) hanya bila diminta.
+
+---
+
+# Audit Trail Fase 9 batch 8 — `asset_planning` budget rutin dan index asset (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 79/86. Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-8.md`.
+- **File**: controller `asset_planning`, model `Budget_rutin_model`, tes `Batch8_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: izin `Budget_Rutin.*` untuk budget rutin lama; `Rencana_Pembelian_Asset.View` atau `Approval_Pembelian_Asset.View` (rute approve) untuk `index_asset`; commit diperiksa.
+- **Validasi**: RED lalu GREEN 412; PHP 8.5.12. DB/browser tidak diuji.
+- **Sebelum deploy**: cek pemegang izin tersebut.
+- **Langkah berikutnya**: batch 9 (7 endpoint sisa `asset_planning`) dan penutupan Fase 9.
+
+---
+
+# Audit Trail Fase 9 batch 7 — `pr_asset` selesai 40/40 (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 69/86. Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-7.md`.
+- **File**: controller dan model `pr_asset`, tes `Batch7_audit_test.php` (dan fixture `Batch6`), manifest, laporan, rencana, checkpoint.
+- **Keputusan**: `Assets.*` untuk unduhan, depresiasi, dan COA asset; `edit_asset` perlu `PR_Asset.Manage` atau `.Add`; commit diperiksa.
+- **Validasi**: RED lalu GREEN 401; PHP 8.5.12. DB/browser tidak diuji.
+- **Sebelum deploy**: cek pemegang izin tersebut.
+- **Langkah berikutnya**: batch 8 (`asset_planning`).
+
+---
+
+# Audit Trail Fase 9 batch 6 — `pr_asset` PR Asset, jurnal, unduhan (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 59/86. Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-6.md`.
+- **File**: controller dan model `pr_asset`, tes `Batch6_audit_test.php`, manifest, laporan, rencana, checkpoint.
+- **Keputusan**: `PR_Asset.Add` untuk membuat PR; approval sesuai View level; `Assets.*` untuk jurnal dan unduhan; commit diperiksa.
+- **Validasi**: RED lalu GREEN 340; PHP 8.5.12. DB/browser tidak diuji.
+- **Sebelum deploy**: cek pemegang izin tersebut.
+- **Langkah berikutnya**: batch 7 (10 endpoint `pr_asset` terakhir).
+
+---
+
 # Audit Trail Fase 9 batch 5 — `pr_asset` kategori dan PR/approval (18 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi; belum di-commit/push. Fase 9: 49/86. Laporan: `docs/audits/phase-9-pr-departemen-asset-batch-5.md`.
@@ -6377,3 +6454,12 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Tes: `Preview_order_test.php` diperbarui (18 PASS). Seluruh tes `jurnal_all` dijalankan: tidak ada regresi; gagal karena lingkungan, bukan perubahan ini: `Challenger_stress` (DBACC_STM), `Payment_export_xlsx` (ext ZipArchive), `Payment_identity_mysql` dan 3 tes `rc=2` (MySQL tidak tersedia).
 - Catatan porting: `1e535fb3` bertentangan dengan perilaku baru; jangan di-cherry-pick ke `upgrade/php-8.5` saat modul Penghapusan Piutang dibawa, pakai commit pengganti ini.
 - Belum: uji browser (modal Detail jurnal baris Penghapusan Piutang, termasuk dokumen dengan beberapa invoice).
+
+## Checkpoint 2026-12-18 — Request Payment: company dokumen Cash mengikuti pembuat PR (belum di-commit saat dicatat)
+
+- Masalah: kartu Request Payment (`fetch_request_rows`) menampilkan `DPM-2026-00140` (PRA260007, dibuat Syabani/HSE = Sustain) sebagai STM. `v_request_payment.request_by` untuk Cash = pembuat dokumen (user `finance`, DEP006 = STM); Request By sudah diganti ke pembuat PR (`resolve_cash_pr_maker`), tetapi company masih dihitung dari Finance karena `resolve_row_company` tidak punya jalur Cash (hanya daftar lama baris ~1035 yang punya).
+- Perubahan: `Request_payment_model.php` menambah Jalur 1c di `resolve_row_company` (kategori Cash -> `resolve_cash_pr_company` -> departemen pembuat PR -> `resolve_company_via_hris_dept`; kosong = jatuh ke jalur lama). Pencarian pembuat PR dipusatkan di `cash_pr_maker_row` (dipakai `resolve_cash_pr_maker` dan `resolve_cash_pr_company`). `company_override` tetap diperiksa lebih dulu.
+- Dampak data production (read-only, 2026-12-18): 25 dari 157 dokumen `tr_pr_non_po` berubah company (STM -> Sustain/Vuca); 7 berstatus 1 (belum diajukan): DPM-2026-00036/00052/00107/00113/00122/00130/00140. Tidak ada dokumen tanpa pembuat PR.
+- Tes: `request_payment/tests/Cash_company_test.php` baru (13 skenario). 10 tes yang memuat model (Batch3/4/5, Company_case, Kasbon_company, Kpph, Periodik_keperluan, Request_by, Security) PASS; `php -l` bersih.
+- Jalur jurnal: `Payment_voucher_collector` sudah memakai `rutin_non_planning_header.id_dept` (PR) untuk Cash; cabang non_po di `Pembayaran_material_model` (~1968) memakai `tr_pr_non_po.created_by` hanya untuk divisi preview dan company-nya kosong; `resolve_document_company` (daftar Payment) untuk Cash jatuh ke fallback `payment_approve`. Tidak diubah di batch ini.
+- Belum: uji browser; verifikasi company Cash di daftar Payment/jurnal setelah diajukan.

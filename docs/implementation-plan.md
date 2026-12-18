@@ -763,9 +763,13 @@ Status: **Fase 8 selesai** 16 Desember 2026 (127/127). Penutupan: `docs/audits/p
 
 Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock`, (2) izin dan cakupan dokumen, (3) SQL injection, (4) reset approval dan kunci PR yang sudah diproses, (5) XSS dan cookie HttpOnly, (6) budget server dan POST-only. Status: keenam fase selesai. Urutan level approval tidak ditegakkan (keputusan user). CSRF global di luar cakupan.
 
+## Audit Trail Fase 10 — Incoming (dimulai 18 Desember 2026)
+
+35 endpoint, 4 batch (maks. 10): (1, selesai) `incoming_stok` 8; (2, selesai) `incoming_departemen` 14 (satu controller utuh; dua penulis berbagi helper sehingga tidak dipecah); (3, selesai) `incoming_asset` 13. **Fase 10 selesai** 18 Desember 2026 (35/35); penutupan: `docs/audits/phase-10-completion.md`. Fase 11 hanya bila diminta. Pola dan kriteria sama dengan Fase 9. Izin memakai nama yang sudah ada; tanpa migrasi.
+
 ## Audit Trail Fase 9 — PR Departemen dan Asset (disetujui 16 Desember 2026)
 
-86 endpoint, 9 batch (maks. 10): (1, selesai) `non_rutin` 10; (2, selesai) `non_rutin` 7 + `closed_pr` 2; (3, selesai) `app_pr_stock` 10; (4-7) `pr_asset` 40 (batch 4-5 selesai); (8-9) `asset_planning` 17 dan penutupan. Kriteria batch sama dengan Fase 7-8. Izin baru dan migrasi grant dikonfirmasi ke user lebih dulu.
+86 endpoint, 9 batch (maks. 10): (1, selesai) `non_rutin` 10; (2, selesai) `non_rutin` 7 + `closed_pr` 2; (3, selesai) `app_pr_stock` 10; (4-7, selesai) `pr_asset` 40; (8-9, selesai) `asset_planning` 17 dan penutupan. **Fase 9 selesai** 18 Desember 2026 (86/86); penutupan: `docs/audits/phase-9-completion.md`. Fase 10 hanya bila diminta. Kriteria batch sama dengan Fase 7-8. Izin baru dan migrasi grant dikonfirmasi ke user lebih dulu.
 
 ---
 

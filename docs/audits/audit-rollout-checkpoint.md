@@ -1,6 +1,34 @@
 # Checkpoint rollout Audit Trail
 
-## Terbaru — Fase 9 batch 5 (49/86 endpoint), 18 Desember 2026
+## Terbaru — Fase 10 SELESAI (35/35 endpoint), 18 Desember 2026
+
+`incoming_asset` 13/13 (batch 3). `Batch3_audit_test.php` 558 PASS. Fase 0-10 selesai. Berikutnya Fase 11 hanya jika diminta. [Penutupan Fase 10](phase-10-completion.md), [laporan batch 3](phase-10-incoming-batch-3.md).
+
+## Sebelumnya — Fase 10 batch 2 (22/35 endpoint), 18 Desember 2026
+
+`incoming_departemen` 14/14. `Batch2_audit_test.php` 591 PASS; izin, validasi, transaksi, dan SQL injection ditutup. Berikutnya batch 3 (`incoming_asset`). [Laporan](phase-10-incoming-batch-2.md).
+
+## Sebelumnya — Fase 10 batch 1 (8/35 endpoint), 18 Desember 2026
+
+`incoming_stok` 8/8. `Batch1_audit_test.php` 346 PASS; izin, validasi, transaksi, dan SQL injection ditutup. Berikutnya batch 2 (`incoming_departemen`). [Laporan](phase-10-incoming-batch-1.md).
+
+## Sebelumnya — Fase 9 SELESAI (86/86 endpoint), 18 Desember 2026
+
+`asset_planning` 17/17. Batch 9 = 7 endpoint rencana pembelian asset dan approval; `Batch9_audit_test.php` 533 PASS. Fase 0-9 selesai. Berikutnya Fase 10 hanya jika diminta. [Penutupan Fase 9](phase-9-completion.md), [laporan batch 9](phase-9-pr-departemen-asset-batch-9.md).
+
+## Sebelumnya — Fase 9 batch 8 (79/86 endpoint), 18 Desember 2026
+
+`asset_planning` 10/17 (budget rutin dan `index_asset`). `Batch8_audit_test.php` 412 PASS; izin, validasi, dan SQL injection ditutup. Berikutnya batch 9 (penutup Fase 9). [Laporan](phase-9-pr-departemen-asset-batch-8.md).
+
+## Sebelumnya — Fase 9 batch 7 (69/86 endpoint), 18 Desember 2026
+
+`pr_asset` 40/40 selesai. `Batch7_audit_test.php` 401 PASS; izin, validasi, dan SQL injection ditutup. Berikutnya batch 8 (`asset_planning`). [Laporan](phase-9-pr-departemen-asset-batch-7.md).
+
+## Sebelumnya — Fase 9 batch 6 (59/86 endpoint), 18 Desember 2026
+
+`pr_asset` 30/40. `Batch6_audit_test.php` 340 PASS; izin, validasi, dan SQL injection ditutup. Berikutnya batch 7. [Laporan](phase-9-pr-departemen-asset-batch-6.md).
+
+## Sebelumnya — Fase 9 batch 5 (49/86 endpoint), 18 Desember 2026
 
 `pr_asset` 20/40. `Batch5_audit_test.php` 358 PASS; izin dan SQL injection 10 endpoint ditutup. Berikutnya batch 6. [Laporan](phase-9-pr-departemen-asset-batch-5.md).
 
