@@ -44,6 +44,24 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     #rf-banner.alert-warning { background: #f39c12; border-color: #e08e0b; }
     #rf-banner.alert-success { background: #00a65a; border-color: #008d4c; }
     #bp-modal-refund .modal-body { max-height: calc(100vh - 200px); overflow-y: auto; }
+    /* Modal Detail: ringkasan di atas, lalu bagian berlabel dengan pasangan label-nilai. */
+    .bp-dhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid #d8e0eb; }
+    .bp-dhead-id { font-size: 18px; font-weight: 700; color: #1d5f93; word-break: break-word; }
+    .bp-dhead-sub { color: #526176; margin-top: 2px; }
+    .bp-dnilai { text-align: right; flex: 0 0 auto; }
+    .bp-dnilai small { display: block; color: #526176; font-size: 12px; }
+    .bp-dnilai strong { font-size: 20px; white-space: nowrap; }
+    .bp-dsec { margin-top: 16px; }
+    .bp-dsec h5 { margin: 0 0 8px; padding-bottom: 5px; border-bottom: 1px solid #e6ebf1; font-size: 14px; font-weight: 700; color: #333a40; }
+    .bp-dsec h5 small { margin-left: 6px; font-weight: 400; color: #526176; }
+    .bp-dl { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; margin: 0; }
+    .bp-dl dt { font-weight: 400; color: #526176; }
+    .bp-dl dd { margin: 0; word-break: break-word; }
+    .bp-dnote { margin: 8px 0 0; color: #526176; font-size: 12px; }
+    .bp-dfiles { display: flex; flex-wrap: wrap; gap: 6px; }
+    .bp-dfiles a.btn { text-decoration: none; }
+    .bp-dsec.bp-dclosed h5 { color: #b42318; }
+    @media (max-width: 600px) { .bp-dhead { flex-direction: column; } .bp-dnilai { text-align: left; } .bp-dl { grid-template-columns: 1fr; gap: 0; } .bp-dl dd { margin-bottom: 8px; } }
     .bp-gear { display: inline-block; }
     .bp-gear-btn { min-width: 32px; min-height: 28px; }
     .bp-gear-menu { display: none; position: fixed; z-index: 1040; min-width: 160px; margin: 0; padding: 4px 0; list-style: none; text-align: left; background: #fff; border: 1px solid #d2d6de; border-radius: 3px; box-shadow: 0 4px 12px rgba(0, 0, 0, .15); }
@@ -152,8 +170,8 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
 </div>
 
 <div class="modal" id="bp-modal-detail" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog"><div class="modal-content">
-        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Detail</h4></div>
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup">&times;</button><h4 class="modal-title">Detail Invoice</h4></div>
         <div class="modal-body" id="bp-detail"></div>
         <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button></div>
     </div></div>
@@ -285,19 +303,32 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
 
     function find(id) { return ROWS.filter(function (x) { return String(x.id) === String(id); })[0]; }
     function info(x) { return '<b>' + esc(x.no_invoice) + '</b> · ' + esc(x.customer) + '<br>Penerimaan ' + esc(x.penerimaan) + ' (' + dmy(x.tanggal) + ') · ' + jenis(x) + ' ' + money(x.nilai); }
+    // Satu baris label-nilai; nilai sudah berupa HTML aman (di-escape oleh pemanggil).
+    function dRow(label, html) { return '<dt>' + label + '</dt><dd>' + html + '</dd>'; }
+    function dSec(title, rows, cls, extra) { return '<section class="bp-dsec' + (cls ? ' ' + cls : '') + '"><h5>' + title + '</h5><dl class="bp-dl">' + rows + '</dl>' + (extra || '') + '</section>'; }
     function detail(x) {
-        var h = '<p>' + info(x) + '</p><p>Company: ' + esc(x.company) + '<br>Pilihan di Penerimaan Piutang: ' + (x.dipotong ? 'Dipotong PPh' : 'Tidak Dipotong PPh') + '<br>Jurnal PPh mengikuti Penerimaan Piutang; menu ini tidak membuat jurnal.</p>';
-        if (x.bupot) h += '<hr><p><b>Bukti Potong</b> ' + esc(x.bupot.no_record) + '<br>Nomor: ' + esc(x.bupot.nomor) + '<br>Tanggal: ' + dmy(x.bupot.tanggal) + '<br>NPWP / NITKU: ' + esc(x.bupot.npwp || '-') + '<br>Nilai: ' + money(x.bupot.nilai) + '<br>' + berkasBupot(x) + '</p>';
-        if (x.refund) h += '<hr><p><b>Pengembalian ke Client</b> ' + esc(x.refund.no) + '<br>Tanggal request: ' + dmy(x.refund.tanggal) + '<br>Rekening: ' + esc(x.refund.bank) + ' ' + esc(x.refund.no_rekening) + ' a/n ' + esc(x.refund.nama_rekening) + '<br>Tahap: ' + esc(x.refund.tahap) + (x.refund.no_payment ? '<br>Payment: ' + esc(x.refund.no_payment) + ' (' + dmy(x.refund.tanggal_bayar) + ')' : '') + '<br><a target="_blank" href="' + FILE_SURAT + encodeURIComponent(x.id) + '">Lihat surat permintaan</a></p>';
-        if (x.close) h += '<hr><p><b>Closed</b> ' + dmy(x.close.tanggal) + ' (user ' + esc(x.close.user) + ')<br>' + esc(x.close.alasan) + '</p>';
+        var h = '<div class="bp-dhead"><div><div class="bp-dhead-id">' + esc(x.no_invoice) + '</div><div class="bp-dhead-sub">' + esc(x.customer) + '</div></div>'
+            + '<div class="bp-dnilai"><small>' + jenis(x) + '</small><strong>' + money(x.nilai) + '</strong></div></div>';
+        h += dSec('Penerimaan Piutang',
+            dRow('No. Penerimaan', esc(x.penerimaan)) + dRow('Tanggal', dmy(x.tanggal)) + dRow('Company', esc(x.company))
+            + dRow('Pilihan PPh', x.dipotong ? '<span class="label label-primary">Dipotong PPh</span>' : '<span class="label label-default">Tidak Dipotong PPh</span>'),
+            '', '<p class="bp-dnote">Jurnal PPh mengikuti Penerimaan Piutang; menu ini tidak membuat jurnal.</p>');
+        if (x.bupot) h += dSec('Bukti Potong <small>' + esc(x.bupot.no_record) + '</small>',
+            dRow('Nomor', esc(x.bupot.nomor)) + dRow('Tanggal', dmy(x.bupot.tanggal)) + dRow('NPWP / NITKU', esc(x.bupot.npwp || '-'))
+            + dRow('Nilai', '<b>' + money(x.bupot.nilai) + '</b>') + dRow('Berkas', berkasBupot(x)));
+        if (x.refund) h += dSec('Pengembalian ke Client <small>' + esc(x.refund.no) + '</small>',
+            dRow('Tanggal request', dmy(x.refund.tanggal)) + dRow('Rekening', esc(x.refund.bank) + ' ' + esc(x.refund.no_rekening) + '<br><span class="text-muted">a/n ' + esc(x.refund.nama_rekening) + '</span>')
+            + dRow('Tahap', esc(x.refund.tahap)) + (x.refund.no_payment ? dRow('Payment', esc(x.refund.no_payment) + ' (' + dmy(x.refund.tanggal_bayar) + ')') : '')
+            + dRow('Surat permintaan', '<div class="bp-dfiles"><a class="btn btn-default btn-xs" target="_blank" href="' + FILE_SURAT + encodeURIComponent(x.id) + '"><i class="fa fa-file-o" aria-hidden="true"></i> Lihat surat</a></div>'));
+        if (x.close) h += dSec('Closed', dRow('Tanggal', dmy(x.close.tanggal)) + dRow('Oleh', esc(x.close.user)) + dRow('Alasan', esc(x.close.alasan)), 'bp-dclosed');
         return h;
     }
 
     function berkasBupot(x) {
         var files = x.bupot.files || [x.bupot.file];
-        return files.map(function (name, i) {
-            return '<a target="_blank" href="' + FILE_BUPOT + encodeURIComponent(x.id) + (i ? '/' + i : '') + '">Lihat file' + (files.length > 1 ? ' ' + (i + 1) : '') + '</a>';
-        }).join(' · ');
+        return '<div class="bp-dfiles">' + files.map(function (name, i) {
+            return '<a class="btn btn-default btn-xs" target="_blank" href="' + FILE_BUPOT + encodeURIComponent(x.id) + (i ? '/' + i : '') + '"><i class="fa fa-file-o" aria-hidden="true"></i> File' + (files.length > 1 ? ' ' + (i + 1) : '') + '</a>';
+        }).join('') + '</div>';
     }
 
     // Modal Input Bukti Potong: ringkasan invoice dan pemeriksaan isian. Server tetap memeriksa ulang.
