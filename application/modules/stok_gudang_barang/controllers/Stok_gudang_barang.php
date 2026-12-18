@@ -20,13 +20,86 @@ class Stok_gudang_barang extends Admin_Controller
     date_default_timezone_set('Asia/Bangkok');
   }
 
-  //==========================================================================================================
-  //============================================STOCK=========================================================
-  //==========================================================================================================
+  //============================================= AUDIT TRAIL =============================================
+
+  private $auditReason = null;
+  private $auditData = array();
+
+  private function completeAudit($message, $status, $data = array())
+  {
+    if (isset($this->module_audit_recorder)) {
+      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+    }
+  }
+
+  /** Satu event per request; gagal bila ada alasan yang tercatat atau exception. Metadata hanya id angka dan jumlah. */
+  private function audited($method, $label, $run, $capture = true, $args = array())
+  {
+    $this->auditReason = null;
+    $this->auditData = array();
+    if (isset($this->load)) $this->load->library('Module_audit_recorder');
+    if (isset($this->module_audit_recorder)) {
+      $this->module_audit_recorder->begin('stok_gudang_barang', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+    }
+    if ($capture) ob_start();
+    try {
+      call_user_func_array(array($this, $run), $args);
+    } catch (Throwable $e) {
+      if ($capture) ob_end_clean();
+      $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+      throw $e;
+    }
+    echo $capture ? ob_get_clean() : '';
+    if ($this->auditReason !== null) {
+      $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+      return;
+    }
+    $this->completeAudit($label, 1, array('outcome' => 'success'));
+  }
+
+  private function requireView()
+  {
+    if (has_permission($this->viewPermission)) return;
+    $this->completeAudit('Akses stok gudang ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+    $this->auth->restrict($this->viewPermission);
+  }
+
+  private function rejectInput()
+  {
+    $this->completeAudit('Input stok gudang ditolak', 0, array('reason' => 'invalid_input', 'outcome' => 'rejected'));
+    return show_error('Permintaan tidak valid.', 400);
+  }
+
+  private function isId($value)
+  {
+    return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/', (string) $value) === 1;
+  }
+
+  private function isDateFilter($value)
+  {
+    return $value === '' || $value === '0' || (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1);
+  }
+
+  //============================================= ENDPOINT =============================================
 
   public function index()
   {
-    $this->auth->restrict($this->viewPermission);
+    $this->audited(__FUNCTION__, 'Membuka stok gudang', 'runIndex');
+  }
+
+  public function data_side_stock()
+  {
+    $this->audited(__FUNCTION__, 'Data stok gudang', 'runDataSide');
+  }
+
+  public function modal_history()
+  {
+    $this->audited(__FUNCTION__, 'Membuka history stok gudang', 'runModalHistory');
+  }
+
+  private function runIndex()
+  {
+    $this->requireView();
     $session  = $this->session->userdata('app_session');
 
     $data = [
@@ -39,19 +112,28 @@ class Stok_gudang_barang extends Admin_Controller
     $this->template->render('index', $data);
   }
 
-  public function data_side_stock()
+  private function runDataSide()
   {
+    $this->requireView();
+    $date = isset($_REQUEST['date_filter']) ? $_REQUEST['date_filter'] : '';
+    if (!$this->isId(isset($_REQUEST['id_warehouse']) ? $_REQUEST['id_warehouse'] : null) || !$this->isId(isset($_REQUEST['id_category']) ? $_REQUEST['id_category'] : '0') || !$this->isDateFilter($date)) {
+      return $this->rejectInput();
+    }
+    $this->auditData['id'] = (string) (int) $_REQUEST['id_warehouse'];
     $this->stok_gudang_barang_model->get_json_stock();
   }
 
-  public function modal_history()
+  private function runModalHistory()
   {
+    $this->requireView();
     $data     = $this->input->post();
-    $gudang   = $data['gudang'];
-    $material = $data['material'];
+    $gudang   = isset($data['gudang']) ? $data['gudang'] : null;
+    $material = isset($data['material']) ? $data['material'] : null;
+    if (!$this->isId($gudang) || !$this->isId($material)) return $this->rejectInput();
+    $this->auditData['id'] = (string) (int) $gudang;
 
-    $sql = "SELECT a.* FROM warehouse_history a WHERE a.id_gudang='" . $gudang . "' AND a.id_material='" . $material . "' ORDER BY a.id ASC ";
-    $data = $this->db->query($sql)->result_array();
+    $data = $this->db->query("SELECT a.* FROM warehouse_history a WHERE a.id_gudang=? AND a.id_material=? ORDER BY a.id ASC", array((int) $gudang, (int) $material))->result_array();
+    $this->auditData['row_count'] = count($data);
 
     $dataArr = array(
       'gudang' => $gudang,
@@ -63,6 +145,14 @@ class Stok_gudang_barang extends Admin_Controller
 
   public function download_excel($id_warehouse = '0', $id_category = '0', $date_filter = '0')
   {
+    $this->audited(__FUNCTION__, 'Mengunduh stok gudang', 'runDownloadExcel', false, array($id_warehouse, $id_category, $date_filter));
+  }
+
+  private function runDownloadExcel($id_warehouse, $id_category, $date_filter)
+  {
+    $this->requireView();
+    if (!$this->isId($id_warehouse) || !$this->isId($id_category) || !$this->isDateFilter($date_filter)) return $this->rejectInput();
+    $this->auditData['id'] = (string) (int) $id_warehouse;
     set_time_limit(0);
     ini_set('memory_limit', '1024M');
     $this->load->library("PHPExcel");
@@ -184,7 +274,7 @@ class Stok_gudang_barang extends Admin_Controller
 
     $where_category = "";
     if ($id_category != '0') {
-      $where_category = " AND a.id_category='" . $id_category . "'";
+      $where_category = " AND a.id_category=" . (int) $id_category;
     }
 
     $where_barang = "";
@@ -319,8 +409,16 @@ class Stok_gudang_barang extends Admin_Controller
     $objWriter->save("php://output");
   }
 
-  public function download_excel_history($id_warehouse, $id_barang)
+  public function download_excel_history($id_warehouse = null, $id_barang = null)
   {
+    $this->audited(__FUNCTION__, 'Mengunduh history stok gudang', 'runDownloadExcelHistory', false, array($id_warehouse, $id_barang));
+  }
+
+  private function runDownloadExcelHistory($id_warehouse, $id_barang)
+  {
+    $this->requireView();
+    if (!$this->isId($id_warehouse) || !$this->isId($id_barang)) return $this->rejectInput();
+    $this->auditData['id'] = (string) (int) $id_warehouse;
     set_time_limit(0);
     ini_set('memory_limit', '1024M');
     $this->load->library("PHPExcel");
@@ -440,8 +538,9 @@ class Stok_gudang_barang extends Admin_Controller
     // $tgl_awal = date('Y-m-d',strtotime($tgl_awal));
     // $tgl_akhir = date('Y-m-d',strtotime($tgl_akhir));
 
-    $SQL = "SELECT a.* FROM warehouse_history a WHERE a.id_gudang='" . $id_warehouse . "' AND a.id_material='" . $id_barang . "' ORDER BY a.id ASC ";
-    $dataResult   = $this->db->query($SQL)->result_array();
+    $SQL = "SELECT a.* FROM warehouse_history a WHERE a.id_gudang=? AND a.id_material=? ORDER BY a.id ASC ";
+    $dataResult   = $this->db->query($SQL, array((int) $id_warehouse, (int) $id_barang))->result_array();
+    $this->auditData['row_count'] = count($dataResult);
     $nm_barang   = get_name('accessories', 'stock_name', 'id', $id_barang);
     if ($dataResult) {
       $awal_row   = $NextRow;

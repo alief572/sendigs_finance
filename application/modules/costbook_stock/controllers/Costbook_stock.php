@@ -26,9 +26,102 @@ class Costbook_stock extends Admin_Controller
 		date_default_timezone_set('Asia/Bangkok');
 	}
 
+	//============================================= AUDIT TRAIL =============================================
+
+	private $auditReason = null;
+	private $auditData = array();
+
+	private function completeAudit($message, $status, $data = array())
+	{
+		if (isset($this->module_audit_recorder)) {
+			$this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+		}
+	}
+
+	/** Satu event per request; gagal bila ada alasan yang tercatat atau exception. Metadata hanya jumlah baris. */
+	private function audited($method, $label, $run)
+	{
+		$this->auditReason = null;
+		$this->auditData = array();
+		if (isset($this->load)) $this->load->library('Module_audit_recorder');
+		if (isset($this->module_audit_recorder)) {
+			$this->module_audit_recorder->begin('costbook_stock', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+		}
+		ob_start();
+		try {
+			$this->$run();
+		} catch (Throwable $e) {
+			ob_end_clean();
+			$this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+			throw $e;
+		}
+		echo ob_get_clean();
+		if ($this->auditReason !== null) {
+			$this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+			return;
+		}
+		$this->completeAudit($label, 1, array('outcome' => 'success'));
+	}
+
+	/** Cukup salah satu izin; penolakan dicatat karena restrict() mengakhiri request. */
+	private function requireAny($permissions)
+	{
+		foreach ($permissions as $permission) {
+			if (has_permission($permission)) return;
+		}
+		$this->completeAudit('Akses costbook stock ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+		$this->auth->restrict($permissions[0]);
+	}
+
+	private function rejectInput()
+	{
+		$this->completeAudit('Input costbook stock ditolak', 0, array('reason' => 'invalid_input', 'outcome' => 'rejected'));
+		return show_error('Permintaan tidak valid.', 400);
+	}
+
+	private function isId($value)
+	{
+		return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/', (string) $value) === 1;
+	}
+
+	/** Kosong atau null berarti tanpa filter; selain itu harus tanggal Y-m-d yang valid. */
+	private function isDay($value)
+	{
+		if ($value === null || $value === '') return true;
+		if (!is_string($value) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) !== 1) return false;
+		return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+	}
+
+	//============================================= ENDPOINT =============================================
+
 	public function per_item()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->audited(__FUNCTION__, 'Membuka costbook stock per item', 'runPerItem');
+	}
+
+	public function neraca_gudang()
+	{
+		$this->audited(__FUNCTION__, 'Membuka costbook stock neraca gudang', 'runNeracaGudang');
+	}
+
+	public function change_warehouse()
+	{
+		$this->audited(__FUNCTION__, 'Memuat costbook per item', 'runChangeWarehouse');
+	}
+
+	public function view_per_item()
+	{
+		$this->audited(__FUNCTION__, 'Membuka detail costbook per item', 'runViewPerItem');
+	}
+
+	public function get_costbook_data()
+	{
+		$this->audited(__FUNCTION__, 'Memuat costbook neraca gudang', 'runGetCostbookData');
+	}
+
+	private function runPerItem()
+	{
+		$this->requireAny(array($this->viewPermission));
 
 		$this->db->select('a.id, a.kd_gudang, a.nm_gudang');
 		$this->db->from('warehouse a');
@@ -39,6 +132,7 @@ class Costbook_stock extends Admin_Controller
 		$this->db->join('accessories b', 'b.id = a.id_material');
 		$this->db->join('warehouse c', 'c.id = a.id_gudang', 'left');
 		$get_data = $this->db->get()->result();
+		$this->auditData['row_count'] = count($get_data);
 
 		$data = [
 			'list_warehouse' => $get_warehouse,
@@ -50,9 +144,10 @@ class Costbook_stock extends Admin_Controller
 		$this->template->render('per_item');
 	}
 
-	public function neraca_gudang()
+	/** Sebelumnya memakai izin Per Item; izin Neraca Gudang kini juga diterima. */
+	private function runNeracaGudang()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->requireAny(array($this->viewPermission2, $this->viewPermission));
 
 		$get_warehouse = $this->db->select('a.id, a.nm_gudang')
 		->from('warehouse a')
@@ -66,23 +161,28 @@ class Costbook_stock extends Admin_Controller
 		$this->template->render('neraca_gudang');
 	}
 
-	public function change_warehouse()
+	private function runChangeWarehouse()
 	{
+		$this->requireAny(array($this->viewPermission));
 		$warehouse = $this->input->post('warehouse');
 		$tgl_from = $this->input->post('tgl_from');
 		$tgl_to = $this->input->post('tgl_to');
+		if (($warehouse !== null && $warehouse !== '' && !$this->isId($warehouse)) || !$this->isDay($tgl_from) || !$this->isDay($tgl_to)) {
+			return $this->rejectInput();
+		}
 
 		$this->db->select('a.qty_stock, a.id_material, a.nm_material, b.id_stock as kode_produk, c.id AS id_gudang, c.nm_gudang');
 		$this->db->from('warehouse_stock a');
 		$this->db->join('accessories b', 'b.id = a.id_material');
 		$this->db->join('warehouse c', 'c.id = a.id_gudang', 'left');
 		if ($warehouse !== '' && $warehouse !== null) {
-			$this->db->where('a.id_gudang', $warehouse);
+			$this->db->where('a.id_gudang', (int) $warehouse);
 		}
 		if ($tgl_from !== null && $tgl_to !== null && $tgl_from !== '' && $tgl_to !== '') {
-			$this->db->where('(SELECT COUNT(aa.id) FROM tr_cost_book aa WHERE aa.id_material = a.id_material AND (aa.id_gudang_dari = a.id_gudang OR aa.id_gudang_ke = a.id_gudang) AND DATE_FORMAT(aa.created_on, "%Y-%m-%d") BETWEEN "' . $tgl_from . '" AND "' . $tgl_to . '" ORDER BY aa.created_on DESC LIMIT 1) >', 0);
+			$this->db->where('(SELECT COUNT(aa.id) FROM tr_cost_book aa WHERE aa.id_material = a.id_material AND (aa.id_gudang_dari = a.id_gudang OR aa.id_gudang_ke = a.id_gudang) AND DATE_FORMAT(aa.created_on, "%Y-%m-%d") BETWEEN ' . $this->db->escape($tgl_from) . ' AND ' . $this->db->escape($tgl_to) . ' ORDER BY aa.created_on DESC LIMIT 1) >', 0);
 		}
 		$get_data = $this->db->get()->result();
+		$this->auditData['row_count'] = count($get_data);
 
 		$data = [
 			'list_data' => $get_data,
@@ -93,10 +193,12 @@ class Costbook_stock extends Admin_Controller
 		$this->template->render('list_costbook_per_item');
 	}
 
-	public function view_per_item()
+	private function runViewPerItem()
 	{
+		$this->requireAny(array($this->viewPermission));
 		$id_material = $this->input->post('id_material');
 		$id_gudang = $this->input->post('id_gudang');
+		if (!$this->isId($id_material) || !$this->isId($id_gudang)) return $this->rejectInput();
 
 		$get_nm_material = $this->db->select('a.stock_name as nm_material')
 			->from('accessories a')
@@ -118,8 +220,7 @@ class Costbook_stock extends Admin_Controller
 			->group_end()
 			->get()
 			->result();
-
-		
+		$this->auditData['row_count'] = count($get_data);
 
 		$data = array('list_data' => $get_data, 'nm_material' => $nm_material);
 
@@ -127,53 +228,41 @@ class Costbook_stock extends Admin_Controller
 		$this->template->render('view_per_item');
 	}
 
-	public function get_costbook_data()
+	/** Dua query dengan binding; blok query builder lama di sini tidak pernah dieksekusi dan dibuang. */
+	private function runGetCostbookData()
 	{
+		$this->requireAny(array($this->viewPermission2, $this->viewPermission));
 		$periode_bulan = $this->input->post('periode_bulan');
 		$periode_tahun = $this->input->post('periode_tahun');
 		$warehouse = $this->input->post('warehouse');
-
-		// print_r($periode_tahun);
-		// exit;
-
-		$this->db->select('a.value_neraca');
-		$this->db->from('tr_cost_book a');
-		$this->db->where('DATE_FORMAT(a.tgl, "%m")', sprintf('%02s', $periode_bulan));
-		$this->db->where('DATE_FORMAT(a.tgl, "%Y")', $periode_tahun);
-		$this->db->where('a.jenis_transaksi', 'Saldo Awal');
-		$get_saldo_awal = $this->db->query("SELECT a.value_neraca FROM tr_cost_book a WHERE DATE_FORMAT(a.tgl, '%m') = '".sprintf('%02s', $periode_bulan)."' AND DATE_FORMAT(a.tgl, '%Y') = '".$periode_tahun."' AND a.jenis_transaksi = 'Saldo Awal'")->result();
-		if($warehouse !== '' && $warehouse !== null) {
-			$get_saldo_awal = $this->db->query("SELECT a.value_neraca FROM tr_cost_book a WHERE DATE_FORMAT(a.tgl, '%m') = '".sprintf('%02s', $periode_bulan)."' AND DATE_FORMAT(a.tgl, '%Y') = '".$periode_tahun."' AND (a.id_gudang_dari = '".$warehouse."' OR a.id_gudang_ke = '".$warehouse."') AND a.jenis_transaksi = 'Saldo Awal'")->result();
+		if (!$this->isId($periode_bulan) || (int) $periode_bulan < 1 || (int) $periode_bulan > 12
+			|| !is_string($periode_tahun) || preg_match('/^\d{4}$/', $periode_tahun) !== 1
+			|| ($warehouse !== null && $warehouse !== '' && !$this->isId($warehouse))) {
+			return $this->rejectInput();
 		}
-		// if (!$get_saldo_awal) {
-		// 	print_r("SELECT a.value_neraca FROM tr_cost_book a WHERE DATE_FORMAT(a.tgl, '%m') = '".sprintf('%02s', $periode_bulan)."' AND DATE_FORMAT(a.tgl, '%Y') = '".$periode_tahun."' AND a.jenis_transaksi = 'Saldo Awal'");
-		// 	exit;
-		// }
+		$bulan = sprintf('%02d', (int) $periode_bulan);
+		$filter_gudang = ($warehouse !== '' && $warehouse !== null);
 
-		$this->db->select('a.jenis_transaksi, a.no_transaksi, a.tgl, a.value_transaksi, IF(a.jenis_transaksi LIKE "%Out%", "Out", "In") as tipe_transaksi, b.nm_gudang as nm_gudang_dari, c.nm_gudang as nm_gudang_ke');
-		$this->db->from('tr_cost_book a');
-		$this->db->join('warehouse b', 'b.id = a.id_gudang_dari', 'left');
-		$this->db->join('warehouse c', 'c.id = a.id_gudang_ke', 'left');
-		$this->db->where('a.tipe_material', 'stok');
-		$this->db->where('DATE_FORMAT(a.tgl, "%m") =', sprintf('%02s', $periode_bulan));
-		$this->db->where('DATE_FORMAT(a.tgl, "%Y") =', $periode_tahun);
-		$this->db->not_like('a.jenis_transaksi', 'saldo');
-		if ($warehouse !== '' && $warehouse !== null) {
-			$this->db->group_start();
-			$this->db->where('a.id_gudang_ke', $warehouse);
-			$this->db->or_where('a.id_gudang_dari', $warehouse);
-			$this->db->group_end();
+		$sql_saldo = 'SELECT a.value_neraca FROM tr_cost_book a WHERE DATE_FORMAT(a.tgl, "%m") = ? AND DATE_FORMAT(a.tgl, "%Y") = ?';
+		$bind_saldo = array($bulan, $periode_tahun);
+		if ($filter_gudang) {
+			$sql_saldo .= ' AND (a.id_gudang_dari = ? OR a.id_gudang_ke = ?)';
+			$bind_saldo[] = (int) $warehouse;
+			$bind_saldo[] = (int) $warehouse;
 		}
+		$sql_saldo .= ' AND a.jenis_transaksi = "Saldo Awal"';
+		$get_saldo_awal = $this->db->query($sql_saldo, $bind_saldo)->result();
 
-		$where_warehouse = '';
-		if ($warehouse !== '' && $warehouse !== null) {
-			$where_warehouse = 'AND (a.id_gudang_dari = "'.$warehouse.'" OR a.id_gudang_ke = "'.$warehouse.'")';
+		$sql = 'SELECT a.jenis_transaksi, a.no_transaksi, a.tgl, a.value_transaksi, IF(a.jenis_transaksi LIKE "%Out%", "Out", "In") as tipe_transaksi, b.nm_gudang as nm_gudang_dari, c.nm_gudang as nm_gudang_ke FROM tr_cost_book a LEFT JOIN warehouse b ON b.id = a.id_gudang_dari LEFT JOIN warehouse c ON c.id = a.id_gudang_ke WHERE a.tipe_material = "stok" AND DATE_FORMAT(a.tgl, "%m") = ? AND DATE_FORMAT(a.tgl, "%Y") = ? AND a.jenis_transaksi NOT LIKE "%saldo%"';
+		$bind = array($bulan, $periode_tahun);
+		if ($filter_gudang) {
+			$sql .= ' AND (a.id_gudang_dari = ? OR a.id_gudang_ke = ?)';
+			$bind[] = (int) $warehouse;
+			$bind[] = (int) $warehouse;
 		}
-		$get_data = $this->db->query('SELECT a.jenis_transaksi, a.no_transaksi, a.tgl, a.value_transaksi, IF(a.jenis_transaksi LIKE "%Out%", "Out", "In") as tipe_transaksi, b.nm_gudang as nm_gudang_dari, c.nm_gudang as nm_gudang_ke FROM tr_cost_book a LEFT JOIN warehouse b ON b.id = a.id_gudang_dari LEFT JOIN warehouse c ON c.id = a.id_gudang_ke WHERE a.tipe_material = "stok" AND DATE_FORMAT(a.tgl, "%m") = "'.sprintf('%02s', $periode_bulan).'" AND DATE_FORMAT(a.tgl, "%Y") = "'.$periode_tahun.'" AND a.jenis_transaksi NOT LIKE "%saldo%" '.$where_warehouse.' ORDER BY a.created_on ASC')->result();
-		// if(!$get_data) {
-			// print_r($this->db->last_query());
-			// exit;
-		// }
+		$sql .= ' ORDER BY a.created_on ASC';
+		$get_data = $this->db->query($sql, $bind)->result();
+		$this->auditData['row_count'] = count($get_data);
 
 		$data = [
 			'list_data' => $get_data,

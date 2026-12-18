@@ -12,6 +12,9 @@ class Stok_gudang_barang_model extends BF_Model
 	{
 		$controller			= ucfirst(strtolower($this->uri->segment(1)));
 		$requestData		= $_REQUEST;
+		$requestData['start'] = max(0, (int) (isset($requestData['start']) ? $requestData['start'] : 0));
+		$requestData['length'] = (int) (isset($requestData['length']) ? $requestData['length'] : 10);
+		$requestData['order'][0]['dir'] = (isset($requestData['order'][0]['dir']) && strtolower((string) $requestData['order'][0]['dir']) === 'desc') ? 'desc' : 'asc';
 		$fetch					= $this->get_query_json_stock(
 			$requestData['date_filter'],
 			$requestData['id_category'],
@@ -107,7 +110,7 @@ class Stok_gudang_barang_model extends BF_Model
 
 		$where_category = "";
 		if ($id_category != '0') {
-			$where_category = " AND a.id_category='" . $id_category . "'";
+			$where_category = " AND a.id_category=" . (int) $id_category;
 		}
 
 		$where_barang = "";
@@ -152,7 +155,12 @@ class Stok_gudang_barang_model extends BF_Model
 			3 => 'nama'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . ", a.id ASC ";
+		$order_column = isset($columns_order_by[$column_order]) ? $columns_order_by[$column_order] : 'a.id';
+		$order_dir = strtolower((string) $column_dir) === 'desc' ? 'DESC' : 'ASC';
+		$limit_start = max(0, (int) $limit_start);
+		$limit_length = (int) $limit_length;
+		if ($limit_length < 1 || $limit_length > 1000) $limit_length = 10;
+		$sql .= " ORDER BY " . $order_column . " " . $order_dir . ", a.id ASC ";
 		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
