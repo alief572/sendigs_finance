@@ -15,7 +15,8 @@ $format=function($value){$parts=explode('.',(string)$value);return preg_replace(
 <?php endif; ?>
 <dl class="ja-meta">
     <div><dt>No. Transaksi</dt><dd><?= $e(($h['display_no_transaksi'] ?? $h['no_transaksi']) ?: '—') ?></dd></div>
-    <div><dt>No. Referensi</dt><dd><?= $e($h['no_referensi']) ?></dd></div>
+    <?php // Penghapusan Piutang: header model memuat daftar invoice, sedangkan kolom No. Reff tabel memakai nomor dokumen; samakan dengan tabel. ?>
+    <div><dt>No. Referensi</dt><dd><?= $e(($h['jenis_transaksi'] ?? '')==='Penghapusan Piutang' ? $h['no_transaksi'] : $h['no_referensi']) ?></dd></div>
     <div><dt>Company</dt><dd><?= $e($h['nm_company']) ?></dd></div>
     <?php if (!$posted && !empty($h['accounting_target'])): ?><div><dt>Tujuan TRAS</dt><dd><?= $e(['accounting_vuca'=>'VUCA','accounting_sustain'=>'Sustain','accounting_stm'=>'STM'][$h['accounting_target']] ?? '-') ?></dd></div><?php endif; ?>
     <div><dt>Divisi</dt><dd><?= $e($h['nm_divisi']) ?></dd></div>
