@@ -181,6 +181,7 @@ foreach ($option_coa as $keys => $val) {
 								<th width="70">Qty</th>
 								<th width="120">Harga Satuan</th>
 								<th width="140">Total Nominal</th>
+								<th width="70" title="Centang item yang dipotong PPh">Kena PPh</th>
 								<th width="170">Bon / Bukti</th>
 								<th width="50">Aksi</th>
 							</tr>
@@ -223,6 +224,9 @@ foreach ($option_coa as $keys => $val) {
 										<td>
 											<input type="text" class="form-control divide subtotal input-sm text-right" name="expense[]" id="expense_<?= $idd; ?>" value="<?= $row_expense_val ?>" tabindex="-1" readonly style="font-weight:bold; color:#00a65a; background:#e8fadf;">
 											<input type="hidden" class="subkasbon" name="kasbon[]" id="kasbon_<?= $idd; ?>" value="0">
+										</td>
+										<td class="text-center">
+											<input type="checkbox" class="kena-pph-input" name="kena_pph_<?= $idd ?>" id="kena_pph_<?= $idd ?>" value="1" <?= !empty($record->kena_pph) ? 'checked' : '' ?>>
 										</td>
 										<td class="text-center">
 											<div class="file-upload-cell-<?= $idd ?>">
@@ -268,8 +272,8 @@ foreach ($option_coa as $keys => $val) {
 						</tbody>
 						<tfoot>
 							<tr style="background:#f8fafc; font-weight:bold;">
-								<td colspan="8" align="right">TOTAL PENGELUARAN EXPENSE</td>
-								<td colspan="3">
+								<td colspan="8" align="right">TOTAL PENGELUARAN EXPENSE (DIBAYAR KE VENDOR, SEBELUM PPN)</td>
+								<td colspan="4">
 									<input type="text" class="form-control divide input-sm summary-field" id="total_expense" name="total_expense" value="<?= $total_expense ?>" placeholder="0" tabindex="-1" readonly style="background:#ffffff; color:#333;">
 									<input type="hidden" id="total_kasbon" name="total_kasbon" value="0">
 									<input type="hidden" id="grand_total" name="grand_total" value="<?= -$total_expense ?>">
@@ -278,12 +282,12 @@ foreach ($option_coa as $keys => $val) {
 							<?php
 							require_once __DIR__ . '/../libraries/Expense_tax.php';
 							$label_span = 8;
-							$value_span = 3;
+							$value_span = 4;
 							include __DIR__ . '/tax_rows.php';
 							?>
 							<tr style="font-weight:bold;">
-								<td colspan="8" align="right">TOTAL EXPENSE (DIGANTI KE KARYAWAN)</td>
-								<td colspan="3" class="text-right" id="tax_total">0</td>
+								<td colspan="8" align="right">TOTAL DIGANTI KE KARYAWAN (Realisasi + PPN)</td>
+								<td colspan="4" class="text-right" id="tax_total">0</td>
 							</tr>
 						</tfoot>
 					</table>
@@ -431,6 +435,9 @@ foreach ($option_coa as $keys => $val) {
 		Rows += "<input type='hidden' class='subkasbon' name='kasbon[]' id='kasbon_" + nomor + "' value='0' />";
 		Rows += "</td>";
 		Rows += "<td class='text-center'>";
+		Rows += "<input type='checkbox' class='kena-pph-input' name='kena_pph_" + nomor + "' id='kena_pph_" + nomor + "' value='1'" + (nomor === 1 ? " checked" : "") + ">";
+		Rows += "</td>";
+		Rows += "<td class='text-center'>";
 		Rows += "<div class='file-upload-cell-" + nomor + "'>";
 		Rows += "<label class='btn btn-xs btn-primary btn-flat-custom' style='cursor:pointer; margin-bottom:2px;' title='Pilih File Bon/Bukti'>";
 		Rows += "<i class='fa fa-folder-open'></i> Pilih File";
@@ -489,13 +496,13 @@ foreach ($option_coa as $keys => $val) {
 		set_jurnal();
 	}
 
-	function expense_tax_total(dpp) {
+	// Realisasi = dibayar ke vendor (sebelum PPN). Biaya = Realisasi + PPh; diganti ke karyawan = Realisasi + PPN.
+	function expense_tax_total(realisasi) {
 		var ppn = parseFloat(String($('#nilai_ppn').val()).replace(/,/g, '')) || 0;
 		var pph = parseFloat(String($('#nilai_pph').val()).replace(/,/g, '')) || 0;
-		var tanggung = $('#pph_mode').val() === 'tanggung';
-		var total = dpp + ppn + (tanggung ? pph : 0);
-		$('#tax_vendor').text(Number(dpp + ppn - (tanggung ? 0 : pph)).toLocaleString('en-US'));
-		$('#tax_disetor').text(Number(pph).toLocaleString('en-US'));
+		var total = realisasi + ppn;
+		$('#tax_biaya').text(Number(realisasi + pph).toLocaleString('en-US'));
+		$('#tax_vendor').text(Number(total).toLocaleString('en-US'));
 		$('#tax_total').text(Number(total).toLocaleString('en-US'));
 		return total;
 	}
@@ -508,6 +515,7 @@ foreach ($option_coa as $keys => $val) {
 			$('#grand_total').val(-expense_tax_total(dpp()));
 			set_jurnal();
 		});
+		$(document).on('change', '.kena-pph-input', set_jurnal);
 		expense_tax_total(dpp());
 	});
 

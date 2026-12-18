@@ -1,12 +1,11 @@
 <?php
-/* Baris footer PPN & PPh, dipakai form_report.php dan form.php.
- * Butuh $label_span dan $value_span dari view pemanggil. */
+/* Baris footer PPN & PPh (ER-R-11), dipakai form_report.php dan form.php.
+ * Butuh $label_span dan $value_span dari view pemanggil.
+ * Realisasi = uang yang dibayar ke vendor (sebelum PPN, sudah dipotong PPh). Biaya = Realisasi + PPh item Kena PPh. */
 $tax_row = isset($data) ? (array) $data : array();
 $tax_ppn = (float) ($tax_row['nilai_ppn'] ?? 0);
 $tax_pph = (float) ($tax_row['nilai_pph'] ?? 0);
 $tax_jenis = (string) ($tax_row['pph_jenis'] ?? '23');
-$tax_mode = (string) ($tax_row['pph_mode'] ?? 'potong');
-$tanggung_ready = Expense_tax::COA_BEBAN_PPH !== '';
 ?>
 <tr style="font-weight:bold;">
 	<td colspan="<?= $label_span ?>" align="right">PPN</td>
@@ -22,21 +21,18 @@ $tanggung_ready = Expense_tax::COA_BEBAN_PPH !== '';
 				<option value="23" <?= $tax_jenis !== '21' ? 'selected' : '' ?>>PPh 23</option>
 				<option value="21" <?= $tax_jenis === '21' ? 'selected' : '' ?>>PPh 21</option>
 			</select>
-			<select class="form-control input-sm tax-input" id="pph_mode" name="pph_mode">
-				<option value="potong" <?= $tax_mode !== 'tanggung' ? 'selected' : '' ?>>Dipotong dari vendor</option>
-				<option value="tanggung" <?= $tax_mode === 'tanggung' ? 'selected' : '' ?> <?= $tanggung_ready ? '' : 'disabled' ?>>Ditanggung perusahaan<?= $tanggung_ready ? '' : ' (COA belum diatur)' ?></option>
-			</select>
 		</div>
+		<small class="text-muted" style="font-weight:normal;">Dipotong dari pembayaran vendor. Centang <b>Kena PPh</b> pada item yang dipotong; PPh dibayar perusahaan manual.</small>
 	</td>
 	<td colspan="<?= $value_span ?>">
 		<input type="text" class="form-control divide input-sm text-right tax-input" id="nilai_pph" name="nilai_pph" value="<?= $tax_pph ?>">
 	</td>
 </tr>
 <tr style="font-weight:bold;">
-	<td colspan="<?= $label_span ?>" align="right">TOTAL DIBAYAR KE VENDOR</td>
-	<td colspan="<?= $value_span ?>" class="text-right" id="tax_vendor">0</td>
+	<td colspan="<?= $label_span ?>" align="right">TOTAL BIAYA / DPP (Realisasi + PPh)</td>
+	<td colspan="<?= $value_span ?>" class="text-right" id="tax_biaya">0</td>
 </tr>
 <tr style="font-weight:bold;">
-	<td colspan="<?= $label_span ?>" align="right">PPh DISETOR KARYAWAN</td>
-	<td colspan="<?= $value_span ?>" class="text-right" id="tax_disetor">0</td>
+	<td colspan="<?= $label_span ?>" align="right">TOTAL DIBAYAR KE VENDOR (Realisasi + PPN)</td>
+	<td colspan="<?= $value_span ?>" class="text-right" id="tax_vendor">0</td>
 </tr>

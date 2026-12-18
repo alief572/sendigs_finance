@@ -28,6 +28,92 @@ class Expense extends Admin_Controller
 		require_once __DIR__ . '/../libraries/Expense_tax.php';
 	}
 
+	// Kolom Kena PPh per item (migration 010). Tanpa kolom ini PPh tidak bisa dialokasikan.
+	private function kenaPphReady()
+	{
+		static $ready = null;
+		if ($ready === null) {
+			$ready = method_exists($this->db, 'field_exists') && $this->db->field_exists('kena_pph', 'tr_expense_detail');
+		}
+		return $ready;
+	}
+
+	/** Pesan error bila PPh > 0 tetapi tidak ada baris berrealisasi yang dicentang Kena PPh; null bila valid. */
+	private function kenaPphValidation(array $post, array $detail_ids, array $qty)
+	{
+		if (!$this->kenaPphReady()) {
+			return 'Kolom Kena PPh belum tersedia di database (migration 010). Hubungi admin.';
+		}
+		foreach ($detail_ids as $keys => $val) {
+			if ((float) ($qty[$keys] ?? 0) > 0 && !empty($post['kena_pph_' . $val])) return null;
+		}
+		return 'PPh diisi, tetapi belum ada item yang dicentang Kena PPh. Centang item yang dipotong PPh.';
+	}
+
+	private function setKenaPph($detail_row_id, $flag)
+	{
+		if (!$this->kenaPphReady() || empty($detail_row_id)) return;
+		$this->db->update('tr_expense_detail', array('kena_pph' => $flag ? 1 : 0), array('id' => $detail_row_id));
+	}
+
+	/** Simpan alokasi PPh per item (tr_expense_detail.nilai_pph). Mengembalikan pesan error atau null. */
+	private function allocateExpensePph($no_doc, array $tax)
+	{
+		if (!$this->kenaPphReady()) return null;
+		$rows = $this->db->select('id, expense, kena_pph')->order_by('id')->get_where('tr_expense_detail', array('no_doc' => $no_doc))->result();
+		$expenses = array();
+		$flags = array();
+		foreach ($rows as $i => $row) {
+			$expenses[$i] = (float) $row->expense;
+			$flags[$i] = (int) $row->kena_pph === 1;
+		}
+		try {
+			$alloc = Expense_tax::allocate($expenses, $flags, $tax['pph']);
+		} catch (DomainException $error) {
+			return $error->getMessage();
+		}
+		foreach ($rows as $i => $row) {
+			$this->db->update('tr_expense_detail', array('nilai_pph' => $alloc[$i]), array('id' => $row->id));
+		}
+		return null;
+	}
+
+	/** Nominal lebih kasbon untuk daftar; bagian yang berasal dari PPh dirinci (jurnalnya ke Hutang PPh, ER-R-11). */
+	private function lebihKasbonHtml($item)
+	{
+		$lebih = floatval($item['lebih_bayar']);
+		$html = '<b>Rp ' . number_format($lebih) . '</b>';
+		$pph = floatval($item['nilai_pph'] ?? 0);
+		if ($pph > 0 && !empty($item['id_kasbon'])) {
+			$part = min($pph, $lebih);
+			if ($part > 0) {
+				$html .= '<br><small class="text-muted">Lebih kasbon (PPh): Rp ' . number_format($part)
+					. ($lebih - $part > 0 ? ' &middot; Lebih kasbon: Rp ' . number_format($lebih - $part) : '') . '</small>';
+			}
+		}
+		return $html;
+	}
+
+	/**
+	 * Biaya jurnal per item = expense + alokasi PPh. Dokumen lama berpajak tanpa flag Kena PPh
+	 * (nilai_pph per item masih 0): PPh dibagi ke semua item secara proporsional.
+	 */
+	private function expenseBiayaPerItem(array $details, array $tax)
+	{
+		$expenses = array();
+		$stored = array();
+		foreach ($details as $i => $dtl) {
+			$expenses[$i] = (float) $dtl->expense;
+			$stored[$i] = (float) ($dtl->nilai_pph ?? 0);
+		}
+		if ($tax['pph'] > 0 && abs(array_sum($stored) - $tax['pph']) > 0.005) {
+			$stored = Expense_tax::allocate($expenses, array_fill_keys(array_keys($expenses), true), $tax['pph']);
+		}
+		$result = array();
+		foreach ($expenses as $i => $value) $result[$i] = round($value + $stored[$i], 2);
+		return $result;
+	}
+
 	private function withJournalTransaction($id, $expectedStatus, $callback)
 	{
 		$locked = $this->db->query('SELECT GET_LOCK(?, 10) AS acquired', ['expense_journal_build']);
@@ -1876,7 +1962,8 @@ class Expense extends Admin_Controller
 						'harga' => $rec_harga,
 						'expense' => $rec_expense,
 						'doc_file' => isset($rec->doc_file) ? $rec->doc_file : null,
-						'id_expense_detail' => isset($rec->id_expense_detail) ? $rec->id_expense_detail : null
+						'id_expense_detail' => isset($rec->id_expense_detail) ? $rec->id_expense_detail : null,
+						'kena_pph' => !empty($rec->kena_pph)
 					];
 				}
 			}
@@ -1968,7 +2055,8 @@ class Expense extends Admin_Controller
 						'harga' => $rec_harga,
 						'expense' => $rec_expense,
 						'doc_file' => isset($rec->doc_file) ? $rec->doc_file : null,
-						'id_expense_detail' => isset($rec->id_expense_detail) ? $rec->id_expense_detail : null
+						'id_expense_detail' => isset($rec->id_expense_detail) ? $rec->id_expense_detail : null,
+						'kena_pph' => !empty($rec->kena_pph)
 					];
 				}
 			}
@@ -2204,7 +2292,8 @@ class Expense extends Admin_Controller
 						'harga' => $rec_harga,
 						'expense' => $rec_expense,
 						'doc_file' => isset($rec->doc_file) ? $rec->doc_file : null,
-						'id_expense_detail' => isset($rec->id_expense_detail) ? $rec->id_expense_detail : null
+						'id_expense_detail' => isset($rec->id_expense_detail) ? $rec->id_expense_detail : null,
+						'kena_pph' => !empty($rec->kena_pph)
 					];
 				}
 			}
@@ -2521,6 +2610,18 @@ class Expense extends Admin_Controller
 			echo json_encode(array('save' => false, 'message' => $error->getMessage()));
 			return;
 		}
+		if ($tax['pph'] > 0) {
+			// PPh hanya boleh dibebankan ke item yang dicentang Kena PPh (ER-R-11).
+			$kenaPphError = $this->kenaPphValidation($post, (array) $detail_id, (array) $qty);
+			if ($kenaPphError !== null) {
+				$this->completeAudit('Gagal menyimpan expense (validasi Kena PPh)', 0, array(
+					'id' => $id, 'no_doc' => $no_doc, 'departement' => $departement, 'amount' => $total_expense,
+					'outcome' => 'validation_failed', 'reason' => 'kena_pph_required'
+				));
+				echo json_encode(array('save' => false, 'message' => $kenaPphError));
+				return;
+			}
+		}
 
 		//proses utama update tr_expense
 		$this->db->trans_begin();
@@ -2708,6 +2809,7 @@ class Expense extends Admin_Controller
 							$this->db->update('tr_expense_detail', $data_detail, ['id' => $id_detail[$keys]]);
 							$existing_kept = isset($post['existing_files_' . $val]) ? $post['existing_files_' . $val] : [];
 							$this->_handle_detail_files($no_doc, $id_detail[$keys], $val, $existing_kept);
+							$this->setKenaPph($id_detail[$keys], !empty($post['kena_pph_' . $val]));
 						}
 					}
 
@@ -2832,9 +2934,21 @@ class Expense extends Admin_Controller
 							$this->All_model->dataSave('tr_expense_detail', $data_detail);
 							$new_dtl_id = $this->db->insert_id();
 							$this->_handle_detail_files($no_doc, $new_dtl_id, $val);
+							$this->setKenaPph($new_dtl_id, !empty($post['kena_pph_' . $val]));
 						}
 					}
 				}
+			}
+
+			$allocError = $upload_failed ? null : $this->allocateExpensePph($no_doc, $tax);
+			if ($allocError !== null) {
+				$this->db->trans_rollback();
+				$this->completeAudit('Gagal menyimpan expense (alokasi PPh)', 0, array(
+					'id' => $id, 'no_doc' => $no_doc, 'departement' => $departement, 'amount' => $total_expense,
+					'outcome' => 'validation_failed', 'reason' => 'kena_pph_allocation'
+				));
+				echo json_encode(array('save' => false, 'message' => $allocError));
+				return;
 			}
 
 			if ($upload_failed) {
@@ -3073,8 +3187,20 @@ class Expense extends Admin_Controller
 						}
 						$new_dtl_id = $this->db->insert_id();
 						$this->_handle_detail_files($no_doc, $new_dtl_id, $val);
+						$this->setKenaPph($new_dtl_id, !empty($post['kena_pph_' . $val]));
 					}
 				}
+			}
+
+			$allocError = $upload_failed ? null : $this->allocateExpensePph($no_doc, $tax);
+			if ($allocError !== null) {
+				$this->db->trans_rollback();
+				$this->completeAudit('Gagal menyimpan expense (alokasi PPh)', 0, array(
+					'id' => $id, 'no_doc' => $no_doc, 'departement' => $departement, 'amount' => $total_expense,
+					'outcome' => 'validation_failed', 'reason' => 'kena_pph_allocation'
+				));
+				echo json_encode(array('save' => false, 'message' => $allocError));
+				return;
 			}
 
 			if ($upload_failed) {
@@ -6665,6 +6791,7 @@ class Expense extends Admin_Controller
 			return;
 		}
 		$selisih = $total_kasbon - Expense_tax::total($total_expense, $tax);
+		$pphPart = $total_kasbon > 0 ? Expense_tax::pphLebihKasbon($selisih, $tax) : 0.0;
 		$is_direct_expense = !empty($post['is_direct_expense']) || ($total_kasbon <= 0);
 
 		$hasil_jurnal = '';
@@ -6733,11 +6860,30 @@ class Expense extends Admin_Controller
 			$nm_company = '';
 		}
 
+		// Alokasi PPh ke item yang dicentang Kena PPh (ER-R-11): biaya item = realisasi + PPh.
+		$arr_detail_ids = isset($post['detail_id']) ? (array)$post['detail_id'] : [];
+		$expenseNums = [];
+		$kenaFlags = [];
+		foreach ($arr_expense as $idx => $exp_val) {
+			$expenseNums[$idx] = floatval(str_replace(',', '', $exp_val));
+			$kenaFlags[$idx] = !empty($post['kena_pph_' . ($arr_detail_ids[$idx] ?? $idx)]);
+		}
+		$pphAlloc = array_fill_keys(array_keys($expenseNums), 0.0);
+		$pphWarning = false;
+		if ($tax['pph'] > 0) {
+			try {
+				$pphAlloc = Expense_tax::allocate($expenseNums, $kenaFlags, $tax['pph']);
+			} catch (DomainException $error) {
+				$pphWarning = true;
+			}
+		}
+
 		// 1. DEBIT: Setiap baris item Realisasi Expense yang diinput di form
 		if (!empty($arr_expense)) {
 			foreach ($arr_expense as $idx => $exp_val) {
 				$exp_num = floatval(str_replace(',', '', $exp_val));
 				if ($exp_num > 0) {
+					$exp_num += $pphAlloc[$idx] ?? 0;
 					$no_jurnal++;
 					$coa_code = isset($arr_coa[$idx]) && !empty($arr_coa[$idx]) ? $arr_coa[$idx] : '1304-01-01';
 					$coa_name = 'Peralatan Kantor';
@@ -6785,13 +6931,14 @@ class Expense extends Admin_Controller
 			$hasil_jurnal .= '<td class="text-center">' . $nm_company . '<input type="hidden" name="jurnal[' . $no_jurnal . '][id_company]" value="' . $id_company . '"><input type="hidden" name="jurnal[' . $no_jurnal . '][nm_company]" value="' . $nm_company . '"></td>';
 			$hasil_jurnal .= '<td>' . $coa_name . '<input type="hidden" name="jurnal[' . $no_jurnal . '][nm_coa]" value="' . $coa_name . '"></td>';
 			$hasil_jurnal .= '<td>Realisasi Pengeluaran Expense</td>';
-			$hasil_jurnal .= '<td class="text-right">' . number_format($total_expense) . '<input type="hidden" name="jurnal[' . $no_jurnal . '][debit]" value="' . $total_expense . '"></td>';
+			$hasil_jurnal .= '<td class="text-right">' . number_format(Expense_tax::biaya($total_expense, $tax)) . '<input type="hidden" name="jurnal[' . $no_jurnal . '][debit]" value="' . Expense_tax::biaya($total_expense, $tax) . '"></td>';
 			if (!$is_direct_expense) {
 				$hasil_jurnal .= '<td class="text-right">0<input type="hidden" name="jurnal[' . $no_jurnal . '][kredit]" value="0"></td>';
 			}
 			$hasil_jurnal .= '</tr>';
 
-			$ttl_debit += $total_expense;
+			$ttl_debit += Expense_tax::biaya($total_expense, $tax);
+			$pphWarning = false;
 		}
 
 		// PPN & PPh
@@ -6823,8 +6970,13 @@ class Expense extends Admin_Controller
 			$hasil_jurnal .= '</tr>';
 		}
 
-		// Jika LEBIH KASBON (Kasbon > Expense / Selisih > 0): Sisi DEBIT Piutang Kelebihan Kasbon (1103-01-15)
-		if ($selisih > 0) {
+		if ($pphWarning) {
+			$hasil_jurnal .= '<tr style="background:#fff3cd;"><td colspan="7" class="text-center text-danger"><i class="fa fa-warning"></i> PPh diisi, tetapi belum ada item yang dicentang Kena PPh. Centang item agar PPh masuk ke biaya.</td></tr>';
+		}
+
+		// Jika LEBIH KASBON (Kasbon > Expense / Selisih > 0): Sisi DEBIT Piutang Kelebihan Kasbon (1103-01-15).
+		// Bagian lebih kasbon yang berasal dari PPh tidak ke sini: jurnalnya ke Hutang PPh (ER-R-11).
+		if ($selisih - $pphPart > 0) {
 			$no_jurnal++;
 			$coa_piutang = '1103-01-15';
 			$nm_piutang = 'Piutang Kelebihan Kasbon';
@@ -6837,11 +6989,11 @@ class Expense extends Admin_Controller
 			$hasil_jurnal .= '<td class="text-center"><b>' . $nm_company . '</b><input type="hidden" name="jurnal[' . $no_jurnal . '][id_company]" value="' . $id_company . '"><input type="hidden" name="jurnal[' . $no_jurnal . '][nm_company]" value="' . $nm_company . '"></td>';
 			$hasil_jurnal .= '<td><b>' . $nm_piutang . '</b><input type="hidden" name="jurnal[' . $no_jurnal . '][nm_coa]" value="' . $nm_piutang . '"></td>';
 			$hasil_jurnal .= '<td><span class="text-green"><i class="fa fa-reply"></i> Piutang Kelebihan Kasbon (Menunggu Pengembalian ke Rekening Perusahaan)</span><input type="hidden" name="jurnal[' . $no_jurnal . '][deskripsi]" value="Piutang Kelebihan Kasbon"></td>';
-			$hasil_jurnal .= '<td class="text-right"><b>' . number_format($selisih) . '</b><input type="hidden" name="jurnal[' . $no_jurnal . '][debit]" value="' . $selisih . '"></td>';
+			$hasil_jurnal .= '<td class="text-right"><b>' . number_format($selisih - $pphPart) . '</b><input type="hidden" name="jurnal[' . $no_jurnal . '][debit]" value="' . ($selisih - $pphPart) . '"></td>';
 			$hasil_jurnal .= '<td class="text-right">0<input type="hidden" name="jurnal[' . $no_jurnal . '][kredit]" value="0"></td>';
 			$hasil_jurnal .= '</tr>';
 
-			$ttl_debit += $selisih;
+			$ttl_debit += $selisih - $pphPart;
 		}
 
 		// 2. KREDIT: Akun Kasbon / Uang Muka Karyawan (1103-01-14)
@@ -6861,10 +7013,10 @@ class Expense extends Admin_Controller
 			$hasil_jurnal .= '<td>' . $nm_kasbon . '<input type="hidden" name="jurnal[' . $no_jurnal . '][nm_coa]" value="' . $nm_kasbon . '"></td>';
 			$hasil_jurnal .= '<td>' . $deskripsi_kasbon . '<input type="hidden" name="jurnal[' . $no_jurnal . '][deskripsi]" value="' . $deskripsi_kasbon . '"></td>';
 			$hasil_jurnal .= '<td class="text-right">0<input type="hidden" name="jurnal[' . $no_jurnal . '][debit]" value="0"></td>';
-			$hasil_jurnal .= '<td class="text-right">' . number_format($total_kasbon) . '<input type="hidden" name="jurnal[' . $no_jurnal . '][kredit]" value="' . $total_kasbon . '"></td>';
+			$hasil_jurnal .= '<td class="text-right">' . number_format($total_kasbon - $pphPart) . '<input type="hidden" name="jurnal[' . $no_jurnal . '][kredit]" value="' . ($total_kasbon - $pphPart) . '"></td>';
 			$hasil_jurnal .= '</tr>';
 
-			$ttl_kredit += $total_kasbon;
+			$ttl_kredit += $total_kasbon - $pphPart;
 		}
 
 		// 3. Sisi KREDIT: Hutang Expense / Reimburse Karyawan (9999-99-99)
@@ -6999,6 +7151,9 @@ class Expense extends Admin_Controller
 		$this->taxLibrary();
 		$tax = Expense_tax::read($data);
 		$selisih = $total_kasbon - Expense_tax::total($total_expense, $tax);
+		// Bagian lebih kasbon karena PPh: jurnalnya ke Hutang PPh, kasbon tetap di 1103-01-14 (ER-R-11).
+		$pphPart = $total_kasbon > 0 ? Expense_tax::pphLebihKasbon($selisih, $tax) : 0.0;
+		$biayaItems = $this->expenseBiayaPerItem(array_values($get_expense_detail), $tax);
 
 		$tgl_doc = !empty($data->tgl_doc) ? $data->tgl_doc : date('Y-m-d');
 		$month_num = (int) date('m', strtotime($tgl_doc));
@@ -7022,9 +7177,10 @@ class Expense extends Admin_Controller
 		$arr_insert = [];
 
 		// 1. Sisi DEBIT: Detail item expense
-		foreach ($get_expense_detail as $dtl) {
+		foreach (array_values($get_expense_detail) as $dtl_idx => $dtl) {
 			$exp_num = floatval($dtl->expense);
 			if ($exp_num > 0) {
+				$exp_num = $biayaItems[$dtl_idx];
 				$coa_code = !empty($dtl->coa) ? $dtl->coa : '1304-01-01';
 				$coa_name = 'Peralatan Kantor';
 				$q_coa_acc = $this->db->query("SELECT nama FROM " . Expense_company::schema($company['id']) . ".coa_master WHERE no_perkiraan = ?", [$coa_code])->row();
@@ -7083,8 +7239,8 @@ class Expense extends Admin_Controller
 			];
 		}
 
-		// Sisi DEBIT: Piutang Kelebihan Kasbon (1103-01-15) jika LEBIH KASBON ($selisih > 0)
-		if ($selisih > 0) {
+		// Sisi DEBIT: Piutang Kelebihan Kasbon (1103-01-15) untuk lebih kasbon di luar bagian PPh
+		if ($selisih - $pphPart > 0) {
 			$coa_piutang = '1103-01-15';
 			$nm_piutang = 'Piutang Kelebihan Kasbon';
 			$q_coa_acc = $this->db->query("SELECT nama FROM " . Expense_company::schema($company['id']) . ".coa_master WHERE no_perkiraan = ?", [$coa_piutang])->row();
@@ -7101,7 +7257,7 @@ class Expense extends Admin_Controller
 				'id_company'      => $id_company,
 				'nm_company'      => $nm_company,
 				'nm_coa'          => $nm_piutang,
-				'debit'           => $selisih,
+				'debit'           => $selisih - $pphPart,
 				'kredit'          => 0,
 				'keterangan'      => $desk_piutang,
 				'sts'             => '0',
@@ -7133,7 +7289,7 @@ class Expense extends Admin_Controller
 				'nm_company'      => $nm_company,
 				'nm_coa'          => $nm_kasbon,
 				'debit'           => 0,
-				'kredit'          => $total_kasbon,
+				'kredit'          => $total_kasbon - $pphPart,
 				'keterangan'      => $desk_kasbon,
 				'sts'             => '0',
 				'no_transaksi'    => $data->no_doc,
@@ -7339,7 +7495,7 @@ class Expense extends Admin_Controller
 				'tgl_approval' => $tgl_appr,
 				'total_kasbon' => number_format(floatval($item['total_kasbon'])),
 				'realisasi' => number_format(floatval($item['jumlah'])),
-				'lebih_bayar' => '<b>Rp ' . number_format($nominal_lebih) . '</b>',
+				'lebih_bayar' => $this->lebihKasbonHtml($item),
 				'status' => $status_badge,
 				'action' => $action
 			];
@@ -7850,7 +8006,7 @@ class Expense extends Admin_Controller
 				'tgl_doc' => $item['tgl_doc'],
 				'nmuser' => !empty($item['nmuser']) ? htmlspecialchars($item['nmuser']) : htmlspecialchars($item['nama']),
 				'informasi' => htmlspecialchars($item['informasi']),
-				'lebih_bayar' => '<b>Rp ' . number_format($lebih_bayar) . '</b>',
+				'lebih_bayar' => $this->lebihKasbonHtml($item),
 				'bank_name' => htmlspecialchars($bank_label),
 				'transfer_tanggal' => !empty($item['transfer_tanggal']) ? $item['transfer_tanggal'] : '-',
 				'status' => $status_badge,

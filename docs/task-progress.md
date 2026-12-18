@@ -6332,3 +6332,17 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - File: `monitoring_piutang/models/Monitoring_piutang_model.php`, `monitoring_piutang/libraries/Piutang_aging.php`, `follow_up_piutang/controllers/Follow_up_piutang.php`, `follow_up_piutang/views/index.php`, `monitoring_piutang/tests/Piutang_aging_test.php`.
 - Validasi: Piutang_aging 401, Piutang_export 23, Follow_up_targets 76, Security (kedua modul) PASS; `php -l` bersih; browser lokal: kolom tampil di tab 1/2/Semua, filter JNE/Driver/Belum dikirim memberi hasil benar, Excel 200, `kirim` tidak valid = 400. Tes JS klien (butuh `jsdom`) tidak dijalankan.
 - Catatan: kolom baru di tab Semua menggeser urutan kolom; pengaturan kolom yang tersimpan per user (bila ada) bisa tampak bergeser.
+
+## Checkpoint 2026-12-18 — Expense konsep PPh baru ER-R-11..13 (lokal, belum commit/deploy)
+
+- Rencana: `docs/implementation-plan.md` bagian "Expense konsep PPh baru". Fase 1-5 selesai di kode; Fase 6 (uji browser) berjalan.
+- Fase 1: `Expense_tax` ditulis ulang (total = Realisasi + PPN, `biaya`, `pphLebihKasbon`, `allocate`; tanpa `pph_mode`/COA beban). Tes `Expense_tax_test.php` 26 PASS.
+- Fase 2: migration `010_add_expense_detail_kena_pph.sql` (+ rollback) dijalankan di DB lokal `db_sendigs_ss` saja. Server dev/prod belum.
+- Fase 3: kolom Kena PPh di `form_report.php` dan `form.php`; footer baru di `tax_rows.php`; teks cetak di `expense_print.php`.
+- Fase 4: `Expense.php`: validasi Kena PPh (`kenaPphValidation`), simpan flag (`setKenaPph`), alokasi (`allocateExpensePph`), jurnal preview dan posting (biaya per item = expense + PPh, Dr 1103-01-15 = selisih − bagian PPh, Cr 1103-01-14 = kasbon − bagian PPh), label lebih kasbon dari PPh di daftar pengembalian.
+- Fase 5: `Request_payment_model` tidak lagi menambah baris PPh ditanggung. Payment tidak berubah (guard PPN/PPh ganda sudah ada).
+- Keputusan: dokumen lama berpajak tanpa flag Kena PPh dialokasikan ke semua item (hanya berlaku saat jurnal dibuat); `pph_mode` tak dihapus; `tanggung` + PPh ditolak.
+- Tes: seluruh tes PHP modul expense dan request_payment dijalankan. Gagal sama di HEAD bersih (baseline, worktree): Query_state, Company_flow, Company_mysql, Rp_transfer. Lainnya PASS (Batch1-10, Expense_report_updated, dst.).
+- Uji browser: dilewati atas keputusan user (2026-12-18). Tidak ada tool browser di sesi ini; alur approve, posting Jurnal All, dan tampilan form belum diuji end-to-end.
+- FR/NFR spec sudah dirapikan (tanggal, NFR-05). Fase 7 selesai.
+- Berikutnya: jalankan migration 010 di dev/produksi sebelum deploy; cek dokumen berpajak yang belum dijurnal; konfirmasi Accounting soal 1103-01-15 vs 1103-01-14; commit hanya bila diminta.

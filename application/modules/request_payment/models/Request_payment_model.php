@@ -1388,13 +1388,11 @@ class Request_payment_model extends BF_Model
                     $no2++;
                 }
 
-                // PPN (dan PPh yang ditanggung) ikut dirinci agar totalnya sama dengan nominal yang dibayar.
+                // PPN ikut dirinci agar totalnya sama dengan nominal yang dibayar (Realisasi + PPN, ER-R-11).
+                // PPh tidak ikut: dipotong dari vendor dan dibayar perusahaan manual, bukan ke karyawan.
                 $extra = [];
                 if (!empty($get_expense['nilai_ppn']) && $get_expense['nilai_ppn'] > 0) {
                     $extra['PPN'] = $get_expense['nilai_ppn'];
-                }
-                if (!empty($get_expense['nilai_pph']) && $get_expense['nilai_pph'] > 0 && $get_expense['pph_mode'] === 'tanggung') {
-                    $extra['PPh ' . $get_expense['pph_jenis'] . ' ditanggung perusahaan'] = $get_expense['nilai_pph'];
                 }
                 foreach ($extra as $label => $amount) {
                     $id_detail = $this->generate_id_detail($no2);

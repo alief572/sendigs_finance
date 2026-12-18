@@ -263,6 +263,7 @@ foreach ($option_coa as $keys => $val) {
 								<th class="text-center" rowspan="2" width="95" style="background:#3c8dbc; border:1px solid #367fa9;">Tanggal</th>
 								<th class="text-center" colspan="3" style="background:#2e59d9; border:1px solid #224abe;">Kasbon Awal</th>
 								<th class="text-center" colspan="3" style="background:#00a65a; border:1px solid #008d4c;">Realisasi Expense Report</th>
+								<th class="text-center" rowspan="2" width="70" style="background:#f39c12; border:1px solid #e08e0b;" title="Centang item yang dipotong PPh">Kena PPh</th>
 								<th class="text-center" rowspan="2" width="160" style="background:#3c8dbc; border:1px solid #367fa9;">Bon / Bukti</th>
 							</tr>
 							<tr>
@@ -333,6 +334,12 @@ foreach ($option_coa as $keys => $val) {
 										<td><input type="text" class="form-control divide input-sm text-right" name="harga[]" id="harga_<?= $idd ?>" value="<?= $row_harga_exp ?>" onblur="hitung_report_row(<?= $idd ?>)"></td>
 										<td><input type="text" class="form-control divide subtotal input-sm text-right" name="expense[]" id="expense_<?= $idd ?>" value="<?= $row_total_exp ?>" readonly tabindex="-1" style="font-weight:bold; color:#00a65a; background:#e8fadf;"></td>
 
+										<!-- KENA PPh (ER-R-11): PPh dibebankan ke item yang dicentang -->
+										<td class="text-center">
+											<?php $row_kena = isset($item['kena_pph']) ? !empty($item['kena_pph']) : (count($detail_items) === 1); ?>
+											<input type="checkbox" class="kena-pph-input" name="kena_pph_<?= $idd ?>" id="kena_pph_<?= $idd ?>" value="1" <?= $row_kena ? 'checked' : '' ?>>
+										</td>
+
 										<!-- BON / BUKTI -->
 										<td class="text-center">
 											<div class="file-upload-cell-<?= $idd ?>">
@@ -377,40 +384,40 @@ foreach ($option_coa as $keys => $val) {
 						<tfoot>
 							<tr style="background:#eaf2fd; font-weight:bold;">
 								<td colspan="7" align="right" style="color:#2e59d9;"><i class="fa fa-ticket"></i> TOTAL PENGAJUAN KASBON</td>
-								<td colspan="5">
+								<td colspan="6">
 									<input type="text" class="form-control divide input-sm summary-field" id="total_kasbon" name="total_kasbon" value="<?= $total_kasbon ?>" placeholder="0" tabindex="-1" readonly style="color:#2e59d9; background:#ffffff;">
 								</td>
 							</tr>
 							<tr style="background:#e8fadf; font-weight:bold;">
 								<td colspan="7" align="right" style="color:#00a65a;"><i class="fa fa-money"></i> TOTAL REALISASI EXPENSE REPORT</td>
-								<td colspan="5">
+								<td colspan="6">
 									<input type="text" class="form-control divide input-sm summary-field" id="total_expense" name="total_expense" value="<?= $total_expense ?>" placeholder="0" tabindex="-1" readonly style="color:#00a65a; background:#ffffff;">
 								</td>
 							</tr>
 							<?php
 							require_once __DIR__ . '/../libraries/Expense_tax.php';
 							$grand_total = $total_kasbon - Expense_tax::total($total_expense, array(
-								'ppn' => (float) ($data->nilai_ppn ?? 0), 'pph' => (float) ($data->nilai_pph ?? 0), 'mode' => $data->pph_mode ?? 'potong'
+								'ppn' => (float) ($data->nilai_ppn ?? 0), 'pph' => (float) ($data->nilai_pph ?? 0)
 							));
 							$label_span = 7;
-							$value_span = 5;
+							$value_span = 6;
 							include __DIR__ . '/tax_rows.php';
 							?>
 							<tr id="kontrol_row" <?= ($grand_total > 0) ? "" : "hidden" ?> style="background:#e8fadf; font-weight:bold;">
-								<td colspan="7" align="right" style="color:#00a65a;"><i class="fa fa-reply"></i> LEBIH KASBON (PENGEMBALIAN KE KANTOR)</td>
-								<td colspan="5">
+								<td colspan="7" align="right" style="color:#00a65a;"><i class="fa fa-reply"></i> LEBIH KASBON (PENGEMBALIAN KE KANTOR)<br><small id="kontrol_pph_note" class="text-muted" style="font-weight:normal;"></small></td>
+								<td colspan="6">
 									<input type="text" class="form-control divide input-sm summary-field" id="kontrol" placeholder="0" tabindex="-1" readonly value="<?= ($grand_total > 0) ? $grand_total : 0 ?>" style="color:#00a65a; background:#ffffff;">
 								</td>
 							</tr>
 							<tr id="kurang_bayar_row" <?= ($grand_total < 0) ? "" : "hidden" ?> style="background:#fde8e8; font-weight:bold;">
 								<td colspan="7" align="right" style="color:#dd4b39;"><i class="fa fa-exclamation-circle"></i> LEBIH EXPENSE (REIMBURSE KE KARYAWAN)</td>
-								<td colspan="5">
+								<td colspan="6">
 									<input type="text" class="form-control divide input-sm summary-field" id="kurang_bayar" name="kurang_bayar" value="<?= ($grand_total < 0) ? abs($grand_total) : 0 ?>" placeholder="0" tabindex="-1" readonly style="color:#dd4b39; background:#ffffff;">
 								</td>
 							</tr>
 							<tr id="selisih_row" style="background:#f8fafc; font-weight:bold;">
-								<td colspan="7" align="right">SELISIH KONTROL (KASBON - DPP - PPN)</td>
-								<td colspan="5">
+								<td colspan="7" align="right">SELISIH KONTROL (KASBON - DIBAYAR KE VENDOR)</td>
+								<td colspan="6">
 									<input type="text" class="form-control divide input-sm summary-field" id="grand_total" name="grand_total" value="<?= abs($grand_total) ?>" placeholder="0" tabindex="-1" readonly style="background:#ffffff;">
 								</td>
 							</tr>
@@ -578,6 +585,11 @@ foreach ($option_coa as $keys => $val) {
 		var selisih = total_kasbon - expense_tax_total(total_expense);
 		$("#grand_total").val(Math.abs(selisih));
 
+		// Bagian lebih kasbon yang berasal dari PPh: tetap dikembalikan, tetapi jurnalnya ke Hutang PPh (ER-R-11).
+		var pphNilai = parseFloat(String($('#nilai_pph').val()).replace(/,/g, '')) || 0;
+		var pphPart = (selisih > 0 && total_kasbon > 0) ? Math.min(pphNilai, selisih) : 0;
+		$("#kontrol_pph_note").text(pphPart > 0 ? 'Rp ' + Number(pphPart).toLocaleString('en-US') + ' dari PPh: jurnal ke Hutang PPh, bukan 1103-01-15' : '');
+
 		if (selisih > 0) {
 			$("#kontrol_row").show();
 			$("#kontrol").val(selisih);
@@ -607,18 +619,18 @@ foreach ($option_coa as $keys => $val) {
 		set_jurnal();
 	}
 
-	// Kembalikan uang terpakai dari kasbon (DPP + PPN, plus PPh bila ditanggung) dan perbarui info pajak.
-	function expense_tax_total(dpp) {
+	// Kembalikan uang terpakai dari kasbon (dibayar ke vendor = Realisasi + PPN) dan perbarui info pajak.
+	function expense_tax_total(realisasi) {
 		var ppn = parseFloat(String($('#nilai_ppn').val()).replace(/,/g, '')) || 0;
 		var pph = parseFloat(String($('#nilai_pph').val()).replace(/,/g, '')) || 0;
-		var tanggung = $('#pph_mode').val() === 'tanggung';
-		$('#tax_vendor').text(Number(dpp + ppn - (tanggung ? 0 : pph)).toLocaleString('en-US'));
-		$('#tax_disetor').text(Number(pph).toLocaleString('en-US'));
-		return dpp + ppn + (tanggung ? pph : 0);
+		$('#tax_biaya').text(Number(realisasi + pph).toLocaleString('en-US'));
+		$('#tax_vendor').text(Number(realisasi + ppn).toLocaleString('en-US'));
+		return realisasi + ppn;
 	}
 
 	$(function() {
 		$('.tax-input').on('change blur', hitung_report_totals);
+		$(document).on('change', '.kena-pph-input', hitung_report_totals);
 		expense_tax_total(parseFloat(String($('#total_expense').val()).replace(/,/g, '')) || 0);
 	});
 
@@ -635,6 +647,9 @@ foreach ($option_coa as $keys => $val) {
 		// Field pajak bisa disabled di mode approval.
 		$('.tax-input').each(function() {
 			formdata.set(this.id, $(this).val());
+		});
+		$('.kena-pph-input').each(function() {
+			formdata.set(this.name, this.checked ? '1' : '');
 		});
 		var bankPengembalianVal = $('#bank_pengembalian').val();
 		if (bankPengembalianVal) {
