@@ -1,3 +1,15 @@
+# Audit Trail Fase 11 SELESAI (29/29) — batch 4 `outgoing_stok_atk` penulis stok (18 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi, belum di-commit. Batch 1-3 sudah di-commit/push (terakhir `2a138239`). Penutupan: `docs/audits/phase-11-completion.md`; batch 4: `docs/audits/phase-11-outgoing-stock-batch-4.md`.
+- **File (batch 4)**: controller `outgoing_stok_atk`, tes baru `outgoing_stok_atk/tests/Batch4_audit_test.php`, manifest (4 endpoint terakhir), laporan batch 4, laporan penutupan, rencana, checkpoint.
+- **Keputusan**: `request`, `request_to_subgudang`, `add` wajib `Add`; `kurang_stock` wajib `Manage` (sebelumnya semuanya tanpa izin). Id barang dari form sebelumnya disisipkan mentah ke SQL costbook (injeksi tersimpan); kini divalidasi dan memakai binding. `print_r`+`exit` di tengah transaksi diganti rollback. Respons `kurang_stock` tetap `1`/`0` dan `request_to_subgudang` tetap `{id, kode_det}` (kontrak klien). Tanpa migrasi.
+- **Validasi**: RED (0 event pada kode HEAD) lalu GREEN 441; seluruh suite Fase 11 (350/448/354/441 + tes modul 14/103/85/9/11 + JS 13) dan suite audit Fase 9-10 PASS (PHP 8.5.12). Tes menemukan helper `auditId()` yang belum ada sebelum hijau. DB, browser, dan helper stok asli tidak diuji.
+- **Terbuka (perlu keputusan)**: `kurang_stock` tidak idempoten dan tanpa tombol di UI; stok negatif tidak dicegah; gudang 1 vs 21 tidak konsisten; `id_gudang_ke` kosong membuat helper menulis baris `id_gudang` kosong (belum diverifikasi di DB). Lihat laporan batch 4.
+- **Sebelum deploy**: cek pemegang `Adjustment_Stock.Add`, `Outgoing_Stok_ATK.Add`, `Outgoing_Stok_ATK.Manage`.
+- **Langkah berikutnya**: commit batch 4 dan penutupan Fase 11; Fase 12 hanya bila diminta.
+
+---
+
 # Audit Trail Fase 11 batch 3 SELESAI — `outgoing_stok_atk` baca/cetak/edit request (18 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi, belum di-commit. Fase 11: 25/29 (batch 1-2 sudah di-commit/push, terakhir `562d6b77`). Laporan: `docs/audits/phase-11-outgoing-stock-batch-3.md`.
