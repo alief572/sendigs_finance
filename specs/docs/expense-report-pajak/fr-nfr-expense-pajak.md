@@ -13,7 +13,7 @@ Expense Report Project (`expense_report_project`) dan Cash Advance tidak termasu
 Terakhir diperbarui: 2026-12-17.
 
 **Sumber**
-- Permintaan dan keputusan user ER-R-01 s/d ER-R-07 di [`requests.md`](../requests.md).
+- Permintaan dan keputusan user ER-R-01 s/d ER-R-11 di [`requests.md`](../requests.md).
 - Mockup: [`index.html`](index.html) (smoke test [`smoke-test.js`](smoke-test.js)).
 - Alur proses: [`flow-expense-pajak.drawio`](flow-expense-pajak.drawio). Data: [`erd-expense-pajak.drawio`](erd-expense-pajak.drawio).
 - Rekaman sistem: `input/Expense Report.mp4`.
@@ -35,7 +35,7 @@ Terakhir diperbarui: 2026-12-17.
 
 | Aktor | Peran |
 |---|---|
-| Pelapor (karyawan) | Membuat Expense Report atas kasbonnya atau Expense Langsung. Mengisi PPN/PPh, menyetor PPh sendiri, dan mengunggah bukti pengembalian kelebihan kasbon. |
+| Pelapor (karyawan) | Membuat Expense Report atas kasbonnya atau Expense Langsung. Mengisi PPN/PPh dan mengembalikan kelebihan kasbon (termasuk sisa uang karena PPh) serta mengunggah buktinya. |
 | Dept Head Finance | Approver tahap 1. Memverifikasi bukti pengembalian kelebihan kasbon. |
 | Direktur | Approver tahap 2 (final). Persetujuannya membentuk jurnal. |
 | Finance / Accounting | Mengajukan lebih expense ke Request Payment, membayar di Payment, dan memposting jurnal di Jurnal All. |
@@ -44,10 +44,12 @@ Terakhir diperbarui: 2026-12-17.
 
 | Istilah | Arti |
 |---|---|
-| DPP | Nilai nota sebelum PPN dan sebelum dipotong PPh. Diisi sebagai **Realisasi** (Qty × Harga) per item. |
-| Dibayar ke vendor | DPP + PPN − PPh. |
-| PPh disetor karyawan | PPh yang dipotong dari pembayaran vendor, lalu disetor sendiri oleh karyawan dari sisa uang kasbon. |
-| Selisih | Kasbon − Dibayar − PPh disetor = **Kasbon − DPP − PPN**. Lebih dari 0 berarti lebih kasbon; kurang dari 0 berarti lebih expense. |
+| Realisasi | Uang yang dibayar ke vendor per item (Qty × Harga), sebelum PPN dan sudah dipotong PPh (ER-R-11). |
+| DPP / Biaya | Realisasi + PPh untuk item yang dicentang **Kena PPh**; item lain = realisasi. |
+| Dibayar ke vendor | Realisasi + PPN (= DPP + PPN − PPh). |
+| Hutang PPh | PPh yang dipotong dari pembayaran vendor. Dicatat Cr Hutang PPh dan **disetor perusahaan secara manual** (ER-R-11); karyawan tidak menyetor PPh. |
+| Lebih kasbon / lebih expense | Kasbon − Dibayar ke vendor (> 0 lebih kasbon, < 0 lebih expense). |
+| Lebih kasbon dari PPh | min(PPh, lebih kasbon). Tetap lebih kasbon dan dikembalikan karyawan, tetapi **jurnalnya ke Hutang PPh**: tidak masuk 1103-01-15, tetap di 1103-01-14 (ER-R-11). Sisanya (belanja lebih kecil) 1103-01-15 seperti sekarang. |
 
 ## Functional Requirements
 
@@ -63,17 +65,17 @@ Terakhir diperbarui: 2026-12-17.
 | ID | Aktor | Kebutuhan | Kriteria penerimaan | Sumber | Status |
 |---|---|---|---|---|---|
 | FR-03 | Pelapor | Membuat Expense Report dari kasbon. | **Tambah Expense Report** membuka modal *Pilih Kasbon Sendigs untuk Dibuatkan Expense Report*. Kasbon yang sudah dilaporkan tidak muncul. **Proses Report** membuka form *Pertanggungjawaban Kasbon*. | ER-R-02 | **Ada** |
-| FR-04 | Pelapor | Mengisi realisasi per item sebesar DPP. | Kolom Rincian Kasbon vs Realisasi tidak berubah. Realisasi (Qty × Harga) diisi sebesar **DPP**, yaitu nilai nota sebelum dipotong PPh, tidak dikurangi duluan. Form menampilkan petunjuk ini. | ER-R-04 | **Sebagian**: kolom ada; petunjuk belum. |
+| FR-04 | Pelapor | Mengisi realisasi per item dan menandai item kena PPh. | Realisasi (Qty × Harga) diisi sebesar uang yang **dibayar ke vendor** (sebelum PPN, sudah dipotong PPh). Kolom BARU **Kena PPh** (checkbox) per item; kasbon 1 item otomatis tercentang. PPh ditambahkan ke biaya item yang dicentang, proporsional terhadap realisasinya bila lebih dari 1 (sisa pembulatan di item terakhir). Bila PPh > 0 tanpa item dicentang: peringatan dan Simpan ditolak. Form menampilkan petunjuk ini. | ER-R-04, ER-R-11 | **Sebagian**: kolom realisasi ada; Kena PPh dan petunjuk belum. |
 | FR-05 | Pelapor | Mengisi PPN dan PPh yang terjadi. | Footer punya field nominal **PPN**, **PPh 21**, **PPh 23** (default 0). Tidak ada tarif dan tidak ada upload tambahan. Di view dan approval, field ini terkunci. | ER-R-03 | **Belum** |
-| FR-05a | Pelapor | Memilih jenis dan perlakuan PPh. | Footer hanya punya **satu baris PPh**: di sisi kiri dropdown jenis (PPh 21 / PPh 23, satu jenis per laporan, default PPh 23) dan dropdown perlakuan, di sisi kanan nominal (ER-R-10). Perlakuan: *Dipotong dari vendor* (default) atau *Ditanggung perusahaan*. Bila ditanggung, vendor menerima DPP + PPN penuh dan PPh ditalangi karyawan, sehingga TOTAL DIBAYAR KE VENDOR = DPP + PPN dan selisih = Kasbon − DPP − PPN − PPh (lebih expense). Nilai PPh diisi manual. | ER-R-09, ER-R-10 | **Belum** |
-| FR-06 | Sistem | Menghitung pembayaran dan selisih. | Footer menampilkan baris berikut, berurutan: TOTAL PENGAJUAN KASBON, TOTAL REALISASI (DPP), PPN, PPh 21, PPh 23, **TOTAL DIBAYAR KE VENDOR** = DPP + PPN − PPh, **PPh DISETOR KARYAWAN** = PPh 21 + PPh 23, lalu LEBIH KASBON atau LEBIH EXPENSE, dan **SELISIH KONTROL** = Kasbon − DPP − PPN. Kalau PPN/PPh 0, hasilnya sama dengan perhitungan sekarang. PPh tidak pernah menimbulkan lebih kasbon. | ER-R-03, ER-R-04 | **Belum**: sekarang selisih = Kasbon − Realisasi. |
+| FR-05a | Pelapor | Memilih jenis PPh. | Footer hanya punya **satu baris PPh**: di sisi kiri dropdown jenis (PPh 21 / PPh 23, satu jenis per laporan, default PPh 23), di sisi kanan nominal (ER-R-10). Nilai PPh diisi manual. Tidak ada pilihan perlakuan (dipotong / ditanggung dihapus ER-R-11): PPh selalu dipotong dari pembayaran vendor. | ER-R-10, ER-R-11 | **Belum** |
+| FR-06 | Sistem | Menghitung pembayaran dan selisih. | Footer menampilkan baris berikut, berurutan: TOTAL PENGAJUAN KASBON, TOTAL REALISASI (dibayar, sebelum PPN), PPN, PPh, **TOTAL BIAYA / DPP** = Realisasi + PPh, **TOTAL DIBAYAR KE VENDOR** = Realisasi + PPN, lalu LEBIH KASBON (dengan keterangan *Rp … dari PPh: jurnal ke Hutang PPh, bukan 1103-01-15*) atau LEBIH EXPENSE, dan **SELISIH KONTROL** = Kasbon − Dibayar ke vendor. Kalau PPN/PPh 0, hasilnya sama dengan perhitungan sekarang (ER-R-11). | ER-R-03, ER-R-04, ER-R-11 | **Belum**: sekarang selisih = Kasbon − Realisasi. |
 | FR-07 | Pelapor | Melihat pratinjau jurnal sebelum menyimpan. | *Daftar Jurnal Expense & Pertanggungjawaban Kasbon* memuat baris jurnal sesuai FR-11 dan TOTAL BALANCING. | ER-R-04 | **Sebagian**: pratinjau ada; baris PPN/PPh belum. |
 
 ### Tambah Expense (Expense Langsung)
 
 | ID | Aktor | Kebutuhan | Kriteria penerimaan | Sumber | Status |
 |---|---|---|---|---|---|
-| FR-08 | Pelapor | Mengisi PPN/PPh di Expense tanpa kasbon. | Form *Pengajuan Expense Langsung (Direct Expense)* punya field PPN, PPh 21, PPh 23 di bawah TOTAL PENGELUARAN EXPENSE (DPP). Form juga menampilkan TOTAL DIBAYAR KE VENDOR, PPh DISETOR KARYAWAN, dan **TOTAL EXPENSE (DPP + PPN)**, yaitu nominal yang diganti ke karyawan. *Daftar Alokasi Akun Pembebanan* memuat baris PPN dan PPh (yang dipotong ditampilkan dalam kurung). | ER-R-03, ER-R-04 | **Belum** |
+| FR-08 | Pelapor | Mengisi PPN/PPh di Expense tanpa kasbon. | Form *Pengajuan Expense Langsung (Direct Expense)* punya field PPN, PPh 21, PPh 23 di bawah TOTAL PENGELUARAN EXPENSE (dibayar, sebelum PPN), dan kolom **Kena PPh** per baris (baris pertama tercentang). Form juga menampilkan TOTAL BIAYA / DPP, TOTAL DIBAYAR KE VENDOR, dan **TOTAL DIGANTI KE KARYAWAN** = dibayar ke vendor (Realisasi + PPN; ER-R-11). *Daftar Alokasi Akun Pembebanan* memuat baris PPN dan PPh (yang dipotong ditampilkan dalam kurung). | ER-R-03, ER-R-04, ER-R-11 | **Belum** |
 
 ### Approval dan jurnal
 
@@ -81,13 +83,13 @@ Terakhir diperbarui: 2026-12-17.
 |---|---|---|---|---|---|
 | FR-09 | Dept Head Finance, Direktur | Menyetujui atau menolak laporan. | Urutannya Menunggu Approval Finance → Menunggu Approval Direktur → Disetujui atau Menunggu Pengembalian. Ditolak di tahap mana pun berstatus Ditolak. Pelapor tidak bisa menyetujui laporannya sendiri (Segregation of Duties). Halaman view menampilkan alur persetujuan 3 langkah. | ER-R-02 | **Ada** |
 | FR-10 | Sistem | Membentuk jurnal saat persetujuan final. | Saat Direktur menyetujui, jurnal disimpan ke `tr_jurnal` dengan `sts` = 0 (Pending), `jenis_transaksi` = Expense Report, dan nomor `NNNNN-AJV-{bulan romawi}-{tahun}`. Jurnal ini muncul di Jurnal All. Approval Dept Head Finance tidak membentuk jurnal. | ER-R-06 | **Ada** |
-| FR-11 | Sistem | Mencatat PPN dan PPh di jurnal Expense Report. | Baris jurnal: Dr COA item (DPP); Dr **1106-01-06 PPN DN Disetor** (PPN); Cr **2104-01-02 / 2104-01-03 Hutang PPh 21 / 23** (dipotong); Dr akun yang sama (disetor karyawan); Dr 1103-01-15 Piutang Kelebihan Kasbon (bila lebih kasbon); Cr 1103-01-14 Piutang Lain-lain Konsultan (kasbon); Cr 9999-99-99 Hutang Expense (bila lebih expense). Posisi PPN/PPh sama dengan Payment. Untuk Expense Langsung, kreditnya 9999-99-99 sebesar DPP + PPN (+ PPh bila ditanggung). Bila PPh ditanggung perusahaan: tambah Dr *Beban PPh ditanggung perusahaan* (COA diisi user) sebesar PPh. | ER-R-03, ER-R-04 | **Belum** (baris PPN/PPh). |
+| FR-11 | Sistem | Mencatat PPN dan PPh di jurnal Expense Report. | Baris jurnal: Dr COA item = realisasi + PPh (item Kena PPh); Dr **1106-01-06 PPN DN Disetor** (PPN); Cr **2104-01-02 / 2104-01-03 Hutang PPh 21 / 23** (tanpa baris Dr disetor karyawan, ER-R-11); Dr 1103-01-15 Piutang Kelebihan Kasbon (lebih kasbon − bagian PPh); Cr 1103-01-14 Piutang Lain-lain Konsultan sebesar Kasbon − lebih kasbon dari PPh; Cr 9999-99-99 Hutang Expense (bila lebih expense). Posisi PPN/PPh sama dengan Payment. Untuk Expense Langsung, kreditnya 9999-99-99 sebesar dibayar ke vendor. Contoh ER-R-11: kasbon 2,000,000, realisasi 1,960,000, PPh 40,000 → Dr Biaya 2,000,000 / Cr Hutang PPh 40,000 / Cr 1103-01-14 1,960,000 (lebih kasbon 40,000 dari PPh, tanpa 1103-01-15). | ER-R-03, ER-R-04, ER-R-11 | **Belum** (baris PPN/PPh). |
 
 ### Lanjutan lebih kasbon / lebih expense
 
 | ID | Aktor | Kebutuhan | Kriteria penerimaan | Sumber | Status |
 |---|---|---|---|---|---|
-| FR-12 | Pelapor, Dept Head Finance | Menyelesaikan lebih kasbon. | Pelapor mengunggah bukti transfer di tab Pengembalian Kasbon, sehingga status jadi Menunggu Verifikasi. Dept Head Finance memverifikasi, lalu terbentuk Jurnal 2 Dr Bank / Cr 1103-01-15 (jenis Pengembalian Kasbon, nomor `NNNNN-BUM-…`) dan status jadi Selesai. **Tidak ada baris PPN/PPh.** | ER-R-05 | **Ada** |
+| FR-12 | Pelapor, Dept Head Finance | Menyelesaikan lebih kasbon. | Laporan lebih kasbon berstatus Menunggu Pengembalian; bila ada bagian dari PPh, tab Pengembalian Kasbon menampilkan rinciannya (Lebih kasbon (PPh) · Lebih kasbon). Di tab Pengembalian Kasbon, *Upload Bukti* membuka form Pengembalian Kasbon (bank tujuan wajib, tanggal, nominal, bukti transfer minimal 1 file) yang menampilkan **Daftar Jurnal Pengembalian Kasbon (draft)**; Kirim Bukti Transfer → Menunggu Verifikasi (belum ada jurnal). Dept Head Finance memverifikasi di menu Approval → *Verifikasi Pengembalian Kasbon* (3 checklist wajib, Preview Jurnal 2, bisa Tolak dengan alasan), lalu terbentuk Jurnal 2 Dr Bank / **Cr 1103-01-14** sebesar nominal transfer (seperti sistem, termasuk bagian dari PPh; ER-R-11), jenis Pengembalian Kasbon, nomor `NNNNN-BUM-…`; status jadi Selesai. **Tidak ada baris PPN/PPh.** | ER-R-05, ER-R-11 | **Ada** |
 | FR-13 | Finance | Membayar lebih expense ke karyawan. | Lebih expense diajukan dari tab Lebih Expense ke Request Payment, lalu dibayar di Payment dengan jurnal Dr 9999-99-99 / Cr Bank. Untuk dokumen dari Expense, **field PPN/PPh di Payment dikosongkan** karena sudah dicatat di Expense Report. | ER-R-05 | **Sebagian**: alur ada; Payment Hutang Expense masih menampilkan field PPN/PPh (`Pembayaran_material_model`). |
 
 ### Jurnal All
@@ -100,7 +102,7 @@ Terakhir diperbarui: 2026-12-17.
 
 | ID | Kategori | Kebutuhan | Kriteria penerimaan | Status |
 |---|---|---|---|---|
-| NFR-01 | Integritas data | Jurnal selalu balance. | Penyimpanan jurnal menolak jika total debit ≠ total kredit (`insertExpenseJournal`). Baris PPh dipotong dan PPh disetor saling menutup, jadi balance tetap terjaga. | **Ada** (validasi). |
+| NFR-01 | Integritas data | Jurnal selalu balance. | Penyimpanan jurnal menolak jika total debit ≠ total kredit (`insertExpenseJournal`). Debit = DPP + PPN (+ Beban PPh) + 1103-01-15; kredit = Hutang PPh + 1103-01-14 + 9999-99-99, jadi balance. | **Ada** (validasi). |
 | NFR-02 | Integritas data | Pajak dicatat satu kali. | PPN/PPh dari satu Expense hanya dicatat di jurnal Expense Report. Payment pencairan kasbon dan Payment Hutang Expense untuk dokumen tersebut tidak mencatat PPN/PPh lagi. | **Belum** |
 | NFR-03 | Konsistensi | COA pajak sama dengan Payment. | PPN memakai 1106-01-06, PPh 21 memakai 2104-01-02, PPh 23 memakai 2104-01-03. Nama akun diambil dari `coa_master` company terkait. | **Belum** |
 | NFR-04 | Kompatibilitas | Data lama tidak berubah. | Expense yang sudah ada (tanpa PPN/PPh) tampil dan terhitung sama seperti sekarang (nilai PPN/PPh = 0). Jurnal yang sudah tersimpan tidak dihitung ulang (mode view membaca `tr_jurnal`). | **Belum** (kolom baru). |
@@ -111,16 +113,17 @@ Terakhir diperbarui: 2026-12-17.
 
 | Tabel | Perubahan |
 |---|---|
-| `tr_expense` | Kolom baru `nilai_ppn`, `nilai_pph` (DECIMAL(15,2), default 0), `pph_jenis` (`21` / `23`) dan `pph_mode` (`potong` default / `tanggung`). Dipakai Expense Report dan Expense Langsung. |
+| `tr_expense` | Kolom baru `nilai_ppn`, `nilai_pph` (DECIMAL(15,2), default 0), dan `pph_jenis` (`21` / `23`). `tr_expense_detail`: kolom baru `kena_pph` (TINYINT, default 0) dan `nilai_pph` (DECIMAL(15,2), alokasi PPh per item; biaya jurnal = expense + nilai_pph). Dipakai Expense Report dan Expense Langsung. |
 | `tr_jurnal` | Tidak ada kolom baru. Baris PPN/PPh disimpan sebagai baris jurnal biasa dengan `jenis_transaksi` = Expense Report. |
 
 Lihat [`erd-expense-pajak.drawio`](erd-expense-pajak.drawio).
 
 ## Perlu dikonfirmasi (diisi user)
 
-1. No COA **Beban PPh ditanggung perusahaan**.
+1. Kasus campuran ER-R-11 (belanja lebih kecil dari kasbon **dan** ada PPh): mockup lebih kasbon = bagian PPh (Cr 1103-01-14) + bagian belanja lebih kecil (1103-01-15) dikembalikan sekali, Jurnal 2 Dr Bank / Cr 1103-01-14 sebesar total (seperti sistem). Sudah sesuai?
+2. Sistem sekarang: jurnal ER mendebit lebih kasbon ke 1103-01-15, tetapi Jurnal 2 pengembalian (migrasi 007) mengkredit 1103-01-14, sehingga untuk lebih kasbon biasa saldo 1103-01-15 tertinggal. Mockup mengikuti sistem. Mau diseragamkan? Perlu konfirmasi Accounting.
 
 ## Catatan kepatuhan (bukan perubahan sistem)
 
 - PPN hanya masuk 1106-01-06 kalau ada faktur pajak sah atas nama perusahaan. Kalau tidak ada, PPN ikut ke biaya.
-- PPh yang disetor karyawan tetap kewajiban perusahaan sebagai pemotong. Bukti setor (billing/NTPN) perlu dikumpulkan untuk bukti potong dan SPT Masa. Expense tidak menyediakan upload untuk ini (keputusan ER-R-03 butir 4).
+- PPh disetor perusahaan secara manual (ER-R-11) dari saldo Hutang PPh 2104-01-02 / 2104-01-03: Dr Hutang PPh / Cr Bank di luar menu Expense. Bukti setor (billing/NTPN) dikumpulkan untuk bukti potong dan SPT Masa.
