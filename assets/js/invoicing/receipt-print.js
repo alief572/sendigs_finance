@@ -1,8 +1,8 @@
-/* Modal Cetak tanda terima dan Cetak alamat amplop (INV-R-27..29). Isian tidak disimpan: setiap dibuka kembali ke default. */
+/* Modal Cetak tanda terima dan Cetak alamat amplop (INV-R-27..29). Isian tidak disimpan, kecuali alamat amplop: tersimpan ke tr_invoicing.address saat dicetak. */
 (function ($) {
     'use strict';
 
-    var rowNo = 0;
+    var rowNo = 0, AMPLOP_BUTTON = null;
 
     function addRow(name, qty) {
         var i = rowNo++;
@@ -50,8 +50,14 @@
 
     $(document).on('click', '.pilih_print_amplop', function () {
         var button = $(this);
-        // Free text: default alamat customer, user boleh mengubahnya untuk cetakan ini (tidak disimpan).
+        // Free text: terisi alamat invoice/customer; yang diketik user disimpan server saat Cetak.
+        AMPLOP_BUTTON = button;
         open('#modal_print_amplop', 'print_alamat_amplop', button).find('[name="alamat"]').val(button.attr('data-address') || '');
+    });
+    // Cetakan terbuka di tab baru, jadi daftar tidak dimuat ulang: data tombol disamakan dengan alamat yang baru dikirim.
+    $(document).on('submit', '#modal_print_amplop form', function () {
+        var alamat = $.trim($(this).find('[name="alamat"]').val());
+        if (AMPLOP_BUTTON && alamat) AMPLOP_BUTTON.attr('data-address', alamat);
     });
 
     $(document).on('click', '#tt_add', function () { addRow('', 1); });

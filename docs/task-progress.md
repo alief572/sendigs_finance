@@ -1157,3 +1157,8 @@ Batch1 telah selesai (bukan lagi RED/implementasi aktif):394skenario+2shutdownPA
 - Berikutnya (user): siapkan server PHP 8.5.12, UAT, lalu putuskan merge ke `main`.
 - 2026-11-28: uji di localhost:8085 menemukan bug yang lolos verifikasi sebelumnya (b87e69ef): `Creation of dynamic property CI_DB_mysqli_driver::$failover` tercetak sebelum header sehingga sesi gagal. Diperbaiki dengan `#[AllowDynamicProperties]` di `system/database/DB_driver.php`; fixture `tools/php85/database.php` dilengkapi kunci konfigurasi asli (smoke gagal tanpa perbaikan, lulus dengan perbaikan). Di-commit dan di-push ke `upgrade/php-8.5`. Login dan alur transaksi belum diuji.
 - localhost:8085: compose di `scratch/php85-8085/docker-compose.yml` (checkout utama), override lokal di `application/config/development/` worktree (diabaikan Git).
+
+## Checkpoint 2026-12-18 — Invoicing: alamat amplop tersimpan ke tr_invoicing.address (cherry-pick dari development b3a2e9f7)
+
+- Alamat yang diketik di modal Print Alamat Amplop disimpan otomatis saat Cetak ke `tr_invoicing.address` bila tidak kosong dan berbeda dari yang tersimpan; semua user dengan izin View. Kegagalan simpan tidak membatalkan cetakan; audit hanya mencatat penanda `amplop_tersimpan`.
+- Dokumen spesifikasi (INV-R-30, README mockup invoicing) hanya ada di `development`; branch ini tidak memilikinya, jadi tidak ikut.

@@ -750,17 +750,34 @@ class Invoicing extends Admin_Controller
         });
     }
 
-    /** Cetak Alamat Amplop (INV-R-27). Alamat free text dari form; dikosongkan -> alamat data customer. */
+    /**
+     * Cetak Alamat Amplop (INV-R-27). Alamat free text dari form; dikosongkan -> alamat data customer.
+     * Alamat yang diketik dan berbeda dari tr_invoicing.address disimpan ke kolom itu (menggantikan INV-R-29 untuk alamat),
+     * sehingga terisi otomatis di cetakan berikutnya. Berlaku untuk semua user yang boleh mencetak (izin View).
+     */
     public function print_alamat_amplop($id_invoicing = '', $id_company = '')
     {
-        $this->beginAudit(__FUNCTION__);
+        // amplop_tersimpan: penanda ya/tidak di audit (nama field tanpa kata address/alamat: ditolak recorder); isi alamat tidak dicatat.
+        $this->beginAudit(__FUNCTION__, array('amplop_tersimpan' => null));
         $this->receipt_print('Mencetak alamat amplop', 'print_alamat_amplop', $id_invoicing, $id_company, function ($invoice) {
             $alamat = Invoice_receipt_print::text($this->input->post('alamat'), 'Alamat', 500, false);
             return array(
                 'attn' => Invoice_receipt_print::text($this->input->post('attn'), 'Up / Attn'),
                 'alamat' => $alamat !== '' ? $alamat : trim((string) ($invoice->address ?? '')),
+                'simpan_alamat' => $alamat,
             );
         });
+    }
+
+    /** True bila alamat tersimpan. Kegagalan tidak membatalkan cetakan: alamat tetap tercetak, hanya tidak tersimpan. */
+    private function save_envelope_address($id_invoicing, $address, $stored)
+    {
+        if ($address === '' || $address === $stored) return false;
+        try {
+            return $this->db->update('tr_invoicing', array('address' => $address), array('id' => $id_invoicing)) !== false;
+        } catch (Throwable $e) {
+            return false;
+        }
     }
 
     private function receipt_print($message, $view, $id_invoicing, $id_company, $fields)
@@ -774,6 +791,8 @@ class Invoicing extends Admin_Controller
             show_error('Invoice tidak ditemukan.', 404);
             return;
         }
+        // Nilai tersimpan sebelum dilengkapi dari SPK/penawaran; pembanding untuk penyimpanan alamat amplop.
+        $stored = trim((string) ($invoice->address ?? ''));
         try {
             if (!preg_match('/^\d{1,10}$/', (string) $id_company)) throw new InvalidArgumentException('Company wajib dipilih.');
             $invoice = $this->with_customer($invoice);
@@ -787,6 +806,11 @@ class Invoicing extends Admin_Controller
             $this->auditPage($message, false, null, $audit, 'invalid_input');
             show_error($e->getMessage(), 400);
             return;
+        }
+        if (array_key_exists('simpan_alamat', $data)) {
+            $address = $data['simpan_alamat'];
+            unset($data['simpan_alamat']);
+            $audit['amplop_tersimpan'] = $this->save_envelope_address($id_invoicing, $address, $stored);
         }
         $this->auditPage($message, true, null, $audit);
         $this->load->view($view, $data);
