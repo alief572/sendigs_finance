@@ -188,6 +188,9 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     <div class="fu-filters">
         <label class="fl">Company<select id="f-company" multiple></select></label>
         <label class="fl">Customer<input type="text" id="f-customer" list="dl-customer" autocomplete="off" placeholder="Pilih dari daftar"></label><datalist id="dl-customer"></datalist>
+        <label class="fl">Dikirim Via
+            <select id="f-kirim"><option value="">Semua</option><option value="JNE">JNE</option><option value="Driver">Driver</option><option value="belum">Belum dikirim</option></select>
+        </label>
         <label class="fl">Tahun Invoice
             <select id="f-inv-tahun"><option value="">Semua Tahun</option><?php foreach ($inv_years as $y) echo '<option' . ($y == date('Y') ? ' selected' : '') . '>' . $y . '</option>'; ?></select>
         </label>
@@ -324,7 +327,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
 
     function params() {
         return $.extend({}, f, {
-            company: CompanyMulti.val('#f-company'), customer: $('#f-customer').val(), fu: f.fu || '',
+            company: CompanyMulti.val('#f-company'), customer: $('#f-customer').val(), kirim: $('#f-kirim').val(), fu: f.fu || '',
             plan_bulan: $('#f-plan-bulan').val(), plan_tahun: $('#f-plan-tahun').val(), close_tahun: $('#f-close-tahun').val(),
             inv_tahun: $('#f-inv-tahun').val(), inv_bulan: $('#f-inv-bulan').val(), inv_dari: $('#f-inv-dari').val(), inv_sampai: $('#f-inv-sampai').val()
         });
@@ -430,6 +433,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         cust: ['Customer', {data: null, render: function (_, t, x) {
             return esc(x.customer) + '<span class="sub">' + esc(x.project) + ' · ' + esc(x.company_name) + '</span>' +
                 ((x.no_spk || x.top_ke) ? '<span class="sub">SPK ' + esc(x.no_spk || '–') + ' · TOP ' + esc(x.top_ke || '–') + '</span>' : ''); }}],
+        alamat: ['Alamat', {data: null, className: 'wrapt', render: function (_, t, x) { return ketHtml(x.alamat) || '<span class="asof">–</span>'; }}],
         nilai: ['Nilai Invoice', {data: null, className: 'num', render: function (_, t, x) { return nf(x.nilai); }}],
         sisa: ['Sisa', {data: null, className: 'num', render: function (_, t, x) { return '<b>' + nf(x.saldo) + '</b><span class="sub">dari ' + nf(x.nilai) + '</span>'; }}],
         kirim: ['Dikirim', {data: null, render: function (_, t, x) {
@@ -463,14 +467,14 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         aksi: ['<span class="sr-only">Aksi</span>', {data: null, className: 'no', render: function (_, t, x) { return aksiCell(x); }}]
     };
     var COLSETS = {
-        '1': ['no', 'inv', 'cust', 'nilai', 'aksi'],
-        '2': ['no', 'inv', 'cust', 'nilai', 'kirim', 'resi', 'aksi'],
+        '1': ['no', 'inv', 'cust', 'alamat', 'nilai', 'aksi'],
+        '2': ['no', 'inv', 'cust', 'alamat', 'nilai', 'kirim', 'resi', 'aksi'],
         // MP-R-28: kolom dasar (Invoice, Customer, Nilai Invoice) + kolom tugas tab itu saja
-        '3': ['no', 'inv', 'cust', 'nilai', 'sisa', 'terima', 'pic', 'fubr', 'aksi'],
-        '4': ['no', 'inv', 'cust', 'nilai', 'plan', 'bayar', 'aksi'],
-        late: ['no', 'inv', 'cust', 'nilai', 'sisa', 'pic', 'futerjadwal', 'aksi'],
-        bermasalah: ['no', 'inv', 'cust', 'nilai', 'sisa', 'umur', 'stfu', 'ket', 'aksi'],
-        close: ['no', 'inv', 'cust', 'nilai', 'plan', 'closeinfo', 'aksi']
+        '3': ['no', 'inv', 'cust', 'alamat', 'nilai', 'sisa', 'terima', 'pic', 'fubr', 'aksi'],
+        '4': ['no', 'inv', 'cust', 'alamat', 'nilai', 'plan', 'bayar', 'aksi'],
+        late: ['no', 'inv', 'cust', 'alamat', 'nilai', 'sisa', 'pic', 'futerjadwal', 'aksi'],
+        bermasalah: ['no', 'inv', 'cust', 'alamat', 'nilai', 'sisa', 'umur', 'stfu', 'ket', 'aksi'],
+        close: ['no', 'inv', 'cust', 'alamat', 'nilai', 'plan', 'closeinfo', 'aksi']
     };
     // Tab Semua (MP-FR-19): satu baris per invoice, informasi digabung per kolom berlabel.
     // Kolom ketiga tiap entri = judul grup header (mockup renderVC: header 2 baris, baris grup dibuat PiutangKolom).
@@ -479,6 +483,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         var num = function (k, b) { return {data: null, className: 'num', render: function (_, t, x) { var v = nf(x[k]); return b ? '<b>' + v + '</b>' : (k === 'terbayar' && !Number(x[k]) ? '–' : v); }}; };
         var txt = function (k) { return {data: null, render: function (_, t, x) { return x[k] ? esc(x[k]) : dash; }}; };
         var c = [COL.no, ['Invoice · Customer<span class="sub">No SPK · TOP · Company</span>', {data: null, className: 'fu-pin fu-pin2', render: function (_, t, x) { return COL.inv[1].render(_, t, x) + '<div>' + COL.cust[1].render(_, t, x) + '</div>'; }}],
+            COL.alamat,
             ['No Faktur', txt('no_faktur'), 'Invoice & Pajak'], ['PO', txt('no_po'), 'Invoice & Pajak'], ['Konsultan', txt('konsultan'), 'Invoice & Pajak'],
             ['Tanggal', {data: null, render: function (_, t, x) {
                 return lbl('Invoice', dmy(x.tgl_invoice)) + '<br>' + lbl('Kirim', dmy(x.tgl_kirim)) + '<br>' + lbl('Terima', dmy(x.tgl_terima)) + '<br>' + lbl('Plan bayar', dmy(x.plan_bayar)); }}],
@@ -882,7 +887,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     });
     $('#fu-kt-all').on('click', function () { $('#fu-table').toggleClass('kt-all'); $(this).text($('#fu-table').hasClass('kt-all') ? 'Ringkas semua keterangan' : 'Tampilkan semua keterangan'); });
     $('#f-fu').on('change', function () { f.fu = $(this).val(); renderChrome(); });
-    $('#f-company, #f-fu, #f-plan-bulan, #f-plan-tahun, #f-close-tahun, #f-inv-tahun, #f-inv-bulan').on('change', function () { load(); });
+    $('#f-company, #f-fu, #f-kirim, #f-plan-bulan, #f-plan-tahun, #f-close-tahun, #f-inv-tahun, #f-inv-bulan').on('change', function () { load(); });
     // Mengisi tanggal dari/sampai mengosongkan tahun/bulan supaya tidak saling bertabrakan (default bulan berjalan).
     $('#f-inv-dari, #f-inv-sampai').on('change', function () { if ($(this).val()) { $('#f-inv-tahun, #f-inv-bulan').val(''); } load(); });
     $('#f-inv-tahun, #f-inv-bulan').on('change', function () { $('#f-inv-dari, #f-inv-sampai').val(''); });

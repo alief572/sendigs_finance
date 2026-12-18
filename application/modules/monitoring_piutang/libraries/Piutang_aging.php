@@ -68,6 +68,8 @@ class Piutang_aging
         return self::is_date($tgl) && ($tgl >= self::tanggal_mulai() || self::is_follow_up_target($r) || self::is_dihapus($r));
     }
     const TABS = ['all', '1', '2', '3', '4', 'late', 'bermasalah', 'close'];
+    /** Filter Pengiriman (Follow Up Piutang): '' semua, 'belum' = belum dikirim, selain itu = isi kirim_via. */
+    const KIRIM_FILTERS = ['', 'JNE', 'Driver', 'belum'];
     const FU_FILTERS = ['', 'today', 'none', '1', '2', '3', '4', 'tambahan', 'selesai', 'bermasalah'];
     // Filter company grup: id kons_tr_company (STM 7, STM-Sustain 6, STM-Vuca 1, Vuca 4, Sustain 3; sama dengan modul Request Payment/Jurnal).
     const COMPANY_GROUPS = ['STM' => ['7', '6', '1'], 'VUCA' => ['4'], 'SUSTAIN' => ['3']];
@@ -911,6 +913,10 @@ class Piutang_aging
         if (!in_array($fu, self::FU_FILTERS, true)) {
             throw new InvalidArgumentException('Filter follow up tidak valid.');
         }
+        $kirim = (string) ($f['kirim'] ?? '');
+        if (!in_array($kirim, self::KIRIM_FILTERS, true)) {
+            throw new InvalidArgumentException('Filter pengiriman tidak valid.');
+        }
         self::period_check(['tahun' => $f['inv_tahun'] ?? '', 'bulan' => $f['inv_bulan'] ?? '', 'dari' => $f['inv_dari'] ?? '', 'sampai' => $f['inv_sampai'] ?? '']);
         $inv = ['tahun' => $f['inv_tahun'] ?? '', 'bulan' => $f['inv_bulan'] ?? '', 'dari' => $f['inv_dari'] ?? '', 'sampai' => $f['inv_sampai'] ?? ''];
         foreach (['plan_bulan' => [1, 12], 'plan_tahun' => [2000, 2100], 'close_tahun' => [2000, 2100]] as $k => $range) {
@@ -950,6 +956,9 @@ class Piutang_aging
                 continue;
             }
             if (self::filled($f['customer'] ?? null) && (string) ($r['customer'] ?? '') !== (string) $f['customer']) {
+                continue;
+            }
+            if ($kirim !== '' && ($kirim === 'belum' ? self::filled($r['tgl_kirim'] ?? null) : trim((string) ($r['kirim_via'] ?? '')) !== $kirim)) {
                 continue;
             }
             // Periode tanggal invoice (Follow Up Piutang): berlaku di semua tab (MP-FR-21).

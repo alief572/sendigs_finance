@@ -541,4 +541,19 @@ ok(in_array($pesan, $A::validate_ar(row(['no_faktur' => $panjang]), row()), true
 ok(!in_array($pesan, $A::validate_ar(row(['no_faktur' => str_repeat('9', 100)]), row()), true), 'faktur 100 diterima');
 ok(!in_array($pesan, $A::validate_ar(row(['no_faktur' => $panjang]), row(['no_faktur' => $panjang])), true), 'faktur lama panjang tidak memblokir');
 
+// Filter Pengiriman (Follow Up Piutang): JNE, Driver, belum dikirim, semua; nilai lain ditolak
+$kirimSet = [row(['id' => 'J', 'tgl_kirim' => '2026-10-02', 'kirim_via' => 'JNE']), row(['id' => 'D', 'tgl_kirim' => '2026-10-02', 'kirim_via' => 'Driver']),
+    row(['id' => 'B']), row(['id' => 'J2', 'tgl_kirim' => '2026-10-05', 'kirim_via' => 'JNE'])];
+$idsK = function ($f) use ($A, $kirimSet, $today) { return implode(',', array_column($A::filter_ar_rows($kirimSet, ['tab' => 'all'] + $f, $today), 'id')); };
+same($idsK([]), 'J,D,B,J2', 'kirim: tanpa filter = semua');
+same($idsK(['kirim' => '']), 'J,D,B,J2', 'kirim: kosong = semua');
+same($idsK(['kirim' => 'JNE']), 'J,J2', 'kirim: JNE');
+same($idsK(['kirim' => 'Driver']), 'D', 'kirim: Driver');
+same($idsK(['kirim' => 'belum']), 'B', 'kirim: belum dikirim');
+same($ids2($A::filter_ar_rows($kirimSet, ['tab' => '1', 'kirim' => 'belum'], $today)), 'B', 'kirim: bergabung dengan tab 1');
+foreach (['jne', 'Gojek', '1', 'JNE; DROP'] as $bad) {
+    $thr = false; try { $A::filter_ar_rows($kirimSet, ['tab' => 'all', 'kirim' => $bad], $today); } catch (InvalidArgumentException $e) { $thr = true; }
+    ok($thr, 'kirim: nilai tidak valid ditolak: ' . $bad);
+}
+
 echo "PASS: $n assertions\n";
