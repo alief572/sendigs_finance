@@ -79,10 +79,10 @@ class Accessories_model extends BF_Model
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
 			$nestedData[]	= "<div align='left'><span class='item-code-badge'>" . html_escape($row['id_stock']) . "</span></div>";
 			$nestedData[]	= "<div align='left' style='font-weight: 500; color: #1e3d36;'>" . html_escape(strtoupper(strtolower($row['stock_name']))) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['nm_category'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['trade_name'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['brand'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['spec'])) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower($row['nm_category']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower($row['trade_name']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower($row['brand']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower($row['spec']))) . "</div>";
 
 			$status = ($row['status'] == '1') ? 'Aktif' : 'Non-Aktif';
 			$badge_class = ($row['status'] == '1') ? 'active' : 'inactive';
@@ -124,10 +124,13 @@ class Accessories_model extends BF_Model
 
 	public function get_query_json_accessories($id_category, $like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
 	{
+		$binds = array();
 		$WHERE = '';
-		if ($id_category > 0) {
-			$WHERE = "AND a.id_category='" . $id_category . "'";
+		if ((int) $id_category > 0) {
+			$WHERE = "AND a.id_category = ?";
+			$binds[] = (int) $id_category;
 		}
+		$like = '%' . $this->db->escape_like_str((string) $like_value) . '%';
 		$sql = "SELECT
 					(@row:=@row+1) AS nomor,
 					a.*,
@@ -141,20 +144,22 @@ class Accessories_model extends BF_Model
 					LEFT JOIN accessories_category d ON a.id_category = d.id,
 					(SELECT @row:=0) r
 				WHERE 1=1 AND a.deleted_date IS NULL " . $WHERE . " AND (
-					a.stock_name LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-					OR a.id_stock LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-					OR a.trade_name LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-					OR a.brand LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-					OR a.spec LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-					OR b.code LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-					OR c.code LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-					OR d.nm_category LIKE '%" . $this->db->escape_like_str($like_value) . "%'
+					a.stock_name LIKE ?
+					OR a.id_stock LIKE ?
+					OR a.trade_name LIKE ?
+					OR a.brand LIKE ?
+					OR a.spec LIKE ?
+					OR b.code LIKE ?
+					OR c.code LIKE ?
+					OR d.nm_category LIKE ?
 				)
 			";
-		// echo $sql; exit;
+		for ($i = 0; $i < 8; $i++) {
+			$binds[] = $like;
+		}
 
-		$data['totalData'] = $this->db->query($sql)->num_rows();
-		$data['totalFiltered'] = $this->db->query($sql)->num_rows();
+		$data['totalData'] = $this->db->query($sql, $binds)->num_rows();
+		$data['totalFiltered'] = $data['totalData'];
 		$columns_order_by = array(
 			0 => 'nomor',
 			1 => 'id_stock',
@@ -165,11 +170,13 @@ class Accessories_model extends BF_Model
 			6 => 'spec',
 			7 => 'status'
 		);
+		$order_col = isset($columns_order_by[(int) $column_order]) ? $columns_order_by[(int) $column_order] : 'nomor';
+		$order_dir = (strtolower((string) $column_dir) === 'desc') ? 'DESC' : 'ASC';
 
-		$sql .= " ORDER BY a.id DESC, " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY a.id DESC, " . $order_col . " " . $order_dir . " ";
+		$sql .= " LIMIT " . (int) $limit_start . " ," . (int) $limit_length . " ";
 
-		$data['query'] = $this->db->query($sql);
+		$data['query'] = $this->db->query($sql, $binds);
 		return $data;
 	}
 
