@@ -1,3 +1,14 @@
+# Audit Trail Fase 12 SELESAI (17/17) — batch 2 `accessories_category`, `unit`, `unit_packing` (19 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi, belum di-commit. Batch 1 sudah di-push (`74f3271d`). Laporan: `docs/audits/phase-12-master-inventory-batch-2.md`; penutupan: `docs/audits/phase-12-completion.md`.
+- **File**: controller `accessories_category`, `unit`, `unit_packing` (ditulis ulang), tes baru `accessories_category/tests/Batch2_audit_test.php` dan `unit/tests/Batch2_audit_test.php`, manifest, laporan batch 2, laporan penutupan, rencana, checkpoint.
+- **Keputusan**: `unit` dan `unit_packing` hanya berbeda kategori dan awalan izin, jadi satu rancangan dan satu tes. Izin `add` kini ditentukan dari id di body POST (sebelumnya id di URL, sehingga modal edit hanya butuh `Add`). Edit/hapus/detail satuan dibatasi kategori modul dan baris aktif (sebelumnya `unit` bisa mengubah baris `packing`). `add`, `hapus`, `get_detail` pada satuan sebelumnya tanpa izin. Sukses hanya setelah commit. Hapus tetap soft delete tanpa cek pemakaian (belum ada keputusan bisnis).
+- **Validasi**: RED (0 event pada kode HEAD) lalu GREEN 336 dan 792; Batch 1 (611) tetap lulus; lint dan `git diff --check` bersih (PHP 8.5.12). DB dan browser tidak diuji.
+- **Sebelum deploy**: cek pemegang `Category_Stok.*`, `Master_Unit.*`, `Master_Unit_Packing.*`. Pemegang `Add` saja tidak lagi bisa mengedit.
+- **Langkah berikutnya**: commit batch 2; Fase 13 (Harga referensi) hanya bila diminta.
+
+---
+
 # Audit Trail Fase 12 batch 1 SELESAI — `accessories` (19 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi, belum di-commit. Fase 12: 6/17 endpoint. Laporan: `docs/audits/phase-12-master-inventory-batch-1.md`.

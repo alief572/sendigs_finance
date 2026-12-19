@@ -1198,7 +1198,7 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1212,7 +1212,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -1226,7 +1226,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -1237,19 +1237,26 @@
             "classification": "branch_review",
             "rollout": {
                 "phase": 12,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "246850b9f91389444736daffa60c46d0f6b9dca026775e1a72cf3e4c89067654",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "3d5b6b6329ba372e4b7b07ffb0b3867932a3f46c275f677ee7d2e33ffb4eead9",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "add",
                             "delete"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "accessories_category/tests/Batch2_audit_test.php (336 pemeriksaan; RED 0 event, GREEN)",
+                            "php -l controller dan tes",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/accessories_category/controllers/Accessories_category.php",
+                            "application/modules/accessories_category/tests/Batch2_audit_test.php"
+                        ]
                     }
                 ],
                 "note": "Baseline hook presence is not completed instrumentation."
@@ -17141,7 +17148,7 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17155,7 +17162,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17169,7 +17176,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -17180,19 +17187,26 @@
             "classification": "branch_review",
             "rollout": {
                 "phase": 12,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "fa5faaafbc6bfaaef978e8422f5e09b512c399ff408536b8698d5b00a5181f88",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "f8a6fc3259ced4d36735ec93f75f3354f0d45f072c1730743dda9c5d99f012e5",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "add",
                             "hapus"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "unit/tests/Batch2_audit_test.php (792 pemeriksaan untuk unit dan unit_packing; RED 0 event, GREEN)",
+                            "php -l controller dan tes",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/unit/controllers/Unit.php",
+                            "application/modules/unit/tests/Batch2_audit_test.php"
+                        ]
                     }
                 ],
                 "note": "Baseline hook presence is not completed instrumentation."
@@ -17224,7 +17238,7 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17238,7 +17252,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17252,7 +17266,7 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -17263,19 +17277,26 @@
             "classification": "branch_review",
             "rollout": {
                 "phase": 12,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "9e7641316f99dd667e7b81c5d41b02df04fdc95a0d8de86566e89e67e0053c31",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "e6eac670fdd22971657fe3dced8d2c400cfcabb3f9d556a2959cba60b42f58a9",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "add",
                             "hapus"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "unit/tests/Batch2_audit_test.php (792 pemeriksaan untuk unit dan unit_packing; RED 0 event, GREEN)",
+                            "php -l controller dan tes",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/unit_packing/controllers/Unit_packing.php",
+                            "application/modules/unit/tests/Batch2_audit_test.php"
+                        ]
                     }
                 ],
                 "note": "Baseline hook presence is not completed instrumentation."
@@ -17775,10 +17796,10 @@
         "schema_version": 1,
         "updated_at_wib": "2026-12-19",
         "current_phase": 12,
-        "phase_status": "Fase 11 selesai (29/29); Fase 12 sedang dikerjakan: batch 1 accessories selesai (6/17)",
-        "next_phase": 12,
-        "next_module": "accessories_category",
-        "next_batch": 2,
+        "phase_status": "Fase 12 selesai (17/17); Fase 13 belum dimulai",
+        "next_phase": 13,
+        "next_module": "price_sup_barang_stok",
+        "next_batch": 1,
         "maximum_endpoints_per_batch": 10,
         "phases": [
             {
@@ -17959,17 +17980,17 @@
             {
                 "phase": 12,
                 "title": "Master inventory",
-                "status": "sedang dikerjakan",
+                "status": "selesai",
                 "modules": [
                     "accessories",
                     "accessories_category",
                     "unit",
                     "unit_packing"
                 ],
-                "completed_endpoints": 6,
+                "completed_endpoints": 17,
                 "total_endpoints": 17,
-                "remaining_endpoints": 11,
-                "note": "Batch 1 accessories selesai (6). Batch 2: accessories_category 3, unit 4, unit_packing 4. Laporan: docs/audits/phase-12-master-inventory-batch-1.md."
+                "remaining_endpoints": 0,
+                "note": "Fase 12 selesai 17/17. Penutupan: docs/audits/phase-12-completion.md."
             },
             {
                 "phase": 13,

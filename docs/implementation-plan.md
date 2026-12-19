@@ -765,7 +765,7 @@ Sumber: review keamanan `request_pr_stok`. Fase: (1) izin approval `app_pr_stock
 
 ## Audit Trail Fase 12 — Master inventory (dimulai 19 Desember 2026)
 
-17 endpoint: `accessories` 6, `accessories_category` 3, `unit` 4, `unit_packing` 4. Batch: (1, selesai 19 Desember 2026) `accessories` 6, laporan `docs/audits/phase-12-master-inventory-batch-1.md`; (2) `accessories_category`, `unit`, `unit_packing` 11 endpoint (dipecah bila jalur berbeda). Keputusan terbuka: apakah penghapusan master yang masih dipakai harus ditolak (saat ini perilaku lama dipertahankan).
+17 endpoint: `accessories` 6, `accessories_category` 3, `unit` 4, `unit_packing` 4. Batch: (1, selesai 19 Desember 2026) `accessories` 6, laporan `docs/audits/phase-12-master-inventory-batch-1.md`; (2, selesai 19 Desember 2026) `accessories_category` 3, `unit` 4, `unit_packing` 4, laporan `docs/audits/phase-12-master-inventory-batch-2.md`; Fase 12 selesai 17/17, penutupan `docs/audits/phase-12-completion.md`. Keputusan terbuka: apakah penghapusan master yang masih dipakai harus ditolak (saat ini perilaku lama dipertahankan).
 
 ## Audit Trail Fase 11 — Outgoing dan Stock (dimulai 18 Desember 2026)
 
