@@ -113,7 +113,21 @@ Berhasil — daftar aset, `data` berupa array:
       "lokasi_asset": "0",
       "cost_center": null,
       "id_company": "1",
-      "nm_company": null
+      "nm_company": null,
+      "merk": "Advan",
+      "no_seri": "00012",
+      "rentang_ukur": null,
+      "resolusi": null,
+      "lokasi_fisik": "Lab 1",
+      "operator_default": null,
+      "deskripsi_alat": "Laptop",
+      "keterangan": null,
+      "utilitas_per_hari": 12,
+      "hari_per_tahun": 250,
+      "disposal_persen": 12.5,
+      "disposal_rp": 811088,
+      "target_utilitas": 12000,
+      "dasar_susut": 5677612
     }
   ],
   "meta": { "total": 93, "page": 1, "per_page": 50, "last_page": 2, "count": 50 },
@@ -154,30 +168,27 @@ tercatat di log server.
 `schema` dinaikkan bila ada perubahan yang memutus klien. Penambahan field baru
 tidak menaikkannya, jadi sisi ITAM sebaiknya mengabaikan field yang tidak dikenal.
 
-## Catatan data — penting untuk sisi ITAM
+## Field aset untuk ITAM
 
-Diperiksa langsung ke register pada Desember 2026, 93 aset:
+Pastikan tabel `asset` sudah memiliki 11 kolom pada
+[`asset_details.sql`](../asset/migrations/asset_details.sql) sebelum deployment.
+Jalankan migrasi hanya jika kolom tersebut belum ada. Sertakan juga
+`application/libraries/Asset_depreciation.php` untuk perhitungan residu.
 
-- **`lokasi_asset` berisi `"0"` untuk seluruh 93 aset.** Kolom ini tidak pernah
-  diisi. Lokasi aset adalah milik ITAM; jangan menimpa lokasi di ITAM dengan
-  nilai dari sini.
-- **`cost_center` dan `nm_company` selalu `null`.** Keduanya tetap dipaparkan
-  supaya klien tidak perlu diubah bila nanti mulai diisi.
-- **`id_company` praktis seragam** — `"1"` untuk 92 aset, `"0"` untuk satu aset.
-- **Satu baris adalah satu unit fisik.** Pembelian berjumlah banyak dipecah
-  menjadi beberapa baris: `qty` menyimpan jumlah pembelian asalnya dan `asset_ke`
-  nomor unitnya, jadi pembelian 6 unit menghasilkan 6 baris dengan `asset_ke`
-  1 sampai 6 dan `kd_asset` yang berbeda. Saat memetakan ke ITAM, cocokkan per
-  unit, bukan per pembelian.
-- **Kategori di Sendigs hanya 3** dan merupakan kelompok penyusutan pajak, bukan
-  kategori operasional. Pemetaan ke 5 kategori ITAM bersifat banyak-ke-satu dan
-  arah baliknya tidak bisa dipulihkan — simpan pemetaannya secara eksplisit.
-- **Tidak ada kolom serial number di Sendigs.** Serial, brand, model, kondisi,
-  dan foto tetap sepenuhnya milik ITAM.
+Daftar dan detail mengembalikan field yang sama. Gunakan `kd_asset` sebagai
+identitas per unit. `qty` menyimpan jumlah pembelian awal dan `asset_ke` nomor unit.
 
-Register hanya berisi 93 baris, jadi **tarik penuh saja** — tidak ada filter
-inkremental, dan belum perlu. Kalau nanti datanya tumbuh besar, tambahkan
-parameter `updated_since`; tabel `asset` punya `modified_date` yang bisa dipakai.
+- `merk`, `no_seri`, `rentang_ukur`, `resolusi`, `lokasi_fisik`, `operator_default`,
+  `deskripsi_alat` dan `keterangan` berupa teks atau `null`. Nol di awal nomor
+  seri dipertahankan. Gunakan `lokasi_fisik` untuk lokasi yang diisi pada form.
+  Field lama `lokasi_asset` tetap tersedia dan dapat bernilai `"0"`.
+- `target_utilitas` adalah jumlah tes selama masa manfaat, yaitu
+  `utilitas_per_hari × hari_per_tahun × depresiasi_tahun`.
+- `disposal_persen` adalah angka persen. `disposal_rp` adalah nilai residu per
+  unit yang dibulatkan ke rupiah penuh. `dasar_susut` adalah selisih antara
+  `nilai_asset` dan `disposal_rp`.
+- Nilai hitung menjadi `null` jika input yang diperlukan kosong. Angka nol
+  tetap bernilai nol.
 
 ## Contoh pemakaian di ITAM (Laravel)
 
@@ -209,9 +220,7 @@ do {
     }
 
     foreach ($response['data'] as $asset) {
-        // Isi kolom yang kosong, jangan menimpa barisnya: serial number,
-        // lokasi, PIC, dan kondisi hanya ada di ITAM dan akan hilang bila
-        // seluruh baris ditulis ulang dari payload ini.
+        // Cocokkan kd_asset dan hindari menimpa data ITAM dengan nilai kosong.
     }
 
     $page++;

@@ -2,6 +2,8 @@
 	exit('No direct script access allowed');
 }
 
+require_once __DIR__ . '/Asset_depreciation.php';
+
 /**
  * Pembentuk payload Asset API.
  *
@@ -9,8 +11,8 @@
  * Tugasnya mengubah baris tabel menjadi bentuk yang stabil untuk dikonsumsi
  * ITAM: nama field tetap, tipe data konsisten, tanggal ISO.
  *
- * Setiap jawaban memakai envelope yang sama dengan empat kunci yang SELALU
- * ada — success, data, meta, error — sehingga klien bisa langsung bercabang
+ * Setiap jawaban memakai envelope yang sama dengan lima kunci yang SELALU
+ * ada — success, schema, data, meta, error — sehingga klien bisa langsung bercabang
  * pada `success` tanpa memeriksa keberadaan field lain. Pada keberhasilan
  * `error` bernilai null; pada kegagalan `data` bernilai null.
  */
@@ -32,14 +34,29 @@ class Asset_api_presenter
 	/** Bentuk satu baris tabel asset menjadi entri API. */
 	public function asset(array $row)
 	{
+		$cost = $this->int($row, 'nilai_asset');
+		$years = $this->int($row, 'depresiasi');
+		$daily = $this->int($row, 'utilitas_per_hari');
+		$days = $this->int($row, 'hari_per_tahun');
+		$percent = $this->text($row, 'disposal_persen');
+		if ($percent !== null) {
+			try {
+				$percent = (float) Asset_depreciation::percent($percent);
+			} catch (InvalidArgumentException $e) {
+				$percent = null;
+			}
+		}
+		$residual = $cost !== null && $percent !== null
+			? Asset_depreciation::residual($cost, $percent) : null;
+
 		return array(
 			'kd_asset'         => $this->text($row, 'kd_asset'),
 			'nm_asset'         => $this->text($row, 'nm_asset'),
 			'category_id'      => $this->int($row, 'category'),
 			'nm_category'      => $this->text($row, 'nm_category'),
 			'tgl_perolehan'    => $this->date($row, 'tgl_perolehan'),
-			'nilai_asset'      => $this->int($row, 'nilai_asset'),
-			'depresiasi_tahun' => $this->int($row, 'depresiasi'),
+			'nilai_asset'      => $cost,
+			'depresiasi_tahun' => $years,
 			'qty'              => $this->int($row, 'qty'),
 			'asset_ke'         => $this->int($row, 'asset_ke'),
 			'kdcab'            => $this->text($row, 'kdcab'),
@@ -47,6 +64,21 @@ class Asset_api_presenter
 			'cost_center'      => $this->text($row, 'cost_center'),
 			'id_company'       => $this->text($row, 'id_company'),
 			'nm_company'       => $this->text($row, 'nm_company'),
+			'merk'             => $this->text($row, 'merk'),
+			'no_seri'          => $this->text($row, 'no_seri'),
+			'rentang_ukur'     => $this->text($row, 'rentang_ukur'),
+			'resolusi'         => $this->text($row, 'resolusi'),
+			'lokasi_fisik'     => $this->text($row, 'lokasi_fisik'),
+			'operator_default' => $this->text($row, 'operator_default'),
+			'deskripsi_alat'   => $this->text($row, 'deskripsi_alat'),
+			'keterangan'       => $this->text($row, 'keterangan'),
+			'utilitas_per_hari' => $daily,
+			'hari_per_tahun'   => $days,
+			'disposal_persen'  => $percent,
+			'disposal_rp'      => $residual,
+			'target_utilitas'  => $daily !== null && $days !== null && $years !== null
+				? $daily * $days * $years : null,
+			'dasar_susut'      => $residual !== null ? $cost - $residual : null,
 		);
 	}
 

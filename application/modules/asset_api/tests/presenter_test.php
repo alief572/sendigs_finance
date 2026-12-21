@@ -73,8 +73,30 @@ check($a['lokasi_asset'] === '0', 'lokasi 0 bukan null — ini nilai, bukan keko
 // nama field entri dikunci: perubahannya memutus klien ITAM
 $entryKeys = array('kd_asset','nm_asset','category_id','nm_category','tgl_perolehan',
 	'nilai_asset','depresiasi_tahun','qty','asset_ke','kdcab','lokasi_asset','cost_center',
-	'id_company','nm_company');
+	'id_company','nm_company','merk','no_seri','rentang_ukur','resolusi','lokasi_fisik',
+	'operator_default','deskripsi_alat','keterangan','utilitas_per_hari','hari_per_tahun',
+	'disposal_persen','disposal_rp','target_utilitas','dasar_susut');
 check(array_keys($a) === $entryKeys, 'susunan field entri tidak berubah');
+check($a['disposal_rp'] === null && $a['dasar_susut'] === null && $a['target_utilitas'] === null,
+	'hasil hitung null bila input belum tersedia');
+$details = array(
+	'merk' => 'ABC', 'no_seri' => '00012', 'rentang_ukur' => '1-10', 'resolusi' => '0.5',
+	'lokasi_fisik' => 'Lab', 'operator_default' => 'Analis', 'deskripsi_alat' => 'Alat ukur',
+	'keterangan' => 'Baru',
+);
+$unit = $details + array('utilitas_per_hari' => '12', 'hari_per_tahun' => '250',
+	'disposal_persen' => '12.50', 'nilai_asset' => '1004') + $row;
+$item = $p->single($unit)['data'];
+check($item === $p->assets(array($unit), 1, 1, 50)['data'][0], 'daftar dan detail identik');
+foreach ($details as $key => $value) {
+	check($item[$key] === $value, 'teks tetap utuh: ' . $key);
+}
+check($item['utilitas_per_hari'] === 12 && $item['hari_per_tahun'] === 250
+	&& $item['target_utilitas'] === 12000, 'target selama masa manfaat');
+check($item['disposal_persen'] === 12.5 && $item['disposal_rp'] === 126
+	&& $item['dasar_susut'] === 878, 'residu dibulatkan per unit');
+$zero = $p->asset(array('disposal_persen' => '0.00', 'utilitas_per_hari' => '0') + $unit);
+check($zero['disposal_rp'] === 0 && $zero['target_utilitas'] === 0, 'nol tetap nol');
 
 // nilai besar tetap utuh — gedung Rp 1,82 miliar
 check($p->asset(array('nilai_asset' => '1819371940'))['nilai_asset'] === 1819371940, 'nilai miliaran tidak terpotong');
@@ -92,7 +114,7 @@ foreach (array('', null, 'abc') as $bad) {
 
 // baris kosong tidak boleh melempar error
 $emptyRow = $p->asset(array());
-check(count($emptyRow) === 14 && $emptyRow['kd_asset'] === null, 'baris kosong tetap menghasilkan bentuk lengkap');
+check($emptyRow === array_fill_keys($entryKeys, null), 'baris kosong tetap menghasilkan bentuk lengkap');
 
 // --- informasi halaman ---
 check($list['meta'] === array('total' => 93, 'page' => 2, 'per_page' => 50, 'last_page' => 2, 'count' => 2), 'meta halaman benar');

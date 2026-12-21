@@ -17,7 +17,9 @@ class Asset_api extends MX_Controller
 	/** Kolom yang dipaparkan. Sengaja ditulis eksplisit, bukan SELECT *. */
 	private $assetFields = 'kd_asset, nm_asset, category, nm_category, tgl_perolehan,
 		nilai_asset, depresiasi, qty, asset_ke, kdcab, lokasi_asset, cost_center,
-		id_company, nm_company';
+		id_company, nm_company, merk, no_seri, rentang_ukur, resolusi, lokasi_fisik,
+		operator_default, deskripsi_alat, keterangan, utilitas_per_hari, hari_per_tahun,
+		disposal_persen';
 
 	private $auth;
 	private $presenter;
