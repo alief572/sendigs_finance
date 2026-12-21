@@ -18,9 +18,11 @@ class Budget_logic
 	/** Bentuk baku satu baris supaya perbandingan master dan draf tidak terkecoh oleh tipe data. */
 	public static function normalize(array $r)
 	{
+		$coa = trim((string) ($r['coa'] ?? ''));
 		return array(
 			'id'           => isset($r['id']) && $r['id'] !== '' && $r['id'] !== null ? (int) $r['id'] : null,
-			'coa'          => trim((string) ($r['coa'] ?? '')),
+			// "0" = pilihan "Select An Option" dari GetCoaCombo yang sempat tersimpan: anggap belum diisi.
+			'coa'          => $coa === '0' ? '' : $coa,
 			'nama'         => trim((string) ($r['nama'] ?? '')),
 			'tipe'         => (($r['tipe'] ?? 'bulan') === 'tahun') ? 'tahun' : 'bulan',
 			'tanggal'      => trim((string) ($r['tanggal'] ?? '')),
