@@ -1,6 +1,6 @@
 <div class="box box-primary">
 	<div class="box-header">
-		<h3 class="box-title"></h3>
+		<h3 class="box-title">Informasi Dasar</h3>
 	</div>
 	<div class="box-body">
 		<div class='form-group row'>
@@ -42,17 +42,38 @@
 			<label class='label-control col-sm-2'><b>Company <span class='text-red'>*</span></b></label>
 			<div class='col-sm-4'>
 				<select name='company_asset' id='company_asset' class='form-control input-md chosen-select'>
-					<option value='0'>Pilih Company</option>
+					<option value=''>Pilih Company</option>
 					<?php
 					foreach ($list_comp as $val => $valx) {
 						// $sexd	= ($valx['nm_dept'] == 'UMUM')?'selected':'';
 						$sexd	= "";
-						echo "<option value='" . $valx['id'] . "' " . $sexd . ">" . strtoupper($valx['nm_company']) . "</option>";
+						echo "<option value='" . html_escape($valx['id']) . "' " . $sexd . ">" . html_escape(strtoupper($valx['nm_company'])) . "</option>";
 					}
 					?>
 				</select>
 			</div>
 		</div>
+		<div class='form-group row'>
+
+			<label class='label-control col-sm-2'><b>Qty <span class='text-red'>*</span></b></label>
+			<div class='col-sm-4'>
+				<?php
+				echo form_input(array('id' => 'qty', 'name' => 'qty', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Qty Assets', 'data-decimal' => '.', 'data-thousand' => '', 'data-precision' => '0', 'data-allow-zero' => false));
+				?>
+			</div>
+			<label class='label-control col-sm-2'><b>Tanggal Perolehan <span class='text-red'>*</span></b></label>
+			<div class='col-sm-4'>
+				<?php
+				echo form_input(array('id' => 'tanggal', 'name' => 'tanggal', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Tanggal', 'readonly' => 'readonly'));
+				?>
+			</div>
+		</div>
+
+		<?php
+		$asset = [];
+		require __DIR__ . '/asset_info.php';
+		?>
+		<h4 class="page-header">Depresiasi &amp; Utilitas</h4>
 		<div class="form-group row">
 			<label class='label-control col-sm-2'><b>Jangka Waktu <span class='text-red'>*</span></b></label>
 			<div class='col-sm-4'>
@@ -75,33 +96,15 @@
 				echo form_input(array('id' => 'nilai_asset', 'name' => 'nilai_asset', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Nilai Asset', 'data-decimal' => '.', 'data-thousand' => '', 'data-precision' => '0', 'data-allow-zero' => false));
 				?>
 			</div>
-			<label class='label-control col-sm-2'><b>Dipresiasi Perbulan</b></label>
+			<label class='label-control col-sm-2'><b>Depresiasi per Bulan</b></label>
 			<div class='col-sm-4'>
 				<?php
-				echo form_input(array('id' => 'value', 'name' => 'value', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Dipresiasi Perbulan', 'readonly' => 'readonly', 'data-decimal' => '.', 'data-thousand' => '', 'data-precision' => '0', 'data-allow-zero' => false));
+				echo form_input(array('id' => 'value', 'name' => 'value', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Depresiasi per Bulan', 'readonly' => 'readonly', 'data-decimal' => '.', 'data-thousand' => '', 'data-precision' => '0', 'data-allow-zero' => false));
 				?>
 			</div>
 		</div>
-		<div class='form-group row'>
-
-			<label class='label-control col-sm-2'><b>Qty <span class='text-red'>*</span></b></label>
-			<div class='col-sm-4'>
-				<?php
-				echo form_input(array('id' => 'qty', 'name' => 'qty', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Qty Assets', 'data-decimal' => '.', 'data-thousand' => '', 'data-precision' => '0', 'data-allow-zero' => false));
-				?>
-			</div>
-
-		</div>
-		<div class='form-group row'>
-			<label class='label-control col-sm-2'><b>Tanggal Perolehan <span class='text-red'>*</span></b></label>
-			<div class='col-sm-4'>
-				<?php
-				echo form_input(array('id' => 'tanggal', 'name' => 'tanggal', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Tanggal', 'readonly' => 'readonly'));
-				?>
-			</div>
-		</div>
-
 		<?php
+		require __DIR__ . '/asset_usage.php';
 		echo form_button(array('type' => 'button', 'class' => 'btn btn-md btn-primary', 'value' => 'save', 'content' => 'Save', 'id' => 'simpan-bro', 'style' => 'width:100px; float:right;')) . ' ';
 		?>
 	</div>
@@ -133,34 +136,9 @@
 		});
 	});
 
-	$(document).on('keyup', '#nilai_asset', function() {
-		var nilai_asset = $('#nilai_asset').val();
-		var qty_asset = $('#qty').val();
-		var depresiasi = parseFloat($('#depresiasi').val());
-		var nilai = parseFloat(nilai_asset.split(',').join(''));
-
-		var per_bulan = (nilai / (depresiasi * 12));
-		if (isNaN(per_bulan)) {
-			var per_bulan = 0;
-		}
-		$('#value').val(per_bulan.toFixed(0));
-	});
-
-	$(document).on('change', '#depresiasi', function() {
-		var nilai_asset = $('#nilai_asset').val();
-		var qty_asset = $('#qty').val();
-		var depresiasi = parseFloat($('#depresiasi').val());
-		var nilai = parseFloat(nilai_asset.split(',').join(''));
-
-		var per_bulan = (nilai / (depresiasi * 12));
-		if (isNaN(per_bulan)) {
-			var per_bulan = 0;
-		}
-		$('#value').val(per_bulan.toFixed(0));
-	});
-
 	$('#simpan-bro').click(function(e) {
 		e.preventDefault();
+		if (!document.getElementById('form_proses_bro').reportValidity()) return;
 		$(this).prop('disabled', true);
 		var nm_asset = $('#nm_asset').val();
 		var category = $('#category').val();

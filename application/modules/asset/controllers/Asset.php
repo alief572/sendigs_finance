@@ -2,6 +2,9 @@
 	exit('No direct script access allowed');
 }
 
+require_once dirname(__DIR__) . '/Asset_details.php';
+require_once dirname(__DIR__) . '/Asset_journal.php';
+
 class Asset extends Admin_Controller
 {
 
@@ -11,7 +14,6 @@ class Asset extends Admin_Controller
 	protected $deletePermission = 'Assets.Delete';
 
 	protected $hris;
-	protected $consultant;
 
 	public function __construct()
 	{
@@ -25,18 +27,20 @@ class Asset extends Admin_Controller
 		date_default_timezone_set('Asia/Bangkok');
 		$this->template->page_icon('fa fa-table');
 
-		$this->hris = $this->load->database('hris', true);
-		$this->consultant = $this->load->database('consultant', true);
+	}
+
+	private function hris()
+	{
+		if (!$this->hris) $this->hris = $this->load->database('hris', true);
+		return $this->hris;
 	}
 
 	public function index()
 	{
 		$this->auth->restrict($this->viewPermission);
 		$this->template->title('List Assets');
-		$cabang		= $this->db->query("SELECT * FROM cabang WHERE sts_aktif = 'aktif'")->result_array();
 		$dataArr = array(
-			'cabang' => $cabang,
-			'kategori' => $this->Asset_model->getList('asset_category'),
+			'filters' => $this->Asset_model->reportFilters(),
 			'import_ready' => has_permission($this->addPermission) && $this->assetImportReady(),
 			'import_nonce' => has_permission($this->addPermission) ? $this->assetImportNonce() : ''
 		);
@@ -64,12 +68,24 @@ class Asset extends Admin_Controller
 		return $nonce;
 	}
 
+	private function assetCompanies($label = 'nm_company')
+	{
+		$consultant = $this->load->database('consultant', true);
+		$query = $consultant->select($label === 'name' ? 'id, nm_company AS name' : 'id, nm_company')
+			->order_by('nm_company')
+			->get('kons_tr_company');
+		if (!$query) {
+			show_error('Daftar perusahaan dari database consultant tidak dapat dimuat.');
+		}
+		return $query->result_array();
+	}
+
 	private function assetImportMasters()
 	{
 		require_once APPPATH . 'libraries/Asset_import.php';
 		$categories = $this->db->select('id, nm_category AS name')->where('status', 'Y')->where('deleted', 'N')->order_by('nm_category')->get('asset_category')->result_array();
-		$companies = $this->consultant->select('id, nm_company AS name')->order_by('nm_company')->get('kons_tr_company')->result_array();
-		$departments = $this->hris->select('a.id, a.name AS department, b.name AS company')->from('departments a')->join('companies b', 'b.id=a.company_id', 'left')->order_by('a.name')->get()->result_array();
+		$companies = $this->assetCompanies('name');
+		$departments = $this->hris()->select('a.id, a.name AS department, b.name AS company')->from('departments a')->join('companies b', 'b.id=a.company_id', 'left')->order_by('a.name')->get()->result_array();
 		$departmentLabels = [];
 		foreach ($departments as $department) { $departmentLabels[] = ['id' => $department['id'], 'name' => $department['department'] . ' - ' . ($department['company'] ?: 'Tanpa company')]; }
 		return (new Asset_import())->masters(['category' => $categories, 'company' => $companies, 'department' => $departmentLabels]);
@@ -166,53 +182,66 @@ class Asset extends Admin_Controller
 
 	public function modal_edit()
 	{
-		$this->consultant->select('a.*');
-		$this->consultant->from('kons_tr_company a');
-		$get_company = $this->consultant->get()->result_array();
+		$get_company = $this->assetCompanies();
 
-		$this->hris->select('a.id, a.name as nm_dept, b.name as nm_comp');
-		$this->hris->from('departments a');
-		$this->hris->join('companies b', 'b.id = a.company_id', 'left');
-		$get_dept = $this->hris->get()->result_array();
+		$this->hris()->select('a.id, a.name as nm_dept, b.name as nm_comp');
+		$this->hris()->from('departments a');
+		$this->hris()->join('companies b', 'b.id = a.company_id', 'left');
+		$get_dept = $this->hris()->get()->result_array();
 
 		$data = [
 			'list_company' => $get_company,
 			'list_dept' => $get_dept
 		];
 
+		$data['posted'] = $this->db->query("SELECT COUNT(*) AS months, COALESCE(SUM(g.nilai_susut),0) AS amount
+			FROM asset_generate g JOIN asset a ON a.kd_asset=g.kd_asset WHERE a.id=? AND g.flag IN ('Y','L')",
+			[$this->uri->segment(3)])->row_array();
 		$this->load->view('modal_edit', $data);
+	}
+
+	private function localJournal($period)
+	{
+		$this->db->initialize();
+		return new Asset_journal($this->db->conn_id, $this->session->userdata('app_session')['kdcab'], $period);
 	}
 
 	public function modal_jurnal()
 	{
-		$this->load->view('modal_jurnal');
+		$this->auth->restrict($this->managePermission);
+		$period = $this->input->get('period') ?: date('Y-m');
+		$rows = $this->localJournal($period)->preview();
+		$nonce = bin2hex(random_bytes(24));
+		$this->session->set_userdata('asset_journal_preview', compact('period','rows','nonce'));
+		$this->load->view('modal_jurnal', compact('period','rows','nonce'));
 	}
 
 	public function modal_view()
 	{
-
-		$this->consultant->select('a.*');
-		$this->consultant->from('kons_tr_company a');
-		$get_company = $this->consultant->get()->result_array();
-
-		$data = [
-			'list_company' => $get_company
-		];
-
-		$this->load->view('modal_view', $data);
+		$this->auth->restrict($this->viewPermission);
+		$id = (int)$this->uri->segment(3);
+		$period = $this->Asset_model->reportPeriod($this->input->get('period'));
+		$report = $this->Asset_model->reportDetail($id, $period);
+		if (!$report) return show_404();
+		$asset = $this->db->get_where('asset', ['id'=>$id])->row_array();
+		$history = $this->db->order_by('tahun, bulan')->get_where('asset_generate', ['kd_asset'=>$asset['kd_asset']])->result_array();
+		$this->load->view('modal_view', [
+			'asset'=>$asset, 'report'=>$report, 'period'=>$period, 'schedule'=>$history,
+			'historyOnly'=>$this->input->get('history') === '1',
+			'department'=>$report['dept'] ?: ($asset['lokasi_asset'] ?: '-'),
+			'list_company'=>$this->assetCompanies()
+		]);
 	}
 
 	public function modal()
 	{
 
-		$this->hris->select('a.id, a.name as nm_dept, b.name as nm_comp');
-		$this->hris->from('departments a');
-		$this->hris->join('companies b', 'b.id = a.company_id', 'left');
-		$get_dept = $this->hris->get()->result_array();
+		$this->hris()->select('a.id, a.name as nm_dept, b.name as nm_comp');
+		$this->hris()->from('departments a');
+		$this->hris()->join('companies b', 'b.id = a.company_id', 'left');
+		$get_dept = $this->hris()->get()->result_array();
 
-		$this->consultant->select('a.id, a.nm_company');
-		$this->consultant->from('kons_tr_company a');
-		$get_company = $this->consultant->get()->result_array();
+		$get_company = $this->assetCompanies();
 
 		$dataArr = array(
 			'list_dept' => $get_dept,
@@ -225,208 +254,26 @@ class Asset extends Admin_Controller
 
 	public function InsertJurnal()
 	{
-		$ArrJurnal_D = $this->Asset_model->getList('asset_jurnal');
-		$ArrJurnal_K = $this->Asset_model->getList('asset_jurnal');
-
-		$ArrDebit = array();
-		$ArrKredit = array();
-		$ArrJavh = array();
-		$Loop = 0;
-		foreach ($ArrJurnal_D as $val => $valx) {
-			$Loop++;
-
-			if ($valx['category'] == 1) {
-				$coaD 	= "6831-02-01";
-				$ketD	= "BIAYA PENYUSUTAN KENDARAAN";
-				$coaK 	= "1309-05-01";
-				$ketK	= "AKUMULASI PENYUSUTAN KENDARAAN";
-			}
-			if ($valx['category'] == 2) {
-				$coaD 	= "6831-06-01";
-				$ketD	= "BIAYA PENYUSUTAN HARTA LAINNYA";
-				$coaK 	= "1309-08-01";
-				$ketK	= "AKUMULASI PENYUSUTAN HARTA LAINNYA";
-			}
-			if ($valx['category'] == 3) {
-				$coaD 	= "6831-01-01";
-				$ketD	= "BIAYA PENYUSUTAN BANGUNAN";
-				$coaK 	= "1309-07-01";
-				$ketK	= "AKUMULASI PENYUSUTAN BANGUNAN";
-			}
-
-			$ArrDebit[$Loop]['tipe'] 			= "JV";
-			$ArrDebit[$Loop]['nomor'] 			= $this->Jurnal_model->get_Nomor_Jurnal_Memorial($valx['kdcab'], date('Y-m-d'));
-			$ArrDebit[$Loop]['tanggal'] 		= date('Y-m-d');
-			$ArrDebit[$Loop]['no_perkiraan'] 	= $coaD;
-			$ArrDebit[$Loop]['keterangan'] 		= $ketD;
-			$ArrDebit[$Loop]['no_reff'] 		= "";
-			$ArrDebit[$Loop]['debet'] 			= $valx['sisa_nilai'];
-			$ArrDebit[$Loop]['kredit'] 			= 0;
-
-			$ArrKredit[$Loop]['tipe'] 			= "JV";
-			$ArrKredit[$Loop]['nomor'] 			= $this->Jurnal_model->get_Nomor_Jurnal_Memorial($valx['kdcab'], date('Y-m-d'));
-			$ArrKredit[$Loop]['tanggal'] 		= date('Y-m-d');
-			$ArrKredit[$Loop]['no_perkiraan'] 	= $coaK;
-			$ArrKredit[$Loop]['keterangan'] 	= $ketK;
-			$ArrKredit[$Loop]['no_reff'] 		= "";
-			$ArrKredit[$Loop]['debet'] 			= 0;
-			$ArrKredit[$Loop]['kredit'] 		= $valx['sisa_nilai'];
-
-			$ArrJavh[$Loop]['nomor'] 			= $this->Jurnal_model->get_Nomor_Jurnal_Memorial($valx['kdcab'], date('Y-m-d'));
-			$ArrJavh[$Loop]['tgl'] 			= date('Y-m-d');
-			$ArrJavh[$Loop]['jml'] 				= $valx['sisa_nilai'];
-			$ArrJavh[$Loop]['kdcab'] 			= $valx['kdcab'];
-			$ArrJavh[$Loop]['jenis'] 			= "V";
-			$ArrJavh[$Loop]['keterangan'] 		= "PENYUSUTAN ASSET";
-			$ArrJavh[$Loop]['bulan'] 			= ltrim(date('m'), 0);
-			$ArrJavh[$Loop]['tahun'] 			= date('Y');
-			$ArrJavh[$Loop]['user_id'] 			= "System";
-			$ArrJavh[$Loop]['tgl_jvkoreksi'] 	= date('Y-m-d');
-
-			$this->Jurnal_model->update_Nomor_Jurnal($valx['kdcab'], 'JM');
-		}
-
-		// echo "<pre>";
-		// print_r($ArrDebit);
-		// print_r($ArrKredit);
-		// print_r($ArrJavh);
-		// exit;
-
-		$this->db->trans_start();
-		$this->db->insert_batch('jurnal', $ArrDebit);
-		$this->db->insert_batch('jurnal', $ArrKredit);
-		$this->db->insert_batch('javh', $ArrJavh);
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket) VALUES ('" . date('Y-m-d H:i:s') . "', 'FAILED')");
-		} else {
-			$this->db->trans_commit();
-			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket) VALUES ('" . date('Y-m-d H:i:s') . "', 'SUCCESS')");
-		}
+		$this->saved_jurnal();
 	}
 
 	public function saved_jurnal()
 	{
-		$session 		= $this->session->userdata('app_session');
-		$ArrDel = $this->db->query("SELECT nomor FROM jurnal WHERE jenis_trans = 'asset jurnal' AND SUBSTRING_INDEX(tanggal, '-', 2) = '" . date('Y-m') . "' GROUP BY nomor ")->result_array();
-
-		$dtListArray = array();
-		foreach ($ArrDel as $val => $valx) {
-			$dtListArray[$val] = $valx['nomor'];
-		}
-
-		$dtImplode	= "('" . implode("','", $dtListArray) . "')";
-
-		$date_now	= date('Y-m-d');
-		$bln		= ltrim(date('m'), 0);
-		$thn		= date('Y');
-		$bulanx		= date('m');
-
-		if (!empty($this->input->post('tgl_jurnal'))) {
-			$date_now	= $this->input->post('tgl_jurnal') . "-01";
-			$DtExpl		= explode('-', $date_now);
-			$bln		= ltrim($DtExpl[1], 0);
-			$thn		= $DtExpl[0];
-			$bulanx		= $DtExpl[1];
-		}
-		// print_r($dtImplode);
-		// exit;
-
-		$ArrJurnal_D = $this->Asset_model->getList('asset_jurnal');
-		$ArrDebit = array();
-		$ArrKredit = array();
-		$ArrJavh = array();
-		$Loop = 0;
-		foreach ($ArrJurnal_D as $val => $valx) {
-			$Loop++;
-
-			if ($valx['category'] == 1) {
-				$coaD 	= "6831-02-01";
-				$ketD	= "BIAYA PENYUSUTAN KENDARAAN";
-				$coaK 	= "1309-05-01";
-				$ketK	= "AKUMULASI PENYUSUTAN KENDARAAN";
+		$this->auth->restrict($this->managePermission);
+		try {
+			$preview = $this->session->userdata('asset_journal_preview');
+			if ($this->input->method(true) !== 'POST' || !$preview ||
+				!hash_equals($preview['nonce'], (string)$this->input->post('journal_nonce'))) {
+				throw new InvalidArgumentException('Buka kembali pratinjau jurnal.');
 			}
-			if ($valx['category'] == 2) {
-				$coaD 	= "6831-06-01";
-				$ketD	= "BIAYA PENYUSUTAN HARTA LAINNYA";
-				$coaK 	= "1309-08-01";
-				$ketK	= "AKUMULASI PENYUSUTAN HARTA LAINNYA";
-			}
-			if ($valx['category'] == 3) {
-				$coaD 	= "6831-01-01";
-				$ketD	= "BIAYA PENYUSUTAN BANGUNAN";
-				$coaK 	= "1309-07-01";
-				$ketK	= "AKUMULASI PENYUSUTAN BANGUNAN";
-			}
-
-			$ArrDebit[$Loop]['tipe'] 			= "JV";
-			$ArrDebit[$Loop]['nomor'] 			= $this->Jurnal_model->get_Nomor_Jurnal_Memorial($valx['kdcab'], date('Y-m-d'));
-			$ArrDebit[$Loop]['tanggal'] 		= $date_now;
-			$ArrDebit[$Loop]['no_perkiraan'] 	= $coaD;
-			$ArrDebit[$Loop]['keterangan'] 		= $ketD;
-			$ArrDebit[$Loop]['no_reff'] 		= $this->Jurnal_model->get_Nomor_Jurnal_Memorial($valx['kdcab'], date('Y-m-d'));
-			$ArrDebit[$Loop]['debet'] 			= $valx['sisa_nilai'];
-			$ArrDebit[$Loop]['kredit'] 			= 0;
-			$ArrDebit[$Loop]['jenis_trans'] 	= 'asset jurnal';
-
-			$ArrKredit[$Loop]['tipe'] 			= "JV";
-			$ArrKredit[$Loop]['nomor'] 			= $this->Jurnal_model->get_Nomor_Jurnal_Memorial($valx['kdcab'], date('Y-m-d'));
-			$ArrKredit[$Loop]['tanggal'] 		= $date_now;
-			$ArrKredit[$Loop]['no_perkiraan'] 	= $coaK;
-			$ArrKredit[$Loop]['keterangan'] 	= $ketK;
-			$ArrKredit[$Loop]['no_reff'] 		= $this->Jurnal_model->get_Nomor_Jurnal_Memorial($valx['kdcab'], date('Y-m-d'));
-			$ArrKredit[$Loop]['debet'] 			= 0;
-			$ArrKredit[$Loop]['kredit'] 		= $valx['sisa_nilai'];
-			$ArrKredit[$Loop]['jenis_trans'] 	= 'asset jurnal';
-
-			$ArrJavh[$Loop]['nomor'] 			= $this->Jurnal_model->get_Nomor_Jurnal_Memorial($valx['kdcab'], date('Y-m-d'));
-			$ArrJavh[$Loop]['tgl'] 				= $date_now;
-			$ArrJavh[$Loop]['jml'] 				= $valx['sisa_nilai'];
-			$ArrJavh[$Loop]['kdcab'] 			= $valx['kdcab'];
-			$ArrJavh[$Loop]['jenis'] 			= "V";
-			$ArrJavh[$Loop]['keterangan'] 		= "PENYUSUTAN ASSET";
-			$ArrJavh[$Loop]['bulan'] 			= $bln;
-			$ArrJavh[$Loop]['tahun'] 			= $thn;
-			$ArrJavh[$Loop]['user_id'] 			= "System";
-			$ArrJavh[$Loop]['tgl_jvkoreksi'] 	= $date_now;
-
-			$this->Jurnal_model->update_Nomor_Jurnal($valx['kdcab'], 'JM');
+			$this->localJournal($preview['period'])->post($this->session->userdata('app_session')['username'],
+				(array)$this->input->post('accounts'), $preview['rows']);
+			$this->session->unset_userdata('asset_journal_preview');
+			echo json_encode(['status'=>1, 'pesan'=>'Jurnal penyusutan lokal berhasil disimpan.']);
+		} catch (Throwable $e) {
+			log_message('error', 'Asset journal: ' . $e->getMessage());
+			echo json_encode(['status'=>0, 'pesan'=>$e instanceof InvalidArgumentException ? $e->getMessage() : 'Jurnal gagal disimpan. Periksa periode dan nomor jurnal.']);
 		}
-
-		// echo "<pre>";
-		// print_r($ArrDebit);
-		// print_r($ArrKredit);
-		// print_r($ArrJavh);
-		// exit;
-
-		$this->db->trans_start();
-		$this->db->query("DELETE FROM jurnal WHERE nomor IN " . $dtImplode . " ");
-		$this->db->query("DELETE FROM javh WHERE nomor IN " . $dtImplode . " ");
-		$this->db->insert_batch('jurnal', $ArrDebit);
-		$this->db->insert_batch('jurnal', $ArrKredit);
-		$this->db->insert_batch('javh', $ArrJavh);
-		$this->db->query("UPDATE asset_generate SET flag='Y' WHERE bulan='" . $bulanx . "' AND tahun='" . $thn . "' ");
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket, jurnal_by, bulan, tahun, kdcab) VALUES ('" . date('Y-m-d H:i:s') . "', 'FAILED', '" . $this->session->userdata['app_session']['username'] . "', '" . $bulanx . "', '" . $thn . "', '" . $session['kdcab'] . "')");
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset gagal disimpan ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket, jurnal_by, bulan, tahun, kdcab) VALUES ('" . date('Y-m-d H:i:s') . "', 'SUCCESS', '" . $this->session->userdata['app_session']['username'] . "', '" . $bulanx . "', '" . $thn . "', '" . $session['kdcab'] . "')");
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset berhasil disimpan. Terimakasih ...',
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($Arr_Data);
 	}
 
 	public function saved()
@@ -434,6 +281,17 @@ class Asset extends Admin_Controller
 
 		$Arr_Kembali	= array();
 		$data			= $this->input->post();
+		try {
+			$details = Asset_details::parse($data);
+			$cost = str_replace(',', '', $data['nilai_asset']);
+			if (!ctype_digit($cost) || !filter_var($data['qty'], FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>99]])) {
+				throw new InvalidArgumentException('Isi nilai rupiah utuh dan Qty 1 sampai 99.');
+			}
+			$plan = Asset_depreciation::plan($cost, $details['disposal_persen'] ?? 0, $data['depresiasi']);
+		} catch (InvalidArgumentException $e) {
+			echo json_encode(['status' => 2, 'pesan' => $e->getMessage()]);
+			return;
+		}
 
 		$session 		= $this->session->userdata('app_session');
 		$nmCategory		= $this->Asset_model->getWhere('asset_category', 'id', $data['category']);
@@ -450,28 +308,24 @@ class Asset extends Admin_Controller
 			$Ym				= $Year . $Month;
 		}
 
-		$qQuery			= "SELECT max(kd_asset) as maxP FROM asset WHERE category='" . $category . "' AND kd_asset LIKE 'AST-" . $session['kdcab'] . $Ym . "-" . $KdCategory . "-%' ";
-		$restQuery		= $this->db->query($qQuery)->result_array();
-
-		// AST-1011908-02-0001
-		$category		= $data['category'];
-
-		$KdCategory		= sprintf('%02s', $category);
-		$angkaUrut2		= $restQuery[0]['maxP'];
-		$urutan2		= (int)substr($angkaUrut2, 17, 3);
-		$urutan2++;
-		$urut2			= sprintf('%03s', $urutan2);
-
-		$kode_assets	= "AST-" . $session['kdcab'] . $Ym . "-" . $KdCategory . "-" . $urut2;
+		$prefix = "AST-" . $session['kdcab'] . $Ym . "-" . $KdCategory . "-";
+		$restQuery = $this->db->query("SELECT MAX(kd_asset) AS maxP FROM asset WHERE kd_asset LIKE ?", [$prefix . '%'])->result_array();
+		$sequence = (int)substr((string)$restQuery[0]['maxP'], -5, 3) + 1;
+		if ($sequence > 999) {
+			echo json_encode(['status'=>2, 'pesan'=>'Nomor aset bulan dan kategori ini sudah penuh.']);
+			return;
+		}
+		$kode_assets = $prefix . sprintf('%03d', $sequence);
 
 		$detailDataDash	= array();
 		// echo $kode_assets; exit;
 
 		$lopp 	= 0;
-		$lopp2 	= 0;
+		$start = new DateTimeImmutable(substr($tgl_oleh, 0, 7) . '-01');
 		for ($no = 1; $no <= $data['qty']; $no++) {
 			$Nomor	= sprintf('%02s', $no);
 			$lopp++;
+			$detailData[$lopp] = $details;
 			$detailData[$lopp]['kd_asset'] 		= $kode_assets . $Nomor;
 			$detailData[$lopp]['nm_asset'] 		= $data['nm_asset'];
 			$detailData[$lopp]['tgl_perolehan'] = $tgl_oleh;
@@ -481,7 +335,7 @@ class Asset extends Admin_Controller
 			$detailData[$lopp]['qty'] 			= $data['qty'];
 			$detailData[$lopp]['asset_ke'] 		= $no;
 			$detailData[$lopp]['depresiasi'] 	= $data['depresiasi'];
-			$detailData[$lopp]['value'] 		= str_replace(',', '', $data['value']);
+			$detailData[$lopp]['value'] 		= $plan['monthly'];
 			$detailData[$lopp]['kdcab'] 		= $session['kdcab'];
 			$detailData[$lopp]['lokasi_asset'] 	= $data['lokasi_asset'];
 			$detailData[$lopp]['cost_center'] 	= '';
@@ -489,29 +343,14 @@ class Asset extends Admin_Controller
 			$detailData[$lopp]['created_by'] 	= $this->session->userdata['app_session']['username'];
 			$detailData[$lopp]['created_date'] 	= date('Y-m-d h:i:s');
 
-			$jmlx   	= $data['depresiasi'] * 12;
-			$date_now 	= date('Y-m-d');
-
-			if (!empty($data['tanggal'])) {
-				$date_now 	= date('Y-m-d', strtotime($data['tanggal']));
-			}
-
-			for ($x = 1; $x <= $jmlx; $x++) {
-				$lopp2 += $x;
-
-				//bulan depat mulai menyusut
-				// $Tanggal 	= date('Y-m', mktime(0,0,0,substr($date_now,5,2)+ $x,1,substr($date_now,0,4)));
-				//bulan sekarang langsung disusutkan
-				$Tanggal 	= date('Y-m', mktime(0, 0, 0, substr($date_now, 5, 2) + $x, 0, substr($date_now, 0, 4)));
-
-				$detailDataDash[$lopp2]['kd_asset'] 	= $kode_assets . $Nomor;
-				$detailDataDash[$lopp2]['nm_asset'] 	= $data['nm_asset'];
-				$detailDataDash[$lopp2]['category'] 	= $data['category'];
-				$detailDataDash[$lopp2]['nm_category'] 	= strtoupper($nmCategory[0]['nm_category']);
-				$detailDataDash[$lopp2]['bulan'] 		= substr($Tanggal, 5, 2);
-				$detailDataDash[$lopp2]['tahun'] 		= substr($Tanggal, 0, 4);
-				$detailDataDash[$lopp2]['nilai_susut'] 	= str_replace(',', '', $data['value']);
-				$detailDataDash[$lopp2]['kdcab'] 		= $session['kdcab'];
+			foreach ($plan['amounts'] as $index => $amount) {
+				$date = $start->modify("+$index months");
+				$detailDataDash[] = [
+					'kd_asset'=>$kode_assets . $Nomor, 'nm_asset'=>$data['nm_asset'],
+					'category'=>$category, 'nm_category'=>strtoupper($nmCategory[0]['nm_category']),
+					'bulan'=>$date->format('m'), 'tahun'=>$date->format('Y'),
+					'nilai_susut'=>$amount, 'kdcab'=>$session['kdcab']
+				];
 			}
 		}
 
@@ -544,109 +383,130 @@ class Asset extends Admin_Controller
 
 	public function edit()
 	{
-		$Arr_Kembali	= array();
-		$data			= $this->input->post();
-		$session 		= $this->session->userdata('app_session');
-
-		$helpx			= $data['helpa'];
-
-		if ($helpx == 'Y') {
-			$nmCategory		= $this->Asset_model->getWhere('asset_category', 'id', $data['category']);
-
-			$category		= $data['category'];
-			$kd_asset		= substr($data['kd_asset'], 0, 18);
-			// echo $kd_asset."<br>";
-
-			$KdCategory		= sprintf('%02s', $category);
-			$Ym				= date('ym');
-
-			$qQuery			= "SELECT max(kd_asset) as maxP FROM asset WHERE category='" . $category . "' AND kd_asset LIKE 'AST-" . $session['kdcab'] . $Ym . "-" . $KdCategory . "-%' ";
-			$restQuery		= $this->db->query($qQuery)->result_array();
-
-			$category		= $data['category'];
-
-			$KdCategory		= sprintf('%02s', $category);
-			$angkaUrut2		= $restQuery[0]['maxP'];
-			$urutan2		= (int)substr($angkaUrut2, 15, 3);
-			$urutan2++;
-			$urut2			= sprintf('%03s', $urutan2);
-
-			$kode_assets	= "AST-" . $session['kdcab'] . $Ym . "-" . $KdCategory . "-" . $urut2;
-
-			// echo $kode_assets;
-
-			$lopp = 0;
-			for ($no = 1; $no <= $data['qty']; $no++) {
-				$Nomor	= sprintf('%02s', $no);
-				$lopp++;
-				$detailData[$lopp]['kd_asset'] 		= $kode_assets . $Nomor;
-				$detailData[$lopp]['nm_asset'] 		= $data['nm_asset'];
-				$detailData[$lopp]['category'] 		= $data['category'];
-				$detailData[$lopp]['nm_category'] 	= strtoupper($nmCategory[0]['nm_category']);
-				$detailData[$lopp]['nilai_asset'] 	= str_replace(',', '', $data['nilai_asset']);
-				$detailData[$lopp]['qty'] 			= $data['qty'];
-				$detailData[$lopp]['asset_ke'] 		= $no;
-				$detailData[$lopp]['depresiasi'] 	= $data['depresiasi'];
-				$detailData[$lopp]['value'] 		= str_replace(',', '', $data['value']);
-				$detailData[$lopp]['kdcab'] 		= $session['kdcab'];
-				$detailData[$lopp]['lokasi_asset'] 	= $data['lokasi_asset'];
-				$detailData[$lopp]['cost_center'] 	= '';
-				$detailData[$lopp]['id_company'] 	= $data['company_asset'];
-				$detailData[$lopp]['created_by'] 	= $this->session->userdata['app_session']['username'];
-				$detailData[$lopp]['created_date'] 	= date('Y-m-d h:i:s');
+		$data = $this->input->post();
+		$session = $this->session->userdata('app_session');
+		if (!$this->db->trans_begin()) {
+			echo json_encode(['status'=>0,'pesan'=>'Transaksi aset gagal dimulai.']);
+			return;
+		}
+		try {
+			$details = Asset_details::parse($data);
+			$group = $data['helpa'] === 'Y';
+			$asset = $this->db->query("SELECT * FROM asset WHERE id=? AND deleted='N' FOR UPDATE", [$data['id']])->row_array();
+			if (!$asset) throw new InvalidArgumentException('Aset tidak ditemukan.');
+			$units = [$asset];
+			$changes = $details + [
+				'lokasi_asset' => $data['lokasi_asset'], 'id_company' => $data['company_asset'],
+				'modified_by' => $session['username'], 'modified_date' => date('Y-m-d H:i:s')
+			];
+			if ($group) {
+				$units = $this->db->query("SELECT * FROM asset WHERE LEFT(kd_asset, CHAR_LENGTH(kd_asset)-2)=? AND deleted='N' ORDER BY asset_ke FOR UPDATE",
+					[substr($asset['kd_asset'], 0, -2)])->result_array();
+				$category = $this->Asset_model->getWhere('asset_category', 'id', $data['category']);
+				$cost = str_replace(',', '', $data['nilai_asset']);
+				$qty = filter_var($data['qty'], FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>99]]);
+				if (!$category || !ctype_digit($cost) || !$qty) {
+					throw new InvalidArgumentException('Periksa kategori, nilai dan jumlah unit aset.');
+				}
+				$changes += [
+					'nm_asset' => $data['nm_asset'], 'category' => $data['category'],
+					'nm_category' => strtoupper($category[0]['nm_category']),
+					'nilai_asset' => $cost, 'depresiasi' => $data['depresiasi'], 'qty' => $qty
+				];
 			}
-
-			// print_r($detailData);
-
-			$Data_Del	= array(
-				'deleted' 		=> "Y",
-				'deleted_by' 	=> $this->session->userdata['app_session']['username'],
-				'deleted_date' 	=> date('Y-m-d h:i:s')
-			);
-		} elseif ($helpx == 'N') {
-			$idx			= $data['id'];
-			$lokasi_asset	= $data['lokasi_asset'];
-			$company_asset	= $data['company_asset'];
-
-			$Data_Update	= array(
-				'lokasi_asset' 	=> $lokasi_asset,
-				'id_company' 	=> $company_asset,
-				'modified_by' 	=> $this->session->userdata['app_session']['username'],
-				'modified_date' => date('Y-m-d h:i:s')
-			);
-
-			// print_r($Data_Update);
-		}
-
-		// exit;
-
-		$this->db->trans_start();
-		if ($helpx == 'Y') {
-			$this->db->where('kd_asset LIKE ', $kd_asset . '%');
-			$this->db->update('asset', $Data_Del);
-
-			$this->db->insert_batch('asset', $detailData);
-		} elseif ($helpx == 'N') {
-			$this->db->where('id', $idx)->update('asset', $Data_Update);
-		}
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset gagal disimpan ...',
-				'status'	=> 0
-			);
-		} else {
+			if ($group && count($units) !== $qty) {
+				$units = $this->resizeGroup($units, $qty, $session['username']);
+			}
+			foreach ($units as $unit) {
+				$update = $changes;
+				$next = $changes + $unit;
+				if ($group || $next['disposal_persen'] != $unit['disposal_persen']) {
+					$update['value'] = $this->reschedule($unit, $next);
+				}
+				$this->db->where('id', $unit['id'])->update('asset', $update);
+			}
+			if (!$this->db->trans_status()) throw new RuntimeException('Penyimpanan gagal.');
 			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset berhasil disimpan. Thanks ...',
-				'status'	=> 1
-			);
-			history("Update asset");
+		} catch (Throwable $e) {
+			$this->db->trans_rollback();
+			log_message('error', 'Asset edit: ' . $e->getMessage());
+			echo json_encode(['status'=>2, 'pesan'=>$e instanceof InvalidArgumentException ? $e->getMessage() : 'Perubahan aset gagal disimpan.']);
+			return;
 		}
+		history('Update asset');
+		echo json_encode(['status'=>1, 'pesan'=>'Asset berhasil disimpan.']);
+	}
 
-		echo json_encode($Arr_Data);
+	private function resizeGroup($units, $qty, $user)
+	{
+		$first = $units[0];
+		$prefix = substr($first['kd_asset'], 0, -2);
+		foreach ($units as $unit) {
+			$locked = $this->db->query("SELECT kd_asset FROM asset_generate WHERE kd_asset=? AND flag IN ('Y','L') FOR UPDATE", [$unit['kd_asset']])->row_array();
+			if ($locked) throw new InvalidArgumentException('Qty grup sudah dijurnal dan tidak dapat diubah.');
+		}
+		while (count($units) > $qty) {
+			$removed = array_pop($units);
+			$this->db->where('id', $removed['id'])->update('asset', [
+				'deleted'=>'Y', 'deleted_by'=>$user, 'deleted_date'=>date('Y-m-d H:i:s')
+			]);
+			$this->db->where('kd_asset', $removed['kd_asset'])->where('flag','N')->delete('asset_generate');
+		}
+		if (count($units) < $qty) {
+			$last = $this->db->query("SELECT MAX(asset_ke) AS seq FROM asset WHERE LEFT(kd_asset, CHAR_LENGTH(kd_asset)-2)=?", [$prefix])->row_array();
+			$sequence = (int)$last['seq'];
+			while (count($units) < $qty) {
+				if (++$sequence > 99) throw new InvalidArgumentException('Nomor unit grup sudah mencapai 99.');
+				$new = $first;
+				unset($new['id'], $new['modified_by'], $new['modified_date']);
+				$new['kd_asset'] = $prefix . sprintf('%02d', $sequence);
+				$new['asset_ke'] = $sequence;
+				$new['created_by'] = $user;
+				$new['created_date'] = date('Y-m-d H:i:s');
+				$this->db->insert('asset', $new);
+				$new['id'] = $this->db->insert_id();
+				$units[] = $new;
+			}
+		}
+		return $units;
+	}
+
+	private function reschedule($old, $asset)
+	{
+		$code = $old['kd_asset'];
+		$rows = $this->db->query("SELECT * FROM asset_generate WHERE kd_asset=? ORDER BY tahun,bulan FOR UPDATE", [$code])->result_array();
+		$locked = [];
+		$posted = 0;
+		$start = DateTimeImmutable::createFromFormat('!Y-m-d', substr($old['tgl_perolehan'], 0, 7) . '-01');
+		if (!$start) throw new InvalidArgumentException('Tanggal perolehan tidak valid.');
+		foreach ($rows as $row) {
+			if ($row['flag'] === 'N') continue;
+			$key = $row['tahun'] . $row['bulan'];
+			if (isset($locked[$key])) throw new InvalidArgumentException('Periode jurnal ganda pada ' . $code);
+			$locked[$key] = true;
+			$posted += $row['nilai_susut'];
+		}
+		if ($locked && ($old['category'] != $asset['category'] || $old['nilai_asset'] != $asset['nilai_asset'])) {
+			throw new InvalidArgumentException('Kategori dan nilai perolehan aset yang sudah dijurnal tidak dapat diubah.');
+		}
+		$plan = Asset_depreciation::plan($asset['nilai_asset'], $asset['disposal_persen'], $asset['depresiasi'], $posted, count($locked));
+		$this->db->where('kd_asset', $code)->where('flag', 'N')->delete('asset_generate');
+		$pending = [];
+		foreach (range(0, $asset['depresiasi'] * 12 - 1) as $i) {
+			$date = $start->modify("+$i months");
+			if (isset($locked[$date->format('Ym')])) continue;
+			if (!isset($plan['amounts'][count($pending)])) {
+				throw new InvalidArgumentException('Ada jurnal di luar masa manfaat baru.');
+			}
+			$amount = $plan['amounts'][count($pending)];
+			$pending[] = [
+				'kd_asset'=>$code, 'nm_asset'=>$asset['nm_asset'], 'kdcab'=>$asset['kdcab'],
+				'category'=>$asset['category'], 'nm_category'=>$asset['nm_category'],
+				'tahun'=>$date->format('Y'), 'bulan'=>$date->format('m'), 'nilai_susut'=>$amount
+			];
+		}
+		if ($pending) $this->db->insert_batch('asset_generate', $pending);
+		return $plan['monthly'];
 	}
 
 	public function add_category()

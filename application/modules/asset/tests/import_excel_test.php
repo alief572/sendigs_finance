@@ -24,10 +24,10 @@ try {
     check($book->getSheetByName('Referensi')->getSheetState()==='hidden','hidden');
     check($book->getActiveSheet()->getCell('B2')->getDataValidation()->getFormula1()==='Import_category','dropdown');
     check($book->getActiveSheet()->getCell('H2')->getDataValidation()->getFormula1()==='Import_years','years dropdown');
-    $book->getActiveSheet()->fromArray(['Laptop','ALAT','PT A','','2026-10-12',5,3000000,4],null,'A2');
+    $book->getActiveSheet()->fromArray(['Laptop','ALAT','PT A','','2026-10-12',5,3000000,4,12.5],null,'A2');
     (new XlsxWriter($book))->save($path);
     $result=$rules->validate($excel->read($path),$masters);
-    check(!$result['errors'] && $result['summary']['unit']===5,'roundtrip');
+    check(!$result['errors'] && $result['summary']['unit']===5 && $result['rows'][0]['monthly']===54688,'roundtrip');
     $book->getActiveSheet()->setCellValue('E2',46307);
     (new XlsxWriter($book))->save($path);
     check($rules->validate($excel->read($path),$masters)['rows'][0]['date']==='2026-10-12','native Excel date');
@@ -44,6 +44,9 @@ try {
     (new XlsxWriter($book))->save($path);
     try { $excel->read($path); throw new LogicException('legacy nine-column format accepted'); } catch (RuntimeException $e) { check(!($e instanceof LogicException),'nine-column format rejected'); }
     $book->getActiveSheet()->removeColumn('I');
+    $book->getActiveSheet()->setCellValue('G2',3000000);
+    (new XlsxWriter($book))->save($path);
+    check($rules->validate($excel->read($path),$masters)['rows'][0]['monthly']===62500,'legacy 8 column template');
     $book->getActiveSheet()->setCellValue('A1','wrong header');
     (new XlsxWriter($book))->save($path);
     try { $excel->read($path); throw new LogicException('header accepted'); } catch (RuntimeException $e) { check(!($e instanceof LogicException),'header rejection'); }

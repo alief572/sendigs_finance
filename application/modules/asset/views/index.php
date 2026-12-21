@@ -4,16 +4,84 @@ $ENABLE_MANAGE = has_permission('Assets.Manage');
 $ENABLE_VIEW = has_permission('Assets.View');
 $ENABLE_DELETE = has_permission('Assets.Delete');
 ?>
-<style type="text/css">
-	thead input {
-		width: 100%;
-	}
-</style>
+<style>
+/* Follow the available width when the sidebar opens or closes. */
+#asset-report {container:assets / inline-size;min-width:0;padding:18px;color:#243b53}
+.asset-heading,.asset-tools,.asset-table-head,.asset-table-foot {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.asset-heading h3 {font-size:18px;font-weight:600;margin:0 0 4px}
+.asset-summary,.asset-filters {display:grid;gap:12px;margin:16px 0}
+.asset-summary {grid-template-columns:repeat(4,minmax(0,1fr))}
+.asset-summary>div {border:1px solid #dbe5ed;padding:13px;border-radius:7px;background:#f8fbfd}
+.asset-summary span {font-size:13px;color:#486581}
+.asset-summary i {color:#12759c;margin-right:5px}
+.asset-summary strong {display:block;font-size:clamp(15px,1.35vw,23px);margin-top:6px;overflow-wrap:anywhere}
+.asset-summary>div:last-child {background:#165474;border-color:#165474;color:white}
+.asset-summary>div:last-child span,.asset-summary>div:last-child i {color:#ddf5ff}
+.asset-note {font-size:13px;background:#edf6fb;border-left:3px solid #4089b5;padding:10px 12px}
+.asset-filters {grid-template-columns:repeat(7,minmax(0,1fr)) auto;align-items:end}
+.asset-filters label {margin:0;font-size:13px;min-width:0}
+.asset-filters .form-control {margin-top:5px;font-weight:400}
+.asset-scroll {overflow-x:auto;max-width:100%}
+#asset-report #example1 {width:100%!important;min-width:1540px;font-size:13px;margin:0!important;font-variant-numeric:tabular-nums}
+#example1 thead th {background-color:#1e5473;color:white;vertical-align:middle}
+#example1 td,#example1 tfoot th {vertical-align:middle;padding:11px 9px}
+#example1 tfoot th {background:#edf4f8}
+#example1 td:first-child,#example1 td:nth-child(6),#example1 td.text-right {white-space:nowrap}
+#example1 td:nth-child(2),#example1 td:nth-child(4) {min-width:130px;max-width:230px;overflow-wrap:anywhere}
+#example1 td:nth-child(11) {color:#10547e}
+#example1 small {display:block;color:#536b7f;font-size:12px;margin-top:4px}
+/* Keep the separator attached to the frozen column when the table scrolls. */
+#example1 tr > :last-child:not(:only-child) {
+	position:sticky;
+	right:0;
+	z-index:2;
+	box-shadow:inset 1px 0 #c8d7e0, -3px 0 5px -3px rgba(18,58,82,.16);
+}
+#example1 thead tr > th:last-child {
+	text-align:center;
+	box-shadow:inset 1px 0 rgba(255,255,255,.28), -3px 0 5px -3px rgba(18,58,82,.16);
+}
+#example1 tbody td:last-child {background:white;padding-left:13px}
+#example1 tbody tr:hover td:last-child {background:#f5f5f5}
+.asset-actions {display:flex;gap:4px;justify-content:flex-end}
+.asset-actions button {color:#17608a}
+.asset-track {height:5px;border-radius:3px;background:#dde8ef;margin-top:5px;overflow:hidden}
+.asset-track span {display:block;height:100%;background:#18829d}
+.asset-tag {display:inline-block;padding:3px 8px;font-size:12px;border-radius:12px;white-space:nowrap;font-weight:600}
+.asset-tag.green {color:#146548;background:#def5eb}
+.asset-tag.amber {color:#8b5206;background:#fff0c7}
+.asset-tag.blue {color:#14578a;background:#dfedff}
+.asset-tag.gray {color:#435565;background:#eaf0f4}
+.asset-tag.red {color:#a23131;background:#ffe6e6}
+.asset-table-foot {padding-top:10px}
+#asset-report .asset-tools {justify-content:flex-start}
+#asset-report .asset-tools button,#asset-report .asset-tools a {max-width:100%;white-space:normal}
+#asset-report .asset-table-foot>* {white-space:normal}
+#asset-report .pagination {display:flex;flex-wrap:wrap;white-space:normal}
+#asset-report .asset-table-head>* {max-width:100%}
+#asset-report .asset-table-head label {white-space:normal}
+#asset-report .dataTables_filter input {width:175px;max-width:100%;margin-left:0}
+@container assets (max-width:1250px){
+	.asset-filters {grid-template-columns:repeat(4,minmax(0,1fr))}
+	.asset-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container assets (max-width:680px){
+	.asset-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+	.asset-summary {grid-template-columns:1fr}
+}
+@container assets (max-width:350px){
+	.asset-filters {grid-template-columns:1fr}
+}
+@media(max-width:680px){#asset-report{padding:10px}#ModalView .modal-dialog{width:96%!important}}</style>
 <link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css'); ?>">
 <form action="#" method="POST" id="form_proses_bro" enctype="multipart/form-data">
-	<div class="box">
-		<div class="box-header">
-			<div class="box-tool pull-right">
+	<section id="asset-report" class="box box-primary">
+		<div class="asset-heading">
+			<div><h3>Ringkasan Aset</h3><span class="text-muted">Posisi akhir bulan &middot; <span id="asset-as-of"></span></span></div>
+			<div class="asset-tools">
+				<?php if ($ENABLE_MANAGE && ENVIRONMENT === 'development' && in_array($this->db->hostname, ['localhost','127.0.0.1','::1'], true)): ?>
+					<button type="button" id="jurnal" class="btn btn-info">Jurnal Penyusutan Lokal</button>
+				<?php endif; ?>
 
 				<?php if ($ENABLE_ADD) : ?>
 					<?php if ($import_ready) : ?>
@@ -22,65 +90,56 @@ $ENABLE_DELETE = has_permission('Assets.Delete');
 					<?php endif; ?>
 					<button type='button' id='add' class="btn btn-success" title="Tambah Asset"><i class="fa fa-plus">&nbsp;</i>Tambah Asset</button>
 				<?php endif; ?>
-				<!--<button type='button' id='jurnal' class="btn btn-primary" title="Buat Jurnal"><i class="fa fa-plus">&nbsp;</i>Buat Jurnal</button>-->
 
 			</div>
-			<div class="box-tool pull-left">
-
-				<label>Pencarian : </label>
-				<!--<select id='kdcab' name='kdcab' class='form-control input-sm chosen-container' style='min-width:150px; float:left; margin-bottom: 5px;'>
-					<option value='0'>Semua Cabang</option>
-					<?php
-					foreach ($cabang as $val => $valx) {
-						echo "<option value='" . $valx['kdcab'] . "'>" . strtoupper($valx['namacabang']) . "</option>";
-					}
-					?>
-				</select>-->
-				<select id='kategory' name='kategory' class='form-control input-sm chosen-select' style='min-width:150px; float:left; margin-bottom: 5px;'>
-					<option value='0'>Semua Kategori</option>
-					<?php
-					foreach ($kategori as $val => $valx) {
-						echo "<option value='" . $valx['id'] . "'>" . strtoupper($valx['nm_category']) . "</option>";
-					}
-					?>
+		</div>
+		<div class="asset-summary">
+			<?php foreach ([
+				'recordsFiltered'=>['Total aset','cubes'],
+				'recordsAset'=>['Nilai perolehan','tags'],
+				'recordsAkumulasi'=>['Akumulasi terjurnal','book'],
+				'recordsSisa'=>['Nilai buku terjurnal','balance-scale']
+			] as $key=>$item): ?>
+			<div><span><i class="fa fa-<?= $item[1] ?>"></i> <?= $item[0] ?></span>
+				<strong data-total="<?= $key ?>">&mdash;</strong></div>
+			<?php endforeach ?>
+		</div>
+		<div class="asset-note" role="status">
+			<i class="fa fa-info-circle"></i> Penyusutan belum dijurnal hingga akhir periode
+			<b data-total="recordsPending">&mdash;</b>. Nilai buku mengikuti jurnal lokal. Aset yang belum dimulai dihitung sebagai unit dengan nilai Rp0.
+		</div>
+		<div class="asset-filters">
+			<label>Periode laporan
+				<input type="month" class="form-control input-sm" id="asset-month" value="<?= date('Y-m') ?>">
+			</label>
+			<?php foreach (['kategori'=>'Kategori', 'company'=>'Company', 'department'=>'Department', 'location'=>'Lokasi', 'status'=>'Status penyusutan', 'journal'=>'Status jurnal'] as $key=>$label): ?>
+			<label><?= $label ?>
+				<select class="form-control input-sm" data-filter="<?= $key ?>">
+					<option value="">Semua</option>
+					<?php foreach ($filters[$key] as $id=>$name): ?>
+					<option value="<?= html_escape((string)$id) ?>"><?= html_escape((string)$name) ?></option>
+					<?php endforeach ?>
 				</select>
-				<?php
-				echo form_input(array('type' => 'hidden', 'id' => 'tanggalx', 'name' => 'tanggalx', 'class' => 'form-control input-sm', 'autocomplete' => 'off', 'placeholder' => 'Tanggal', 'readonly' => 'readonly'));
-				?>
-
-			</div>
+			</label>
+			<?php endforeach ?>
+			<button type="button" class="btn btn-sm btn-default" id="asset-reset"><i class="fa fa-undo"></i> Reset</button>
 		</div>
-		<!-- /.box-header -->
-		<div class="box-body">
-			<table id="example1" class="table table-bordered table-striped" width='100%'>
-				<thead>
-					<tr class='bg-blue'>
-						<th class="text-center">No</th>
-						<th class="text-center" width='140px'>Kode Asset</th>
-						<th class="text-center">Nama Asset</th>
-						<th class="text-center">Category</th>
-						<th class="text-center">Depresiasi</th>
-						<th class="text-center">Nilai&nbsp;Perolehan</th>
-						<th class="text-center">Penyusutan</th>
-						<th class="text-center">Akumulasi</th>
-						<th class="text-center">Nilai Buku</th>
-						<th class="text-center" class='no-sort'>#</th>
-					</tr>
-				</thead>
-				<tbody></tbody>
-				<tfoot>
-					<tr>
-						<th colspan="5" style="text-align:center">TOTAL KESELURUHAN</th>
-						<th></th>
-						<th></th>
-						<th></th>
-						<th></th>
-					</tr>
-				</tfoot>
-			</table>
-		</div>
-		<!-- /.box-body -->
-	</div>
+		<div class="alert alert-danger" hidden id="asset-error">Data gagal dimuat. Coba muat ulang halaman.</div>
+		<table id="example1" class="table table-hover" width="100%">
+			<thead><tr>
+				<th>Kode aset</th><th>Nama / merk</th><th>Kategori</th><th>Lokasi / dept.</th>
+				<th>Tgl. perolehan</th><th>Masa manfaat</th><th>Perolehan</th><th>Residu</th>
+				<th>Penyusutan<br>periode ini</th><th>Akumulasi<br>terjurnal</th><th>Nilai buku<br>terjurnal</th><th>Penyusutan / jurnal</th><th>Aksi</th>
+			</tr></thead>
+			<tbody></tbody>
+			<tfoot><tr><th colspan="6">Total hasil pencarian (Rp)</th>
+				<?php foreach (['recordsAset','recordsResidu','recordsSusut','recordsAkumulasi','recordsSisa'] as $key): ?>
+				<th class="text-right" data-amount="<?= $key ?>"></th>
+				<?php endforeach ?>
+				<th></th><th></th>
+			</tr></tfoot>
+		</table>
+	</section>
 
 	<!-- modal -->
 	<div class="modal fade" id="ModalView">
@@ -115,177 +174,83 @@ $ENABLE_DELETE = has_permission('Assets.Delete');
 	<!-- modal alert -->
 
 </form>
-<!-- DataTables -->
-
-<style>
-	.chosen-container {
-		width: 100% !important;
-		text-align: left !important;
-	}
-</style>
-
 <script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js'); ?>"></script>
 <script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js'); ?>"></script>
 <script src="<?= base_url('assets/js/jquery.maskMoney.js') ?>"></script>
 <script src="<?= base_url('assets/js/autoNumeric.js') ?>"></script>
 
-<!-- page script -->
-<script type="text/javascript">
-	$(document).ready(function() {
-		$('.chosen-select').select2();
-		var kdcab = $('#kdcab').val();
-		var tgl = $('#tanggalx').val();
-		var kategori = $('#kategory').val();
-		DataTables(kdcab, tgl, kategori);
-	});
+<script>
+$(function () {
+	var report = $('#asset-report');
+	var period = $('#asset-month');
+	var filters = report.find('[data-filter]');
+	var currentMonth = period.val();
+	var shownMonth = currentMonth;
+	function number(value) { return Number(value).toLocaleString('id-ID'); }
 
-	$(document).on('change', '#kdcab', function(e) {
-		e.preventDefault();
-		var kdcab = $('#kdcab').val();
-		var tgl = $('#tanggalx').val();
-		var kategori = $('#kategory').val();
-		DataTables(kdcab, tgl, kategori);
-	});
-
-	$(document).on('change', '#tanggalx', function(e) {
-		e.preventDefault();
-		var kdcab = $('#kdcab').val();
-		var tgl = $('#tanggalx').val();
-		var kategori = $('#kategory').val();
-		DataTables(kdcab, tgl, kategori);
-		// alert($(this).val());
-	});
-
-	$(document).on('change', '#kategory', function(e) {
-		e.preventDefault();
-		var kdcab = $('#kdcab').val();
-		var tgl = $('#tanggalx').val();
-		var kategori = $('#kategory').val();
-		DataTables(kdcab, tgl, kategori);
-		// alert($(this).val());
-	});
-
-	$("#tanggalx").datepicker({
-		format: 'mm-yyyy',
-		// dateFormat: 'dd, mm, yy',
-		viewMode: "months",
-		minViewMode: "months",
-		autoClose: true
-		// defaultDate: new Date()
-	});
-
-	$(document).on('click', '#add', function(e) {
-		e.preventDefault();
-		$("#head_title").html("<b>TAMBAHKAN ASET BARU</b>");
-		$("#view").load(siteurl + 'asset/modal');
-		$("#ModalView").modal();
-	});
-
-	$(document).on('click', '#jurnal', function(e) {
-		e.preventDefault();
-		$("#head_title").html("<b>TAMBAHKAN JURNAL BARU</b>");
-		$("#view").load(siteurl + 'asset/modal_jurnal');
-		$("#ModalView").modal();
-	});
-
-	$(document).on('click', '#edit', function(e) {
-		e.preventDefault();
-		$("#head_title").html("<b>EDIT ASET</b>");
-		$("#view").load(siteurl + 'asset/modal_edit/' + $(this).data('id') + '/' + $(this).data('group_akses'));
-		$("#ModalView").modal();
-	});
-
-	$(document).on('click', '#detail', function(e) {
-		e.preventDefault();
-		$("#head_title").html("<b>DETAIL ASET</b>");
-		$("#view").load(siteurl + 'asset/modal_view/' + $(this).data('id'));
-		$("#ModalView").modal();
-	});
-
-	function DataTables(kdcab = null, tgl = null, kategori = null) {
-		let total_aset = 0;
-		let total_susut = 0;
-		let total_sisa = 0;
-		var dataTable = $('#example1').DataTable({
-			"serverSide": true,
-			"stateSave": true,
-			"bAutoWidth": true,
-			"destroy": true,
-			"responsive": true,
-			"aaSorting": [
-				[1, "asc"]
-			],
-			"columnDefs": [{
-					"targets": 'no-sort',
-					"orderable": false,
-				},
-				{
-					className: 'text-right',
-					targets: [5, 6, 7]
-				}
-			],
-			"sPaginationType": "simple_numbers",
-			"iDisplayLength": 10,
-			"aLengthMenu": [
-				[10, 20, 50, 100, 150],
-				[10, 20, 50, 100, 150]
-			],
-			"ajax": {
-				url: siteurl + active_controller + 'data_side',
-				type: "post",
-				data: function(d) {
-					d.kdcab = kdcab,
-						d.tgl = tgl,
-						d.kategori = kategori
-				},
-				cache: false,
-				error: function() {
-					$(".my-grid-error").html("");
-					$("#my-grid").append('<tbody class="my-grid-error"><tr><th colspan="3">No data found in the server</th></tr></tbody>');
-					$("#my-grid_processing").css("display", "none");
-				},
-				dataSrc: function(data) {
-					total_aset = data.recordsAset;
-					total_susut = data.recordsSusut;
-					total_sisa = data.recordsSisa;
-					return data.data;
-				}
+	var table = $('#example1').DataTable({
+		serverSide: true,
+		processing: true,
+		autoWidth: false,
+		order: [[0, 'asc']],
+		lengthMenu: [10, 20, 50, 100, 150],
+		dom: '<"asset-table-head"lf>r<"asset-scroll"t><"asset-table-foot"ip>',
+		language: {
+			search: 'Cari aset', lengthMenu: '_MENU_ baris', processing: 'Memuat data...',
+			info: '_START_&ndash;_END_ dari _TOTAL_ aset', infoEmpty: '0 aset',
+			infoFiltered: '(dari _MAX_ aset)', zeroRecords: 'Tidak ada aset yang sesuai dengan filter.',
+			emptyTable: 'Belum ada aset.', paginate: {previous:'Sebelumnya', next:'Berikutnya'}
+		},
+		columnDefs: [{targets:12,orderable:false},{targets:[6,7,8,9,10],className:'text-right'}],
+		ajax: {
+			url: siteurl + 'asset/data_side',
+			type: 'POST',
+			data: function(d) {
+				d.tgl = period.val() || currentMonth;
+				filters.each(function () { d[this.dataset.filter] = this.value; });
 			},
-			drawCallback: function(settings) {
-				var api = this.api();
-
-				$(api.column(5).footer()).html("<div align='right'>" + number_format(total_aset) + "</div>");
-				$(api.column(6).footer()).html("<div align='right'>" + number_format(total_susut) + "</div>");
-				$(api.column(7).footer()).html("<div align='right'>" + number_format(total_sisa) + "</div>");
+			error: function() {
+				$('#asset-error').removeAttr('hidden');
+				$('#example1_processing').hide();
 			}
-
-
-		});
-	}
-
-	function number_format(number, decimals, dec_point, thousands_sep) {
-		// Strip all characters but numerical ones.
-		number = (number + '').replace(/[^0-9+\-Ee.]/g, '');
-		var n = !isFinite(+number) ? 0 : +number,
-			prec = !isFinite(+decimals) ? 0 : Math.abs(decimals),
-			sep = (typeof thousands_sep === 'undefined') ? ',' : thousands_sep,
-			dec = (typeof dec_point === 'undefined') ? '.' : dec_point,
-			s = '',
-			toFixedFix = function(n, prec) {
-				var k = Math.pow(10, prec);
-				return '' + Math.round(n * k) / k;
-			};
-		// Fix for IE parseFloat(0.55).toFixed(0) = 0;
-		s = (prec ? toFixedFix(n, prec) : '' + Math.round(n)).split('.');
-		if (s[0].length > 3) {
-			s[0] = s[0].replace(/\B(?=(?:\d{3})+(?!\d))/g, sep);
+		},
+		drawCallback: function(settings) {
+			var data = settings.json;
+			if (!data || !data.period) return;
+			$('#asset-error').attr('hidden',true);
+			shownMonth = data.period;
+			$('#asset-as-of').text(new Date(shownMonth + '-01T12:00:00').toLocaleDateString('id-ID', {month:'long',year:'numeric'}));
+			report.find('[data-total]').each(function () {
+				var key = this.dataset.total;
+				$(this).text(key === 'recordsFiltered' ? number(data[key])+' unit' : 'Rp '+number(data[key]));
+			});
+			report.find('[data-amount]').each(function () { $(this).text(number(data[this.dataset.amount])); });
 		}
-		if ((s[1] || '').length < prec) {
-			s[1] = s[1] || '';
-			s[1] += new Array(prec - s[1].length + 1).join('0');
-		}
-		return s.join(dec);
+	});
+	filters.add(period).on('change', function () {
+		if (!period.val()) period.val(currentMonth);
+		table.ajax.reload(null, true);
+	});
+	$('#asset-reset').on('click', function () {
+		period.val(currentMonth);
+		filters.val('');
+		table.search('').order([0,'asc']).draw();
+	});
+
+	function openAsset(title, path) {
+		$('#head_title').text(title);
+		$('#view').text('Memuat data...').load(siteurl + 'asset/' + path);
+		$('#ModalView').modal();
 	}
+	$('#add').on('click', function(){ openAsset('Tambah Aset Baru','modal'); });
+	$('#jurnal').on('click', function(){ openAsset('Jurnal Penyusutan Lokal','modal_jurnal?period='+shownMonth); });
+	$('#example1').on('click','[data-asset-action]',function () {
+		var action = this.dataset.assetAction, id = this.dataset.id;
+		if (action === 'edit') return openAsset('Edit Aset','modal_edit/'+id);
+		var history = action === 'history';
+		openAsset(history ? 'Riwayat Penyusutan' : 'Detail Aset',
+			'modal_view/'+id+'?period='+shownMonth+'&history='+(history ? 1 : 0));
+	});
+});
 </script>
-
 <?php $this->load->view('import', ['ENABLE_ADD' => $ENABLE_ADD, 'import_ready' => $import_ready, 'import_nonce' => $import_nonce]); ?>

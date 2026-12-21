@@ -1,8 +1,9 @@
 <?php
+require_once __DIR__.'/Asset_depreciation.php';
 /** Pure import rules, shared by preview and confirmation. No database writes. */
 class Asset_import
 {
-    const HEADERS = ['Nama Asset *', 'Kategori *', 'Company *', 'Department', 'Tanggal Perolehan *', 'Qty', 'Nilai Perolehan per Unit (Rp) *', 'Masa Manfaat (Tahun) *'];
+    const HEADERS = ['Nama Asset *', 'Kategori *', 'Company *', 'Department', 'Tanggal Perolehan *', 'Qty', 'Nilai Perolehan per Unit (Rp) *', 'Masa Manfaat (Tahun) *', 'Disposal Value (%)'];
 
     public function masters(array $groups)
     {
@@ -26,7 +27,7 @@ class Asset_import
     {
         $errors = []; $rows = []; $units = 0; $total = 0; $count = 0;
         foreach ($raw as $line => $cells) {
-            $cells = array_pad($cells, 8, '');
+            $cells = array_pad($cells, 9, '');
             if (count(array_filter($cells, function ($v) { return trim((string)$v) !== ''; })) === 0) { continue; }
             $count++;
             $before = count($errors); $row = ['line' => (int)$line];
@@ -57,10 +58,19 @@ class Asset_import
             }
             // Excel formula cells are rejected by the reader; reject formula-like text too.
             foreach ($cells as $col => $value) {
-                if (preg_match('/^\s*=/', (string)$value)) { $this->error($errors, $line, min($col, 7), 'Formula tidak diperbolehkan. Isi nilai langsung.'); }
+                if (preg_match('/^\s*=/', (string)$value)) { $this->error($errors, $line, min($col, 8), 'Formula tidak diperbolehkan. Isi nilai langsung.'); }
             }
             $units += $row['qty']; $total += $row['amount'] * $row['qty'];
-            $row['monthly'] = $row['years'] ? (int)round($row['amount'] / ($row['years'] * 12), 0, PHP_ROUND_HALF_UP) : 0;
+            $row['monthly'] = 0;
+            $row['disposal_persen'] = '0';
+            try {
+                $row['disposal_persen'] = Asset_depreciation::percent(trim((string)$cells[8]) === '' ? '0' : $cells[8]);
+                if ($row['years'] && $row['amount']) {
+                    $row['monthly'] = Asset_depreciation::plan($row['amount'], $row['disposal_persen'], $row['years'])['monthly'];
+                }
+            } catch (InvalidArgumentException $e) {
+                $this->error($errors, $line, 8, $e->getMessage());
+            }
             $row['valid'] = count($errors) === $before;
             $rows[] = $row;
         }

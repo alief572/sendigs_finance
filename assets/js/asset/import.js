@@ -34,7 +34,7 @@
             }
             (data.preview || []).forEach(function (row) {
                 var tr = $('<tr>').toggleClass('danger', !row.valid);
-                [row.line, row.nm_asset, row.category_name, row.company_name, row.department_name || '—', row.date || 'Tidak valid', row.qty, money(row.amount), row.years + ' tahun', money(row.monthly), row.valid ? 'Valid' : 'Perlu diperbaiki'].forEach(function (value) {
+                [row.line, row.nm_asset, row.category_name, row.company_name, row.department_name || '—', row.date || 'Tidak valid', row.qty, money(row.amount), row.years + ' tahun', row.disposal_persen, money(row.monthly), row.valid ? 'Valid' : 'Perlu diperbaiki'].forEach(function (value) {
                     $('<td>').text(value).appendTo(tr);
                 });
                 body.append(tr);

@@ -31,6 +31,7 @@ class Asset_import_store
         $tables=$this->query("SELECT TABLE_NAME,ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('asset','asset_generate','asset_import_batches')");
         if (count($tables)!==3) { return false; }
         foreach ($tables as $table) { if (strtoupper($table['ENGINE'])!=='INNODB') { return false; } }
+        if (!$this->query("SHOW COLUMNS FROM asset LIKE 'disposal_persen'")) { return false; }
         $indexes=$this->query("SHOW INDEX FROM asset"); $keys=[];
         foreach ($indexes as $index) { if (!$index['Non_unique']) { $keys[$index['Key_name']][]=$index['Column_name']; } }
         return in_array(['kd_asset'],array_values($keys),true);
@@ -82,13 +83,15 @@ class Asset_import_store
                 $number=++$sequences[$prefix];
                 if ($number>999) { throw new Asset_import_failure('Nomor asset bulan/kategori sudah mencapai 999. Batch dibatalkan.'); }
                 $categoryName=strtoupper($currentMasters['category'][$row['category_name']]['name']);
+                $percent = $row['disposal_persen'] ?? '0';
+                $plan = Asset_depreciation::plan($row['amount'], $percent, $row['years']);
                 for ($unit=1;$unit<=$row['qty'];$unit++) {
                     $code=$prefix.sprintf('%03d%02d',$number,$unit); $first=$first ?: $code; $last=$code;
-                    $this->query('INSERT INTO asset (kd_asset,nm_asset,tgl_perolehan,category,nm_category,nilai_asset,qty,asset_ke,depresiasi,value,kdcab,lokasi_asset,cost_center,id_company,created_by,created_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$code,$row['nm_asset'],$row['date'],$category,$categoryName,$row['amount'],$row['qty'],$unit,$row['years'],$row['monthly'],$branch,$row['department'],'',$row['company'],$user,date('Y-m-d H:i:s')]);
+                    $this->query('INSERT INTO asset (kd_asset,nm_asset,tgl_perolehan,category,nm_category,nilai_asset,qty,asset_ke,depresiasi,value,kdcab,lokasi_asset,cost_center,id_company,created_by,created_date,disposal_persen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$code,$row['nm_asset'],$row['date'],$category,$categoryName,$row['amount'],$row['qty'],$unit,$row['years'],$plan['monthly'],$branch,$row['department'],'',$row['company'],$user,date('Y-m-d H:i:s'),$percent]);
                     $start=new DateTimeImmutable(substr($row['date'],0,7).'-01');
                     for ($month=0;$month<$row['years']*12;$month++) {
                         $date=$start->modify('+'.$month.' months');
-                        $schedule[]=[$code,$row['nm_asset'],$category,$categoryName,$date->format('m'),$date->format('Y'),$row['monthly'],$branch];
+                        $schedule[]=[$code,$row['nm_asset'],$category,$categoryName,$date->format('m'),$date->format('Y'),$plan['amounts'][$month],$branch];
                         if (count($schedule)>=500) { $this->schedules($schedule); $schedule=[]; }
                     }
                 }

@@ -20,7 +20,7 @@
                 <div id="asset-import-errors" style="max-height:250px;overflow:auto"></div>
                 <div class="table-responsive" style="max-height:400px;overflow:auto">
                     <table id="asset-import-rows" class="table table-striped table-bordered" style="display:none">
-                        <thead><tr><th>Baris</th><th>Nama Asset</th><th>Kategori</th><th>Company</th><th>Department</th><th>Tanggal</th><th>Qty</th><th>Nilai per Unit</th><th>Masa Manfaat</th><th>Penyusutan/Bulan per Unit</th><th>Status</th></tr></thead>
+                        <thead><tr><th>Baris</th><th>Nama Asset</th><th>Kategori</th><th>Company</th><th>Department</th><th>Tanggal</th><th>Qty</th><th>Nilai per Unit</th><th>Masa Manfaat</th><th>Disposal (%)</th><th>Penyusutan/Bulan per Unit</th><th>Status</th></tr></thead>
                         <tbody></tbody>
                     </table>
                 </div>

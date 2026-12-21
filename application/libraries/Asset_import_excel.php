@@ -17,7 +17,7 @@ class Asset_import_excel_filter implements IReadFilter
 {
     public function readCell(string $column, int $row, string $worksheetName = ''): bool
     {
-        return $worksheetName === 'Data Asset' && $row <= 10001 && Coordinate::columnIndexFromString($column) <= 8;
+        return $worksheetName === 'Data Asset' && $row <= 10001 && Coordinate::columnIndexFromString($column) <= 9;
     }
 }
 
@@ -45,12 +45,12 @@ class Asset_import_excel
         $sheet->fromArray(Asset_import::HEADERS, null, 'A1');
         $sheet->freezePane('A2');
         $sheet->getRowDimension(1)->setRowHeight(42);
-        $sheet->getStyle('A1:H1')->applyFromArray(['font'=>['bold'=>true,'color'=>['rgb'=>'FFFFFF']], 'fill'=>['fillType'=>'solid','startColor'=>['rgb'=>'0073B7']], 'alignment'=>['wrapText'=>true,'vertical'=>'center']]);
-        $sheet->getStyle('A2:H501')->getFill()->setFillType('solid')->getStartColor()->setRGB('FFF8DD');
+        $sheet->getStyle('A1:I1')->applyFromArray(['font'=>['bold'=>true,'color'=>['rgb'=>'FFFFFF']], 'fill'=>['fillType'=>'solid','startColor'=>['rgb'=>'0073B7']], 'alignment'=>['wrapText'=>true,'vertical'=>'center']]);
+        $sheet->getStyle('A2:I501')->getFill()->setFillType('solid')->getStartColor()->setRGB('FFF8DD');
         $sheet->getStyle('D2:D501')->getFill()->getStartColor()->setRGB('EDF5FC');
         $sheet->getStyle('E2:E501')->getNumberFormat()->setFormatCode('dd/mm/yyyy');
         $sheet->getStyle('F2:H501')->getNumberFormat()->setFormatCode('#,##0');
-        foreach (['A'=>35,'B'=>35,'C'=>35,'D'=>45,'E'=>22,'F'=>10,'G'=>30,'H'=>24] as $column=>$width) { $sheet->getColumnDimension($column)->setWidth($width); }
+        foreach (['A'=>35,'B'=>35,'C'=>35,'D'=>45,'E'=>22,'F'=>10,'G'=>30,'H'=>24,'I'=>22] as $column=>$width) { $sheet->getColumnDimension($column)->setWidth($width); }
         $guide = $book->createSheet()->setTitle('Panduan & Contoh');
         $guide->fromArray([
             ['PANDUAN IMPOR ASSET'],
@@ -64,21 +64,21 @@ class Asset_import_excel
             ['8. Master berubah? Download ulang format. Label [ID ...] membedakan nama master yang sama.'],
             ['CONTOH DI BAWAH TIDAK IKUT DIIMPOR'],
             Asset_import::HEADERS,
-            ['Laptop kantor', key($masters['category']), key($masters['company']), '', '12/10/2026', 5, 3000000, 4]
+            ['Laptop kantor', key($masters['category']), key($masters['company']), '', '12/10/2026', 5, 3000000, 4, 10]
         ], null, 'A1');
         $guide->setCellValueExplicit('B12', (string)key($masters['category']), DataType::TYPE_STRING);
         $guide->setCellValueExplicit('C12', (string)key($masters['company']), DataType::TYPE_STRING);
         foreach (Asset_import::HEADERS as $i=>$header) {
-            $hint = ['Nama asset, maksimal 255 byte.','Kategori aktif dari dropdown.','Company dari dropdown.','Opsional; nama department disertai company HRIS.','Tanggal Excel atau dd/mm/yyyy / yyyy-mm-dd.','Jumlah unit 1–99; kosong = 1.','Nilai satu unit, rupiah utuh positif. Contoh: 3000000.','Lama penyusutan 1–20 tahun.'][$i];
+            $hint = ['Nama asset, maksimal 255 byte.','Kategori aktif dari dropdown.','Company dari dropdown.','Opsional; nama department disertai company HRIS.','Tanggal Excel atau dd/mm/yyyy / yyyy-mm-dd.','Jumlah unit 1–99; kosong = 1.','Nilai satu unit, rupiah utuh positif. Contoh: 3000000.','Lama penyusutan 1–20 tahun.', 'Disposal opsional, ketik 10 untuk 10%, kosong = 0.'][$i];
             $sheet->getComment([$i + 1, 1])->getText()->createTextRun($hint);
             $guide->setCellValue('A'.(15+$i), str_replace(' *','',$header));
             $guide->setCellValue('B'.(15+$i), $hint);
         }
         $guide->getColumnDimension('A')->setWidth(35); $guide->getColumnDimension('B')->setWidth(85);
         for ($r=1;$r<=10;$r++) { $guide->mergeCells('A'.$r.':H'.$r); $guide->getRowDimension($r)->setRowHeight(32); }
-        $guide->getStyle('A1:H23')->getAlignment()->setWrapText(true);
-        $guide->getStyle('A1:H1')->getFont()->setBold(true)->setSize(16);
-        foreach (range('C','H') as $col) { $guide->getColumnDimension($col)->setWidth(20); }
+        $guide->getStyle('A1:I23')->getAlignment()->setWrapText(true);
+        $guide->getStyle('A1:I1')->getFont()->setBold(true)->setSize(16);
+        foreach (range('C','I') as $col) { $guide->getColumnDimension($col)->setWidth(20); }
         $ref = $book->createSheet()->setTitle('Referensi');
         foreach (['category','company','department','years'] as $i=>$key) {
             $labels = $key === 'years' ? range(1,20) : array_keys($masters[$key]);
@@ -175,7 +175,7 @@ class Asset_import_excel
             $found=true; $attr=$meta->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships');
             $target=isset($targets[(string)$attr['id']]) ? $targets[(string)$attr['id']] : '';
             $target=$target && $target[0]==='/' ? ltrim($target,'/') : 'xl/'.$target;
-            if (!isset($bounds[$target]) || $bounds[$target][0]>10001 || $bounds[$target][1]>8) { throw new RuntimeException('Sheet Data Asset maksimal kolom A–H dan 10.000 baris fisik (500 baris berisi data).'); }
+            if (!isset($bounds[$target]) || $bounds[$target][0]>10001 || $bounds[$target][1]>9) { throw new RuntimeException('Sheet Data Asset maksimal kolom A-I dan 10.000 baris fisik (500 baris berisi data).'); }
         }
         if (!$found) { throw new RuntimeException('Sheet Data Asset tidak ditemukan.'); }
         $reader = new XlsxReader();
@@ -185,12 +185,13 @@ class Asset_import_excel
             $sheet = $book->getSheetByName('Data Asset');
             if (!$sheet) { throw new RuntimeException('Sheet Data Asset tidak ditemukan. Download format resmi.'); }
             foreach (Asset_import::HEADERS as $i=>$header) {
+                if ($i === 8 && $bounds[$target][1] === 8) continue; // Legacy template
                 if ($sheet->getCell([$i + 1, 1])->getValue() !== $header) { throw new RuntimeException('Header kolom tidak sesuai format. Download format resmi.'); }
             }
             $rows = [];
             for ($r=2;$r<=$sheet->getHighestRow();$r++) {
                 $values = [];
-                for ($c=0;$c<8;$c++) {
+                for ($c=0;$c<9;$c++) {
                     $cell = $sheet->getCell([$c + 1, $r]);
                     $value = $cell->getDataType() === DataType::TYPE_FORMULA ? '=FORMULA' : (string)$cell->getValue();
                     if ($cell->getDataType() === DataType::TYPE_BOOL) { $value=$cell->getValue() ? 'TRUE' : 'FALSE'; }

@@ -2,9 +2,9 @@
 
 Alur pengguna: **Download Format Excel → isi Data Asset → Import Excel → Periksa Preview → Simpan Semua Asset**. Tombol muncul di List Assets untuk permission `Assets.Add` setelah schema siap. Permission View tetap berlaku untuk halaman list.
 
-Template memiliki sheet aktif Data Asset, Panduan & Contoh (tidak diimpor), dan Referensi tersembunyi. Pilihan master diambil saat download: kategori aktif/nondeleted, company consultant, dan department HRIS dengan company. Nama identik dibedakan dengan ID. Department opsional. Format saat ini menggunakan delapan kolom A–H; file lama sembilan kolom harus diunduh ulang. Asset baru menyimpan Cost Center kosong, sementara data historis tetap dipertahankan saat asset lama diedit.
+Template memiliki sheet aktif Data Asset, Panduan & Contoh (tidak diimpor), dan Referensi tersembunyi. Pilihan master diambil saat download: kategori aktif/nondeleted, company consultant, dan department HRIS dengan company. Nama identik dibedakan dengan ID. Department opsional. Kolom I opsional berisi Disposal Value (%). Isi 10 untuk 10%. File lama A-H tetap diterima dengan residu 0%. Asset baru menyimpan Cost Center kosong, sementara data historis tetap dipertahankan saat asset lama diedit.
 
-Qty kosong berarti 1; rentang 1–99. Nilai perolehan positif **per unit**, rupiah utuh tanpa Rp/pemisah ribuan. Qty 5 dan 3000000 membuat lima asset senilai Rp3.000.000 masing-masing. Masa manfaat 1–20 tahun. Kode dan penyusutan bulanan dibuat server; pembulatan setengah rupiah naik, mulai bulan perolehan, mengikuti form existing. Tidak mengimpor saldo awal, jurnal, akumulasi historis, atau mengedit asset lama.
+Qty kosong berarti 1; rentang 1–99. Nilai perolehan positif **per unit**, rupiah utuh tanpa Rp/pemisah ribuan. Qty 5 dan 3000000 membuat lima asset senilai Rp3.000.000 masing-masing. Masa manfaat 1–20 tahun. Kode dan penyusutan bulanan dibuat server; pembulatan setengah rupiah naik, mulai bulan perolehan, mengikuti form existing. Nilai residu per unit dibulatkan ke rupiah terdekat sebelum menghitung penyusutan. Jadwal menyerap selisih pembulatan di akhir masa manfaat. Tidak mengimpor saldo awal, jurnal, akumulasi historis, atau mengedit asset lama.
 
 ## Rollout schema
 
@@ -38,10 +38,10 @@ Impor menggunakan koneksi mysqli aplikasi yang sama, GET_LOCK per database/caban
 docker exec sendigs_ss php /var/www/html/application/modules/asset/tests/import_rules_test.php
 docker exec sendigs_ss php /var/www/html/application/modules/asset/tests/import_controller_test.php
 docker exec sendigs_ss php /var/www/html/application/modules/asset/tests/import_excel_test.php
-docker exec sendigs_ss php /var/www/html/application/modules/asset/tests/import_database_test.php
+php application/modules/asset/tests/import_database_test.php
 node --check assets/js/asset/import.js
 ```
 
-Tes DB menciptakan database `asset_import_test_<random>`, menyalin **struktur** dua tabel tanpa data live, dan menghapus database uji di finally. Memerlukan CREATE/DROP DATABASE, CREATE TRIGGER, serta `proc_open` untuk dua worker paralel. Tes meliputi rollback jadwal, konflik unique, ownership, expiry, master berubah, idempotensi, konkurensi, kode/jadwal, dan 500 baris/1000 unit. Fixture controller mengeksekusi saved() existing pada adapter in-memory serta menolak permission/method/nonce yang salah.
+Tes DB di 127.0.0.1 port 3307 menciptakan database `asset_import_test_<random>`, menyalin **struktur** lima tabel tanpa data live, dan menghapus database uji di finally. Memerlukan CREATE/DROP DATABASE, CREATE TRIGGER, serta `proc_open` untuk dua worker paralel. Tes meliputi rollback jadwal, konflik unique, ownership, expiry, master berubah, idempotensi, konkurensi, kode/jadwal, dan 500 baris/1000 unit. Fixture controller mengeksekusi saved() existing pada adapter in-memory serta menolak permission/method/nonce yang salah.
 
 Roundtrip workbook memeriksa sheet/dropdown/style, native date/1904, formula/header/ukuran/ZIP expansion/XML entity. Tidak memakai browser atau aplikasi Microsoft Excel; validasi dropdown dilakukan melalui struktur XLSX yang dibaca ulang.

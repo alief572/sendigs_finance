@@ -1,7 +1,7 @@
 <?php
 
-$qData	= "SELECT * FROM asset WHERE id='" . $this->uri->segment(3) . "'";
-$dataD	= $this->db->query($qData)->result_array();
+$dataD = $this->db->get_where('asset', ['id' => $this->uri->segment(3)])->result_array();
+if (!$dataD) return show_404();
 // $list_dept = $this->Asset_model->getList('department');
 $list_catg = $this->Asset_model->getList('asset_category');
 
@@ -10,7 +10,7 @@ $list_catg = $this->Asset_model->getList('asset_category');
 
 <div class="box box-primary">
 	<div class="box-header">
-		<h3 class="box-title"></h3>
+		<h3 class="box-title">Informasi Dasar</h3>
 	</div>
 	<div class="box-body">
 		<div class='form-group row'>
@@ -55,16 +55,22 @@ $list_catg = $this->Asset_model->getList('asset_category');
 			<label class='label-control col-sm-2'><b>Company <span class='text-red'>*</span></b></label>
 			<div class='col-sm-4'>
 				<select name='company_asset' id='company_asset' class='form-control input-md chosen-select'>
+					<option value=''>Pilih Company</option>
 					<?php
 					foreach ($list_company as $val => $valx) {
 						$selx = ($dataD[0]['id_company'] == $valx['id']) ? 'selected' : '';
-						echo "<option value='" . $valx['id'] . "' " . $selx . ">" . strtoupper($valx['nm_company']) . "</option>";
+						echo "<option value='" . html_escape($valx['id']) . "' " . $selx . ">" . html_escape(strtoupper($valx['nm_company'])) . "</option>";
 					}
 					?>
 				</select>
 			</div>
 
 		</div>
+		<?php
+		$asset = $dataD[0];
+		require __DIR__ . '/asset_info.php';
+		?>
+		<h4 class="page-header">Depresiasi &amp; Utilitas</h4>
 		<div class='form-group row'>
 			<label class='label-control col-sm-2'><b>Nilai Asset <span class='text-red'>*</span></b></label>
 			<div class='col-sm-4'>
@@ -94,15 +100,16 @@ $list_catg = $this->Asset_model->getList('asset_category');
 		</div>
 
 		<div class="form-group row">
-			<label class='label-control col-sm-2'><b>Dipresiasi Perbulan</b></label>
+			<label class='label-control col-sm-2'><b>Depresiasi per Bulan</b></label>
 			<div class='col-sm-4'>
 				<?php
-				echo form_input(array('id' => 'value', 'name' => 'value', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Dipresiasi Perbulan', 'readonly' => 'readonly', 'data-decimal' => '.', 'data-thousand' => '', 'data-precision' => '0', 'data-allow-zero' => false), $dataD[0]['value']);
+				echo form_input(array('id' => 'value', 'name' => 'value', 'class' => 'form-control input-md', 'autocomplete' => 'off', 'placeholder' => 'Depresiasi per Bulan', 'readonly' => 'readonly', 'data-decimal' => '.', 'data-thousand' => '', 'data-precision' => '0', 'data-allow-zero' => false), $dataD[0]['value']);
 				?>
 			</div>
 		</div>
 
 		<?php
+		require __DIR__ . '/asset_usage.php';
 		echo form_button(array('type' => 'button', 'class' => 'btn btn-md btn-primary', 'value' => 'save', 'content' => 'Save', 'id' => 'simpan-bro', 'style' => 'width:100px; float:right;')) . ' ';
 		?>
 	</div>
@@ -120,7 +127,7 @@ $list_catg = $this->Asset_model->getList('asset_category');
 		// $('#value').autoNumeric('init');
 	});
 
-	$(document).on('click', '#chk', function() {
+	$('#chk').on('click', function() {
 		if ($(this).is(':checked')) {
 			$("#nm_asset").attr("readonly", false);
 			$("#nilai_asset").attr("readonly", false);
@@ -136,52 +143,12 @@ $list_catg = $this->Asset_model->getList('asset_category');
 			$("#depresiasi").attr("disabled", true);
 			$('#helpa').val('N');
 		}
+		$('#disposal_persen').trigger('change');
 	});
-
-	$(document).on('keyup', '#nilai_asset', function() {
-		var nilai_asset = $('#nilai_asset').val();
-		var qty_asset = $('#qty').val();
-		var depresiasi = parseFloat($('#depresiasi').val());
-		var nilai = parseFloat(nilai_asset.split(',').join(''));
-		var qty = parseFloat(qty_asset.split(',').join(''));
-
-		var per_bulan = (nilai / (depresiasi * 12)) * qty;
-		if (isNaN(per_bulan)) {
-			var per_bulan = 0;
-		}
-		$('#value').val(per_bulan.toFixed(0));
-	});
-
-	$(document).on('change', '#depresiasi', function() {
-		var nilai_asset = $('#nilai_asset').val();
-		var qty_asset = $('#qty').val();
-		var depresiasi = parseFloat($('#depresiasi').val());
-		var nilai = parseFloat(nilai_asset.split(',').join(''));
-		var qty = parseFloat(qty_asset.split(',').join(''));
-
-		var per_bulan = (nilai / (depresiasi * 12)) * qty;
-		if (isNaN(per_bulan)) {
-			var per_bulan = 0;
-		}
-		$('#value').val(per_bulan.toFixed(0));
-	});
-
-	// $(document).on('keyup', '#qty', function(){
-	// 	var nilai_asset = $('#nilai_asset').val();
-	// 	var qty_asset 	= $('#qty').val();
-	// 	var depresiasi	= parseFloat($('#depresiasi').val());
-	// 	var nilai		= parseFloat(nilai_asset.split(',').join(''));
-	// 	var qty			= parseFloat(qty_asset.split(',').join(''));
-
-	// 	var per_bulan	= (nilai / (depresiasi * 12)) * qty;
-	// 	if(isNaN(per_bulan)){
-	// 		var per_bulan = 0;
-	// 	}
-	// 	$('#value').val(per_bulan.toFixed(0));
-	// });
 
 	$('#simpan-bro').click(function(e) {
 		e.preventDefault();
+		if (!document.getElementById('form_proses_bro').reportValidity()) return;
 		$(this).prop('disabled', true);
 		var nm_asset = $('#nm_asset').val();
 		var nilai_asset = $('#nilai_asset').val();

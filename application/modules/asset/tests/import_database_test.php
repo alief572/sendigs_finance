@@ -4,8 +4,9 @@ define('BASEPATH',dirname(__DIR__,4).'/system/'); define('ENVIRONMENT','developm
 require dirname(__DIR__,3).'/config/development/database.php';
 require dirname(__DIR__,3).'/libraries/Asset_import_store.php';
 require __DIR__.'/../migrations/import_schema.php';
+require __DIR__.'/../Asset_journal.php';
 function assert_import($ok,$message) { if (!$ok) { throw new RuntimeException($message); } }
-function connect_import($name) { global $db; $c=$db['default']; $m=new mysqli($c['hostname'],$c['username'],$c['password'],$name); $m->set_charset('utf8mb4'); return $m; }
+function connect_import($name) { global $db; $c=$db['default']; $m=new mysqli('127.0.0.1',$c['username'],$c['password'],$name,3307); $m->set_charset('utf8mb4'); return $m; }
 function masters_import() { return (new Asset_import())->masters(['category'=>[['id'=>1,'name'=>'GEDUNG'],['id'=>3,'name'=>'ALAT']], 'company'=>[['id'=>1,'name'=>'Company']], 'department'=>[]]); }
 if (($argv[1] ?? '')==='worker') {
     if (!preg_match('/^asset_import_test_[a-f0-9]+$/D',$argv[2])) { exit(2); }
@@ -19,7 +20,7 @@ $source=$db['default']['database'];
 assert_import((bool)$live->query('CREATE DATABASE `'.$name.'` CHARACTER SET utf8mb4'),'create disposable DB');
 try {
     $test=connect_import($name);
-    foreach (['asset','asset_generate'] as $table) { assert_import((bool)$test->query('CREATE TABLE `'.$table.'` LIKE `'.str_replace('`','``',$source).'`.`'.$table.'`'),'clone schema'); }
+    foreach (['asset','asset_generate','javh','jurnal','asset_jurnal_log'] as $table) { assert_import((bool)$test->query('CREATE TABLE `'.$table.'` LIKE `'.str_replace('`','``',$source).'`.`'.$table.'`'),'clone schema'); }
     // The source may already have the rollout index; remove only from this disposable clone for preflight testing.
     $cloneIndexes=$test->query('SHOW INDEX FROM asset')->fetch_all(MYSQLI_ASSOC); $unique=[];
     foreach ($cloneIndexes as $index) { if (!$index['Non_unique']) { $unique[$index['Key_name']][]=$index['Column_name']; } }
@@ -32,7 +33,7 @@ try {
     migrate_asset_import($test); migrate_asset_import($test);
     $store=new Asset_import_store($test); assert_import($store->ready(),'migration/readiness');
     $rules=new Asset_import(); $masters=masters_import();
-    $validated=$rules->validate([2=>['Laptop','ALAT','Company','','31/01/2026',3,3000000,4],3=>['Gedung','GEDUNG','Company','','2026-10-12',1,18000000,20]],$masters);
+    $validated=$rules->validate([2=>['Laptop','ALAT','Company','','31/01/2026',3,3000000,4,10],3=>['Gedung','GEDUNG','Company','','2026-10-12',1,18000000,20]],$masters);
     $token=$store->preview($validated,'tester','100');
     foreach ([['other','100'],['tester','101']] as $owner) {
         try { $store->save($token,$owner[0],$owner[1],'masters_import'); throw new LogicException('owner accepted'); } catch (Asset_import_failure $e) {}
@@ -45,13 +46,27 @@ try {
     assert_import($test->query('SELECT * FROM asset')->num_rows===4,'4 unit records');
     assert_import($test->query('SELECT * FROM asset_generate')->num_rows===384,'48*3 + 240 schedules');
     $unit=$test->query("SELECT * FROM asset WHERE kd_asset='AST-100202601-03-00101'")->fetch_assoc();
-    assert_import($unit && (int)$unit['nilai_asset']===3000000 && (int)$unit['value']===62500 && $unit['lokasi_asset']==='' && $unit['cost_center']==='','unit values');
+    assert_import($unit && (int)$unit['nilai_asset']===3000000 && (int)$unit['value']===56250 && (float)$unit['disposal_persen']===10.0 && $unit['lokasi_asset']==='' && $unit['cost_center']==='','unit values');
     $schedule=$test->query("SELECT * FROM asset_generate WHERE kd_asset='AST-100202601-03-00101' ORDER BY tahun,bulan")->fetch_all(MYSQLI_ASSOC);
+    assert_import(array_sum(array_column($schedule,'nilai_susut'))==2700000,'residual schedule');
     assert_import($schedule[0]['bulan']==='01' && $schedule[47]['bulan']==='12' && $schedule[47]['tahun']==='2029','monthly starts acquisition month');
     assert_import($store->save($token,'tester','100',function(){throw new RuntimeException('must not revalidate completed');})['replayed'],'idempotent');
     assert_import($test->query('SELECT * FROM asset')->num_rows===4,'no duplicate retry');
     $expired=$store->preview($validated,'tester','100'); $test->query("UPDATE asset_import_batches SET expires_at='2000-01-01' WHERE token='$expired'");
     try { $store->save($expired,'tester','100','masters_import'); throw new LogicException('expiry accepted'); } catch (Asset_import_failure $e) {}
+    $journal = new Asset_journal($test, '100', '2026-01');
+    $preview = $journal->preview();
+    assert_import($preview[3]['amount']===168750, 'only selected month after residual');
+    $test->query("CREATE TRIGGER fail_entry BEFORE INSERT ON jurnal FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test journal failure'");
+    try { $journal->post('tester',[3=>2],$preview); throw new LogicException('journal failure expected'); } catch (RuntimeException $e) {}
+    assert_import(!$test->query('SELECT * FROM javh')->num_rows && $journal->preview()===$preview, 'rollback journal');
+    $test->query('DROP TRIGGER fail_entry');
+    $journal->post('tester',[3=>2],$preview);
+    assert_import(!$journal->preview(), 'posted schedule excluded');
+    try { $journal->post('tester',[3=>2],$preview); throw new LogicException('duplicate journal'); } catch (InvalidArgumentException $e) {}
+    $entries = $test->query('SELECT SUM(debet),SUM(kredit),COUNT(*) FROM jurnal')->fetch_row();
+    assert_import($entries[0]==168750 && $entries[1]==168750 && $entries[2]==2, 'balanced journal');
+    assert_import($test->query("SELECT * FROM asset_generate WHERE flag='Y'")->num_rows===3, 'only selected units posted');
     // Inject an actual schedule write failure and verify the earlier unit inserts roll back.
     $failed=$store->preview($validated,'tester','100');
     assert_import((bool)$test->query("CREATE TRIGGER fail_schedule BEFORE INSERT ON asset_generate FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test schedule failure'"),'create failure trigger');
