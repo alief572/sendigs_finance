@@ -465,7 +465,7 @@ tr.row-sel>td{background:#eaf4fb!important}tr.row-lock>td{background:#f4f4f4!imp
       <label>Status<select class="form-control input-sm" id="fSts"><option value="">Semua Status</option><option value="PENDING">Menunggu Approval</option><option value="REJECTED">Ditolak</option><option value="APPROVED">Disetujui</option></select></label>
       <label style="flex:1 1 220px">Cari<input class="form-control input-sm" id="fQ" placeholder="No pengajuan, no invoice, customer… (Enter)"></label>
     </div>
-    <div style="overflow-x:auto"><table class="table table-bordered table-striped thead-blue" id="pbT"><thead><tr><th width="30">#</th><th>No Pengajuan</th><th>Tgl Pengajuan</th><th>No Invoice</th><th>Jenis</th><th>Customer</th><th>Company</th><th class="text-right">Nilai Piutang</th><th>Tgl Jurnal Retur</th><th class="text-center">Status</th><th class="text-center">Aksi</th></tr></thead><tbody></tbody></table></div>
+    <div style="overflow-x:auto"><table class="table table-bordered table-striped thead-blue" id="pbT"><thead><tr><th width="30">#</th><th>No Pengajuan</th><th>Tgl Diajukan</th><th>No Invoice</th><th>Jenis</th><th>Customer</th><th>Company</th><th class="text-right">Nilai Piutang</th><th title="Tanggal jurnal retur dicatat (dipilih di form)">Tgl Dijurnal</th><th class="text-center">Status</th><th class="text-center">Aksi</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
 
@@ -483,7 +483,7 @@ tr.row-sel>td{background:#eaf4fb!important}tr.row-lock>td{background:#f4f4f4!imp
   <div class="content-header"><h1><i class="fa fa-check"></i> Approval Pembatalan Invoice</h1></div>
   <div class="box-custom" style="padding:15px 20px">
     <ul class="ntabs" id="apvTabs"><li data-t="wait" class="active"><a>Menunggu Approval <span class="tcnt" id="c_apv2"></span></a></li><li data-t="done"><a>Riwayat</a></li></ul>
-    <div style="overflow-x:auto"><table class="table table-bordered table-striped thead-blue" id="apvT"><thead><tr><th width="30">#</th><th>No Pengajuan</th><th>Tgl Pengajuan</th><th>No Invoice</th><th>Jenis</th><th>Customer</th><th class="text-right">Nilai Piutang</th><th>Diajukan oleh</th><th class="text-center">Status</th><th class="text-center">Aksi</th></tr></thead><tbody></tbody></table></div>
+    <div style="overflow-x:auto"><table class="table table-bordered table-striped thead-blue" id="apvT"><thead><tr><th width="30">#</th><th>No Pengajuan</th><th>Tgl Diajukan</th><th>No Invoice</th><th>Jenis</th><th>Customer</th><th class="text-right">Nilai Piutang</th><th>Diajukan oleh</th><th class="text-center">Status</th><th class="text-center">Aksi</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
 
@@ -519,11 +519,12 @@ tr.row-sel>td{background:#eaf4fb!important}tr.row-lock>td{background:#f4f4f4!imp
       <li>Dua menu baru: <b>Pengajuan Pembatalan Invoice</b> (Invoicing) dan <b>Approval Pembatalan Invoice</b> (Approval). Approval 1 level, aktor menyusul.</li>
       <li>Invoice yang bisa dipilih: <b>Konsultasi</b> dan <b>Non Konsultasi</b> (keduanya <code>tr_invoicing</code>, dibedakan <code>non_kons</code>) yang <b>belum ada penerimaan sama sekali</b>. Yang sudah dibayar sebagian tidak bisa dibatalkan.</li>
       <li>1 pengajuan = 1 invoice, <b>selalu batal penuh</b>.</li>
-      <li>Wajib diisi: alasan pembatalan, <b>bukti komunikasi dengan client</b>, <b>faktur pajak pembatalan (retur)</b>, tanggal jurnal retur. Konsultasi juga wajib <b>pindah ke bulan</b>. <b>Setiap lampiran bisa lebih dari 1 file</b> (minimal 1).</li>
+      <li>Wajib diisi: alasan pembatalan, <b>bukti komunikasi dengan client</b>, <b>faktur pajak pembatalan (retur)</b>, <b>tanggal dijurnal</b> (kapan jurnal retur dicatat). Konsultasi juga wajib <b>pindah ke bulan</b>. <b>Setiap lampiran bisa lebih dari 1 file</b> (minimal 1).</li>
       <li>Form pengajuan: <b>pilih customer dulu</b>, baru tampil invoice milik customer tersebut.</li>
       <li>Saat disetujui, jurnal retur <b>sama dengan kondisi jurnal invoicenya, dibalik, dan akun penjualan diganti Retur Penjualan</b>. PKP: Dr Retur Penjualan / Dr Hutang PPN / Cr Piutang. WAPU: Dr Retur Penjualan / Dr Hutang PPN WAPU / Cr Piutang / Cr Uang Muka PPN WAPU. Non-PKP: Dr Retur Penjualan / Cr Piutang. Tanggal jurnal = tanggal yang diisi saat pengajuan.</li>
       <li>Konsultasi: tanggal di <b>Actual Plan Tagih</b> pindah ke bulan yang dipilih dan TOP kembali Uninvoiced. Non Konsultasi: tidak punya plan tagih, jadi tanpa pindah bulan; invoice bisa dibuat lagi dari Penawaran Non Konsultasi.</li>
       <li>Pengajuan yang <b>ditolak bisa diajukan ulang</b> (alasan penolakan wajib diisi Direktur).</li>
+      <li class="chg"><b>PB-R-06 (18-12)</b>: dua tanggal dibedakan: <b>Tgl Diajukan</b> = kapan pengajuan dikirim (otomatis), <b>Tgl Dijurnal</b> = kapan jurnal retur dicatat (dipilih di form, default hari ini).</li>
       <li class="chg"><b>PB-R-04 (18-12)</b>: approver = <b>Direktur</b>. COA <b>Retur Penjualan</b> belum dibuat Finance: nama akun Retur Penjualan, nomor ditandai <i>(COA belum ada)</i>. Selama Menunggu Approval invoice <b>dikunci</b> (tidak bisa penerimaan). Tanggal jurnal retur <b>tanpa batas</b>. Konsultasi cukup pilih <b>bulan</b> Actual Plan Tagih (tanpa tanggal). Penagihan ulang memakai <b>nomor invoice baru</b>; nomor yang dibatalkan <b>hangus</b>.</li>
       <li>Nomor pengajuan <code>PB-YYMM-NNN</code> (bulan tanggal pengajuan, urut per bulan).</li>
     </ol>
@@ -678,7 +679,7 @@ function missing(F){const i=F.inv?invOf(F.inv):null,m=[];
   if(!F.f1.length)m.push('Bukti komunikasi client');
   if(!F.f2.length)m.push('Faktur pajak pembatalan');
   if(i&&i.jenis==='K'&&!F.bulan)m.push('Pindah ke bulan');
-  if(!F.tglJur)m.push('Tanggal jurnal retur');return m;}
+  if(!F.tglJur)m.push('Tanggal dijurnal');return m;}
 const FILE_HINT={f1:['Bukti komunikasi client','Email / WA / surat dari client · PDF/JPG/PNG maks 5 MB per file','bukti-komunikasi-client'],f2:['Faktur pajak pembatalan','Faktur pajak retur / pembatalan · PDF maks 5 MB per file','faktur-pajak-pembatalan']};
 function rForm(){const F=U.form,re=F.mode==='re',p=re?pbOf(F.no):null,i=F.inv?invOf(F.inv):null;
   $('fTitle').innerHTML='<i class="fa fa-ban text-primary"></i> '+(re?'Ajukan Ulang '+F.no:'Ajukan Pembatalan Invoice');
@@ -713,7 +714,7 @@ function rForm(){const F=U.form,re=F.mode==='re',p=re?pbOf(F.no):null,i=F.inv?in
      <div class="up-grid">${up('f1')}${up('f2')}</div>`)}
    ${sec(3,s3,'Penagihan ulang & jurnal retur',i&&i.jenis==='N'?'Penawaran Non Konsultasi bisa dibuatkan invoice lagi':'Actual Plan Tagih pindah ke bulan yang dipilih',
      `<div class="row"><div class="col-md-6"><div class="form-group"><label>Pindah ke bulan ${!i||i.jenis==='K'?'<span class="req">*</span>':''}</label>${!i||i.jenis==='K'?`<input type="month" class="form-control${err('Pindah ke bulan')?' err':''}" id="fBulan" value="${F.bulan}" ${i?'':'disabled'}><small class="text-muted">${i?`Actual Plan Tagih ${src.spk} ${src.termin} sekarang <b>${tglI(src.tgl)}</b>${F.bulan?` → bulan <b>${blnL(F.bulan)}</b> <span class="chg">(cukup bulan, tanpa tanggal)</span>`:''}`:'Pilih invoice dulu'}</small>`:`<div class="ro-box" id="fBulanNa"><i class="fa fa-info-circle"></i> Tidak berlaku untuk Non Konsultasi (tanpa plan tagih). Invoice bisa dibuat lagi dari penawaran <b>${src.no}</b>.</div>`}</div></div>
-      <div class="col-md-6"><div class="form-group"><label>Tanggal jurnal retur <span class="req">*</span></label><input type="date" class="form-control${err('Tanggal jurnal retur')?' err':''}" id="fTglJ" value="${F.tglJur}"><small class="text-muted">Jurnal dibentuk saat disetujui, bertanggal ini.</small></div></div></div>`)}
+      <div class="col-md-6"><div class="form-group"><label>Tanggal dijurnal <span class="req">*</span></label><input type="date" class="form-control${err('Tanggal dijurnal')?' err':''}" id="fTglJ" value="${F.tglJur}"><small class="text-muted">Pilih <b>kapan jurnal retur dicatat</b>. Jurnal dibentuk saat Direktur approve, bertanggal ini (bukan tanggal diajukan).</small></div></div></div>`)}
    ${sec(4,false,'Preview','Belum ada yang tersimpan sebelum klik Ajukan',i?`<div class="jgrid"><div><h5><i class="fa fa-file-text-o"></i> Jurnal invoice asal</h5>${jurTable(invLines(i),i.co,i.tgl,'jiT')}</div><div><h5 class="chg"><i class="fa fa-undo"></i> Jurnal retur (dibentuk saat disetujui) <span class="newtag">BARU</span></h5>${jurTable(returLines(i),i.co,F.tglJur,'jrT')}</div></div>
      <h5 style="margin:14px 0 6px;font-size:13px;font-weight:700">Setelah disetujui</h5><ul class="impact" id="impact"><li><i class="fa fa-ban"></i><span>Invoice <b>${i.no}</b> berstatus <b>Dibatalkan</b>, sisa piutang menjadi 0.</span></li>
       <li class="chg"><i class="fa fa-lock"></i><span>Selama <b>Menunggu Approval</b>, invoice <b>terkunci</b>: tidak bisa dipilih di Penerimaan Piutang / Alokasi Penerimaan.</span></li>
@@ -761,7 +762,7 @@ function rDet(){const {no,mode}=U.det,p=pbOf(no),i=invOf(p.inv),src=srcOf(i),rev
    <div class="tl" id="detTl">${tl.map(t=>`<div class="t ${t[3]}"><div class="d"><i class="fa ${t[0]}"></i></div><b>${t[1]}</b>${esc(t[2]||'')}</div>`).join('')}</div>
    ${p.sts==='REJECTED'?`<div class="alert alert-danger"><i class="fa fa-times-circle"></i> <b>Ditolak:</b> ${esc(p.note)}${fromApv?'':' &nbsp;<button class="btn btn-default btn-xs" type="button" id="dUlang" style="color:#333"><i class="fa fa-repeat"></i> Ajukan Ulang</button>'}</div>`:''}
    ${canAct&&saldo(i)!==piut(i)?`<div class="alert alert-danger" id="paidWarn"><i class="fa fa-exclamation-triangle"></i> Invoice ini sudah ada penerimaan sejak diajukan. Pengajuan tidak bisa disetujui; tolak pengajuan ini.</div>`:''}
-   <dl class="ja-meta"><div><dt>No Pengajuan</dt><dd>${p.no}</dd></div><div><dt>Tgl Pengajuan</dt><dd>${tglL(p.tgl)}</dd></div><div><dt>Diajukan oleh</dt><dd>${p.by}</dd></div><div><dt>Tgl Jurnal Retur</dt><dd>${tglL(p.tglJur)}</dd></div>${p.sts==='PENDING'?`<div style="grid-column:span 4" id="detLock"><dd>${lockTxt(p)}</dd></div>`:''}
+   <dl class="ja-meta"><div><dt>No Pengajuan</dt><dd>${p.no}</dd></div><div><dt>Tgl Diajukan</dt><dd>${tglL(p.tgl)}</dd></div><div><dt>Diajukan oleh</dt><dd>${p.by}</dd></div><div><dt>Tgl Dijurnal (jurnal retur)</dt><dd>${tglL(p.tglJur)}</dd></div>${p.sts==='PENDING'?`<div style="grid-column:span 4" id="detLock"><dd>${lockTxt(p)}</dd></div>`:''}
      <div style="grid-column:span 4"><dt>Alasan pembatalan</dt><dd style="font-weight:400">${esc(p.alasan)}</dd></div>
      <div style="grid-column:span 4"><dt>Lampiran (${p.f1.length+p.f2.length} file)</dt><dd class="att-list" id="detAtt">${att('f1','fa-comments-o','Bukti komunikasi')}${att('f2','fa-file-pdf-o','Faktur pembatalan')}</dd></div></dl>
    <div class="pnl" style="margin-bottom:14px"><div class="pnl-h" style="background:#f8fafc"><i class="fa fa-calendar text-primary"></i> Penagihan ulang</div><div class="pnl-b" id="detMove">${i.jenis==='K'?`Actual Plan Tagih <b>${src.spk} · ${src.termin}</b>: <span class="move"><s>${tglI(fromTgl)}</s> <i class="fa fa-long-arrow-right"></i> bulan <b>${blnL(p.bulan)}</b></span>${p.sts==='APPROVED'?' · <span class="text-green">sudah dipindah, status Uninvoiced</span>':''}`:`Penawaran Non Konsultasi <b>${src.no} · ${esc(src.ket)}</b> bisa dibuatkan invoice lagi (nomor baru)${src.close?' · penawaran <b>Close</b>, <b>dibuka lagi otomatis</b> saat disetujui':''}${p.sts==='APPROVED'?' · <span class="text-green">sudah diterapkan'+(src.reopened?', penawaran dibuka lagi':'')+'</span>':''}.`}</div></div>

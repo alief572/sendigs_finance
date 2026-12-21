@@ -15,7 +15,7 @@ Konsep dari papan tulis [`specs/input/Pembatalan Invoice.png`](../../input/Pemba
 | File | Isi |
 |---|---|
 | `index.html` | Mockup dengan tampilan sistem (CSS dari `../penghapusan-piutang/index.html`). Halaman: Invoicing › **Pengajuan Pembatalan Invoice** (kartu status, filter, daftar, aksi lewat **gear**), form 4 langkah (pilih **customer dulu** lalu invoicenya, alasan & 2 jenis lampiran yang masing-masing **bisa lebih dari 1 file**, pindah bulan & tanggal jurnal, preview jurnal asal vs retur + dampak), detail, Approval › **Approval Pembatalan Invoice** (review, Approve / Tolak), Invoicing › Daftar Tagihan (cek dampak ke Actual Plan Tagih / Penawaran Non Konsultasi), Jurnal All / Report Jurnal All (tab Invoicing, Kategori Transaksi). Ganti peran di **Login sebagai**. Keputusan dan pertanyaan terbuka ada di *Ringkasan perubahan* |
-| `smoke-test.js` | Smoke test jsdom (66 cek). `node specs/docs/pembatalan-invoice/smoke-test.js` (set `JSDOM_PATH` bila jsdom tidak terpasang) |
+| `smoke-test.js` | Smoke test jsdom (67 cek). `node specs/docs/pembatalan-invoice/smoke-test.js` (set `JSDOM_PATH` bila jsdom tidak terpasang) |
 | `test-case.md` | TC-01..16 (mockup dan sistem), TI-01..10 (khusus implementasi) |
 | `fr-nfr-pembatalan-invoice.md` | FR-01..15, NFR-01..08, usulan perubahan data, hal yang perlu dikonfirmasi |
 | `erd-pembatalan-invoice.drawio` | ERD: tabel baru `tr_pembatalan_invoice` (+ `_file`, `_log`) dan relasinya ke `tr_invoicing`, `kons_tr_plan_tagih_detail`, `kons_tr_actual_plan_tagih`, `kons_tr_penawaran_non_konsultasi`, `tr_jurnal` |
@@ -32,7 +32,7 @@ Jurnal invoice asal mengikuti `Invoice_consulting::journal()`. Akun penjualan me
 | WAPU | Dr Uang Muka PPN WAPU / Dr Piutang / Cr Hutang PPN WAPU / Cr Penjualan | Dr **Retur Penjualan** (DPP) / Dr Hutang PPN WAPU (PPN) / Cr Piutang (DPP) / Cr Uang Muka PPN WAPU (PPN) |
 | Non-PKP | Dr Piutang / Cr Penjualan | Dr **Retur Penjualan** (DPP) / Cr Piutang (DPP) |
 
-Tanggal jurnal retur = tanggal yang diisi saat pengajuan. Tanggal jurnal retur **tanpa batas** (PB-R-04). COA **Retur Penjualan** belum dibuat Finance: nama akunnya Retur Penjualan, nomornya ditandai **(COA belum ada)** di mockup. Kode COA lain di mockup hanya contoh.
+**Tgl Diajukan** = kapan pengajuan dikirim (otomatis). **Tgl Dijurnal** = kapan jurnal retur dicatat, dipilih di form (default hari ini, tanpa batas; PB-R-04, PB-R-06); jurnal dibentuk saat Direktur approve tetapi bertanggal Tgl Dijurnal. COA **Retur Penjualan** belum dibuat Finance: nama akunnya Retur Penjualan, nomornya ditandai **(COA belum ada)** di mockup. Kode COA lain di mockup hanya contoh.
 
 ## "Belum dibayar"
 
@@ -58,4 +58,4 @@ Syarat ini dicek saat memilih invoice dan dicek ulang saat Approve.
 
 Tidak ada lagi. **PB-R-05 (18-12):** Non Konsultasi: saat pembatalan disetujui, Penawaran Non Konsultasi yang sudah ditutup (`sts_close` = 1) **dibuka lagi otomatis** (`sts_close` = 0) supaya bisa ditagih ulang dengan nomor baru; nilai "sudah diinvoice" penawaran (`SUM(tr_invoicing.total_nominal)` per `id_penawaran`) harus **mengecualikan invoice yang dibatalkan**. Contoh di mockup: PNK-2026-0027.
 
-Smoke test 66 cek. Tanggal hari ini di mockup: 17-Dec-2026. Data invoice, customer, dan COA hanya contoh.
+Smoke test 67 cek. Tanggal hari ini di mockup: 17-Dec-2026. Data invoice, customer, dan COA hanya contoh.

@@ -160,6 +160,7 @@ click(q('#jaT [data-jdet="00212-AJV-XII-26"]')); click($('jmPost')); OK();
 ok(S().jur.find(j => j.noJ === '00212-AJV-XII-26').sts === 'posted', 'TC-15: posting jurnal retur');
 nav('jrep');
 ok(/00212-AJV-XII-26/.test(txt('jaT')) && /00181-AJV-XI-26/.test(txt('jaT')), 'TC-15: Report Jurnal All memuat jurnal yang diposting');
+ok(/PB-R-06/.test(d.body.innerHTML) && qa('#pbT thead th').map(t => t.textContent).join('|').includes('Tgl Diajukan') && qa('#pbT thead th').map(t => t.textContent).join('|').includes('Tgl Dijurnal') && !/Tgl Pengajuan/.test(d.body.innerHTML), 'PB-R-06: label Tgl Diajukan (otomatis) dan Tgl Dijurnal (dipilih di form)');
 // TC-16 reset & ringkasan
 click($('navSum'));
 ok(qa('#sumQ li').length === 0 && $('sumQnone') && /PB-YYMM-NNN/.test(txt('sumK')) && /PB-R-04/.test(txt('sumK')), 'TC-16: ringkasan keputusan (+PB-R-04/05), tidak ada pertanyaan terbuka');

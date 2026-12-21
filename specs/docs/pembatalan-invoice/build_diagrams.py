@@ -19,12 +19,12 @@ def build_erd():
               'Tabel tr_pembatalan_invoice* = usulan baru. Kolom tabel lain dari kode origin/development (invoicing, actual_plan_tagih, jurnal_all). Invoice hanya Konsultasi / Non Konsultasi (tr_invoicing.non_kons).</font>',
               g.TITLE, 40, 10, 1460, 50)]
     c += entity("pb", "tr_pembatalan_invoice  (BARU · header)", NEWENT, 420, 90, 340, [
-        ("pk", "id", "int"), ("uk", "no_doc", "varchar  PB-YYMM-NNN"), ("", "tgl_pengajuan", "date"),
+        ("pk", "id", "int"), ("uk", "no_doc", "varchar  PB-YYMM-NNN"), ("", "tgl_pengajuan", "date  = Tgl Diajukan (otomatis)"),
         ("", "non_kons", "0 Konsultasi · 1 Non Konsultasi"), ("fk", "id_invoice", "tr_invoicing.id"),
         ("", "no_invoice / nm_customer / id_company", "snapshot"), ("", "tipe_pajak", "PKP · WAPU · NON"),
         ("", "nilai_dpp / nilai_ppn / nilai_piutang", "decimal  batal penuh"), ("", "alasan", "text  wajib"),
         ("", "pindah_bulan", "YYYY-MM  (Konsultasi)"), ("", "tgl_plan_tagih_lama", "date  (diisi saat Approve)"),
-        ("", "tgl_jurnal_retur", "date  wajib"), ("", "status", "PENDING · REJECTED · APPROVED"), ("", "reject_note", "text"),
+        ("", "tgl_jurnal_retur", "date  = Tgl Dijurnal (dipilih, wajib)"), ("", "status", "PENDING · REJECTED · APPROVED"), ("", "reject_note", "text"),
         ("", "created_by/at · approved_by/at", "varchar / datetime"), ("", "no_jurnal", "varchar  NNNNN-AJV-…"), ("", "request_token", "varchar  (idempoten)")])
     c += entity("fl", "tr_pembatalan_invoice_file  (BARU)", NEWENT, 420, 640, 340, [
         ("pk", "id", "int"), ("fk", "id_header", "int"), ("", "jenis", "BUKTI_KOMUNIKASI · FAKTUR_PEMBATALAN"),
@@ -43,7 +43,7 @@ def build_erd():
     c += entity("pn", "kons_tr_penawaran_non_konsultasi  (ada)", g.ENT_GREY, 1240, 470, 300, [
         ("pk", "id_penawaran", "varchar"), ("", "keterangan_penawaran", ""), ("", "id_company", ""), ("", "sts_close", "1 → 0 dibuka lagi saat Approve (PB-R-05)")])
     c += entity("jr", "tr_jurnal  (staging Jurnal All)", g.ENT_PURP, 40, 90, 300, [
-        ("pk", "id", "int"), ("", "no_jurnal", "NNNNN-AJV-…"), ("", "tgl_jurnal", "= tgl_jurnal_retur"), ("fk", "coa", "Retur Penjualan · PPN · Piutang"),
+        ("pk", "id", "int"), ("", "no_jurnal", "NNNNN-AJV-…"), ("", "tgl_jurnal", "= Tgl Dijurnal"), ("fk", "coa", "Retur Penjualan · PPN · Piutang"),
         ("", "debit / kredit", "decimal"), ("", "sts", "0 Pending · posted"), ("fk", "no_transaksi", "= no_doc"), ("", "jenis_transaksi", "'Pembatalan Invoice' (tab Invoicing)")])
     rel = lambda a, b: g.REL + f"startArrow={a};endArrow={b};strokeColor=#555555;"
     c += [edge("r1", "iv", "pb", rel("ERmandOne", "ERzeroToMany"), "id_invoice"),
@@ -75,7 +75,7 @@ def build_flow():
     c += [cell("st", "Mulai", g.EV_START, 60, Y[F] + 40, 40, 40),
           box("f1", "<b>Pilih customer</b>, lalu 1 invoice (Konsultasi / Non Konsultasi) yang belum ada penerimaan", g.T_USER + NEW, F, 130),
           box("f2", "Alasan + <b>bukti komunikasi client</b> + <b>faktur pajak pembatalan</b> (wajib, boleh banyak file)", g.T_USER + NEW, F, 340),
-          box("f3", "<b>Pindah ke bulan</b> (Konsultasi) + tanggal jurnal retur; cek preview jurnal asal vs retur", g.T_USER + NEW, F, 550),
+          box("f3", "<b>Pindah ke bulan</b> (Konsultasi) + <b>Tanggal dijurnal</b> (kapan jurnal retur dicatat); cek preview jurnal asal vs retur", g.T_USER + NEW, F, 550),
           box("f4", "Ajukan / Ajukan Ulang", g.T_USER, F, 760, 0, 140),
           box("s1", "Validasi isian &amp; belum dibayar, invoice tanpa pengajuan terbuka. Nomor <b>PB-YYMM-NNN</b>; status <b>Menunggu Approval</b>", g.T_SYS + NEW, S, 880, 0, 240, 84),
           cell("ga", "Review", g.GW, 1180, Y[A] + 30, 100, 80),
