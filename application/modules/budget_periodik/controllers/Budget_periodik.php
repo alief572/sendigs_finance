@@ -228,9 +228,11 @@ class Budget_periodik extends Admin_Controller
 				}
 			}
 		}
+		$coa = (array) $this->All_model->GetCoaCombo();
+		unset($coa[0]); // "Select An Option" bernilai 0 lolos validasi wajib pilih COA
 		$this->template->set('state', json_encode(array(
 			'dept' => (string) $dept, 'rows' => $rows, 'pending' => $pending, 'rejected' => (object) array_filter($rejected),
-			'coa' => (object) (array) $this->All_model->GetCoaCombo(), 'baseYm' => date('Y-m'), 'nextBg' => 'BG-' . date('ym') . '-NNN',
+			'coa' => (object) $coa, 'baseYm' => date('Y-m'), 'nextBg' => 'BG-' . date('ym') . '-NNN',
 		), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
 		$this->template->set('dept', $dept);
 		$this->template->set('dept_name', isset($names[$dept]) ? $names[$dept] : $dept);

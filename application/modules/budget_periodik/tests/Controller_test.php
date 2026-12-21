@@ -22,7 +22,7 @@ class Stub_Loader { public function model($m) {} public function view($name, $da
 #[\AllowDynamicProperties]
 class Admin_Controller { public $load, $template, $auth, $input, $output, $db; public function __construct() { $this->load = new Stub_Loader(); $this->template = new Stub_Template(); } }
 class Stub_All { public function GetDeptCombo($k = '') { return array('' => '', 'DEP-1' => 'Finance - STM', 'DEP-2' => 'GA - STM', 'DEP-3' => 'Marketing - STM'); }
-	public function GetCoaCombo() { return array('6101' => '6101 - Beban Sewa', '6102' => '6102 - Beban Langganan'); } }
+	public function GetCoaCombo() { return array(0 => 'Select An Option', '6101' => '6101 - Beban Sewa', '6102' => '6102 - Beban Langganan'); } }
 require BASEPATH . 'database/DB.php';
 require dirname(__DIR__, 3) . '/helpers/periodik_helper.php';
 require APPPATH . 'modules/budget_periodik/models/Budget_periodik_model.php';
@@ -131,6 +131,7 @@ check($c->template->view === 'input_form' && $st['dept'] === 'DEP-1' && count($s
 $byName = array_column($st['rows'], null, 'nama');
 check($byName['Cicilan Laptop']['in_sys'] === 1 && $byName['Cicilan Laptop']['masa_awal'] === 1 && $byName['Cicilan Laptop']['masa_berlaku'] === 5 && !array_key_exists('keterangan', $byName['Sewa Kantor']), 'edit: usage included, Baseline column not exposed');
 check($st['coa']['6101'] === '6101 - Beban Sewa', 'edit: COA options');
+check(!isset($st['coa'][0]), 'edit: placeholder COA 0 is not offered');
 check($byName['Sewa Kantor']['rej'] === ['no' => 'PI-2026-00011', 'note' => 'Dokumen <kurang>', 'at' => '2026-11-05', 'closed' => false] && $byName['Cicilan Laptop']['rej'] === null, 'edit: last payment rejection per item passed to the form (none for an item whose last submission was approved)');
 $c = ctrl();
 $c->create('DEP-3');
