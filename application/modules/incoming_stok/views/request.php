@@ -154,7 +154,7 @@
 
 	$(document).ready(function() {
 		$('.chosen-select').select2();
-		$('.datepicker').datepicker();
+		$('.datepicker').datepicker({ dateFormat: 'yy-mm-dd' });
 		$('.autoNumeric4').autoNumeric('init', {
 			mDec: '4',
 			aPad: false
