@@ -124,7 +124,7 @@ class Incoming_cash_model extends BF_Model
                     || !is_scalar($row['qty_in']) || !is_string($row['id_cash']) || !is_scalar($row['id'])
                     || !ctype_digit((string)$row['id'])) throw new InvalidArgumentException('Detail Cash tidak valid.');
                 $qtyText = str_replace(',', '', (string)$row['qty_in']);
-                if (!preg_match('/^\d+(?:\.\d{1,5})?$/D', $qtyText)) throw new InvalidArgumentException('Jumlah penerimaan tidak valid atau negatif.');
+                if (!preg_match('/^\d+(?:\.0+)?$/D', $qtyText)) throw new InvalidArgumentException('Jumlah penerimaan harus bilangan bulat dan tidak boleh negatif.');
                 $qty = (float)$qtyText;
                 $key = $row['id_cash'] . ':' . $row['id'];
                 if (isset($seen[$key]) || !isset($items[$key])) throw new InvalidArgumentException('Detail tidak sesuai dokumen Cash approved.');

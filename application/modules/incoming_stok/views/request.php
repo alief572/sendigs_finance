@@ -156,7 +156,7 @@
 		$('.chosen-select').select2();
 		$('.datepicker').datepicker({ dateFormat: 'yy-mm-dd' });
 		$('.autoNumeric4').autoNumeric('init', {
-			mDec: '4',
+			mDec: '0',
 			aPad: false
 		})
 
@@ -314,7 +314,7 @@
 						// console.log(data)
 						$('#body_req').html(data.header)
 						$('.autoNumeric4').autoNumeric('init', {
-							mDec: source === 'cash' ? '5' : '4',
+							mDec: '0',
 							aPad: false
 						})
 					}

@@ -85,7 +85,7 @@ try {
     check($db->insert('tr_pr_non_po', ['id'=>1,'no_non_po'=>'CASH1','id_pr'=>1,'no_pr'=>'PR-ST-1','jenis_pr'=>'pr stok','sts'=>'1','id_pic'=>42,'nm_pic'=>'Test','created_by'=>42,'created_date'=>'2026-10-09 00:00:00']), 'Seed Cash');
     $model = receiptModel($db);
     check(count($model->documents()) === 1, 'Approved Cash without Paid is selectable');
-    foreach ([-1,11,'NaN','0','1e2'] as $qty) {
+    foreach ([-1,11,'2.5','NaN','0','1e2'] as $qty) {
         check($model->receive(payload($qty),42)['status'] === 0, 'Reject invalid or excessive qty '.$qty);
     }
     $db->where('id',1)->update('material_planning_base_on_produksi',['app_3'=>null]);
