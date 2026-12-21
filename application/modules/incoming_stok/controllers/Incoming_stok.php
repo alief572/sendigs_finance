@@ -200,7 +200,10 @@ class Incoming_stok extends Admin_Controller
           foreach (array('qty_in', 'id', 'id_barang', 'nm_barang', 'qty_po', 'ket') as $field) {
             if (!isset($row[$field]) || !is_scalar($row[$field])) $valid = false;
           }
-          if ($valid && (!is_numeric(str_replace(',', '', (string) $row['qty_in'])) || (float) str_replace(',', '', (string) $row['qty_in']) < 0 || fmod((float) str_replace(',', '', (string) $row['qty_in']), 1) != 0 || !ctype_digit((string) $row['id']))) $valid = false;
+          if (!$valid) break;
+          $qty = str_replace(',', '', (string) $row['qty_in']);
+          if ($qty === '') $qty = '0'; // kosong = barang belum diterima
+          if (!is_numeric($qty) || (float) $qty < 0 || fmod((float) $qty, 1) != 0 || !ctype_digit((string) $row['id'])) $valid = false;
         }
       }
       if (!$valid) {

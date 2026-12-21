@@ -158,6 +158,11 @@ foreach (array(array('no_po' => 'PO1'), array('no_po' => array('PO1,PO2')), arra
 }
 list($status, $data, $json) = run('request_stok', array(), array('Detail' => array(array('qty_in' => '0') + $detail[0])) + $legacy);
 check($status === 0 && !$writes && $data['reason'] === 'invalid_input', 'tanpa qty positif ditolak');
+// Penerimaan sebagian: baris dengan qty kosong dilewati, bukan ditolak.
+list($status, , $json) = run('request_stok', array(), array('Detail' => array($detail[0], array('qty_in' => '') + $detail[0])) + $legacy);
+check($status === 1 && $json['status'] === 1, 'qty kosong di sebagian baris tetap tersimpan');
+list($status, , $json) = run('request_stok', array(), array('Detail' => array(array('qty_in' => '') + $detail[0])) + $legacy);
+check($status === 0 && !$writes && $json['pesan'] === 'Isi minimal satu jumlah penerimaan.', 'semua qty kosong ditolak');
 $evil = "10' OR '1'='1";
 run('request_stok', array(), array('Detail' => array(array('id_barang' => $evil) + $detail[0])) + $legacy);
 check(strpos(implode(' ', array_column($sql, 0)), $evil) === false, 'legacy tidak menyisipkan id barang ke SQL');
