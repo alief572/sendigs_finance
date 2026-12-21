@@ -95,7 +95,7 @@ require $base . '/outgoing_stok_atk/controllers/Outgoing_stok_atk.php';
 
 $V = 'Outgoing_Stok_ATK.View'; $A = 'Outgoing_Stok_ATK.Add'; $M = 'Outgoing_Stok_ATK.Manage';
 $kode = 'TRM26120009';
-$goodRequest = array('id_dept' => '3', 'pic' => 'Budi', 'keterangan' => 'rutin', 'tanggal' => '2026-12-18', 'detail' => array(0 => array('id' => '9', 'sudah_request' => '5', 'ket_request' => 'Biasa'), 1 => array('id' => '9', 'sudah_request' => '', 'ket_request' => '')));
+$goodRequest = array('id_dept' => 'DEP005', 'pic' => 'Budi', 'keterangan' => 'rutin', 'tanggal' => '2026-12-18', 'detail' => array(0 => array('id' => '9', 'sudah_request' => '5', 'ket_request' => 'Biasa'), 1 => array('id' => '9', 'sudah_request' => '', 'ket_request' => '')));
 $goodAdd = array('id_uniq' => '5', 'detail' => array(array('id' => '21', 'code_material' => 'MAT-1', 'berat' => '1,000', 'code_material_aktual' => 'MAT-1', 'berat_aktual' => '900')));
 $evil = "9' OR '1'='1";
 
@@ -178,7 +178,7 @@ check($status === 1 && json_decode($out, true)['status'] === 1 && $data['id'] ==
 check($trace === array('begin', 'insert:warehouse_adjustment', 'insert_batch:warehouse_adjustment_detail', 'insert:tr_cost_book', 'insert:tr_cost_book', 'insert:price_book_produksi', 'move', 'commit', 'history', 'audit'), 'request urutan: ' . implode(',', $trace));
 check($moves[0]['tx'] === 'open' && $moves[0]['stock'] === array(0 => array('id' => 9, 'qty' => '5')) && $moves[0]['dari'] === 1 && $moves[0]['kode'] === $kode, 'request pindah stok di dalam transaksi: ' . json_encode($moves));
 $h = $inserts['warehouse_adjustment'][0]; $d = $inserts['warehouse_adjustment_detail'][0];
-check($h['kode_trans'] === $kode && $h['category'] === 'outgoing stok' && $h['id_dept'] === 3 && $h['tanggal'] === '2026-12-18' && $h['jumlah_mat'] == 5 && count($d) === 1 && $d[0]['kode_trans'] === $kode && $d[0]['id_material'] === 9 && $d[0]['keterangan'] === 'biasa', 'request data tersimpan: ' . json_encode(array($h, $d)));
+check($h['kode_trans'] === $kode && $h['category'] === 'outgoing stok' && $h['id_dept'] === 'DEP005' && $h['tanggal'] === '2026-12-18' && $h['jumlah_mat'] == 5 && count($d) === 1 && $d[0]['kode_trans'] === $kode && $d[0]['id_material'] === 9 && $d[0]['keterangan'] === 'biasa', 'request data tersimpan: ' . json_encode(array($h, $d)));
 check(strpos(json_encode($data), 'Budi') === false && strpos(json_encode($data), '"5"') === false, 'request metadata tanpa PIC/qty');
 // Semua nilai lewat binding; tidak ada id barang yang disisipkan ke teks SQL.
 $bound = array_values(array_filter($sql, function ($q) { return strpos($q[0], 'get_where') !== 0 && strpos($q[0], '?') !== false; }));

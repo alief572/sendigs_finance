@@ -106,6 +106,12 @@ class Outgoing_stok_atk extends Admin_Controller
     return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/', (string) $value) === 1;
   }
 
+  /** Kode department HRIS berbentuk teks (mis. DEP005), bukan angka. */
+  private function isDeptId($value)
+  {
+    return is_string($value) && preg_match('/^[A-Za-z0-9]{1,20}$/', $value) === 1;
+  }
+
   /** Angka desimal positif dari form (koma ribuan dibuang); '' dianggap 0, null bila tidak sah. */
   private function qtyValue($value)
   {
@@ -237,7 +243,7 @@ class Outgoing_stok_atk extends Admin_Controller
       $detail_raw     = isset($data['detail']) ? $data['detail'] : null;
 
       if (
-        !$this->isId($id_dept) || !is_string($pic) || strlen($pic) > 100 || !is_string($keterangan) || strlen($keterangan) > 500
+        !$this->isDeptId($id_dept) || !is_string($pic) || strlen($pic) > 100 || !is_string($keterangan) || strlen($keterangan) > 500
         || !is_string($tanggal_raw) || strtotime($tanggal_raw) === false || !is_array($detail_raw) || count($detail_raw) > 500
       ) {
         return $this->rejectJson('Data outgoing tidak valid.', 'invalid_input');
@@ -260,7 +266,7 @@ class Outgoing_stok_atk extends Admin_Controller
         return $this->rejectJson('Isi qty minimal satu barang.', 'invalid_input');
       }
 
-      $department = $this->hris->select('a.id')->from('departments a')->where('a.id', (int) $id_dept)->get()->row();
+      $department = $this->hris->select('a.id')->from('departments a')->where('a.id', $id_dept)->get()->row();
       if (!$department) {
         return $this->rejectJson('Department tidak ditemukan.', 'department_not_found');
       }
@@ -325,7 +331,7 @@ class Outgoing_stok_atk extends Admin_Controller
           // 'jumlah_mat_packing' 	=> $SUM_PACK,
           'tanggal'         => $tanggal,
           'pic'             => $pic,
-          'id_dept'         => (int) $id_dept,
+          'id_dept'         => $id_dept,
           'note'             => $keterangan,
           'id_gudang_dari'   => 1,
           'id_gudang_ke'     => $id_costcenter,
