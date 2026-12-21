@@ -200,7 +200,7 @@ class Incoming_stok extends Admin_Controller
           foreach (array('qty_in', 'id', 'id_barang', 'nm_barang', 'qty_po', 'ket') as $field) {
             if (!isset($row[$field]) || !is_scalar($row[$field])) $valid = false;
           }
-          if ($valid && (!is_numeric(str_replace(',', '', (string) $row['qty_in'])) || (float) str_replace(',', '', (string) $row['qty_in']) < 0 || !ctype_digit((string) $row['id']))) $valid = false;
+          if ($valid && (!is_numeric(str_replace(',', '', (string) $row['qty_in'])) || (float) str_replace(',', '', (string) $row['qty_in']) < 0 || fmod((float) str_replace(',', '', (string) $row['qty_in']), 1) != 0 || !ctype_digit((string) $row['id']))) $valid = false;
         }
       }
       if (!$valid) {
@@ -867,10 +867,10 @@ class Incoming_stok extends Admin_Controller
           $d_Header .= "<td align='center'>" . $value['idmaterial'] . "</td>";
           $d_Header .= "<td align='left'>" . $value['id_stock'] . "</td>";
           $d_Header .= "<td align='left'>" . $value['namamaterial'] . "</td>";
-          $d_Header .= "<td align='center'>" . number_format($value['qty_po'], 2) . "</td>";
+          $d_Header .= "<td align='center'>" . number_format($value['qty_po']) . "</td>";
            $d_Header .= "<td align='center'>" . strtoupper($value['satuan_packing'] ?? '') . "</td>";
-          $d_Header .= "<td align='center'>" . number_format($value['qty_in'], 2) . "</td>";
-          $d_Header .= "<td align='center' class='qty_max'>" . number_format($value['qty_po'] - $value['qty_in'], 2) . "</td>";
+          $d_Header .= "<td align='center'>" . number_format($value['qty_in']) . "</td>";
+          $d_Header .= "<td align='center' class='qty_max'>" . number_format($value['qty_po'] - $value['qty_in']) . "</td>";
           $d_Header .= "<td align='left'>";
           $d_Header .= "<input type='text' name='Detail[" . $id . "][qty_in]' class='form-control text-center input-md autoNumeric4 qty_in'>";
           $d_Header .= "<input type='hidden' name='Detail[" . $id . "][id]' value='" . $value['id'] . "'>";

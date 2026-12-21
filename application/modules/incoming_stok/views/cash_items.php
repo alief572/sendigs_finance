@@ -14,10 +14,10 @@ foreach ($items as $item):
     </td>
     <td><?= $escape($item['id_stock']) ?></td>
     <td><?= $escape($item['stock_name']) ?><br><small><?= $escape($item['no_non_po'].' / '.$item['no_pr']) ?></small></td>
-    <td><?= number_format($item['propose_purchase'], 5) ?></td>
+    <td><?= number_format($item['propose_purchase']) ?></td>
     <td><?= $escape($item['unit']) ?></td>
-    <td><?= number_format($item['qty_in'], 5) ?></td>
-    <td><?= number_format($remaining, 5) ?></td>
+    <td><?= number_format($item['qty_in']) ?></td>
+    <td><?= number_format($remaining) ?></td>
     <td><input type="text" name="Detail[<?= $index ?>][qty_in]" class="form-control input-sm autoNumeric4" value="0"></td>
     <td><input type="text" name="Detail[<?= $index ?>][ket]" class="form-control input-sm"></td>
 </tr>
