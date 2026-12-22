@@ -47,6 +47,8 @@ class Asset_api extends MX_Controller
 			'endpoints' => array(
 				'GET assets'              => 'daftar aset, parameter page dan per_page',
 				'GET assets/{kd_asset}'   => 'satu aset',
+				'GET depreciation/{kd_asset}' => 'penyusutan dan nilai buku, parameter period YYYY-MM',
+				'GET disposals/{kd_asset}'    => 'status pelepasan, parameter period YYYY-MM',
 				'GET categories'          => 'kategori aset untuk pemetaan',
 			),
 		)));
@@ -115,6 +117,44 @@ class Asset_api extends MX_Controller
 			->result_array();
 
 		$this->respond(200, $this->presenter->categories($rows));
+	}
+
+	public function depreciation($kdAsset = null)
+	{
+		$this->financialResponse($kdAsset, 'depreciation');
+	}
+
+	public function disposals($kdAsset = null)
+	{
+		$this->financialResponse($kdAsset, 'disposals');
+	}
+
+	private function financialResponse($kdAsset, $resource)
+	{
+		if (!$this->guard()) {
+			return;
+		}
+		$code = $kdAsset ?? $this->input->get('kd_asset', true);
+		$period = $this->input->get('period', true) ?? date('Y-m');
+		if (!is_string($code) || trim($code) === '' || !is_string($period)
+			|| !preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $period)) {
+			$this->respond(400, $this->presenter->error(400, 'Isi kd_asset dan gunakan format period YYYY-MM.'));
+			return;
+		}
+
+		// Ambil satu snapshot, termasuk penanda pelepasan pada jadwal masa depan.
+		$rows = $this->db->query("SELECT a.kd_asset, a.tgl_perolehan, a.nilai_asset, a.deleted_date,
+			CONCAT(g.tahun, '-', LPAD(g.bulan, 2, '0')) AS periode, g.flag, g.nilai_susut
+			FROM asset a LEFT JOIN asset_generate g ON g.kd_asset = a.kd_asset
+			WHERE a.deleted = 'N' AND a.kd_asset = ?
+			ORDER BY g.tahun, CAST(g.bulan AS UNSIGNED)", [trim($code)])->result_array();
+		if (!$rows) {
+			$this->respond(404, $this->presenter->error(404, 'Aset tidak ditemukan.'));
+			return;
+		}
+
+		$data = $this->presenter->financialData($rows, $period, $resource);
+		$this->respond(200, $this->presenter->success($data, ['count' => 1]));
 	}
 
 	private function showAsset($kdAsset)

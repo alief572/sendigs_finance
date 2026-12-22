@@ -67,6 +67,39 @@ Nilai tidak masuk akal dikembalikan ke default alih-alih menimbulkan error.
 `kd_asset` juga bisa dikirim sebagai query string bila path menyulitkan:
 `/asset_api/assets?kd_asset=AST-100202301-03-00701`
 
+### Penyusutan dan pelepasan per aset
+
+- GET /asset_api/depreciation/{kd_asset}?period=2026-03
+- GET /asset_api/disposals/{kd_asset}?period=2026-03
+
+Keduanya menerima kode lewat path atau parameter kd_asset. Tanpa period,
+API memakai bulan server. Format YYYY-MM. Kode kosong atau periode salah
+menghasilkan 400, aset di luar register (deleted selain N) menghasilkan 404.
+Respons memakai schema 1 dan meta.count 1 untuk satu aset. Field kd_asset
+dan periode ada di kedua respons.
+
+**Penyusutan** mengikuti laporan Asset_model per akhir bulan. Riwayat berisi
+periode, nilai_susut (rupiah) dan sudah_dijurnal (boolean) untuk setiap baris
+Y atau N hingga bulan pilihan. Field akumulasi_penyusutan
+hanya menjumlahkan Y. Field penyusutan_belum_dijurnal menjumlahkan N.
+Field periode_penyusutan_terakhir berisi periode Y terbaru atau null.
+Field nilai_buku dihitung dari nilai perolehan dikurangi akumulasi
+jurnal. Sebelum perolehan, biaya perolehan pada laporan bernilai nol.
+Jika tanggal atau nilai perolehan tidak tersedia, nilai buku dapat bernilai null.
+Periode mengacu pada bulan beban dan menggunakan status jurnal saat permintaan.
+
+**Pelepasan** memakai status_disposal dan tgl_disposal sesuai indikator laporan.
+
+- dilepas jika deleted_date sudah tercapai dan ada jadwal berflag L.
+  Tanggal dikirim dalam format YYYY-MM-DD.
+- belum_dilepas jika tanggal masih di masa depan atau kedua indikator kosong.
+- perlu_verifikasi jika hanya satu indikator tersedia sampai bulan tersebut.
+  Jangan menonaktifkan aset otomatis pada status ini.
+
+Tanggal bernilai null selain saat dilepas. Status ini menunjukkan pelepasan
+di register, tanpa menjamin jurnal pelepasan sudah dibuat. Nilai disposal_rp
+pada master aset tetap berarti nilai residu. Respons 404 tidak membuktikan pelepasan.
+
 ### Contoh
 
 ```bash

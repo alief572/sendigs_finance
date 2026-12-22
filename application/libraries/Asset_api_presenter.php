@@ -31,6 +31,60 @@ class Asset_api_presenter
 		503 => 'service_unavailable',
 	);
 
+	/** Saldo sampai akhir bulan mengikuti Asset_model::reportSql. */
+	public function financialData(array $rows, $period, $resource)
+	{
+		$asset = $rows[0];
+		$data = ['kd_asset' => $asset['kd_asset'], 'periode' => $period];
+		if ($resource === 'disposals') {
+			$date = $this->date($asset, 'deleted_date');
+			$locked = in_array('L', array_column($rows, 'flag'), true);
+			$status = 'belum_dilepas';
+			if ($date !== null && substr($date, 0, 7) <= $period) {
+				$status = $locked ? 'dilepas' : 'perlu_verifikasi';
+			} elseif ($date === null && $locked) {
+				$status = 'perlu_verifikasi';
+			}
+
+			return $data + [
+				'status_disposal' => $status,
+				'tgl_disposal' => $status === 'dilepas' ? $date : null,
+			];
+		}
+
+		$acquired = $this->date($asset, 'tgl_perolehan');
+		$cost = $acquired === null ? null : $this->int($asset, 'nilai_asset');
+		if ($acquired !== null && substr($acquired, 0, 7) > $period) {
+			$cost = 0;
+		}
+		$posted = $pending = 0;
+		$last = null;
+		$history = [];
+		foreach ($rows as $row) {
+			$month = $row['periode'];
+			if (!$month || $month > $period || !in_array($row['flag'], ['Y', 'N'], true)) {
+				continue;
+			}
+			$amount = (int) $row['nilai_susut'];
+			$isPosted = $row['flag'] === 'Y';
+			if ($isPosted) {
+				$posted += $amount;
+				$last = $month;
+			} else {
+				$pending += $amount;
+			}
+			$history[] = ['periode' => $month, 'nilai_susut' => $amount, 'sudah_dijurnal' => $isPosted];
+		}
+
+		return $data + [
+			'akumulasi_penyusutan' => $posted,
+			'penyusutan_belum_dijurnal' => $pending,
+			'nilai_buku' => $cost === null ? null : $cost - $posted,
+			'periode_penyusutan_terakhir' => $last,
+			'riwayat' => $history,
+		];
+	}
+
 	/** Bentuk satu baris tabel asset menjadi entri API. */
 	public function asset(array $row)
 	{

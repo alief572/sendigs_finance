@@ -142,6 +142,30 @@ $cats = $p->categories(array(
 check($cats['data'][0] === array('id' => 1, 'nm_category' => 'GEDUNG PERMANEN', 'tipe' => 'TIDAK BERGERAK'), 'bentuk kategori benar');
 check($cats['meta']['count'] === 2, 'jumlah kategori benar');
 
+// Saldo jurnal dan status pelepasan per akhir bulan.
+$ledger = [
+	['kd_asset'=>'A', 'tgl_perolehan'=>'2025-01-15', 'nilai_asset'=>1000, 'deleted_date'=>'2025-04-15 12:00:00',
+		'periode'=>'2025-01', 'flag'=>'Y', 'nilai_susut'=>100],
+	['periode'=>'2025-02', 'flag'=>'N', 'nilai_susut'=>110],
+	['periode'=>'2025-03', 'flag'=>'Y', 'nilai_susut'=>120],
+	['periode'=>'2025-05', 'flag'=>'L', 'nilai_susut'=>130],
+];
+$balance = $p->financialData($ledger, '2025-02', 'depreciation');
+check($balance['nilai_buku'] === 900 && $balance['akumulasi_penyusutan'] === 100, 'hanya jurnal sampai periode');
+check($balance['penyusutan_belum_dijurnal'] === 110 && count($balance['riwayat']) === 2, 'pisahkan jadwal');
+check($balance['periode_penyusutan_terakhir'] === '2025-01', 'periode jurnal terakhir');
+check($p->financialData($ledger, '2024-12', 'depreciation')['nilai_buku'] === 0, 'sebelum perolehan');
+check($p->financialData($ledger, '2025-06', 'depreciation')['nilai_buku'] === 780, 'abaikan L');
+check($p->financialData($ledger, '2025-03', 'disposals')['status_disposal'] === 'belum_dilepas', 'sebelum pelepasan');
+$released = $p->financialData($ledger, '2025-04', 'disposals');
+check($released['status_disposal'] === 'dilepas' && $released['tgl_disposal'] === '2025-04-15', 'tanggal dan L');
+check($p->financialData([$ledger[0]], '2025-04', 'disposals')['status_disposal'] === 'perlu_verifikasi', 'tanggal tanpa L');
+$ledger[0]['deleted_date'] = null;
+check($p->financialData($ledger, '2025-04', 'disposals')['status_disposal'] === 'perlu_verifikasi', 'L tanpa tanggal');
+$ledger[0]['flag'] = null;
+$ledger[0]['periode'] = null;
+check($p->financialData([$ledger[0]], '2025-04', 'depreciation')['riwayat'] === [], 'tanpa jadwal');
+
 // --- JSON ---
 foreach (array($list, $cats, $single, $err) as $i => $payload) {
 	check(json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE) !== false, 'payload ' . $i . ' bisa di-encode JSON');

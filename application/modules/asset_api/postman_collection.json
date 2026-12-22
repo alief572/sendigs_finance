@@ -165,6 +165,20 @@
       ]
     },
     {
+      "name": "Penyusutan dan nilai buku",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/depreciation/{{kdAsset}}"
+      }
+    },
+    {
+      "name": "Status pelepasan",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/disposals/{{kdAsset}}"
+      }
+    },
+    {
       "name": "Kategori aset",
       "request": {
         "method": "GET",
