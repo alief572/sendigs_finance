@@ -1722,6 +1722,8 @@ class Pembayaran_material extends Admin_Controller
 			if ($this->db->affected_rows() !== count($ids)) {
 				throw new RuntimeException('Anggota transfer berubah saat dibayar.');
 			}
+			require_once dirname(__DIR__).'/libraries/Transport_paid_status.php';
+			Rp_transfer::write(Transport_paid_status::mark($this->db, $ids));
 			Rp_transfer::write($this->db->insert_batch('tr_jurnal', $rows));
 			if (!$journal['refill']) {
 				$this->writePaymentAliases($voucher, $ids);
@@ -2049,6 +2051,8 @@ class Pembayaran_material extends Admin_Controller
 			if (!$update_payment1) {
 				throw new Exception($this->db->error($update_payment1));
 			}
+			require_once dirname(__DIR__).'/libraries/Transport_paid_status.php';
+			$this->auditWrite(Transport_paid_status::mark($this->db, explode(',', $post['id_payment'])));
 
 			$kurs_invoice = 0;
 			$last_detail_ppn = 0;

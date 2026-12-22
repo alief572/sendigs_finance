@@ -1893,6 +1893,8 @@ class Request_payment extends Admin_Controller
 
 					$updated = $this->All_model->dataUpdate('payment_approve', $data, array('id' => $val));
 					$writesOk = $updated !== false && $updated >= 0 && $this->auditReadStatus() === 1 && $writesOk;
+					require_once dirname(__DIR__, 2).'/pembayaran_material/libraries/Transport_paid_status.php';
+					$writesOk = Transport_paid_status::mark($this->db, array($val)) && $writesOk;
 
 					if ($tipe[$keys] == 'transportasi') {
 						$coa = '';

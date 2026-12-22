@@ -1,0 +1,9 @@
+-- Rollback perbaikan 22-12-2026: 34 pengajuan transport yang sudah dibayar diubah dari status 1 ke 2.
+-- Database: db_sendigs_ss. Jalankan hanya kalau perbaikan itu perlu dibatalkan.
+UPDATE tr_transport_req SET status = 1
+WHERE status = 2 AND no_doc IN (
+'RQ-2026-00162','RQ-2026-00209','RQ-2026-00211','RQ-2026-00214','RQ-2026-00215','RQ-2026-00216','RQ-2026-00217',
+'RQ-2026-00222','RQ-2026-00224','RQ-2026-00225','RQ-2026-00226','RQ-2026-00227','RQ-2026-00228','RQ-2026-00229',
+'RQ-2026-00230','RQ-2026-00231','RQ-2026-00232','RQ-2026-00233','RQ-2026-00234','RQ-2026-00235','RQ-2026-00236',
+'RQ-2026-00237','RQ-2026-00238','RQ-2026-00241','RQ-2026-00243','RQ-2026-00245','RQ-2026-00246','RQ-2026-00247',
+'RQ-2026-00248','RQ-2026-00250','RQ-2026-00252','RQ-2026-00253','RQ-2026-00256','RQ-2026-00258');
