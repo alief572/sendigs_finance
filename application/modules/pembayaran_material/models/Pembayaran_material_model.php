@@ -1887,7 +1887,19 @@ class Pembayaran_material_model extends BF_Model
 						$total_pr_amount += ($item_detail->qty * $item_detail->harga);
 					}
 
-					if (!empty($get_pr_details) && $total_pr_amount > 0) {
+					if (strtolower(trim((string) $get_non_po->jenis_pr)) === 'pr asset') {
+						// PR Asset tidak ada di rutin_non_planning_detail; COA tersimpan di header PR Asset.
+						$asset_header = $this->auditTrackQuery($this->db->get_where('tran_pr_header', ['no_pr' => $get_non_po->no_pr]), $this->db)->row();
+						$asset_items = $this->auditTrackQuery($this->db->get_where('tran_pr_detail', ['no_pr' => $get_non_po->no_pr]), $this->db)->result();
+						$no_coa = trim((string) ($asset_header->no_coa ?? ''));
+						$load_coas([$no_coa]);
+						$nm_coa = $coa_cache[$no_coa] ?? '';
+						if ($no_coa === '' || $nm_coa === '') {
+							throw new DomainException('COA PR Asset ' . $get_non_po->no_pr . ' (' . $item_payment->no_doc . ') kosong atau tidak terdaftar.');
+						}
+						$keterangan = implode(', ', array_filter(array_column($asset_items, 'nm_barang'))) ?: $nm_coa;
+						$hasil_jurnal .= $generate_tr($no_jurnal++, $item_ref_id, $tgl_bayar_display, $tgl_bayar_value, $id_company, $nm_company, $id_divisi, $nm_divisi, $no_coa, $nm_coa, $keterangan, $item_payment->jumlah, 0);
+					} elseif (!empty($get_pr_details) && $total_pr_amount > 0) {
 						$coas_to_load = [];
 						foreach ($get_pr_details as $item_detail) {
 							if (!empty($item_detail->coa)) $coas_to_load[] = $item_detail->coa;
