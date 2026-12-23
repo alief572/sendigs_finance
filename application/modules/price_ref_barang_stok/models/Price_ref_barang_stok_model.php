@@ -42,9 +42,10 @@ class Price_ref_barang_stok_model extends CI_Model
     public function get_data_approval()
     {
         $draw   = $this->input->post('draw');
-        $length = $this->input->post('length') ? intval($this->input->post('length')) : 10;
+        $length = intval($this->input->post('length')) > 0 ? intval($this->input->post('length')) : 10;
         $start  = $this->input->post('start') ? intval($this->input->post('start')) : 0;
         $search = $this->input->post('search');
+        if (!isset($search['value']) || !is_string($search['value'])) $search = array('value' => '');
 
         // Total count (Only Waiting Approval: status = 0)
         $this->db->where('status', '0');
@@ -96,25 +97,25 @@ class Price_ref_barang_stok_model extends CI_Model
             $files = $this->get_files($row->no_doc);
             $file_count = count($files);
             if ($file_count > 0) {
-                $file_links = '<button type="button" class="btn btn-xs btn-primary btn-view-evidence" data-no_doc="' . $row->no_doc . '" title="Lihat Evidence Files"><i class="fa fa-paperclip"></i> ' . $file_count . ' File</button>';
+                $file_links = '<button type="button" class="btn btn-xs btn-primary btn-view-evidence" data-no_doc="' . html_escape($row->no_doc) . '" title="Lihat Evidence Files"><i class="fa fa-paperclip"></i> ' . $file_count . ' File</button>';
             } else {
                 $file_links = '<span class="text-muted">-</span>';
             }
 
             // Actions
-            $action = '<button type="button" class="btn btn-sm btn-info view_doc" data-no_doc="' . $row->no_doc . '" title="View Detail"><i class="fa fa-eye"></i></button> ';
+            $action = '<button type="button" class="btn btn-sm btn-info view_doc" data-no_doc="' . html_escape($row->no_doc) . '" title="View Detail"><i class="fa fa-eye"></i></button> ';
             
             if (has_permission('Price_Ref_Barang_Stok.Manage')) {
-                $action .= '<a class="btn btn-sm btn-success" href="' . base_url('price_ref_barang_stok/approval/' . $row->no_doc) . '" title="Proses Approval"><i class="fa fa-check-square-o"></i> Approval</a> ';
+                $action .= '<a class="btn btn-sm btn-success" href="' . base_url('price_ref_barang_stok/approval/' . html_escape($row->no_doc)) . '" title="Proses Approval"><i class="fa fa-check-square-o"></i> Approval</a> ';
             }
 
             $data[] = [
                 'no'           => $no,
-                'no_doc'       => '<b>' . $row->no_doc . '</b>',
-                'nm_category'  => $row->nm_category ? '<b>' . strtoupper($row->nm_category) . '</b>' : '-',
+                'no_doc'       => '<b>' . html_escape($row->no_doc) . '</b>',
+                'nm_category'  => $row->nm_category ? '<b>' . html_escape(strtoupper($row->nm_category)) . '</b>' : '-',
                 'tanggal_doc'  => date('d-M-Y', strtotime($row->tanggal_doc)),
                 'total_item'   => '<span class="badge bg-blue">' . $row->total_item . ' Item</span>',
-                'pembuat'      => $row->pembuat ? $row->pembuat : '-',
+                'pembuat'      => $row->pembuat ? html_escape($row->pembuat) : '-',
                 'status'       => $status_badge,
                 'files'        => $file_links,
                 'note'         => htmlspecialchars($row->note ?? ''),
@@ -134,24 +135,33 @@ class Price_ref_barang_stok_model extends CI_Model
     {
         $header = $this->get_header($no_doc);
         if (!$header) {
-            return ['status' => 0, 'pesan' => 'Dokumen tidak ditemukan!'];
+            return ['status' => 0, 'pesan' => 'Dokumen tidak ditemukan!', 'reason' => 'not_found'];
         }
 
         if ($header->status != '0') {
-            return ['status' => 0, 'pesan' => 'Dokumen ini sudah pernah diproses approval!'];
+            return ['status' => 0, 'pesan' => 'Dokumen ini sudah pernah diproses approval!', 'reason' => 'already_processed'];
         }
 
-        $details = $this->get_details($no_doc);
         $user_id = $this->auth->user_id();
         $now = date('Y-m-d H:i:s');
 
         $this->db->trans_begin();
+        try {
+
+        // Kunci baris header: dua approval bersamaan tidak boleh sama-sama lolos.
+        $locked = $this->db->query('SELECT status FROM tr_price_sup_barang_stok_header WHERE no_doc = ? FOR UPDATE', array($no_doc))->row();
+        if (!$locked || $locked->status != '0') {
+            $this->db->trans_rollback();
+            return ['status' => 0, 'pesan' => 'Dokumen ini sudah pernah diproses approval!', 'reason' => 'already_processed'];
+        }
+        $details = $this->get_details($no_doc);
+        $written = true;
 
         $history_logs = [];
 
         if ($action == 'approve') {
             // Update Header
-            $this->db->where('no_doc', $no_doc)->update('tr_price_sup_barang_stok_header', [
+            $written = $written && $this->db->where('no_doc', $no_doc)->update('tr_price_sup_barang_stok_header', [
                 'status'          => '1',
                 'approved_by'     => $user_id,
                 'approved_date'   => $now,
@@ -182,7 +192,7 @@ class Price_ref_barang_stok_model extends CI_Model
                 }
 
                 // Update detail row
-                $this->db->where('id', $d->id)->update('tr_price_sup_barang_stok_detail', [
+                $written = $written && $this->db->where('id', $d->id)->update('tr_price_sup_barang_stok_detail', [
                     'status'                      => '1',
                     'price_ref_use_after'         => $use_idr,
                     'price_ref_use_after_usd'     => $use_usd,
@@ -208,10 +218,10 @@ class Price_ref_barang_stok_model extends CI_Model
                 ];
 
                 $this->db->where('id', $id_barang);
-                $this->db->update('accessories', $update_acc);
+                $written = $written && $this->db->update('accessories', $update_acc);
 
                 // Auto-sync to budget_rutin_detail if item exists in budget stock
-                $this->db->query("UPDATE budget_rutin_detail 
+                $written = $written && $this->db->query("UPDATE budget_rutin_detail
                                   SET price_reference = ?, total_price = kebutuhan_month * ? 
                                   WHERE id_barang = ?", [$use_idr, $use_idr, $id_barang]);
 
@@ -241,12 +251,12 @@ class Price_ref_barang_stok_model extends CI_Model
 
             // Touch budget_rutin_header modified_on
             $this->db->set('modified_on', $now);
-            $this->db->update('budget_rutin_header');
+            $written = $written && $this->db->update('budget_rutin_header');
 
             $log_msg = "Approve pengajuan price supplier barang stok: " . $no_doc;
         } else {
             // Reject Header
-            $this->db->where('no_doc', $no_doc)->update('tr_price_sup_barang_stok_header', [
+            $written = $written && $this->db->where('no_doc', $no_doc)->update('tr_price_sup_barang_stok_header', [
                 'status'          => '2',
                 'rejected_by'     => $user_id,
                 'rejected_date'   => $now,
@@ -254,7 +264,7 @@ class Price_ref_barang_stok_model extends CI_Model
             ]);
 
             // Update Details
-            $this->db->where('no_doc', $no_doc)->update('tr_price_sup_barang_stok_detail', [
+            $written = $written && $this->db->where('no_doc', $no_doc)->update('tr_price_sup_barang_stok_detail', [
                 'status' => '2'
             ]);
 
@@ -287,21 +297,23 @@ class Price_ref_barang_stok_model extends CI_Model
 
         // Insert snapshot history logs
         if (!empty($history_logs)) {
-            $this->db->insert_batch('tr_price_history_log', $history_logs);
+            $written = $written && $this->db->insert_batch('tr_price_history_log', $history_logs);
         }
 
-        if ($this->db->trans_status() === FALSE) {
+        if (!$written || $this->db->trans_status() === FALSE || !$this->db->trans_commit()) {
             $this->db->trans_rollback();
-            return ['status' => 0, 'pesan' => 'Gagal memproses approval data!'];
-        } else {
-            $this->db->trans_commit();
-            history($log_msg);
-            return [
-                'status' => 1,
-                'pesan'  => 'Dokumen pengajuan ' . $no_doc . ' berhasil di-' . ($action == 'approve' ? 'Approve' : 'Reject') . '.'
-            ];
+            return ['status' => 0, 'pesan' => 'Gagal memproses approval data!', 'reason' => $written ? 'commit_failed' : 'write_failed'];
         }
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+
+        history($log_msg);
+        return [
+            'status'    => 1,
+            'pesan'     => 'Dokumen pengajuan ' . $no_doc . ' berhasil di-' . ($action == 'approve' ? 'Approve' : 'Reject') . '.',
+            'row_count' => count($details)
+        ];
     }
 }
-
-

@@ -853,3 +853,19 @@ Sumber: `specs/docs/expense-report-pajak/` (README, FR/NFR) dan `specs/docs/requ
 5. Request Payment: hapus baris PPh ditanggung; cek Payment.
 6. Pengujian: tes unit/modul, lalu browser di lokal.
 7. Penutupan: checkpoint, FR/NFR spec.
+
+## Audit Trail Fase 13 — Harga referensi (dimulai 23 Desember 2026)
+
+Tujuan: 19 endpoint mencatat satu event per request; izin, validasi, dan upload di endpoint tersebut ditutup. Branch `development`, tanpa migrasi.
+
+- Batch 1: `price_sup_barang_stok` (10). Batch 2: `price_ref_barang_stok` (5) dan `price_sup_raw_material` (4). Lalu laporan, manifest, checkpoint.
+- `view`, `get_evidence_modal`, `history`, `get_history_data` menerima View supplier atau View price reference karena dipakai kedua modul.
+- Upload dibatasi PDF, gambar, Excel, Word. File lama dihapus sesudah commit.
+- Dipertahankan: dokumen Approved bisa diedit dan kembali Waiting Approval; approval menyentuh `modified_on` semua `budget_rutin_header`.
+- Kriteria per batch: tes fixture RED pada kode lama lalu GREEN, sukses hanya setelah commit, lint dan `git diff --check` bersih.
+
+## Audit Trail Fase 14 — Master operasional (selesai 23 Desember 2026)
+
+65 endpoint: `departements` (5), `supplier` (7), `employees` (13), `master_customers` (23), `asset` (17). Tanpa migrasi.
+Izin View/Add/Manage/Delete per modul; jurnal asset Manage; endpoint perusak tanpa pemanggil GET wajib POST.
+Fitur yang sudah rusak sebelumnya (model tidak dimuat) tidak dihidupkan. Rincian: `docs/audits/phase-14-completion.md`.

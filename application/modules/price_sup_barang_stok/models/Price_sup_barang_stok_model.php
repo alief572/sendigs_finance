@@ -71,9 +71,10 @@ class Price_sup_barang_stok_model extends CI_Model
     public function get_data_dokumen()
     {
         $draw   = $this->input->post('draw');
-        $length = $this->input->post('length') ? intval($this->input->post('length')) : 10;
+        $length = intval($this->input->post('length')) > 0 ? intval($this->input->post('length')) : 10;
         $start  = $this->input->post('start') ? intval($this->input->post('start')) : 0;
         $search = $this->input->post('search');
+        if (!isset($search['value']) || !is_string($search['value'])) $search = array('value' => '');
 
         // Total count
         $total_records = $this->db->count_all_results('tr_price_sup_barang_stok_header');
@@ -129,32 +130,32 @@ class Price_sup_barang_stok_model extends CI_Model
             $files = $this->get_files($row->no_doc);
             $file_count = count($files);
             if ($file_count > 0) {
-                $file_links = '<button type="button" class="btn btn-xs btn-primary btn-view-evidence" data-no_doc="' . $row->no_doc . '" title="Lihat Evidence Files"><i class="fa fa-paperclip"></i> ' . $file_count . ' File</button>';
+                $file_links = '<button type="button" class="btn btn-xs btn-primary btn-view-evidence" data-no_doc="' . html_escape($row->no_doc) . '" title="Lihat Evidence Files"><i class="fa fa-paperclip"></i> ' . $file_count . ' File</button>';
             } else {
                 $file_links = '<span class="text-muted">-</span>';
             }
 
             // Actions: View is always enabled
-            $action = '<button type="button" class="btn btn-sm btn-info view_doc" data-no_doc="' . $row->no_doc . '" title="View Detail"><i class="fa fa-eye"></i></button> ';
+            $action = '<button type="button" class="btn btn-sm btn-info view_doc" data-no_doc="' . html_escape($row->no_doc) . '" title="View Detail"><i class="fa fa-eye"></i></button> ';
             
             // Edit is allowed for Waiting (0), Approved (1), and Rejected (2)
             if (has_permission('Price_Supplier_Barang_Stok.Manage')) {
-                $action .= '<a class="btn btn-sm btn-primary" href="' . base_url('price_sup_barang_stok/edit/' . $row->no_doc) . '" title="Edit"><i class="fa fa-edit"></i></a> ';
+                $action .= '<a class="btn btn-sm btn-primary" href="' . base_url('price_sup_barang_stok/edit/' . html_escape($row->no_doc)) . '" title="Edit"><i class="fa fa-edit"></i></a> ';
             }
 
             // Delete is only allowed for Waiting (0) or Rejected (2)
             if ($row->status != '1' && has_permission('Price_Supplier_Barang_Stok.Delete')) {
-                $action .= '<button type="button" class="btn btn-sm btn-danger delete_doc" data-no_doc="' . $row->no_doc . '" title="Delete"><i class="fa fa-trash"></i></button>';
+                $action .= '<button type="button" class="btn btn-sm btn-danger delete_doc" data-no_doc="' . html_escape($row->no_doc) . '" title="Delete"><i class="fa fa-trash"></i></button>';
             }
 
             $data[] = [
                 'no'           => $no,
-                'no_doc'       => '<b>' . $row->no_doc . '</b>',
-                'nm_category'  => $row->nm_category ? '<b>' . strtoupper($row->nm_category) . '</b>' : '-',
+                'no_doc'       => '<b>' . html_escape($row->no_doc) . '</b>',
+                'nm_category'  => $row->nm_category ? '<b>' . html_escape(strtoupper($row->nm_category)) . '</b>' : '-',
                 'tanggal_doc'  => date('d-M-Y', strtotime($row->tanggal_doc)),
                 'kurs'         => number_format($row->kurs, 2),
                 'total_item'   => '<span class="badge bg-blue">' . $row->total_item . ' Item</span>',
-                'pembuat'      => $row->pembuat ? $row->pembuat : '-',
+                'pembuat'      => $row->pembuat ? html_escape($row->pembuat) : '-',
                 'status'       => $status_badge,
                 'files'        => $file_links,
                 'note'         => htmlspecialchars($row->note ?? ''),

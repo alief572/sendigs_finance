@@ -1,5 +1,13 @@
 # Checkpoint rollout Audit Trail
 
+## Terbaru: Fase 14 SELESAI (65/65 endpoint), 23 Desember 2026
+
+`departements` 5, `supplier` 7, `employees` 13, `master_customers` 23, `asset` 17. Berikutnya Fase 15 hanya jika diminta. [Penutupan Fase 14](phase-14-completion.md).
+
+## Terbaru: Fase 13 SELESAI (19/19 endpoint), 23 Desember 2026
+
+`price_sup_barang_stok` 10/10, `price_ref_barang_stok` 5/5, `price_sup_raw_material` 4/4. Tes 506 dan 505 PASS. Berikutnya Fase 14 hanya jika diminta. [Penutupan Fase 13](phase-13-completion.md).
+
 ## Terbaru — Fase 10 SELESAI (35/35 endpoint), 18 Desember 2026
 
 `incoming_asset` 13/13 (batch 3). `Batch3_audit_test.php` 558 PASS. Fase 0-10 selesai. Berikutnya Fase 11 hanya jika diminta. [Penutupan Fase 10](phase-10-completion.md), [laporan batch 3](phase-10-incoming-batch-3.md).

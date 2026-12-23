@@ -29,20 +29,193 @@ class Asset extends Admin_Controller
 		$this->consultant = $this->load->database('consultant', true);
 	}
 
-	public function index()
-	{
-		$this->auth->restrict($this->viewPermission);
-		$this->template->title('List Assets');
-		$cabang		= $this->db->query("SELECT * FROM cabang WHERE sts_aktif = 'aktif'")->result_array();
-		$dataArr = array(
-			'cabang' => $cabang,
-			'kategori' => $this->Asset_model->getList('asset_category'),
-			'import_ready' => has_permission($this->addPermission) && $this->assetImportReady(),
-			'import_nonce' => has_permission($this->addPermission) ? $this->assetImportNonce() : ''
-		);
-		history("View index asset");
-		$this->template->render('index', $dataArr);
-	}
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('asset', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses asset ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
+
+    private function isId($value)
+    {
+        return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/D', (string) $value) === 1;
+    }
+
+    private function rejectJson($message, $reason, $status = 0)
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array('pesan' => $message, 'status' => $status));
+    }
+
+    private function actor()
+    {
+        $session = $this->session->userdata('app_session');
+        return $session['username'] ?? null;
+    }
+
+    private function amount($value)
+    {
+        if (!is_scalar($value)) return null;
+        $value = str_replace(',', '', (string) $value);
+        return (is_numeric($value) && $value >= 0) ? $value : null;
+    }
+
+    private function findCategory($id)
+    {
+        return $this->Asset_model->getWhere('asset_category', 'id', (int) $id);
+    }
+
+    /** Hasil import dari library: status 0 dicatat sebagai penolakan. */
+    private function importOutcome(array $result)
+    {
+        if (empty($result['status'])) $this->auditReason = 'import_rejected';
+        return $result;
+    }
+
+    /** $work mengembalikan null bila semua tulis berhasil, selain itu kode alasan. */
+    private function transaction($work)
+    {
+        $this->db->trans_begin();
+        try {
+            $reason = $work();
+            if ($reason === null && ($this->db->trans_status() === FALSE || $this->db->trans_commit() === false)) {
+                $reason = 'commit_failed';
+            }
+            if ($reason !== null) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        return $reason;
+    }
+
+    //============================================= ENDPOINT =============================================
+
+    public function index()
+    {
+        $this->audited(__FUNCTION__, 'Membuka daftar asset', 'runIndex');
+    }
+
+    public function download_import_template()
+    {
+        $this->audited(__FUNCTION__, 'Mengunduh format import asset', 'runDownloadImportTemplate');
+    }
+
+    public function preview_import()
+    {
+        $this->audited(__FUNCTION__, 'Memeriksa file import asset', 'runPreviewImport');
+    }
+
+    public function save_import()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan import asset', 'runSaveImport');
+    }
+
+    public function type()
+    {
+        $this->audited(__FUNCTION__, 'Membuka kategori asset', 'runType');
+    }
+
+    public function data_side()
+    {
+        $this->audited(__FUNCTION__, 'Data daftar asset', 'runDataSide');
+    }
+
+    public function data_side_category()
+    {
+        $this->audited(__FUNCTION__, 'Data kategori asset', 'runDataSideCategory');
+    }
+
+    public function modal_edit()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form edit asset', 'runModalEdit');
+    }
+
+    public function modal_jurnal()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form jurnal asset', 'runModalJurnal');
+    }
+
+    public function modal_view()
+    {
+        $this->audited(__FUNCTION__, 'Membuka detail asset', 'runModalView');
+    }
+
+    public function modal()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form asset baru', 'runModal');
+    }
+
+    public function InsertJurnal()
+    {
+        $this->audited(__FUNCTION__, 'Membuat jurnal asset', 'runInsertJurnal');
+    }
+
+    public function saved_jurnal()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan jurnal penyusutan asset', 'runSavedJurnal');
+    }
+
+    public function saved()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan asset baru', 'runSaved');
+    }
+
+    public function edit()
+    {
+        $this->audited(__FUNCTION__, 'Mengubah asset', 'runEdit');
+    }
+
+    public function add_category()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan kategori asset', 'runAddCategory');
+    }
+
+    public function hapus_category()
+    {
+        $this->audited(__FUNCTION__, 'Menghapus kategori asset', 'runHapusCategory');
+    }
 
 	private function assetImportStore()
 	{
@@ -82,6 +255,10 @@ class Asset extends Admin_Controller
 
 	private function assetImportRequest($method)
 	{
+		if (function_exists('has_permission') && !has_permission($this->addPermission)) {
+			$this->auditReason = 'permission_denied';
+			$this->completeAudit('Akses import asset ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+		}
 		$this->auth->restrict($this->addPermission);
 		if ($this->input->method(true) !== $method) { throw new Asset_import_failure('Metode request tidak sesuai.'); }
 		$session = $this->session->userdata('app_session');
@@ -94,7 +271,7 @@ class Asset extends Admin_Controller
 		return $session;
 	}
 
-	public function download_import_template()
+	private function runDownloadImportTemplate()
 	{
 		require_once APPPATH . 'libraries/Asset_import_store.php';
 		$path = null;
@@ -107,11 +284,12 @@ class Asset extends Admin_Controller
 			$this->output->set_content_type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')->set_header('Content-Disposition: attachment; filename="Format_Import_Asset.xlsx"')->set_header('Cache-Control: no-store')->set_output(file_get_contents($path));
 		} catch (Throwable $e) {
 			log_message('error', 'Asset template: ' . $e->getMessage());
+			$this->auditReason = 'import_failed';
 			$this->assetImportResponse(['status' => 0, 'pesan' => $e instanceof Asset_import_failure ? $e->getMessage() : 'Format Excel gagal dibuat. Hubungi administrator.']);
 		} finally { if ($path && is_file($path)) { unlink($path); } }
 	}
 
-	public function preview_import()
+	private function runPreviewImport()
 	{
 		require_once APPPATH . 'libraries/Asset_import_store.php';
 		try {
@@ -126,107 +304,38 @@ class Asset extends Admin_Controller
 			}
 			$validated = (new Asset_import())->validate($raw, $this->assetImportMasters());
 			$token = $validated['errors'] ? null : $this->assetImportStore()->preview($validated, $session['username'], $session['kdcab']);
+			if (!$token) $this->auditReason = 'import_rejected';
 			return $this->assetImportResponse(['status' => $token ? 1 : 0, 'pesan' => $token ? 'Semua baris valid. Periksa preview sebelum menyimpan.' : 'Perbaiki kesalahan di Excel, lalu upload ulang.', 'token' => $token, 'ringkasan' => $validated['summary'], 'preview' => $validated['rows'], 'kesalahan' => $validated['errors']]);
 		} catch (Throwable $e) {
 			log_message('error', 'Asset import preview: ' . $e->getMessage());
+			$this->auditReason = 'import_failed';
 			return $this->assetImportResponse(['status' => 0, 'pesan' => $e instanceof Asset_import_failure ? $e->getMessage() : 'File tidak dapat dibaca. Gunakan format resmi atau hubungi administrator.', 'token' => null, 'kesalahan' => $e instanceof Asset_import_failure ? $e->errors : []]);
 		}
 	}
 
-	public function save_import()
+	private function runSaveImport()
 	{
 		require_once APPPATH . 'libraries/Asset_import_store.php';
 		try {
 			$session = $this->assetImportRequest('POST');
 			$result = $this->assetImportStore()->save((string)$this->input->post('token'), $session['username'], $session['kdcab'], function () { return $this->assetImportMasters(); });
-			return $this->assetImportResponse($result);
+			return $this->assetImportResponse($this->importOutcome($result));
 		} catch (Throwable $e) {
 			log_message('error', 'Asset import save: ' . $e->getMessage());
+			$this->auditReason = 'import_failed';
 			return $this->assetImportResponse(['status' => 0, 'pesan' => $e instanceof Asset_import_failure ? $e->getMessage() : 'Batch gagal disimpan dan dibatalkan seluruhnya. Coba lagi atau hubungi administrator bila ada konflik nomor.', 'kesalahan' => $e instanceof Asset_import_failure ? $e->errors : []]);
 		}
 	}
 
-	public function type()
+	private function runInsertJurnal()
 	{
-		// $this->auth->restrict($this->viewPermission);
-		$this->template->title('List Category Assets');
-		history("View index catgegory asset");
-		$this->template->render('category');
-	}
-
-	public function data_side()
-	{
-		$this->Asset_model->getDataJSON();
-	}
-
-	public function data_side_category()
-	{
-		$this->Asset_model->get_json_category();
-	}
-
-	public function modal_edit()
-	{
-		$this->consultant->select('a.*');
-		$this->consultant->from('kons_tr_company a');
-		$get_company = $this->consultant->get()->result_array();
-
-		$this->hris->select('a.id, a.name as nm_dept, b.name as nm_comp');
-		$this->hris->from('departments a');
-		$this->hris->join('companies b', 'b.id = a.company_id', 'left');
-		$get_dept = $this->hris->get()->result_array();
-
-		$data = [
-			'list_company' => $get_company,
-			'list_dept' => $get_dept
-		];
-
-		$this->load->view('modal_edit', $data);
-	}
-
-	public function modal_jurnal()
-	{
-		$this->load->view('modal_jurnal');
-	}
-
-	public function modal_view()
-	{
-
-		$this->consultant->select('a.*');
-		$this->consultant->from('kons_tr_company a');
-		$get_company = $this->consultant->get()->result_array();
-
-		$data = [
-			'list_company' => $get_company
-		];
-
-		$this->load->view('modal_view', $data);
-	}
-
-	public function modal()
-	{
-
-		$this->hris->select('a.id, a.name as nm_dept, b.name as nm_comp');
-		$this->hris->from('departments a');
-		$this->hris->join('companies b', 'b.id = a.company_id', 'left');
-		$get_dept = $this->hris->get()->result_array();
-
-		$this->consultant->select('a.id, a.nm_company');
-		$this->consultant->from('kons_tr_company a');
-		$get_company = $this->consultant->get()->result_array();
-
-		$dataArr = array(
-			'list_dept' => $get_dept,
-			'list_catg' => $this->Asset_model->getList('asset_category'),
-			'list_comp' => $get_company
-		);
-
-		$this->template->render('modal', $dataArr);
-	}
-
-	public function InsertJurnal()
-	{
+		$this->requirePermission($this->managePermission);
+		$this->auditData['action'] = 'journal';
+		if ($this->input->method(true) !== 'POST') return $this->rejectJson('Metode request tidak sesuai.', 'method_not_allowed');
 		$ArrJurnal_D = $this->Asset_model->getList('asset_jurnal');
 		$ArrJurnal_K = $this->Asset_model->getList('asset_jurnal');
+		if (!$ArrJurnal_D) return $this->rejectJson('Tidak ada data penyusutan.', 'no_data');
+		$this->auditData['row_count'] = count($ArrJurnal_D);
 
 		$ArrDebit = array();
 		$ArrKredit = array();
@@ -292,23 +401,25 @@ class Asset extends Admin_Controller
 		// print_r($ArrJavh);
 		// exit;
 
-		$this->db->trans_start();
-		$this->db->insert_batch('jurnal', $ArrDebit);
-		$this->db->insert_batch('jurnal', $ArrKredit);
-		$this->db->insert_batch('javh', $ArrJavh);
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket) VALUES ('" . date('Y-m-d H:i:s') . "', 'FAILED')");
-		} else {
-			$this->db->trans_commit();
-			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket) VALUES ('" . date('Y-m-d H:i:s') . "', 'SUCCESS')");
-		}
+		$reason = $this->transaction(function () use ($ArrDebit, $ArrKredit, $ArrJavh) {
+			return $this->db->insert_batch('jurnal', $ArrDebit) && $this->db->insert_batch('jurnal', $ArrKredit)
+				&& $this->db->insert_batch('javh', $ArrJavh) ? null : 'write_failed';
+		});
+		$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket) VALUES (?, ?)", array(date('Y-m-d H:i:s'), $reason === null ? 'SUCCESS' : 'FAILED'));
+		if ($reason !== null) return $this->rejectJson('Jurnal gagal disimpan ...', $reason);
+		history('Insert jurnal asset');
+		echo json_encode(array('pesan' => 'Jurnal berhasil disimpan.', 'status' => 1));
 	}
 
-	public function saved_jurnal()
+	private function runSavedJurnal()
 	{
+		$this->requirePermission($this->managePermission);
+		$this->auditData['action'] = 'journal';
+		if ($this->input->method(true) !== 'POST') return $this->rejectJson('Metode request tidak sesuai.', 'method_not_allowed');
+		$tgl = $this->input->post('tgl_jurnal');
+		if (!empty($tgl) && (!is_string($tgl) || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $tgl))) {
+			return $this->rejectJson('Periode jurnal tidak valid.', 'invalid_input');
+		}
 		$session 		= $this->session->userdata('app_session');
 		$ArrDel = $this->db->query("SELECT nomor FROM jurnal WHERE jenis_trans = 'asset jurnal' AND SUBSTRING_INDEX(tanggal, '-', 2) = '" . date('Y-m') . "' GROUP BY nomor ")->result_array();
 
@@ -335,6 +446,8 @@ class Asset extends Admin_Controller
 		// exit;
 
 		$ArrJurnal_D = $this->Asset_model->getList('asset_jurnal');
+		if (!$ArrJurnal_D) return $this->rejectJson('Tidak ada data penyusutan.', 'no_data');
+		$this->auditData['row_count'] = count($ArrJurnal_D);
 		$ArrDebit = array();
 		$ArrKredit = array();
 		$ArrJavh = array();
@@ -401,42 +514,35 @@ class Asset extends Admin_Controller
 		// print_r($ArrJavh);
 		// exit;
 
-		$this->db->trans_start();
-		$this->db->query("DELETE FROM jurnal WHERE nomor IN " . $dtImplode . " ");
-		$this->db->query("DELETE FROM javh WHERE nomor IN " . $dtImplode . " ");
-		$this->db->insert_batch('jurnal', $ArrDebit);
-		$this->db->insert_batch('jurnal', $ArrKredit);
-		$this->db->insert_batch('javh', $ArrJavh);
-		$this->db->query("UPDATE asset_generate SET flag='Y' WHERE bulan='" . $bulanx . "' AND tahun='" . $thn . "' ");
-		$this->db->trans_complete();
+		$reason = $this->transaction(function () use ($dtImplode, $ArrDebit, $ArrKredit, $ArrJavh, $bulanx, $thn) {
+			$ok = $this->db->query("DELETE FROM jurnal WHERE nomor IN " . $dtImplode . " ")
+				&& $this->db->query("DELETE FROM javh WHERE nomor IN " . $dtImplode . " ")
+				&& $this->db->insert_batch('jurnal', $ArrDebit)
+				&& $this->db->insert_batch('jurnal', $ArrKredit)
+				&& $this->db->insert_batch('javh', $ArrJavh)
+				&& $this->db->query("UPDATE asset_generate SET flag='Y' WHERE bulan=? AND tahun=?", array($bulanx, $thn));
+			return $ok ? null : 'write_failed';
+		});
+		$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket, jurnal_by, bulan, tahun, kdcab) VALUES (?, ?, ?, ?, ?, ?)",
+			array(date('Y-m-d H:i:s'), $reason === null ? 'SUCCESS' : 'FAILED', $this->actor(), $bulanx, $thn, $session['kdcab'] ?? null));
+		if ($reason !== null) return $this->rejectJson('Asset gagal disimpan ...', $reason);
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket, jurnal_by, bulan, tahun, kdcab) VALUES ('" . date('Y-m-d H:i:s') . "', 'FAILED', '" . $this->session->userdata['app_session']['username'] . "', '" . $bulanx . "', '" . $thn . "', '" . $session['kdcab'] . "')");
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset gagal disimpan ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$this->db->query("INSERT INTO asset_jurnal_log (tanggal, ket, jurnal_by, bulan, tahun, kdcab) VALUES ('" . date('Y-m-d H:i:s') . "', 'SUCCESS', '" . $this->session->userdata['app_session']['username'] . "', '" . $bulanx . "', '" . $thn . "', '" . $session['kdcab'] . "')");
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset berhasil disimpan. Terimakasih ...',
-				'status'	=> 1
-			);
-		}
-
-		echo json_encode($Arr_Data);
+		history('Simpan jurnal penyusutan asset ' . $thn . '-' . $bulanx);
+		echo json_encode(array('pesan' => 'Asset berhasil disimpan. Terimakasih ...', 'status' => 1));
 	}
 
-	public function saved()
+	private function runSaved()
 	{
+		$this->requirePermission($this->addPermission);
+		$this->auditData['action'] = 'insert';
 
 		$Arr_Kembali	= array();
 		$data			= $this->input->post();
 
 		$session 		= $this->session->userdata('app_session');
-		$nmCategory		= $this->Asset_model->getWhere('asset_category', 'id', $data['category']);
+		if (!$this->validAsset($data, true)) return $this->rejectJson('Data asset tidak valid.', 'invalid_input');
+		$nmCategory		= $this->findCategory($data['category']);
+		if (!$nmCategory) return $this->rejectJson('Kategori tidak ditemukan.', 'not_found');
 
 		$category		= $data['category'];
 		$KdCategory		= sprintf('%02s', $category);
@@ -519,36 +625,37 @@ class Asset extends Admin_Controller
 		// print_r($detailDataDash);
 		// exit;
 
-		$this->db->trans_start();
-		$this->db->insert_batch('asset', $detailData);
-		$this->db->insert_batch('asset_generate', $detailDataDash);
-		$this->db->trans_complete();
+		$this->auditData['row_count'] = count($detailData);
+		$reason = $this->transaction(function () use ($detailData, $detailDataDash) {
+			return $this->db->insert_batch('asset', $detailData) !== false && $this->db->insert_batch('asset_generate', $detailDataDash) !== false ? null : 'write_failed';
+		});
+		if ($reason !== null) return $this->rejectJson('Asset gagal disimpan ...', $reason);
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset gagal disimpan ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset berhasil disimpan. Thanks ...',
-				'status'	=> 1
-			);
-			history("Insert asset " . $kode_assets);
-		}
-
-		echo json_encode($Arr_Data);
+		history("Insert asset " . $kode_assets);
+		echo json_encode(array('pesan' => 'Asset berhasil disimpan. Thanks ...', 'status' => 1));
 	}
 
-	public function edit()
+	private function runEdit()
 	{
+		$this->requirePermission($this->managePermission);
+		$this->auditData['action'] = 'update';
 		$Arr_Kembali	= array();
 		$data			= $this->input->post();
 		$session 		= $this->session->userdata('app_session');
 
-		$helpx			= $data['helpa'];
+		$helpx			= $data['helpa'] ?? null;
+		if ($helpx === 'Y') {
+			$valid = $this->validAsset($data, false) && is_string($data['kd_asset'] ?? null) && preg_match('/^AST-[A-Za-z0-9\-]{14,40}$/D', $data['kd_asset']);
+		} else {
+			$valid = $helpx === 'N' && $this->isId($data['id'] ?? null) && is_string($data['lokasi_asset'] ?? null) && is_scalar($data['company_asset'] ?? null);
+		}
+		if (!$valid) return $this->rejectJson('Data asset tidak valid.', 'invalid_input');
+		if ($helpx === 'N') {
+			$this->auditData['id'] = (string) (int) $data['id'];
+			if (!$this->Asset_model->getWhere('asset', 'id', (int) $data['id'])) return $this->rejectJson('Asset tidak ditemukan.', 'not_found');
+		} elseif (!$this->findCategory($data['category'])) {
+			return $this->rejectJson('Kategori tidak ditemukan.', 'not_found');
+		}
 
 		if ($helpx == 'Y') {
 			$nmCategory		= $this->Asset_model->getWhere('asset_category', 'id', $data['category']);
@@ -618,150 +725,186 @@ class Asset extends Admin_Controller
 			// print_r($Data_Update);
 		}
 
-		// exit;
-
-		$this->db->trans_start();
-		if ($helpx == 'Y') {
-			$this->db->where('kd_asset LIKE ', $kd_asset . '%');
-			$this->db->update('asset', $Data_Del);
-
-			$this->db->insert_batch('asset', $detailData);
-		} elseif ($helpx == 'N') {
-			$this->db->where('id', $idx)->update('asset', $Data_Update);
-		}
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset gagal disimpan ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Asset berhasil disimpan. Thanks ...',
-				'status'	=> 1
-			);
-			history("Update asset");
-		}
-
-		echo json_encode($Arr_Data);
-	}
-
-	public function add_category()
-	{
-		if ($this->input->post()) {
-			$Arr_Kembali	= array();
-			$data			= $this->input->post();
-			$dateTime		= date('Y-m-d H:i:s');
-
-			//header
-			$id 		    = $data['id'];
-			$nm_category	= strtoupper($data['nm_category']);
-			$status			= $data['status'];
-
-			if (empty($id)) {
-				$ArrHeader = array(
-					'nm_category'   => $nm_category,
-					'status' 		=> $status,
-					'created_by' 	=> $this->session->userdata['app_session']['username'],
-					'created_date' 	=> $dateTime
-				);
-				$TandaI = "Insert";
-			}
-
-			if (!empty($id)) {
-				$ArrHeader = array(
-					'nm_category'   => $nm_category,
-					'status' 		=> $status,
-					'updated_by' 	=> $this->session->userdata['app_session']['username'],
-					'updated_date' 	=> $dateTime
-				);
-				$TandaI = "Update";
-			}
-
-			// print_r($ArrHeader);
-			// exit;
-
-			$this->db->trans_start();
-			if (empty($id)) {
-				$this->db->insert('asset_category', $ArrHeader);
-			}
-			if (!empty($id)) {
-				$this->db->where('id', $id);
-				$this->db->update('asset_category', $ArrHeader);
-			}
-			$this->db->trans_complete();
-
-
-			if ($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
-				$Arr_Kembali	= array(
-					'pesan'		=> $TandaI . ' data failed. Please try again later ...',
-					'status'	=> 2
-				);
+		$reason = $this->transaction(function () use ($helpx, &$kd_asset, &$Data_Del, &$detailData, &$idx, &$Data_Update) {
+			if ($helpx === 'Y') {
+				$ok = $this->db->where('kd_asset LIKE ', $kd_asset . '%')->update('asset', $Data_Del) !== false
+					&& $this->db->insert_batch('asset', $detailData) !== false;
 			} else {
-				$this->db->trans_commit();
-				$Arr_Kembali	= array(
-					'pesan'		=> $TandaI . ' data success. Thanks ...',
-					'status'	=> 1
-				);
-				history($TandaI . ' Category Asset ' . $id . ' / ' . $nm_category);
+				$ok = $this->db->where('id', $idx)->update('asset', $Data_Update) !== false;
 			}
+			return $ok ? null : 'write_failed';
+		});
+		if ($reason !== null) return $this->rejectJson('Asset gagal disimpan ...', $reason);
 
-			echo json_encode($Arr_Kembali);
-		} else {
-			$controller			= ucfirst(strtolower($this->uri->segment(1)));
-			// $Arr_Akses			= getAcccesmenu($controller);
-			// if($Arr_Akses['create'] !='1'){
-			// 	$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
-			// 	redirect(site_url('users'));
-			//       }
-
-			$id = $this->uri->segment(3);
-			$query = "SELECT * FROM asset_category WHERE id ='" . $id . "' LIMIT 1 ";
-			$result = $this->db->query($query)->result();
-
-			$data = array(
-				'title'		=> 'Add Category Asset',
-				'action'	=> 'add',
-				'data'      => $result
-			);
-			$this->template->render('add_category', $data);
-		}
+		history("Update asset");
+		echo json_encode(array('pesan' => 'Asset berhasil disimpan. Thanks ...', 'status' => 1));
 	}
 
-	public function hapus_category()
+	private function validAsset(array $data, $isNew)
+	{
+		foreach (array('category', 'qty', 'depresiasi', 'company_asset') as $field) {
+			if (!$this->isId($data[$field] ?? null)) return false;
+		}
+		if ((int) $data['qty'] < 1 || (int) $data['qty'] > 99 || (int) $data['depresiasi'] > 100) return false;
+		if (!is_string($data['nm_asset'] ?? null) || trim($data['nm_asset']) === '' || !is_string($data['lokasi_asset'] ?? null)) return false;
+		if ($this->amount($data['nilai_asset'] ?? null) === null || $this->amount($data['value'] ?? null) === null) return false;
+		if (!$isNew) return true;
+		$tanggal = $data['tanggal'] ?? '';
+		return is_string($tanggal) && ($tanggal === '' || strtotime($tanggal) !== false);
+	}
+
+	private function runAddCategory()
+	{
+		if (!$this->input->post()) {
+			$id = $this->uri->segment(3);
+			$this->requirePermission(empty($id) ? $this->addPermission : $this->managePermission);
+			if (!empty($id) && !$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input', 2);
+			if (!empty($id)) $this->auditData['id'] = (string) (int) $id;
+			$result = empty($id) ? array() : $this->db->query('SELECT * FROM asset_category WHERE id = ? LIMIT 1', array((int) $id))->result();
+			$this->template->render('add_category', array('title' => 'Add Category Asset', 'action' => 'add', 'data' => $result));
+			return;
+		}
+
+		$data = $this->input->post();
+		$id = isset($data['id']) ? $data['id'] : '';
+		$this->requirePermission($id === '' ? $this->addPermission : $this->managePermission);
+		$this->auditData['action'] = $id === '' ? 'insert' : 'update';
+		$name = $data['nm_category'] ?? null;
+		$status = $data['status'] ?? null;
+		if (($id !== '' && !$this->isId($id)) || !is_string($name) || trim($name) === '' || !is_string($status) || !preg_match('/^[A-Za-z0-9]{1,5}$/D', $status)) {
+			return $this->rejectJson('Data tidak valid.', 'invalid_input', 2);
+		}
+		if ($id !== '') {
+			$this->auditData['id'] = (string) (int) $id;
+			if (!$this->findCategory($id)) return $this->rejectJson('Data tidak ditemukan.', 'not_found', 2);
+		}
+
+		$label = $id === '' ? 'Insert' : 'Update';
+		$prefix = $id === '' ? 'created' : 'updated';
+		$header = array('nm_category' => strtoupper($name), 'status' => $status, $prefix . '_by' => $this->actor(), $prefix . '_date' => date('Y-m-d H:i:s'));
+		$reason = $this->transaction(function () use ($id, $header) {
+			$ok = $id === '' ? $this->db->insert('asset_category', $header) : $this->db->where('id', (int) $id)->update('asset_category', $header);
+			return $ok ? null : 'write_failed';
+		});
+		if ($reason !== null) return $this->rejectJson($label . ' data failed. Please try again later ...', $reason, 2);
+
+		history($label . ' Category Asset ' . $id);
+		echo json_encode(array('pesan' => $label . ' data success. Thanks ...', 'status' => 1));
+	}
+
+	private function runHapusCategory()
+	{
+		$this->requirePermission($this->deletePermission);
+		$this->auditData['action'] = 'delete';
+		if ($this->input->method(true) !== 'POST') return $this->rejectJson('Metode request tidak sesuai.', 'method_not_allowed');
+		$id = $this->uri->segment(3);
+		if (!$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+		$this->auditData['id'] = (string) (int) $id;
+		if (!$this->findCategory($id)) return $this->rejectJson('Data tidak ditemukan.', 'not_found');
+
+		$data = array('deleted' => 'Y', 'deleted_by' => $this->actor(), 'deleted_date' => date('Y-m-d H:i:s'));
+		$reason = $this->transaction(function () use ($id, $data) {
+			return $this->db->where('id', (int) $id)->update('asset_category', $data) ? null : 'write_failed';
+		});
+		if ($reason !== null) return $this->rejectJson('Delete data failed. Please try again later ...', $reason);
+
+		history('Delete Category Asset Data : ' . $id);
+		echo json_encode(array('pesan' => 'Delete data success. Thanks ...', 'status' => 1));
+	}
+
+	private function runIndex()
+	{
+		$this->requirePermission($this->viewPermission);
+		$this->template->title('List Assets');
+		$cabang		= $this->db->query("SELECT * FROM cabang WHERE sts_aktif = 'aktif'")->result_array();
+		$dataArr = array(
+			'cabang' => $cabang,
+			'kategori' => $this->Asset_model->getList('asset_category'),
+			'import_ready' => has_permission($this->addPermission) && $this->assetImportReady(),
+			'import_nonce' => has_permission($this->addPermission) ? $this->assetImportNonce() : ''
+		);
+		history("View index asset");
+		$this->template->render('index', $dataArr);
+	}
+
+	private function runType()
+	{
+		$this->requirePermission($this->viewPermission);
+		$this->template->title('List Category Assets');
+		history("View index catgegory asset");
+		$this->template->render('category');
+	}
+
+	private function runDataSide()
+	{
+		$this->requirePermission($this->viewPermission);
+		$this->Asset_model->getDataJSON();
+	}
+
+	private function runDataSideCategory()
+	{
+		$this->requirePermission($this->viewPermission);
+		$this->Asset_model->get_json_category();
+	}
+
+	private function companies()
+	{
+		$this->consultant->select('a.*');
+		$this->consultant->from('kons_tr_company a');
+		return $this->consultant->get()->result_array();
+	}
+
+	private function departments()
+	{
+		$this->hris->select('a.id, a.name as nm_dept, b.name as nm_comp');
+		$this->hris->from('departments a');
+		$this->hris->join('companies b', 'b.id = a.company_id', 'left');
+		return $this->hris->get()->result_array();
+	}
+
+	/** View modal membaca baris asset dari segmen URL, jadi id diperiksa di sini. */
+	private function assetFromUrl()
 	{
 		$id = $this->uri->segment(3);
-
-		$ArrPlant		= array(
-			'deleted' 		=> 'Y',
-			'deleted_by' 	=> $this->session->userdata['app_session']['username'],
-			'deleted_date' 	=> date('Y-m-d H:i:s')
-		);
-
-
-		$this->db->trans_start();
-		$this->db->where('id', $id);
-		$this->db->update('asset_category', $ArrPlant);
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Delete data failed. Please try again later ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Delete data success. Thanks ...',
-				'status'	=> 1
-			);
-			history('Delete Category Asset Data : ' . $id);
+		if (!$this->isId($id)) {
+			$this->rejectJson('Data tidak valid.', 'invalid_input');
+			return false;
 		}
-		echo json_encode($Arr_Data);
+		$this->auditData['id'] = (string) (int) $id;
+		if (!$this->Asset_model->getWhere('asset', 'id', (int) $id)) {
+			$this->rejectJson('Data tidak ditemukan.', 'not_found');
+			return false;
+		}
+		return true;
+	}
+
+	private function runModalEdit()
+	{
+		$this->requirePermission($this->managePermission);
+		if (!$this->assetFromUrl()) return;
+		$this->load->view('modal_edit', array('list_company' => $this->companies(), 'list_dept' => $this->departments()));
+	}
+
+	private function runModalJurnal()
+	{
+		$this->requirePermission($this->managePermission);
+		$this->load->view('modal_jurnal');
+	}
+
+	private function runModalView()
+	{
+		$this->requirePermission($this->viewPermission);
+		if (!$this->assetFromUrl()) return;
+		$this->load->view('modal_view', array('list_company' => $this->companies()));
+	}
+
+	private function runModal()
+	{
+		$this->requirePermission($this->addPermission);
+		$this->template->render('modal', array(
+			'list_dept' => $this->departments(),
+			'list_catg' => $this->Asset_model->getList('asset_category'),
+			'list_comp' => $this->companies()
+		));
 	}
 }

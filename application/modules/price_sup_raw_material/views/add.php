@@ -46,8 +46,8 @@
 				</div>
 				<div class="col-md-10">
 				<input type="hidden" class="form-control" id="id" name="id" value='<?=$id;?>'>
-				<input type="hidden" class="form-control" id="code_lv4" name="code_lv4" value='<?=$code_lv4;?>'>
-				<input type="text" class="form-control" id="nama" required name="nama" placeholder="Material Type" value='<?=$nama;?>' readonly>
+				<input type="hidden" class="form-control" id="code_lv4" name="code_lv4" value='<?=html_escape($code_lv4);?>'>
+				<input type="text" class="form-control" id="nama" required name="nama" placeholder="Material Type" value='<?=html_escape($nama);?>' readonly>
 				</div>
 			</div>
 			<hr>
@@ -163,7 +163,7 @@
 					<label>Note</label>
 				</div>
 				<div class="col-md-10">
-					<textarea class="form-control" id="note" name="note" row='3' placeholder="Note"><?=$note;?></textarea>
+					<textarea class="form-control" id="note" name="note" row='3' placeholder="Note"><?=html_escape($note);?></textarea>
 				</div>
 					</div>
 			<div class="form-group row">

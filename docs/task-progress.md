@@ -1,3 +1,24 @@
+# Audit Trail Fase 14 SELESAI (65/65): master operasional (23 Desember 2026)
+
+- **Status**: selesai lokal, tervalidasi fixture, belum di-commit (Fase 13 juga belum). Fase 0-14 selesai; 15-20 belum.
+- **File**: controller `departements`, `supplier`, `employees`, `master_customers`, `asset`; model daftar supplier, employees, asset; view terkait; lima tes batch dan harness; manifest; laporan `docs/audits/phase-14-completion.md`.
+- **Keputusan dan masalah**: lihat laporan penutupan.
+- **Validasi**: 206, 274, 597, 859, 549 PASS (RED lalu GREEN, PHP 8.5.12); tes Fase 13 dan tes import asset lama PASS; `import_database_test.php` tidak lulus di dev (hak akses) dan meninggalkan dua DB kosong. Browser tidak diuji.
+- **Langkah berikutnya**: hapus dua DB sisa lewat DBA, cek izin, uji manual, commit bila diminta; Fase 15 hanya bila diminta.
+
+---
+
+# Audit Trail Fase 13 SELESAI (19/19): harga referensi (23 Desember 2026)
+
+- **Status**: selesai lokal dan tervalidasi dengan fixture, belum di-commit. Fase 0-13 selesai; Fase 14-20 belum.
+- **File**: controller `price_sup_barang_stok`, `price_ref_barang_stok`, `price_sup_raw_material`; dua model daftar/approval; view `history`, `view`, approval `add`, raw `index`/`add`; dua tes baru; manifest; rencana; laporan `docs/audits/phase-13-*.md`.
+- **Keputusan**: lihat laporan batch. Endpoint baca supplier juga menerima View price reference; simpan raw material butuh Manage; upload dibatasi.
+- **Validasi**: Batch 1 506 dan Batch 2 505 PASS (RED lalu GREEN, PHP 8.5.12). DB nyata dan browser tidak diuji.
+- **Terbuka**: lihat `docs/audits/phase-13-completion.md`.
+- **Langkah berikutnya**: uji manual di dev, cek izin, commit bila diminta; Fase 14 hanya bila diminta.
+
+---
+
 # Audit Trail Fase 12 SELESAI (17/17) — batch 2 `accessories_category`, `unit`, `unit_packing` (19 Desember 2026)
 
 - **Status**: selesai lokal dan tervalidasi, belum di-commit. Batch 1 sudah di-push (`74f3271d`). Laporan: `docs/audits/phase-12-master-inventory-batch-2.md`; penutupan: `docs/audits/phase-12-completion.md`.

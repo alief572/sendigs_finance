@@ -73,8 +73,8 @@ thead input {
 			?>
 		<tr>
 		    <td><?= $numb; ?></td>
-			<td><?= strtoupper($record->code) ?></td>
-			<td><?= strtoupper($record->nama) ?></td>
+			<td><?= html_escape(strtoupper($record->code)) ?></td>
+			<td><?= html_escape(strtoupper($record->nama)) ?></td>
 			<td align='right'><?= number_format($record->price_ref,2) ?></td>
 			<td align='right'><?= number_format($record->price_ref_new,2) ?></td>
 			<td align='right'><?= number_format($record->price_ref_high,2) ?></td>
@@ -83,7 +83,7 @@ thead input {
 			<td align='center'><?=$expired;?></td>
 			<td align='center'><?=$expired_new;?></td>
 			<td><span class='badge bg-<?=$status_;?>'><?=$status;?></span><br><span class='badge bg-<?=$status2_;?>'><?=$status2;?></span></td>
-			<td><?= strtoupper($record->status_reject) ?></td>
+			<td><?= html_escape(strtoupper((string) $record->status_reject)) ?></td>
 
 
 			<td align='left'>

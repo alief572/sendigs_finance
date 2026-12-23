@@ -52,11 +52,11 @@ class Supplier_model extends BF_Model
 		// $Arr_Akses			= getAcccesmenu($controller);
 		$requestData		= $_REQUEST;
 		$fetch					= $this->get_query_json_supplier(
-			$requestData['search']['value'],
-			$requestData['order'][0]['column'],
-			$requestData['order'][0]['dir'],
-			$requestData['start'],
-			$requestData['length']
+			is_string($requestData['search']['value'] ?? null) ? $requestData['search']['value'] : '',
+			(int) ($requestData['order'][0]['column'] ?? 1),
+			($requestData['order'][0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc',
+			max(0, (int) ($requestData['start'] ?? 0)),
+			(int) ($requestData['length'] ?? 10) > 0 ? (int) $requestData['length'] : 10
 		);
 		$totalData			= $fetch['totalData'];
 		$totalFiltered	= $fetch['totalFiltered'];
@@ -67,8 +67,8 @@ class Supplier_model extends BF_Model
 		$urut2  = 0;
 		foreach ($query->result_array() as $row) {
 			$total_data     = $totalData;
-			$start_dari     = $requestData['start'];
-			$asc_desc       = $requestData['order'][0]['dir'];
+			$start_dari     = max(0, (int) ($requestData['start'] ?? 0));
+			$asc_desc       = ($requestData['order'][0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
 			if ($asc_desc == 'asc') {
 				$nomor = $urut1 + $start_dari;
 			}
@@ -78,25 +78,25 @@ class Supplier_model extends BF_Model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['nama'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['nm_country'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['telp'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['fax'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtolower(strtolower($row['email'])) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['nama']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['nm_country']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['telp']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['fax']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtolower((string) $row['email'])) . "</div>";
 
 			$last_create = (!empty($row['updated_by'])) ? $row['updated_by'] : $row['created_by'];
-			$nestedData[]	= "<div align='left'>" . strtoupper(get_name('users', 'nm_lengkap', 'id_user', $last_create)) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper((string) get_name('users', 'nm_lengkap', 'id_user', $last_create))) . "</div>";
 
 			$last_date = (!empty($row['updated_date'])) ? $row['updated_date'] : $row['created_date'];
 			$nestedData[]	= "<div align='center'>" . date('d-M-Y H:i', strtotime($last_date)) . "</div>";
 			$edit	= "";
 			$delete	= "";
 			if ($this->ENABLE_MANAGE) {
-				$edit	= "<a href='javascript:void(0)' data-id='" . $row['id'] . "' class='btn btn-sm btn-primary edit_supplier' title='Edit Data' data-role='qtip'><i class='fa fa-edit'></i></a>";
+				$edit	= "<a href='javascript:void(0)' data-id='" . (int) $row['id'] . "' class='btn btn-sm btn-primary edit_supplier' title='Edit Data' data-role='qtip'><i class='fa fa-edit'></i></a>";
 				// $edit	= "<a href='" . site_url($this->uri->segment(1)) . '/add/' . $row['id'] . "' class='btn btn-sm btn-primary' title='Edit Data' data-role='qtip'><i class='fa fa-edit'></i></a>";
 			}
 			if ($this->ENABLE_DELETE) {
-				$delete	= "&nbsp;<button type='button' class='btn btn-sm btn-danger delete' title='Delete work data' data-id='" . $row['id'] . "'><i class='fa fa-trash'></i></button>";
+				$delete	= "&nbsp;<button type='button' class='btn btn-sm btn-danger delete' title='Delete work data' data-id='" . (int) $row['id'] . "'><i class='fa fa-trash'></i></button>";
 			}
 			$nestedData[]	= "	<div align='left'>
 								" . $edit . "
@@ -149,8 +149,8 @@ class Supplier_model extends BF_Model
 			5 => 'email',
 		);
 
-		$sql .= " ORDER BY  " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY  " . ($columns_order_by[(int) $column_order] ?? 'nama') . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		$sql .= " LIMIT " . (int) $limit_start . " ," . (int) $limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;

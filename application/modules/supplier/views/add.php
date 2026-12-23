@@ -32,9 +32,9 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Supplier Name <span class='text-red'>*</span></label>
 					</div>
 					<div class="col-md-8">
-						<input type="hidden" name="id" id="id" value="<?= $id; ?>">
-						<input type="hidden" name="kode_supplier" id="kode_supplier" value="<?= $kode_supplier; ?>">
-						<input type="text" name="nama" id="nama" class='form-control input-md' placeholder='Supplier Name' value="<?= $nama; ?>">
+						<input type="hidden" name="id" id="id" value="<?= html_escape($id); ?>">
+						<input type="hidden" name="kode_supplier" id="kode_supplier" value="<?= html_escape($kode_supplier); ?>">
+						<input type="text" name="nama" id="nama" class='form-control input-md' placeholder='Supplier Name' value="<?= html_escape($nama); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -78,7 +78,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Telephone</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="telp" id="telp" class='form-control input-md' placeholder='Telephone' value="<?= $telp; ?>">
+						<input type="text" name="telp" id="telp" class='form-control input-md' placeholder='Telephone' value="<?= html_escape($telp); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -86,7 +86,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Telephone 2</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="telp2" id="telp2" class='form-control input-md' placeholder='Telephone 2' value="<?= $telp2; ?>">
+						<input type="text" name="telp2" id="telp2" class='form-control input-md' placeholder='Telephone 2' value="<?= html_escape($telp2); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -94,7 +94,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Fax</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="fax" id="fax" class='form-control input-md' placeholder='Fax' value="<?= $fax; ?>">
+						<input type="text" name="fax" id="fax" class='form-control input-md' placeholder='Fax' value="<?= html_escape($fax); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -102,7 +102,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Address</label>
 					</div>
 					<div class="col-md-8">
-						<textarea name='address' id='address' class='form-control input-md' placeholder='Address' rows='2'><?= $address; ?></textarea>
+						<textarea name='address' id='address' class='form-control input-md' placeholder='Address' rows='2'><?= html_escape($address); ?></textarea>
 					</div>
 				</div>
 			</div>
@@ -112,7 +112,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Email</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="email" id="email" class='form-control input-md' placeholder='Email' value="<?= $email; ?>">
+						<input type="text" name="email" id="email" class='form-control input-md' placeholder='Email' value="<?= html_escape($email); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -120,7 +120,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Email 2</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="email2" id="email2" class='form-control input-md' placeholder='Email 2' value="<?= $email2; ?>">
+						<input type="text" name="email2" id="email2" class='form-control input-md' placeholder='Email 2' value="<?= html_escape($email2); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -128,7 +128,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Email 3</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="email3" id="email3" class='form-control input-md' placeholder='Email 3' value="<?= $email3; ?>">
+						<input type="text" name="email3" id="email3" class='form-control input-md' placeholder='Email 3' value="<?= html_escape($email3); ?>">
 					</div>
 				</div>
 			</div>
@@ -141,7 +141,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Contact</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="contact" id="contact" class='form-control input-md' placeholder='Contact' value="<?= $contact; ?>">
+						<input type="text" name="contact" id="contact" class='form-control input-md' placeholder='Contact' value="<?= html_escape($contact); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -149,7 +149,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Tax Number</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="tax_number" id="tax_number" class='form-control input-md' placeholder='Tax Number' value="<?= $tax_number; ?>">
+						<input type="text" name="tax_number" id="tax_number" class='form-control input-md' placeholder='Tax Number' value="<?= html_escape($tax_number); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -172,7 +172,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Note</label>
 					</div>
 					<div class="col-md-8">
-						<textarea name='note' id='note' class='form-control input-md' placeholder='Note' rows='2'><?= $note; ?></textarea>
+						<textarea name='note' id='note' class='form-control input-md' placeholder='Note' rows='2'><?= html_escape($note); ?></textarea>
 					</div>
 				</div>
 			</div>
@@ -182,7 +182,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Contact Person</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="contact_person" id="contact_person" class='form-control input-md' placeholder='Contact Person' value="<?= $contact_person; ?>">
+						<input type="text" name="contact_person" id="contact_person" class='form-control input-md' placeholder='Contact Person' value="<?= html_escape($contact_person); ?>">
 					</div>
 				</div>
 				<div class="form-group row">
@@ -190,7 +190,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Tax Address</label>
 					</div>
 					<div class="col-md-8">
-						<textarea name='tax_address' id='tax_address' class='form-control input-md' placeholder='Tax Address' rows='2'><?= $tax_address; ?></textarea>
+						<textarea name='tax_address' id='tax_address' class='form-control input-md' placeholder='Tax Address' rows='2'><?= html_escape($tax_address); ?></textarea>
 					</div>
 				</div>
 				<div class="form-group row">
@@ -198,7 +198,7 @@ $bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account 
 						<label for="customer">Bank Account</label>
 					</div>
 					<div class="col-md-8">
-						<input type="text" name="bank_account" id="bank_account" class='form-control input-md' placeholder='Bank Account' value="<?= $bank_account; ?>">
+						<input type="text" name="bank_account" id="bank_account" class='form-control input-md' placeholder='Bank Account' value="<?= html_escape($bank_account); ?>">
 					</div>
 				</div>
 			</div>

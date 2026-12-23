@@ -50,7 +50,7 @@
 						<div class="col-md-3">
 							<div class="form-group">
 								<label>Diajukan Oleh</label>
-								<input type="text" class="form-control" value="<?= $header->pembuat ? $header->pembuat : '-' ?>" readonly>
+								<input type="text" class="form-control" value="<?= html_escape($header->pembuat ? $header->pembuat : '-') ?>" readonly>
 							</div>
 						</div>
 					</div>
@@ -118,11 +118,11 @@
 											<?= $no ?>
 											<input type="hidden" name="items[<?= $id_item ?>][id_barang]" value="<?= $id_item ?>">
 										</td>
-										<td><b><?= strtoupper($d->id_stock ?? '-') ?></b></td>
+										<td><b><?= html_escape(strtoupper($d->id_stock ?? '-')) ?></b></td>
 										<td>
-											<b><?= strtoupper($d->stock_name) ?></b>
+											<b><?= html_escape(strtoupper($d->stock_name ?? '')) ?></b>
 											<?php if(!empty($d->spec)): ?>
-												<br><small class="text-muted"><?= $d->spec ?></small>
+												<br><small class="text-muted"><?= html_escape($d->spec) ?></small>
 											<?php endif; ?>
 										</td>
 										<td class="text-center"><?= $d->nm_satuan ?? '-' ?></td>

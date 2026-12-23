@@ -11,7 +11,7 @@ if (!empty($header)) {
         $status_badge = '<span class="badge bg-red">Rejected</span>';
     }
 }
-$nm_cat = !empty($header->nm_category) ? strtoupper($header->nm_category) : '-';
+$nm_cat = !empty($header->nm_category) ? html_escape(strtoupper($header->nm_category)) : '-';
 ?>
 
 <div class="row">
@@ -19,7 +19,7 @@ $nm_cat = !empty($header->nm_category) ? strtoupper($header->nm_category) : '-';
         <table class="table table-condensed table-bordered">
             <tr>
                 <th width="35%" class="bg-gray">No. Dokumen</th>
-                <td><b><?= $header->no_doc ?? '-' ?></b></td>
+                <td><b><?= html_escape($header->no_doc ?? '-') ?></b></td>
             </tr>
             <tr>
                 <th class="bg-gray">Kategori Stok</th>
@@ -45,7 +45,7 @@ $nm_cat = !empty($header->nm_category) ? strtoupper($header->nm_category) : '-';
                 <th class="bg-gray">File Evidence</th>
                 <td>
                     <?php if (!empty($files)): ?>
-                        <button type="button" class="btn btn-sm btn-primary btn-view-evidence" data-no_doc="<?= $header->no_doc ?? '' ?>">
+                        <button type="button" class="btn btn-sm btn-primary btn-view-evidence" data-no_doc="<?= html_escape($header->no_doc ?? '') ?>">
                             <i class="fa fa-paperclip"></i> <b><?= count($files) ?> File Terlampir</b> (Lihat File)
                         </button>
                     <?php else: ?>
@@ -95,14 +95,14 @@ $nm_cat = !empty($header->nm_category) ? strtoupper($header->nm_category) : '-';
                     <?php $no = 0; foreach ($details as $d): $no++; ?>
                         <tr>
                             <td class="text-center"><?= $no ?></td>
-                            <td class="text-center"><b><?= strtoupper($d->id_stock ?? '-') ?></b></td>
+                            <td class="text-center"><b><?= html_escape(strtoupper($d->id_stock ?? '-')) ?></b></td>
                             <td>
-                                <b><?= strtoupper($d->stock_name) ?></b>
+                                <b><?= html_escape(strtoupper($d->stock_name ?? '')) ?></b>
                                 <?php if (!empty($d->spec)): ?>
-                                    <br><small class="text-muted"><?= $d->spec ?></small>
+                                    <br><small class="text-muted"><?= html_escape($d->spec) ?></small>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-center"><?= $d->nm_satuan ?? '-' ?></td>
+                            <td class="text-center"><?= html_escape($d->nm_satuan ?? '-') ?></td>
                             <td class="text-right"><?= number_format($d->price_ref_before, 0) ?></td>
                             <td class="text-right"><?= number_format($d->price_ref_high_before, 0) ?></td>
                             <td class="text-right text-bold text-primary"><?= number_format($d->price_ref_new, 0) ?></td>

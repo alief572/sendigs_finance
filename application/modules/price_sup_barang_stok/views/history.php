@@ -94,20 +94,20 @@
                     var before_str = 'Low: Rp ' + format_num(item.price_ref_before) + '<br>High: Rp ' + format_num(item.price_ref_high_before);
                     var after_str = '<b class="text-primary">Low: Rp ' + format_num(item.price_ref_new) + '</b><br><b class="text-primary">High: Rp ' + format_num(item.price_ref_high_new) + '</b>';
 
-                    var audit = '<small><b>Pengaju:</b> ' + (item.creator_name ? item.creator_name : '-') + '<br>';
+                    var audit = '<small><b>Pengaju:</b> ' + (item.creator_name ? esc(item.creator_name) : '-') + '<br>';
                     if (item.action === 'approved') {
-                        audit += '<b>Approver:</b> ' + (item.approver_name ? item.approver_name : '-');
+                        audit += '<b>Approver:</b> ' + (item.approver_name ? esc(item.approver_name) : '-');
                     } else if (item.action === 'rejected') {
-                        audit += '<b class="text-danger">Alasan:</b> ' + (item.rejected_reason ? item.rejected_reason : '-');
+                        audit += '<b class="text-danger">Alasan:</b> ' + (item.rejected_reason ? esc(item.rejected_reason) : '-');
                     }
                     audit += '</small>';
 
                     html += '<tr>' +
                         '<td class="text-center">' + no + '</td>' +
-                        '<td class="text-center">' + (item.processed_date ? item.processed_date : '-') + '</td>' +
-                        '<td class="text-center"><b>' + item.no_doc + '</b></td>' +
-                        '<td><b>' + (item.stock_name ? item.stock_name : '-') + '</b><br><small class="text-muted">' + (item.spec ? item.spec : '') + '</small></td>' +
-                        '<td class="text-center">' + (item.nm_category ? item.nm_category : '-') + '</td>' +
+                        '<td class="text-center">' + (item.processed_date ? esc(item.processed_date) : '-') + '</td>' +
+                        '<td class="text-center"><b>' + esc(item.no_doc) + '</b></td>' +
+                        '<td><b>' + (item.stock_name ? esc(item.stock_name) : '-') + '</b><br><small class="text-muted">' + (item.spec ? esc(item.spec) : '') + '</small></td>' +
+                        '<td class="text-center">' + (item.nm_category ? esc(item.nm_category) : '-') + '</td>' +
                         '<td class="text-right">' + before_str + '</td>' +
                         '<td class="text-right">' + after_str + '</td>' +
                         '<td class="text-center">' + status_badge + '</td>' +
@@ -120,6 +120,10 @@
                 $('#tbody-history').html('<tr><td colspan="9" class="text-center text-danger">Gagal memuat data riwayat.</td></tr>');
             }
         });
+    }
+
+    function esc(value) {
+        return $('<div>').text(value === null || value === undefined ? '' : value).html();
     }
 
     function format_num(num) {

@@ -55,14 +55,14 @@ class Asset_model extends BF_Model
 		// $Arr_Akses			= getAcccesmenu($controller);
 		$requestData	= $_REQUEST;
 		$fetch			= $this->queryDataJSON(
-			$requestData['kdcab'],
-			$requestData['tgl'],
-			$requestData['kategori'],
-			$requestData['search']['value'],
-			$requestData['order'][0]['column'],
-			$requestData['order'][0]['dir'],
-			$requestData['start'],
-			$requestData['length']
+			preg_match('/^[A-Za-z0-9]{1,10}$/D', (string) ($requestData['kdcab'] ?? '')) ? $requestData['kdcab'] : '',
+			'',
+			(int) ($requestData['kategori'] ?? 0),
+			is_string($requestData['search']['value'] ?? null) ? $requestData['search']['value'] : '',
+			(int) ($requestData['order'][0]['column'] ?? 0),
+			($requestData['order'][0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc',
+			max(0, (int) ($requestData['start'] ?? 0)),
+			(int) ($requestData['length'] ?? 10) > 0 ? (int) $requestData['length'] : 10
 		);
 		$totalData		= $fetch['totalData'];
 		$totalFiltered	= $fetch['totalFiltered'];
@@ -77,8 +77,8 @@ class Asset_model extends BF_Model
 		$sumx	= 0;
 		foreach ($query->result_array() as $row) {
 			$total_data     = $totalData;
-			$start_dari     = $requestData['start'];
-			$asc_desc       = $requestData['order'][0]['dir'];
+			$start_dari     = max(0, (int) ($requestData['start'] ?? 0));
+			$asc_desc       = ($requestData['order'][0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
 			if ($asc_desc == 'asc') {
 				$nomor = $urut1 + $start_dari;
 			}
@@ -106,9 +106,9 @@ class Asset_model extends BF_Model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['kd_asset'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['nm_asset'])) . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['nm_category'])) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['kd_asset']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['nm_asset']))) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['nm_category']))) . "</div>";
 			$nestedData[]	= "<div align='center'>" . $row['depresiasi'] . " Tahun</div>";
 			$nestedData[]	= number_format($row['nilai_asset']);
 			$nestedData[]	= number_format($row['value']);
@@ -231,8 +231,8 @@ class Asset_model extends BF_Model
 
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . ($columns_order_by[(int) $column_order] ?? reset($columns_order_by)) . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		$sql .= " LIMIT " . (int) $limit_start . " ," . (int) $limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;
@@ -244,11 +244,11 @@ class Asset_model extends BF_Model
 		// $Arr_Akses			= getAcccesmenu($controller);
 		$requestData	= $_REQUEST;
 		$fetch			= $this->get_query_json_category(
-			$requestData['search']['value'],
-			$requestData['order'][0]['column'],
-			$requestData['order'][0]['dir'],
-			$requestData['start'],
-			$requestData['length']
+			is_string($requestData['search']['value'] ?? null) ? $requestData['search']['value'] : '',
+			(int) ($requestData['order'][0]['column'] ?? 1),
+			($requestData['order'][0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc',
+			max(0, (int) ($requestData['start'] ?? 0)),
+			(int) ($requestData['length'] ?? 10) > 0 ? (int) $requestData['length'] : 10
 		);
 		$totalData		= $fetch['totalData'];
 		$totalFiltered	= $fetch['totalFiltered'];
@@ -259,8 +259,8 @@ class Asset_model extends BF_Model
 		$urut2  = 0;
 		foreach ($query->result_array() as $row) {
 			$total_data     = $totalData;
-			$start_dari     = $requestData['start'];
-			$asc_desc       = $requestData['order'][0]['dir'];
+			$start_dari     = max(0, (int) ($requestData['start'] ?? 0));
+			$asc_desc       = ($requestData['order'][0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
 			if ($asc_desc == 'asc') {
 				$nomor = $urut1 + $start_dari;
 			}
@@ -270,7 +270,7 @@ class Asset_model extends BF_Model
 
 			$nestedData 	= array();
 			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='left'>" . strtoupper(strtolower($row['nm_category'])) . "</div>";
+			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['nm_category']))) . "</div>";
 			$value = "Active";
 			$color = "bg-green";
 			if ($row['status'] == 'N') {
@@ -280,7 +280,7 @@ class Asset_model extends BF_Model
 			$nestedData[]	= "<div align='center'><span class='badge " . $color . " '>" . $value . "</span></div>";
 
 			$last_create = (!empty($row['updated_by'])) ? $row['updated_by'] : $row['created_by'];
-			$nestedData[]	= "<div align='center'>" . strtolower($last_create) . "</div>";
+			$nestedData[]	= "<div align='center'>" . html_escape(strtolower((string) $last_create)) . "</div>";
 
 			$last_date = (!empty($row['updated_date'])) ? $row['updated_date'] : $row['created_date'];
 			$nestedData[]	= "<div align='center'>" . date('d-m-Y', strtotime($last_date)) . "</div>";
@@ -341,8 +341,8 @@ class Asset_model extends BF_Model
 			1 => 'nm_category'
 		);
 
-		$sql .= " ORDER BY " . $columns_order_by[$column_order] . " " . $column_dir . " ";
-		$sql .= " LIMIT " . $limit_start . " ," . $limit_length . " ";
+		$sql .= " ORDER BY " . ($columns_order_by[(int) $column_order] ?? reset($columns_order_by)) . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
+		$sql .= " LIMIT " . (int) $limit_start . " ," . (int) $limit_length . " ";
 
 		$data['query'] = $this->db->query($sql);
 		return $data;

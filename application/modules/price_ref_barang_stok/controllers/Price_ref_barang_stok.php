@@ -28,43 +28,143 @@ class Price_ref_barang_stok extends Admin_Controller
         $this->datetime = date('Y-m-d H:i:s');
     }
 
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $capture = true, $args = array())
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('price_ref_barang_stok', $method, array(), array('no_doc', 'id', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    private function requirePermission($permission)
+    {
+        if (has_permission($permission)) return;
+        $this->completeAudit('Akses approval price reference ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permission);
+    }
+
+    private function isDocNo($value)
+    {
+        return is_string($value) && preg_match('/^[A-Za-z0-9._\-]{1,50}$/D', $value) === 1;
+    }
+
+    private function rejectJson($message, $reason)
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array('status' => 0, 'pesan' => $message));
+    }
+
+    /** redirect() menghentikan proses, jadi event dicatat lebih dulu. */
+    private function failRedirect($message, $type, $reason)
+    {
+        $this->auditReason = $reason;
+        $this->completeAudit('Permintaan approval price reference ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+        $this->template->set_message($message, $type);
+        redirect('price_ref_barang_stok');
+    }
+
+    /** Nilai kustom per barang dari form approval; false bila bentuk atau angkanya tidak valid. */
+    private function validCustomItems($items)
+    {
+        if (!is_array($items)) return false;
+        foreach ($items as $custom) {
+            if (!is_array($custom)) return false;
+            foreach (array('price_ref_use_after', 'price_ref_use_after_usd', 'price_ref_expired_use_after') as $field) {
+                if (!isset($custom[$field]) || $custom[$field] === '') continue;
+                $value = is_scalar($custom[$field]) ? str_replace(',', '', (string) $custom[$field]) : null;
+                if ($value === null || !is_numeric($value) || $value < 0) return false;
+            }
+        }
+        return true;
+    }
+
+    //============================================= ENDPOINT =============================================
+
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->audited(__FUNCTION__, 'Membuka approval price reference', 'runIndex');
+    }
+
+    public function get_data()
+    {
+        $this->audited(__FUNCTION__, 'Data approval price reference', 'runGetData');
+    }
+
+    public function approval($no_doc = null)
+    {
+        $this->audited(__FUNCTION__, 'Membuka form approval price reference', 'runApproval', true, array($no_doc));
+    }
+
+    public function process_approval()
+    {
+        $this->audited(__FUNCTION__, 'Memproses approval price reference', 'runProcessApproval');
+    }
+
+    public function view($no_doc = null)
+    {
+        $this->audited(__FUNCTION__, 'Membuka detail price reference', 'runView', true, array($no_doc));
+    }
+
+    private function runIndex()
+    {
+        $this->requirePermission($this->viewPermission);
         history("View index approval price reference barang stok");
         $this->template->title('Price Reference >> Barang Stok (Approval)');
         $this->template->render('index');
     }
 
-    public function get_data()
+    private function runGetData()
     {
+        $this->requirePermission($this->viewPermission);
         $data = $this->Price_ref_barang_stok_model->get_data_approval();
+        $this->auditData['row_count'] = count($data['data']);
         echo json_encode($data);
     }
 
-    public function approval($no_doc = null)
+    private function runApproval($no_doc = null)
     {
-        $this->auth->restrict($this->managePermission);
+        $this->requirePermission($this->managePermission);
 
+        if (!$this->isDocNo($no_doc)) return $this->failRedirect("Dokumen pengajuan tidak ditemukan.", 'error', 'invalid_input');
+        $this->auditData['no_doc'] = $no_doc;
         $header = $this->Price_ref_barang_stok_model->get_header($no_doc);
-        if (!$header) {
-            $this->template->set_message("Dokumen pengajuan tidak ditemukan.", 'error');
-            redirect('price_ref_barang_stok');
-        }
-
-        if ($header->status != '0') {
-            $this->template->set_message("Dokumen ini sudah pernah diproses approval.", 'warning');
-            redirect('price_ref_barang_stok');
-        }
-
-        $details = $this->Price_ref_barang_stok_model->get_details($no_doc);
-        $files   = $this->Price_ref_barang_stok_model->get_files($no_doc);
+        if (!$header) return $this->failRedirect("Dokumen pengajuan tidak ditemukan.", 'error', 'not_found');
+        if ($header->status != '0') return $this->failRedirect("Dokumen ini sudah pernah diproses approval.", 'warning', 'already_processed');
 
         $data = [
             'no_doc'   => $no_doc,
             'header'   => $header,
-            'details'  => $details,
-            'files'    => $files
+            'details'  => $this->Price_ref_barang_stok_model->get_details($no_doc),
+            'files'    => $this->Price_ref_barang_stok_model->get_files($no_doc)
         ];
 
         $this->template->set($data);
@@ -72,42 +172,49 @@ class Price_ref_barang_stok extends Admin_Controller
         $this->template->render('add');
     }
 
-    public function process_approval()
+    private function runProcessApproval()
     {
-        $this->auth->restrict($this->managePermission);
+        $this->requirePermission($this->managePermission);
 
         $post = $this->input->post();
-        $no_doc       = $post['no_doc'];
-        $action       = $post['action']; // 'approve' or 'reject'
-        $reason       = $post['reason'] ?? '';
+        $post = is_array($post) ? $post : array();
+        $no_doc = $post['no_doc'] ?? null;
+        $action = $post['action'] ?? null;
+        $reason = $post['reason'] ?? '';
         $items_custom = $post['items'] ?? [];
 
-        if ($action == 'reject' && empty(trim($reason))) {
-            echo json_encode([
-                'status' => 0,
-                'pesan'  => 'Harap masukkan alasan penolakan (reject reason)!'
-            ]);
-            return;
+        if (!$this->isDocNo($no_doc) || !in_array($action, array('approve', 'reject'), true) || !is_string($reason)
+            || !$this->validCustomItems($items_custom)) {
+            return $this->rejectJson('Data approval tidak valid.', 'invalid_input');
+        }
+        $this->auditData['no_doc'] = $no_doc;
+        $this->auditData['action'] = $action;
+
+        if ($action === 'reject' && trim($reason) === '') {
+            return $this->rejectJson('Harap masukkan alasan penolakan (reject reason)!', 'invalid_input');
         }
 
         $result = $this->Price_ref_barang_stok_model->process_approval($no_doc, $action, $reason, $items_custom);
-        echo json_encode($result);
+        if (empty($result['status'])) {
+            $this->auditReason = $result['reason'] ?? 'write_failed';
+        } else {
+            $this->auditData['row_count'] = $result['row_count'];
+        }
+        echo json_encode(array('status' => $result['status'], 'pesan' => $result['pesan']));
     }
 
-    public function view($no_doc = null)
+    private function runView($no_doc = null)
     {
-        $header  = $this->Price_ref_barang_stok_model->get_header($no_doc);
-        $details = $this->Price_ref_barang_stok_model->get_details($no_doc);
-        $files   = $this->Price_ref_barang_stok_model->get_files($no_doc);
+        $this->requirePermission($this->viewPermission);
+        if (!$this->isDocNo($no_doc)) return $this->rejectJson('Dokumen tidak ditemukan.', 'invalid_input');
+        $this->auditData['no_doc'] = $no_doc;
+        $header = $this->Price_ref_barang_stok_model->get_header($no_doc);
+        if (!$header) $this->auditReason = 'not_found';
 
-        $data = [
+        $this->load->view('price_sup_barang_stok/view', [
             'header'   => $header,
-            'details'  => $details,
-            'files'    => $files
-        ];
-
-        $this->load->view('price_sup_barang_stok/view', $data);
+            'details'  => $this->Price_ref_barang_stok_model->get_details($no_doc),
+            'files'    => $this->Price_ref_barang_stok_model->get_files($no_doc)
+        ]);
     }
 }
-
-

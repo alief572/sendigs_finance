@@ -27,161 +27,239 @@ class Price_sup_raw_material extends Admin_Controller
         $this->datetime = date('Y-m-d H:i:s');
     }
 
-    public function index(){
-        $this->auth->restrict($this->viewPermission);
-        $session = $this->session->userdata('app_session');
+    //============================================= AUDIT TRAIL =============================================
 
-    		$this->template->page_icon('fa fa-users');
-    		
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $capture = true, $args = array())
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('price_sup_raw_material', $method, array(), array('no_doc', 'id', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    private function requirePermission($permission)
+    {
+        if (has_permission($permission)) return;
+        $this->completeAudit('Akses price supplier raw material ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permission);
+    }
+
+    private $allowedExtensions = array('jpg', 'jpeg', 'png', 'pdf', 'xls', 'xlsx', 'doc', 'docx');
+
+    private function isId($value)
+    {
+        return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/D', (string) $value) === 1;
+    }
+
+    private function rejectJson($message, $reason, $extra = array())
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array('pesan' => $message, 'status' => 0) + $extra);
+    }
+
+    /** Baris aktif kategori material; satu-satunya baris new_inventory_4 yang boleh disentuh modul ini. */
+    private function findMaterial($id)
+    {
+        return $this->db->get_where('new_inventory_4', array('id' => (int) $id, 'category' => 'material', 'deleted_date' => null))->row();
+    }
+
+    private function updateMaterial($id, $data)
+    {
+        $this->db->trans_begin();
+        try {
+            $written = $this->db->where('id', (int) $id)->update('new_inventory_4', $data);
+            $committed = $written && $this->db->trans_status() !== FALSE && $this->db->trans_commit();
+            if (!$committed) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        if ($committed) return null;
+        return $written ? 'commit_failed' : 'write_failed';
+    }
+
+    protected function moveUpload($tmp, $target)
+    {
+        return move_uploaded_file($tmp, get_root3() . '/' . $target);
+    }
+
+    protected function removeFile($target)
+    {
+        $path = get_root3() . '/' . $target;
+        if (file_exists($path)) @unlink($path);
+    }
+
+    //============================================= ENDPOINT =============================================
+
+    public function index()
+    {
+        $this->audited(__FUNCTION__, 'Membuka price supplier raw material', 'runIndex');
+    }
+
+    public function add($id = null)
+    {
+        $this->audited(__FUNCTION__, 'Price supplier raw material', 'runAdd', true, array($id));
+    }
+
+    public function update_kurs()
+    {
+        $this->audited(__FUNCTION__, 'Memperbarui kurs raw material', 'runUpdateKurs');
+    }
+
+    public function excel_report()
+    {
+        $this->audited(__FUNCTION__, 'Mengunduh price supplier raw material', 'runExcelReport', false);
+    }
+
+    private function runIndex()
+    {
+        $this->requirePermission($this->viewPermission);
+        $this->template->page_icon('fa fa-users');
+
         $where = [
-          'deleted_date' => NULL,
-          'category' => 'material'
+            'deleted_date' => NULL,
+            'category' => 'material'
         ];
         $listData = $this->Price_sup_raw_material_model->get_data($where);
+        $this->auditData['row_count'] = is_array($listData) ? count($listData) : 0;
 
-        $data = [
-          'result' =>  $listData
-        ];
-        
         history("View index price from supplier raw materials");
-        $this->template->set($data);
+        $this->template->set(['result' => $listData]);
         $this->template->title('Price From Supplier >> Raw Materials');
         $this->template->render('index');
     }
 
-    public function add($id=null){	
-      if(empty($id)){
-        $this->auth->restrict($this->addPermission);
-      }
-      else{
-        $this->auth->restrict($this->managePermission);
-      }		
-      if($this->input->post()){
-        $post = $this->input->post();
-        $generate_id = $this->Price_sup_raw_material_model->generate_id();
+    private function runAdd($id = null)
+    {
+        if ($this->input->post()) return $this->runSave();
 
-        $id                 = $post['id'];
-        $code_lv4           = $post['code_lv4'];
-        $price_ref_new      = str_replace(',','',$post['price_ref_new']);
-        $price_ref_new_usd      = str_replace(',','',$post['price_ref_new_usd']);
-        $price_ref_high_new     = str_replace(',','',$post['price_ref_high_new']);
-        $price_ref_high_new_usd = str_replace(',','',$post['price_ref_high_new_usd']);
-        $kurs = str_replace(',','',$post['kurs']);
-        $price_ref_expired      = $post['price_ref_expired'];
-        $note                   = $post['note'];
-
-        $dataProcess1 = [
-          'price_ref_new'           => $price_ref_new,
-          'price_ref_high_new'      => $price_ref_high_new,
-          'price_ref_new_usd'       => $price_ref_new_usd,
-          'price_ref_high_new_usd'  => $price_ref_high_new_usd,
-          'price_ref_new_expired'   => $price_ref_expired,
-          'kurs'   => $kurs,
-          'price_ref_new_date'      => date('Y-m-d'),
-          'note'  => $note,
-          'status_app'  => 'Y',
-          'app_by'	  => $this->id_user,
-          'app_date'	=> $this->datetime
-        ];
-
-        //UPLOAD DOCUMENT
-        $dataProcess2 = [];
-        if(!empty($_FILES['photo']["tmp_name"])){
-          $target_dir     = "assets/files/";
-          $target_dir_u   = get_root3()."/assets/files/";
-          $name_file      = 'evidence-'.$code_lv4."-".date('Ymdhis');
-          $target_file    = $target_dir . basename($_FILES['photo']["name"]);
-          $name_file_ori  = basename($_FILES['photo']["name"]);
-          $imageFileType  = strtolower(pathinfo($target_file,PATHINFO_EXTENSION)); 
-          $nama_upload    = $target_dir_u.$name_file.".".$imageFileType;
-          
-          // if($imageFileType == 'pdf' OR $imageFileType == 'jpeg' OR $imageFileType == 'jpg'){
-          
-            $terupload = move_uploaded_file($_FILES['photo']["tmp_name"], $nama_upload);
-            $link_url    	= $target_dir.$name_file.".".$imageFileType;
-
-            $dataProcess2	= array('upload_file' => $link_url);
-          // }
+        $id = ($id === null || $id === false) ? '' : $id;
+        $this->requirePermission($id === '' ? $this->addPermission : $this->managePermission);
+        if ($id !== '') {
+            if (!$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+            $this->auditData['id'] = (string) (int) $id;
+            if (!$this->findMaterial($id)) return $this->rejectJson('Data tidak ditemukan.', 'not_found');
         }
 
-        $dataProcess = array_merge($dataProcess1,$dataProcess2);
-
-        // print_r($dataProcess);
-        // exit;
-
-        $this->db->trans_start();
-            $this->db->where('id',$id);
-            $this->db->update('new_inventory_4',$dataProcess);
-        $this->db->trans_complete();	
-
-        if($this->db->trans_status() === FALSE){
-          $this->db->trans_rollback();
-          $status	= array(
-            'pesan'		=>'Failed process data!',
-            'status'	=> 0
-          );
-        } else {
-          $this->db->trans_commit();
-          $status	= array(
-            'pesan'		=>'Success process data!',
-            'status'	=> 1
-          );
-          history("Update price supplier raw material: ".$code_lv4);
-        }
-        echo json_encode($status);
-      }
-      else{
-        $listData = $this->db->get_where('new_inventory_4',array('id' => $id))->result();
-
-        $data = [
-          'listData' => $listData,
-        ];
-        $this->template->set($data);
+        $listData = $this->db->get_where('new_inventory_4', array('id' => $id === '' ? null : (int) $id))->result();
+        $this->template->set(['listData' => $listData]);
         $this->template->render('add');
-      }
     }
 
-    public function update_kurs(){
-      $data 		= $this->input->post();
-      $session 	= $this->session->userdata('app_session');
-      $id  		  = $data['id'];
-      $kurs   	= $this->db->order_by('id','desc')->limit(1)->get_where('master_kurs',array('deleted_date'=>NULL))->result();
+    private function runSave()
+    {
+        // Simpan selalu mengubah baris yang sudah ada, apa pun id di URL.
+        $this->requirePermission($this->managePermission);
+        $post = $this->input->post();
+        $this->auditData['action'] = 'update';
 
-      $ArrHeader = array(
-        'id_kurs'		=> $kurs[0]->id,
-        'kurs'	=> $kurs[0]->kurs
-        // 'kurs_tanggal'=> $kurs[0]->tanggal,
-        // 'kurs_by'	  	=> $session['id_user'],
-        // 'kurs_date'	=> date('Y-m-d H:i:s')
-      );
+        $id = $post['id'] ?? null;
+        if (!$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+        $this->auditData['id'] = (string) (int) $id;
 
-      $this->db->trans_start();
-          $this->db->where('id', $id);
-          $this->db->update('new_inventory_4', $ArrHeader);
-      $this->db->trans_complete();
+        $numbers = array();
+        foreach (array('price_ref_new', 'price_ref_new_usd', 'price_ref_high_new', 'price_ref_high_new_usd', 'kurs') as $field) {
+            $value = $post[$field] ?? '';
+            if (!is_string($value)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+            $value = str_replace(',', '', $value);
+            if ($value !== '' && (!is_numeric($value) || $value < 0)) return $this->rejectJson('Harga harus berupa angka tidak negatif.', 'invalid_input');
+            $numbers[$field] = $value;
+        }
+        $expired = $post['price_ref_expired'] ?? '';
+        $note = $post['note'] ?? '';
+        if (!in_array($expired, array('1', '3', '6', '12'), true) || !is_string($note)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
 
-      if($this->db->trans_status() === FALSE){
-        $this->db->trans_rollback();
-        $Arr_Data	= array(
-          'pesan'		=>'Save gagal disimpan ...',
-          'status'	=> 0,
-          'kurs' => number_format($kurs[0]->kurs)
-        );
-      }
-      else{
-        $this->db->trans_commit();
-        $Arr_Data	= array(
-          'pesan'		=>'Kurs berhasil di update ...',
-          'status'	=> 1,
-          'kurs' => number_format($kurs[0]->kurs)
-        );
+        $material = $this->findMaterial($id);
+        if (!$material) return $this->rejectJson('Data tidak ditemukan.', 'not_found');
+        // Kode diambil dari database, bukan dari form, karena dipakai sebagai nama file.
+        $code = (string) ($material->code_lv4 ?? '');
+
+        $data = $numbers + [
+            'price_ref_new_expired' => $expired,
+            'price_ref_new_date'    => date('Y-m-d'),
+            'note'                  => $note,
+            'status_app'            => 'Y',
+            'app_by'                => $this->id_user,
+            'app_date'              => $this->datetime
+        ];
+
+        $target = null;
+        if (!empty($_FILES['photo']['name'])) {
+            $name = $_FILES['photo']['name'];
+            $ext = is_string($name) ? strtolower(pathinfo($name, PATHINFO_EXTENSION)) : '';
+            if (empty($_FILES['photo']['tmp_name']) || (int) ($_FILES['photo']['error'] ?? 0) !== 0 || !in_array($ext, $this->allowedExtensions, true)) {
+                return $this->rejectJson('File ditolak. Format yang diizinkan: JPG, PNG, PDF, XLS/XLSX, DOC/DOCX.', 'invalid_file');
+            }
+            $target = 'assets/files/evidence-' . preg_replace('/[^A-Za-z0-9_\-]/', '_', $code) . '-' . date('YmdHis') . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+            if (!$this->moveUpload($_FILES['photo']['tmp_name'], $target)) return $this->rejectJson('Failed process data!', 'upload_failed');
+            $data['upload_file'] = $target;
+            $this->auditData['file_count'] = 1;
+        }
+
+        try {
+            $reason = $this->updateMaterial($id, $data);
+        } catch (Throwable $e) {
+            if ($target !== null) $this->removeFile($target);
+            throw $e;
+        }
+        if ($reason !== null) {
+            if ($target !== null) $this->removeFile($target);
+            return $this->rejectJson('Failed process data!', $reason);
+        }
+
+        history("Update price supplier raw material: " . $code);
+        echo json_encode(array('pesan' => 'Success process data!', 'status' => 1));
+    }
+
+    private function runUpdateKurs()
+    {
+        $this->requirePermission($this->managePermission);
+        $this->auditData['action'] = 'update';
+        $id = $this->input->post('id');
+        if (!$this->isId($id)) return $this->rejectJson('Save gagal disimpan ...', 'invalid_input', array('kurs' => ''));
+        $this->auditData['id'] = (string) (int) $id;
+        if (!$this->findMaterial($id)) return $this->rejectJson('Save gagal disimpan ...', 'not_found', array('kurs' => ''));
+
+        $kurs = $this->db->order_by('id', 'desc')->limit(1)->get_where('master_kurs', array('deleted_date' => NULL))->row();
+        if (!$kurs) return $this->rejectJson('Data kurs belum tersedia.', 'not_found', array('kurs' => ''));
+
+        $reason = $this->updateMaterial($id, array('id_kurs' => $kurs->id, 'kurs' => $kurs->kurs));
+        if ($reason !== null) return $this->rejectJson('Save gagal disimpan ...', $reason, array('kurs' => number_format($kurs->kurs)));
+
         history("Update Kurs di master material");
-      }
-
-      echo json_encode($Arr_Data);
+        echo json_encode(array('pesan' => 'Kurs berhasil di update ...', 'status' => 1, 'kurs' => number_format($kurs->kurs)));
     }
 
-    public function excel_report(){
+    private function runExcelReport()
+    {
+      $this->requirePermission($this->viewPermission);
       set_time_limit(0);
       ini_set('memory_limit', '1024M');
 
@@ -201,6 +279,7 @@ class Price_sup_raw_material extends Admin_Controller
         'category' => 'material'
       ];
       $listData = $this->db->get_where('new_inventory_4',$where)->result();
+      $this->auditData['row_count'] = count($listData);
 
       $Row		= 1;
       $NewRow		= $Row + 1;

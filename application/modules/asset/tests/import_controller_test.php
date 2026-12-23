@@ -35,6 +35,7 @@ class ImportTestDB {
     public function update($table,$values) { $this->updated[$table]=$values; }
     public function trans_start() {} public function trans_complete() {} public function trans_commit() {}
     public function trans_status() { return true; }
+    public function trans_begin() {} public function trans_rollback() {}
 }
 class ImportTestModel { public function getWhere($table,$key,$id) { return [['nm_category'=>'ALAT']]; } }
 class ImportTestAsset extends Asset {
@@ -55,6 +56,9 @@ $controller->session->set_userdata('asset_import_nonce',str_repeat('a',64)); $co
 assert_controller(strpos($controller->output->data['pesan'],'Session form')!==false,'wrong nonce');
 // Execute the real existing saved() method with an in-memory DB adapter: no browser/no live writes.
 $manual=new ImportTestAsset();
+// saved() kini wajib izin Add (Audit Trail Fase 14).
+function has_permission($permission) { return true; }
+$manual->auth->allowed=true;
 $manual->input->data=['nm_asset'=>'Laptop','category'=>3,'lokasi_asset'=>'','company_asset'=>1,'depresiasi'=>4,'nilai_asset'=>'3,000,000','value'=>'62,500','qty'=>2,'tanggal'=>'2026-10-12'];
 ob_start(); $manual->saved(); $result=json_decode(ob_get_clean(),true);
 assert_controller($result['status']===1,'manual saved regression');
