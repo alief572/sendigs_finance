@@ -33,7 +33,12 @@ class Report_piutang_per_invoice extends Admin_Controller
 
     public function index()
     {
-        $this->auth->restrict('Report_Piutang_Per_Invoice.View');
+        $this->audited('index', 'Membuka Report Piutang Per Invoice', 'runIndex');
+    }
+
+    private function runIndex()
+    {
+        $this->requirePermission('Report_Piutang_Per_Invoice.View');
 
         $this->template->title('Report Uninvoiced dan Piutang Per Invoice');
         $this->template->render('index');
@@ -41,18 +46,27 @@ class Report_piutang_per_invoice extends Admin_Controller
 
     public function get_report_data()
     {
+        $this->audited('get_report_data', 'Melihat data Report Piutang Per Invoice', 'runGetReportData');
+    }
+
+    private function runGetReportData()
+    {
         // --- Input Validation ---
         $filter_date = $this->input->get('filter_date');
         $company_codes = $this->input->get('company_codes');
+        $this->auditFilter('filter_date', $filter_date);
+        $this->auditFilter('company', $company_codes);
 
         // Validate filter_date: required
         if (empty($filter_date)) {
+            $this->auditReason = 'missing_date';
             echo json_encode(['status' => 'error', 'message' => 'Filter tanggal harus diisi']);
             return;
         }
 
         // Validate filter_date: format Y-m-d
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $filter_date)) {
+            $this->auditReason = 'invalid_date';
             echo json_encode(['status' => 'error', 'message' => 'Format tanggal tidak valid, gunakan format Y-m-d']);
             return;
         }
@@ -60,6 +74,7 @@ class Report_piutang_per_invoice extends Admin_Controller
         // Validate filter_date: must be a valid date
         $date_parts = explode('-', $filter_date);
         if (!checkdate((int) $date_parts[1], (int) $date_parts[2], (int) $date_parts[0])) {
+            $this->auditReason = 'invalid_date';
             echo json_encode(['status' => 'error', 'message' => 'Tanggal tidak valid']);
             return;
         }
@@ -67,12 +82,14 @@ class Report_piutang_per_invoice extends Admin_Controller
         // Validate filter_date: must not be in the future
         $today = date('Y-m-d');
         if ($filter_date > $today) {
+            $this->auditReason = 'future_date';
             echo json_encode(['status' => 'error', 'message' => 'Tanggal tidak boleh lebih dari hari ini']);
             return;
         }
 
         // Validate company_codes: required and must be array
         if (empty($company_codes) || !is_array($company_codes)) {
+            $this->auditReason = 'invalid_company';
             echo json_encode(['status' => 'error', 'message' => 'Company codes harus berupa array']);
             return;
         }
@@ -81,6 +98,7 @@ class Report_piutang_per_invoice extends Admin_Controller
         $valid_company_codes = [1, 3, 4, 6, 7];
         foreach ($company_codes as $code) {
             if (!in_array((int) $code, $valid_company_codes, true)) {
+                $this->auditReason = 'invalid_company';
                 echo json_encode(['status' => 'error', 'message' => 'Company code tidak valid']);
                 return;
             }
@@ -349,10 +367,16 @@ class Report_piutang_per_invoice extends Admin_Controller
      */
     public function download_excel($filter_date = '', $tab_key = 'stm')
     {
-        $this->auth->restrict('Report_Piutang_Per_Invoice.View');
+        $this->audited('download_excel', 'Mengunduh Report Piutang Per Invoice', 'runDownloadExcel', array($filter_date, $tab_key), false);
+    }
+
+    private function runDownloadExcel($filter_date, $tab_key)
+    {
+        $this->requirePermission('Report_Piutang_Per_Invoice.View');
 
         // Validate filter_date
         if (empty($filter_date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $filter_date)) {
+            $this->completeAudit('Mengunduh Report Piutang Per Invoice ditolak', 0, array('reason' => 'invalid_date', 'outcome' => 'rejected'));
             show_error('Parameter tanggal tidak valid.');
             return;
         }
@@ -360,10 +384,13 @@ class Report_piutang_per_invoice extends Admin_Controller
         // Determine company codes from tab key
         $tab_key = strtoupper($tab_key);
         if (!isset(self::COMPANY_TAB_MAP[$tab_key])) {
+            $this->completeAudit('Mengunduh Report Piutang Per Invoice ditolak', 0, array('reason' => 'invalid_tab', 'outcome' => 'rejected'));
             show_error('Tab tidak valid.');
             return;
         }
         $company_codes = self::COMPANY_TAB_MAP[$tab_key];
+        $this->auditFilter('filter_date', $filter_date);
+        $this->auditFilter('tab', $tab_key);
 
         // Fetch and process data
         $raw_data = $this->Report_piutang_per_invoice_model->get_report_data($company_codes, $filter_date);
@@ -534,6 +561,8 @@ class Report_piutang_per_invoice extends Admin_Controller
         // Output file
         $filename = 'Report_Piutang_Per_Invoice_' . $tab_key . '_' . $filter_date . '.xlsx';
 
+        $this->completeAudit('Mengunduh Report Piutang Per Invoice', 1, array('outcome' => 'success'));
+
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment;filename="' . $filename . '"');
         header('Cache-Control: max-age=0');
@@ -541,5 +570,66 @@ class Report_piutang_per_invoice extends Admin_Controller
         $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
         $objWriter->save('php://output');
         exit;
+    }
+
+    // ---- Audit Trail ----
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    /** Satu event per request. Metadata hanya filter; isi laporan dan teks pencarian tidak dicatat. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        $this->auditBegin($method);
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    private function auditBegin($method)
+    {
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('report_piutang_per_invoice', $method, array(), array('filter_date', 'company', 'tab', 'reason', 'outcome'));
+        }
+    }
+
+    /** Pemanggilan kedua diabaikan recorder, jadi export boleh menutup event sebelum exit. */
+    private function completeAudit($message, $status, $data)
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => array_merge($this->auditData, $data)));
+        }
+    }
+
+    /** Hanya nilai pendek berbentuk kode/tanggal yang masuk metadata; selain itu diabaikan. */
+    private function auditFilter($key, $value)
+    {
+        $values = array_values(is_array($value) ? $value : array($value));
+        if (count($values) > 20) return;
+        foreach ($values as $item) {
+            if ((!is_string($item) && !is_int($item)) || !preg_match('#^[A-Za-z0-9_,./-]{1,64}$#D', (string) $item)) return;
+        }
+        $this->auditData[$key] = is_array($value) ? $values : $value;
+    }
+
+    private function requirePermission($permission)
+    {
+        if (has_permission($permission)) return;
+        $this->completeAudit('Akses laporan ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permission);
     }
 }
