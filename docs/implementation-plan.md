@@ -879,3 +879,8 @@ Penyalin izin massal dimatikan; 2FA butuh konfirmasi password milik sendiri. Rin
 
 41 endpoint `budget_rutin`, `budget_periodik`, `budget_coa`, ditambah `approval_perubahan_budget`. Tanpa migrasi.
 Controller lama `budget_coa/budget` dimatikan; bug loop simpan budget tahunan diperbaiki. Rincian: `docs/audits/phase-16-completion.md`.
+
+## Audit Trail Fase 17 — Jurnal (selesai 23 Desember 2026)
+
+31 endpoint lima modul jurnal. Controller hanya menutup event yang ia buka sendiri (aman saat dipanggil Jurnal All).
+Keputusan teknis: `Base_Controller::__isset` dibatasi pada `module_audit_recorder`; tanpa itu wrapper audit tidak aktif.

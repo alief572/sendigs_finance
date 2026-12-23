@@ -12,6 +12,75 @@ class Jurnal_payment_petty_cash extends Admin_Controller
     protected $accounting_vuca;
     protected $accounting_sustain;
 
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditOwned = false;
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function auditBegin($method)
+    {
+        $this->auditOwned = false;
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+        // Saat dipanggil Jurnal All, event sudah dibuka di sana: controller ini tidak membuat atau menutup event.
+        if (isset($this->module_audit_recorder)) {
+            $this->auditOwned = (bool) $this->module_audit_recorder->begin('jurnal_payment_petty_cash', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'));
+        }
+    }
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if ($this->auditOwned) {
+            $this->auditOwned = false;
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    private function auditId($value, $key = 'id')
+    {
+        if (is_scalar($value) && preg_match('/^[A-Za-z0-9.\-\/]{1,50}$/D', (string) $value)) $this->auditData[$key] = (string) $value;
+    }
+
+    /** $posting: hasil dibaca dari JSON handler; selain status/save = 1 dicatat gagal. */
+    private function audited($method, $label, $run, $posting = false)
+    {
+        $this->auditBegin($method);
+        if ($posting) {
+            $this->auditData['action'] = strpos($method, 'revisi') !== false ? 'revise' : 'post';
+            $this->auditId($_POST['id'] ?? null);
+        }
+        ob_start();
+        try {
+            $this->$run();
+        } catch (Throwable $e) {
+            ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        $output = (string) ob_get_clean();
+        echo $output;
+        if ($posting && $this->auditReason === null) {
+            $reply = json_decode(trim($output), true);
+            $flag = is_array($reply) ? ($reply['save'] ?? $reply['status'] ?? null) : null;
+            if ($flag === null) $this->auditReason = 'unknown_result';
+            elseif ((string) (int) $flag !== '1') $this->auditReason = 'posting_failed';
+        }
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' gagal', 0, array('reason' => $this->auditReason, 'outcome' => $this->auditReason === 'permission_denied' ? 'denied' : 'failed'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    private function auditDenied($permission)
+    {
+        if (!function_exists('has_permission') || has_permission($permission)) return;
+        $this->auditReason = 'permission_denied';
+        $this->completeAudit('Akses jurnal petty cash ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+    }
+
     public function __construct()
     {
         parent::__construct();
@@ -34,6 +103,12 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function index()
     {
+        $this->audited('index', 'Membuka jurnal petty cash', 'runIndex');
+    }
+
+    private function runIndex()
+    {
+        $this->auditDenied($this->viewPermission);
         $this->auth->restrict($this->viewPermission);
 
         $companies = $this->Jurnal_payment_petty_cash_model->get_company_filter();
@@ -49,6 +124,12 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function get_data_jurnal()
     {
+        $this->audited('get_data_jurnal', 'Data jurnal petty cash', 'runGetDataJurnal');
+    }
+
+    private function runGetDataJurnal()
+    {
+        $this->auditDenied($this->viewPermission);
         $this->auth->restrict($this->viewPermission);
 
         echo json_encode($this->Jurnal_payment_petty_cash_model->get_server_side_data($this->input->post()));
@@ -60,6 +141,12 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function get_detail_jurnal()
     {
+        $this->audited('get_detail_jurnal', 'Membuka detail jurnal petty cash', 'runGetDetailJurnal');
+    }
+
+    private function runGetDetailJurnal()
+    {
+        $this->auditDenied($this->viewPermission);
         $this->auth->restrict($this->viewPermission);
 
         $id            = $this->input->post('id');
@@ -141,12 +228,19 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function save_posting_jurnal()
     {
+        $this->audited('save_posting_jurnal', 'Memposting jurnal petty cash', 'runSavePostingJurnal', true);
+    }
+
+    private function runSavePostingJurnal()
+    {
         if ($this->input->method(true) !== 'POST' || (!has_permission($this->addPermission) && !has_permission('Jurnal_All.Manage'))) {
+            $this->auditReason = 'permission_denied';
             echo json_encode(['status' => 0, 'msg' => 'Anda tidak memiliki akses untuk posting jurnal']);
             return;
         }
 
         $no_transaksi = $this->input->post('no_transaksi');
+        $this->auditId($no_transaksi, 'no_doc');
         $jenis_transaksi = $this->input->post('jenis_transaksi') ?: 'Petty Cash';
         if($jenis_transaksi==='Payment Hutang Petty Cash'){
             $this->postDebtGroup();return;
@@ -257,7 +351,7 @@ class Jurnal_payment_petty_cash extends Admin_Controller
         $recorder=null;$ok=false;$outcome='failed';
         try{
             $this->load->library('Module_audit_recorder');$recorder=$this->module_audit_recorder;
-            $recorder->begin('jurnal_payment_petty_cash','save_posting_jurnal',[],['outcome']);
+            if($recorder->begin('jurnal_payment_petty_cash','save_posting_jurnal',[],['outcome'])===false)$recorder=null;
             $this->load->model('jurnal_all/Jurnal_all_model');
             require_once dirname(__DIR__,2).'/jurnal_all/libraries/Jurnal_debt_posting.php';
             $id=$this->input->post('id');
@@ -677,6 +771,12 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function buku_besar()
     {
+        $this->audited('buku_besar', 'Membuka buku besar kas kecil', 'runBukuBesar');
+    }
+
+    private function runBukuBesar()
+    {
+        $this->auditDenied($this->viewPermission);
         $this->auth->restrict($this->viewPermission);
 
         $this->template->title('Buku Besar Kas Kecil');
@@ -689,6 +789,12 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function get_data_buku_besar()
     {
+        $this->audited('get_data_buku_besar', 'Data buku besar kas kecil', 'runGetDataBukuBesar');
+    }
+
+    private function runGetDataBukuBesar()
+    {
+        $this->auditDenied($this->viewPermission);
         $this->auth->restrict($this->viewPermission);
 
         $tgl_from = $this->input->post('tgl_from');
@@ -724,6 +830,8 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function export_buku_besar()
     {
+        $this->auditBegin('export_buku_besar');
+        $this->auditDenied($this->viewPermission);
         $this->auth->restrict($this->viewPermission);
 
         $tgl_from = $this->input->get('tgl_from');
@@ -731,6 +839,7 @@ class Jurnal_payment_petty_cash extends Admin_Controller
 
         // Validate date parameters
         if (empty($tgl_from) || empty($tgl_to)) {
+            $this->completeAudit('Mengunduh buku besar kas kecil gagal', 0, array('reason' => 'invalid_input', 'outcome' => 'failed'));
             show_error('Parameter tanggal tidak lengkap', 400);
             return;
         }
@@ -806,7 +915,7 @@ class Jurnal_payment_petty_cash extends Admin_Controller
         }
 
         // Set response headers for .xlsx download
-        $filename = 'Buku_Besar_Kas_Kecil_' . $tgl_from . '_' . $tgl_to . '.xlsx';
+        $filename = 'Buku_Besar_Kas_Kecil_' . preg_replace('/[^0-9A-Za-z\-]/', '', (string) $tgl_from) . '_' . preg_replace('/[^0-9A-Za-z\-]/', '', (string) $tgl_to) . '.xlsx';
 
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment;filename="' . $filename . '"');
@@ -814,6 +923,8 @@ class Jurnal_payment_petty_cash extends Admin_Controller
 
         $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
         $objWriter->save('php://output');
+        $this->auditData['row_count'] = count($transactions);
+        $this->completeAudit('Mengunduh buku besar kas kecil', 1, array('outcome' => 'success'));
         exit;
     }
 
@@ -822,7 +933,13 @@ class Jurnal_payment_petty_cash extends Admin_Controller
      */
     public function revisi_jurnal()
     {
+        $this->audited('revisi_jurnal', 'Meminta revisi jurnal petty cash', 'runRevisiJurnal', true);
+    }
+
+    private function runRevisiJurnal()
+    {
         if (!has_permission($this->managePermission)) {
+            $this->auditReason = 'permission_denied';
             echo json_encode(['status' => false, 'msg' => 'Anda tidak memiliki akses untuk revisi jurnal']);
             return;
         }

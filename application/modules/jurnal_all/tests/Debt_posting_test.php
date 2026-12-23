@@ -176,7 +176,8 @@ try{
         verify($reply['status']===1&&$source->where('sts','1')->count_all_results('tr_jurnal')===4,'native entrypoint redirects the whole voucher, even with audit writer failure');
         verify($native->load->recorder->begins===1&&$native->load->recorder->completions===1,'native debt records one business outcome');
     }
-    foreach(['Jurnal','Jurnal_payment'] as $legacy){
+    // Audit Trail Fase 17: jurnal/save_posting_jurnal dimatikan, hanya Jurnal_payment yang meneruskan.
+    foreach(['Jurnal_payment'] as $legacy){
         $ci=$reset();$native=(new ReflectionClass('Jurnal_payment_petty_cash'))->newInstanceWithoutConstructor();foreach(get_object_vars($ci) as $property=>$value)$native->$property=$value;
         $native->input=new DebtFixtureInput();$native->load->owner=$native;$native->load->recorder=new DebtFixtureRecorder();Modules::$native=$native;Modules::$calls=0;
         $entry=(new ReflectionClass($legacy))->newInstanceWithoutConstructor();$entry->db=$source;$entry->input=new DebtFixtureInput();

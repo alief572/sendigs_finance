@@ -1,5 +1,9 @@
 # Checkpoint rollout Audit Trail
 
+## Terbaru: Fase 17 SELESAI (31/31) dan koreksi pencatatan, 23 Desember 2026
+
+Event audit 68 controller sebelumnya tidak tercatat di aplikasi asli; diperbaiki lewat `Base_Controller::__isset`. [Penutupan Fase 17](phase-17-completion.md).
+
 ## Terbaru: Fase 16 SELESAI (41/41), 23 Desember 2026
 
 `budget_rutin` 10, `budget_periodik` 7, `budget_coa` 24, plus approval perubahan budget 5. Berikutnya Fase 17 hanya jika diminta. [Penutupan Fase 16](phase-16-completion.md).

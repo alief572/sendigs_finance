@@ -11,6 +11,75 @@ class Jurnal_payment extends Admin_Controller
 
     protected $consultant;
 
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditOwned = false;
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function auditBegin($method)
+    {
+        $this->auditOwned = false;
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+        // Saat dipanggil Jurnal All, event sudah dibuka di sana: controller ini tidak membuat atau menutup event.
+        if (isset($this->module_audit_recorder)) {
+            $this->auditOwned = (bool) $this->module_audit_recorder->begin('jurnal_payment', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'));
+        }
+    }
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if ($this->auditOwned) {
+            $this->auditOwned = false;
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    private function auditId($value, $key = 'id')
+    {
+        if (is_scalar($value) && preg_match('/^[A-Za-z0-9.\-\/]{1,50}$/D', (string) $value)) $this->auditData[$key] = (string) $value;
+    }
+
+    /** $posting: hasil dibaca dari JSON handler; selain status/save = 1 dicatat gagal. */
+    private function audited($method, $label, $run, $posting = false)
+    {
+        $this->auditBegin($method);
+        if ($posting) {
+            $this->auditData['action'] = strpos($method, 'revisi') !== false ? 'revise' : 'post';
+            $this->auditId($_POST['id'] ?? null);
+        }
+        ob_start();
+        try {
+            $this->$run();
+        } catch (Throwable $e) {
+            ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        $output = (string) ob_get_clean();
+        echo $output;
+        if ($posting && $this->auditReason === null) {
+            $reply = json_decode(trim($output), true);
+            $flag = is_array($reply) ? ($reply['save'] ?? $reply['status'] ?? null) : null;
+            if ($flag === null) $this->auditReason = 'unknown_result';
+            elseif ((string) (int) $flag !== '1') $this->auditReason = 'posting_failed';
+        }
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' gagal', 0, array('reason' => $this->auditReason, 'outcome' => $this->auditReason === 'permission_denied' ? 'denied' : 'failed'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Halaman sudah diganti Jurnal All; percobaan membukanya tetap dicatat. */
+    private function auditRetired($method)
+    {
+        $this->auditBegin($method);
+        $this->completeAudit('Percobaan membuka jurnal lama ditolak', 0, array('reason' => 'replaced_by_jurnal_all', 'outcome' => 'denied'));
+    }
+
     public function __construct()
     {
         parent::__construct();
@@ -29,6 +98,7 @@ class Jurnal_payment extends Admin_Controller
 
     public function index()
     {
+        $this->auditRetired('index');
         show_404(); // diganti Jurnal All
 
         $get_no_payment_jurnal = $this->Jurnal_payment_model->get_no_payment_jurnal();
@@ -46,6 +116,7 @@ class Jurnal_payment extends Admin_Controller
 
     public function add_jurnal()
     {
+        $this->auditRetired('add_jurnal');
         show_404(); // diganti Jurnal All
         $id = $this->input->post('id');
 
@@ -143,6 +214,11 @@ class Jurnal_payment extends Admin_Controller
     }
 
     public function save_posting_jurnal()
+    {
+        $this->audited('save_posting_jurnal', 'Memposting jurnal payment', 'runSavePostingJurnal', true);
+    }
+
+    private function runSavePostingJurnal()
     {
         if (!$this->allowJournalAction()) { return; }
         $post = $this->input->post();
@@ -555,6 +631,7 @@ class Jurnal_payment extends Admin_Controller
 
     public function get_data_jurnal()
     {
+        $this->auditRetired('get_data_jurnal');
         show_404(); // diganti Jurnal All
         $this->Jurnal_payment_model->get_data_jurnal();
     }
@@ -600,6 +677,7 @@ class Jurnal_payment extends Admin_Controller
 
     public function export_jurnal()
     {
+        $this->auditRetired('export_jurnal');
         show_404(); // diganti Jurnal All
         $tgl_jurnal = $this->input->get('tgl_jurnal');
         $tgl_from = '';
@@ -640,6 +718,7 @@ class Jurnal_payment extends Admin_Controller
     {
         if ($this->input->method(true) === 'POST' && (has_permission($this->managePermission) || has_permission('Jurnal_All.Manage'))) return true;
         $this->output->set_status_header(403);
+        $this->auditReason = 'permission_denied';
         echo json_encode(['status'=>0,'save'=>0,'msg'=>'Anda tidak memiliki akses untuk aksi jurnal ini.']);
         return false;
     }

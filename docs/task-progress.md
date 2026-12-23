@@ -1,3 +1,12 @@
+# Audit Trail Fase 17 SELESAI (31/31) + perbaikan pencatatan 68 controller (23 Desember 2026)
+
+- **Penting**: wrapper audit Fase sebelumnya tidak mencatat apa pun di aplikasi asli karena `isset()` pada library HMVC. Diperbaiki di `application/core/Base_Controller.php`. Rincian: `docs/audits/phase-17-completion.md`.
+- **Status**: selesai lokal, belum di-commit. `upgrade/php-8.5` belum memuat perbaikan.
+- **Validasi**: 272 PASS; tes jurnal tanpa DB sama dengan baseline; probe framework asli PASS. Penulisan ke tabel audit dan browser belum diuji.
+- **Langkah berikutnya**: commit dan bawa perbaikan `__isset` ke `upgrade/php-8.5` bila diminta; verifikasi di menu Audit Trail.
+
+---
+
 # Audit Trail Fase 16 SELESAI: budget (23 Desember 2026)
 
 - **Status**: selesai lokal, tervalidasi fixture, belum di-commit. Fase 0-16 selesai; 17-20 belum.

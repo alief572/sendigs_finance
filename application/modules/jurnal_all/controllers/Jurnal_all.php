@@ -172,9 +172,15 @@ class Jurnal_all extends Admin_Controller
     protected function endpoint($method, $callback, $json = true)
     {
         $module = $this->posted ? 'report_jurnal_all' : 'jurnal_all';
-        $this->module_audit_recorder->begin($module, $method, [], ['row_count', 'reason', 'outcome']);
+        $this->module_audit_recorder->begin($module, $method, [], ['row_count', 'reason', 'outcome', 'id', 'source']);
         $ok = false;
         $audit = ['reason' => 'request_failed'];
+        $target = [];
+        if (in_array($method, ['save_posting_jurnal', 'revisi_jurnal'], true)) {
+            $values = $this->values();
+            if (isset($values['id']) && is_scalar($values['id']) && preg_match('/^[0-9]{1,10}$/D', (string)$values['id'])) $target['id'] = (string)$values['id'];
+            if (isset($values['source']) && is_string($values['source']) && preg_match('/^[A-Z]{3}$/D', $values['source'])) $target['source'] = $values['source'];
+        }
         try {
             if (!has_permission($this->posted ? 'Report_Jurnal_All.View' : 'Jurnal_All.View')) throw new RuntimeException('Anda tidak memiliki hak akses.', 403);
             // Read endpoints never write the session; release its lock so parallel requests do not queue PHP workers.
@@ -194,7 +200,7 @@ class Jurnal_all extends Admin_Controller
             if ($code === 500) log_message('error', $module . ': operation failed at ' . $method);
         } finally {
             try {
-                $this->module_audit_recorder->complete($ok ? 'Jurnal gabungan berhasil' : 'Jurnal gabungan gagal', $ok ? 1 : 0, ['data' => $audit, 'sql' => null]);
+                $this->module_audit_recorder->complete($ok ? 'Jurnal gabungan berhasil' : 'Jurnal gabungan gagal', $ok ? 1 : 0, ['data' => $audit + $target, 'sql' => null]);
             } catch (Throwable $error) {
                 log_message('error', 'Jurnal gabungan: audit writer tidak tersedia.');
             }
