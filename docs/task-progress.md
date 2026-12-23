@@ -1,3 +1,12 @@
+# Audit Trail Fase 19 SELESAI (13/13): laporan jurnal (23 Desember 2026)
+
+- **Status**: selesai dan di-push; `upgrade/php-8.5` memuat versi audit saja (13 endpoint hidup, tes 56 PASS). Fase 0-19 selesai; 20 belum.
+- **Perubahan**: tiga modul `report_jurnal_*` tetap 404; konstruktornya kini mencatat percobaan akses. Tes `audit_trail/tests/Phase19_audit_test.php`.
+- **Validasi**: 40 PASS (gagal di kode lama); tes jurnal terkait sama sebelum dan sesudah; probe framework asli PASS.
+- **Langkah berikutnya**: Fase 20 bila diminta.
+
+---
+
 # Fase 17 dan 18 dibawa ke upgrade/php-8.5 (23 Desember 2026)
 
 - **Fase 17 di php-8.5 hanya audit** (keputusan user): halaman jurnal lama tetap aktif, tidak ada izin yang ditambah. `jurnal/add_jurnal`, `save_posting_jurnal`, `get_data_jurnal` di server **masih tanpa cek izin**.

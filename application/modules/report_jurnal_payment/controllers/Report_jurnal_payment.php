@@ -13,6 +13,7 @@ class Report_jurnal_payment extends Admin_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->auditRetired();
         show_404(); // ditutup: diganti Report Jurnal (report_jurnal_all); endpoint lama tanpa cek izin
         $this->load->library(array('upload', 'Image_lib'));
         $this->load->model(array(
@@ -25,6 +26,17 @@ class Report_jurnal_payment extends Admin_Controller
         date_default_timezone_set('Asia/Bangkok');
 
         $this->consultant = $this->load->database('consultant', true);
+    }
+
+    /** Modul sudah ditutup: percobaan mengaksesnya tetap dicatat sebelum 404. */
+    private function auditRetired()
+    {
+        if (!isset($this->load)) return;
+        $this->load->library('Module_audit_recorder');
+        if (!isset($this->module_audit_recorder)) return;
+        $this->module_audit_recorder->begin('report_jurnal_payment', strtolower($this->router->method), array(), array('reason', 'outcome'));
+        $this->module_audit_recorder->complete('Percobaan membuka laporan jurnal lama ditolak', 0,
+            array('data' => array('reason' => 'replaced_by_jurnal_all', 'outcome' => 'denied')));
     }
 
     public function index()

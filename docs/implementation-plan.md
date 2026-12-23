@@ -889,3 +889,8 @@ Keputusan teknis: `Base_Controller::__isset` dibatasi pada `module_audit_recorde
 
 13 endpoint tiga modul laporan. Satu event per request, metadata hanya filter; export menutup event sebelum file dikirim.
 Izin tidak diubah (keputusan user). Penutupan: `docs/audits/phase-18-completion.md`.
+
+## Audit Trail Fase 19 — Laporan jurnal (selesai 23 Desember 2026)
+
+13 endpoint tiga modul yang sudah ditutup: percobaan akses dicatat di konstruktor, lalu tetap 404. Di `upgrade/php-8.5` modul masih hidup: audit saja.
+Penutupan: `docs/audits/phase-19-completion.md`.

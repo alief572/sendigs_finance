@@ -14908,7 +14908,7 @@
                     "line": 34,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -14916,7 +14916,7 @@
                     "line": 70,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -14924,7 +14924,7 @@
                     "line": 86,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -14932,7 +14932,7 @@
                     "line": 105,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -14948,23 +14948,28 @@
             "classification": "none",
             "rollout": {
                 "phase": 19,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "bf5c049ca0305d9ed97a4f4989bfe3cdeca645a741e6cfc90233999329df4f75",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "32d28e085a884e4d3fae8ef7dbc109af60ada134bedbe59a2e904e22ae38fda3",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "view_jurnal",
                             "export_excel",
                             "get_data_jurnal_invoicing"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "audit_trail/tests/Phase19_audit_test.php (40 pemeriksaan)",
+                            "php -l"
+                        ],
+                        "changed_files": [
+                            "application/modules/report_jurnal_invoicing/controllers/Report_jurnal_invoicing.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Modul ditutup (404); percobaan akses dicatat. Tabel audit dan browser belum diuji."
             }
         },
         {
@@ -14988,7 +14993,7 @@
                     "line": 29,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -14996,7 +15001,7 @@
                     "line": 46,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -15004,7 +15009,7 @@
                     "line": 51,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -15012,7 +15017,7 @@
                     "line": 69,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -15020,7 +15025,7 @@
                     "line": 107,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -15037,12 +15042,12 @@
             "classification": "none",
             "rollout": {
                 "phase": 19,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "7744b322260cff082a6f10e6945f540f78073845e2fc3469a59f971d189e1d24",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "e6d6905f9ca4b3d27de03e60a06332746e335afbbb5006d75997813dd2ef3bd3",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "get_data_jurnal",
@@ -15050,11 +15055,16 @@
                             "export_excel",
                             "export_jurnal"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "audit_trail/tests/Phase19_audit_test.php (40 pemeriksaan)",
+                            "php -l"
+                        ],
+                        "changed_files": [
+                            "application/modules/report_jurnal_payment/controllers/Report_jurnal_payment.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Modul ditutup (404); percobaan akses dicatat. Tabel audit dan browser belum diuji."
             }
         },
         {
@@ -15078,7 +15088,7 @@
                     "line": 34,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -15086,7 +15096,7 @@
                     "line": 67,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -15094,7 +15104,7 @@
                     "line": 83,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -15102,7 +15112,7 @@
                     "line": 102,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -15118,23 +15128,28 @@
             "classification": "none",
             "rollout": {
                 "phase": 19,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "08f636acb095c83396b09302777990645d88fdf0d78985d3c3e3fe9dda65d55b",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "ab59fa884476e9d7ccfc4ebb3689aa4a7bb5d42d490dfe7c2ead4701f7d718b7",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "view_jurnal",
                             "export_excel",
                             "get_data_jurnal_penerimaan"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "audit_trail/tests/Phase19_audit_test.php (40 pemeriksaan)",
+                            "php -l"
+                        ],
+                        "changed_files": [
+                            "application/modules/report_jurnal_penerimaan/controllers/Report_jurnal_penerimaan.php"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Modul ditutup (404); percobaan akses dicatat. Tabel audit dan browser belum diuji."
             }
         },
         {
@@ -17859,10 +17874,10 @@
     "rollout": {
         "schema_version": 1,
         "updated_at_wib": "2026-12-23",
-        "current_phase": 18,
-        "phase_status": "Fase 18 selesai; Fase 19 belum dimulai",
-        "next_phase": 19,
-        "next_module": "report_jurnal_invoicing",
+        "current_phase": 19,
+        "phase_status": "Fase 19 selesai; Fase 20 belum dimulai",
+        "next_phase": 20,
+        "next_module": "accessories",
         "next_batch": 1,
         "maximum_endpoints_per_batch": 10,
         "phases": [
@@ -18149,12 +18164,16 @@
             {
                 "phase": 19,
                 "title": "Laporan jurnal",
-                "status": "belum dikerjakan",
+                "status": "selesai",
                 "modules": [
                     "report_jurnal_invoicing",
                     "report_jurnal_payment",
                     "report_jurnal_penerimaan"
-                ]
+                ],
+                "completed_endpoints": 13,
+                "total_endpoints": 13,
+                "remaining_endpoints": 0,
+                "note": "Penutupan: docs/audits/phase-19-completion.md."
             },
             {
                 "phase": 20,
