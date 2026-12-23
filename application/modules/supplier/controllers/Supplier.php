@@ -25,221 +25,265 @@ class Supplier extends Admin_Controller
 
 	//========================================================BOM
 
-	public function index()
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('supplier', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses master supplier ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
+
+    private function isId($value)
+    {
+        return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/D', (string) $value) === 1;
+    }
+
+    private function rejectJson($message, $reason)
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array('pesan' => $message, 'status' => 0));
+    }
+
+    private function findSupplier($id)
+    {
+        return $this->db->get_where('new_supplier', array('id' => (int) $id, 'deleted_date' => null))->row();
+    }
+
+    /** $work mengembalikan null bila semua tulis berhasil, selain itu kode alasan. */
+    private function transaction($work)
+    {
+        $this->db->trans_begin();
+        try {
+            $reason = $work();
+            if ($reason === null && ($this->db->trans_status() === FALSE || !$this->db->trans_commit())) {
+                $reason = 'commit_failed';
+            }
+            if ($reason !== null) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        return $reason;
+    }
+
+    //============================================= ENDPOINT =============================================
+
+    public function index()
+    {
+        $this->audited(__FUNCTION__, 'Membuka master supplier', 'runIndex');
+    }
+
+    public function get_json_supplier()
+    {
+        $this->audited(__FUNCTION__, 'Data master supplier', 'runGetJsonSupplier');
+    }
+
+    public function add()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan master supplier', 'runAdd');
+    }
+
+    public function edit()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form edit supplier', 'runEdit');
+    }
+
+    public function detail()
+    {
+        $this->audited(__FUNCTION__, 'Membuka detail BOM dari supplier', 'runDetail');
+    }
+
+    public function hapus()
+    {
+        $this->audited(__FUNCTION__, 'Menghapus master supplier', 'runHapus');
+    }
+
+    public function excel_report_all()
+    {
+        $this->audited(__FUNCTION__, 'Mengunduh master supplier', 'runExcelReportAll', array(), false);
+    }
+
+    private function runIndex()
+    {
+        $this->requirePermission($this->viewPermission);
+        history("View index master supplier");
+        $this->template->title('Supplier');
+        $this->template->render('index');
+    }
+
+    private function runGetJsonSupplier()
+    {
+        $this->requirePermission($this->viewPermission);
+        $this->supplier_model->get_json_supplier();
+    }
+
+    private function runAdd()
+    {
+        if ($this->input->post()) return $this->runSave();
+
+        $id = $this->uri->segment(3);
+        $this->requirePermission(empty($id) ? $this->addPermission : $this->managePermission);
+        if (!empty($id)) {
+            if (!$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+            $this->auditData['id'] = (string) (int) $id;
+        }
+        $this->renderForm(empty($id) ? null : (int) $id, 'Add Supplier');
+    }
+
+    private function runEdit()
+    {
+        $this->requirePermission($this->managePermission);
+        $id = $this->input->post('id');
+        if (!$this->isId($id)) {
+            $this->auditReason = 'invalid_input';
+            $this->completeAudit('Membuka form edit supplier ditolak', 0, array('reason' => 'invalid_input', 'outcome' => 'rejected'));
+            return show_error("ID tidak ditemukan", 400);
+        }
+        $this->auditData['id'] = (string) (int) $id;
+        $this->renderForm((int) $id, 'Edit Supplier');
+    }
+
+    private function renderForm($id, $title)
+    {
+        $header = $this->db->get_where('new_supplier', array('id' => $id))->result();
+        if ($id !== null && !$header) $this->auditReason = 'not_found';
+
+        $data = [
+            'header'   => $header,
+            'country'  => $this->db->order_by('name', 'asc')->get_where('country_all', array('iso3 !=' => NULL))->result_array(),
+            'provinsi' => $this->db->order_by('urut', 'asc')->get('provinsi')->result_array(),
+            'currency' => $this->db->order_by('negara', 'asc')->get('mata_uang')->result_array(),
+        ];
+        $this->template->title($title);
+        $this->template->page_icon('fa fa-edit');
+        $this->template->render('add', $data);
+    }
+
+    private function runSave()
+    {
+        $data = $this->input->post();
+        $id = isset($data['id']) ? $data['id'] : '';
+        $this->requirePermission($id === '' ? $this->addPermission : $this->managePermission);
+        if ($id !== '' && !$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+        $this->auditData['action'] = $id === '' ? 'insert' : 'update';
+
+        $fields = array('nama', 'id_country', 'id_provinsi', 'id_currency', 'telp', 'telp2', 'fax', 'email', 'email2', 'email3',
+            'contact', 'contact_person', 'tax_number', 'address', 'tax_address', 'note', 'bank_account');
+        $ArrHeader = array();
+        foreach ($fields as $field) {
+            $value = isset($data[$field]) ? $data[$field] : '';
+            if (!is_string($value)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+            $ArrHeader[$field] = $value;
+        }
+        if (trim($ArrHeader['nama']) === '') return $this->rejectJson('Nama supplier wajib diisi.', 'invalid_input');
+
+        $existing = null;
+        if ($id !== '') {
+            $this->auditData['id'] = (string) (int) $id;
+            $existing = $this->findSupplier($id);
+            if (!$existing) return $this->rejectJson('Data tidak ditemukan.', 'not_found');
+        }
+
+        $session = $this->session->userdata('app_session');
+        $kode = null;
+        $reason = $this->transaction(function () use ($id, &$ArrHeader, $existing, $session, &$kode) {
+            if ($id === '') {
+                $Ym = date('y');
+                $max = $this->db->query("SELECT MAX(kode_supplier) as maxP FROM new_supplier WHERE kode_supplier LIKE 'SUP" . $Ym . "%' ")->result_array();
+                $kode = "SUP" . $Ym . sprintf('%05s', (int) substr((string) ($max[0]['maxP'] ?? ''), 5, 5) + 1);
+                $ArrHeader += array('kode_supplier' => $kode, 'created_by' => $session['id_user'], 'created_date' => date('Y-m-d H:i:s'));
+                return $this->db->insert('new_supplier', $ArrHeader) ? null : 'write_failed';
+            }
+            // Kode tidak diubah lewat form.
+            $kode = $existing->kode_supplier;
+            $ArrHeader += array('updated_by' => $session['id_user'], 'updated_date' => date('Y-m-d H:i:s'));
+            return $this->db->where('id', (int) $id)->update('new_supplier', $ArrHeader) ? null : 'write_failed';
+        });
+        if ($reason !== null) return $this->rejectJson('Save gagal disimpan ...', $reason);
+
+        history(($id === '' ? 'Insert ' : 'Update ') . " supplier " . $kode);
+        echo json_encode(array('pesan' => 'Save berhasil disimpan. Thanks ...', 'status' => 1));
+    }
+
+    private function runDetail()
+    {
+        $this->requirePermission($this->viewPermission);
+        $no_bom = $this->input->post('no_bom');
+        if (!is_string($no_bom) || $no_bom === '') return $this->rejectJson('Data tidak valid.', 'invalid_input');
+
+        $data = [
+            'header'     => $this->db->get_where('bom_header', array('no_bom' => $no_bom))->result(),
+            'detail'     => $this->db->get_where('bom_detail', array('no_bom' => $no_bom))->result_array(),
+            'product'    => $this->supplier_model->get_data_where_array('new_inventory_4', array('deleted_date' => NULL, 'category' => 'product')),
+            'GET_LEVEL4' => get_inventory_lv4(),
+        ];
+        $this->template->set('results', $data);
+        $this->template->render('detail', $data);
+    }
+
+    private function runHapus()
+    {
+        $this->requirePermission($this->deletePermission);
+        $this->auditData['action'] = 'delete';
+        $id = $this->input->post('id');
+        if (!$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+        $this->auditData['id'] = (string) (int) $id;
+        if (!$this->findSupplier($id)) return $this->rejectJson('Data tidak ditemukan.', 'not_found');
+
+        $session = $this->session->userdata('app_session');
+        $reason = $this->transaction(function () use ($id, $session) {
+            $data = array('deleted_by' => $session['id_user'], 'deleted_date' => date('Y-m-d H:i:s'));
+            return $this->db->where('id', (int) $id)->update('new_supplier', $data) ? null : 'write_failed';
+        });
+        if ($reason !== null) return $this->rejectJson('Save gagal disimpan ...', $reason);
+
+        history("Delete data supplier " . $id);
+        echo json_encode(array('pesan' => 'Save berhasil disimpan. Thanks ...', 'status' => 1));
+    }
+
+	private function runExcelReportAll()
 	{
-		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
-
-		history("View index master supplier");
-
-		$this->template->title('Supplier');
-		$this->template->render('index');
-	}
-
-	public function get_json_supplier()
-	{
-		$this->supplier_model->get_json_supplier();
-	}
-
-	public function add()
-	{
-		if ($this->input->post()) {
-			$Arr_Kembali	= array();
-			$data			= $this->input->post();
-			// print_r($data);
-			// exit;
-			$session 	= $this->session->userdata('app_session');
-			$Ym			= date('y');
-			$id     = $data['id'];
-			$kode_supplier    = $data['kode_supplier'];
-			$nama    = $data['nama'];
-			$id_country    = $data['id_country'];
-			$id_provinsi    = $data['id_provinsi'];
-			$id_currency    = $data['id_currency'];
-			$telp    = $data['telp'];
-			$telp2    = $data['telp2'];
-			$fax    = $data['fax'];
-			$email    = $data['email'];
-			$email2    = $data['email2'];
-			$email3    = $data['email3'];
-			$contact    = $data['contact'];
-			$contact_person    = $data['contact_person'];
-			$tax_number    = $data['tax_number'];
-			$address    = $data['address'];
-			$tax_address    = $data['tax_address'];
-			$note    = $data['note'];
-			$bank_account    = $data['bank_account'];
-
-			$created_by   = 'updated_by';
-			$created_date = 'updated_date';
-			$tanda        = 'Insert ';
-
-			if (empty($id)) {
-				//pengurutan kode
-				$srcMtr			= "SELECT MAX(kode_supplier) as maxP FROM new_supplier WHERE kode_supplier LIKE 'SUP" . $Ym . "%' ";
-				$numrowMtr		= $this->db->query($srcMtr)->num_rows();
-				$resultMtr		= $this->db->query($srcMtr)->result_array();
-				$angkaUrut2		= $resultMtr[0]['maxP'];
-				$urutan2		= (int)substr($angkaUrut2, 5, 5);
-				$urutan2++;
-				$urut2			= sprintf('%05s', $urutan2);
-				$kode_supplier	      = "SUP" . $Ym . $urut2;
-
-				$created_by   = 'created_by';
-				$created_date = 'created_date';
-				$tanda        = 'Update ';
-			}
-
-			$ArrHeader		= array(
-				'id'			    => $id,
-				'kode_supplier'		=> $kode_supplier,
-				'nama'			    => $nama,
-				'id_country'		=> $id_country,
-				'id_provinsi'		=> $id_provinsi,
-				'id_currency'		=> $id_currency,
-				'telp'			    => $telp,
-				'telp2'			    => $telp2,
-				'fax'			    => $fax,
-				'email'			    => $email,
-				'email2'			=> $email2,
-				'email3'			=> $email3,
-				'contact'			=> $contact,
-				'contact_person'	=> $contact_person,
-				'tax_number'		=> $tax_number,
-				'address'			=> $address,
-				'tax_address'		=> $tax_address,
-				'note'			    => $note,
-				'bank_account'		=> $bank_account,
-				$created_by	    	=> $session['id_user'],
-				$created_date	  	=> date('Y-m-d H:i:s')
-			);
-
-			$this->db->trans_start();
-			if (empty($id)) {
-				$this->db->insert('new_supplier', $ArrHeader);
-			}
-			if (!empty($id)) {
-				$this->db->where('id', $id);
-				$this->db->update('new_supplier', $ArrHeader);
-			}
-			$this->db->trans_complete();
-
-			if ($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
-				$Arr_Data	= array(
-					'pesan'		=> 'Save gagal disimpan ...',
-					'status'	=> 0
-				);
-			} else {
-				$this->db->trans_commit();
-				$Arr_Data	= array(
-					'pesan'		=> 'Save berhasil disimpan. Thanks ...',
-					'status'	=> 1
-				);
-				history($tanda . " supplier " . $kode_supplier);
-			}
-
-			echo json_encode($Arr_Data);
-		} else {
-			$id 		= $this->uri->segment(3);
-			$header   	= $this->db->get_where('new_supplier', array('id' => $id))->result();
-			$country    = $this->db->order_by('name', 'asc')->get_where('country_all', array('iso3 !=' => NULL))->result_array();
-			$provinsi   = $this->db->order_by('urut', 'asc')->get('provinsi')->result_array();
-			$currency   = $this->db->order_by('negara', 'asc')->get('mata_uang')->result_array();
-
-			// print_r($header);
-			// exit;
-			$data = [
-				'header' => $header,
-				'country' => $country,
-				'provinsi' => $provinsi,
-				'currency' => $currency,
-			];
-			$this->template->title('Add Supplier');
-			$this->template->page_icon('fa fa-edit');
-			$this->template->render('add', $data);
-		}
-	}
-
-	public function edit()
-	{
-		$id = $this->input->post('id');
-
-		if (!$id) {
-			show_error("ID tidak ditemukan", 400);
-		}
-
-		$header   	= $this->db->get_where('new_supplier', array('id' => $id))->result();
-		$country    = $this->db->order_by('name', 'asc')->get_where('country_all', array('iso3 !=' => NULL))->result_array();
-		$provinsi   = $this->db->order_by('urut', 'asc')->get('provinsi')->result_array();
-		$currency   = $this->db->order_by('negara', 'asc')->get('mata_uang')->result_array();
-
-		$data = [
-			'header' => $header,
-			'country' => $country,
-			'provinsi' => $provinsi,
-			'currency' => $currency,
-		];
-
-		$this->template->title('Edit Supplier');
-		$this->template->page_icon('fa fa-edit');
-		$this->template->render('add', $data);
-	}
-
-	public function detail()
-	{
-		// $this->auth->restrict($this->viewPermission);
-		$no_bom 	= $this->input->post('no_bom');
-		$header = $this->db->get_where('bom_header', array('no_bom' => $no_bom))->result();
-		$detail = $this->db->get_where('bom_detail', array('no_bom' => $no_bom))->result_array();
-		$product    = $this->supplier_model->get_data_where_array('new_inventory_4', array('deleted_date' => NULL, 'category' => 'product'));
-		// print_r($header);
-		$data = [
-			'header' => $header,
-			'detail' => $detail,
-			'product' => $product,
-			'GET_LEVEL4' => get_inventory_lv4(),
-		];
-		$this->template->set('results', $data);
-		$this->template->render('detail', $data);
-	}
-
-	public function hapus()
-	{
-		$data = $this->input->post();
-		$session 		= $this->session->userdata('app_session');
-		$id  = $data['id'];
-
-		$ArrHeader		= array(
-			'deleted_by'	  => $session['id_user'],
-			'deleted_date'	=> date('Y-m-d H:i:s')
-		);
-
-		$this->db->trans_start();
-		$this->db->where('id', $id);
-		$this->db->update('new_supplier', $ArrHeader);
-		$this->db->trans_complete();
-
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save gagal disimpan ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$Arr_Data	= array(
-				'pesan'		=> 'Save berhasil disimpan. Thanks ...',
-				'status'	=> 1
-			);
-			history("Delete data supplier " . $id);
-		}
-
-		echo json_encode($Arr_Data);
-	}
-
-	public function excel_report_all()
-	{
+		$this->requirePermission($this->viewPermission);
 		set_time_limit(0);
 		ini_set('memory_limit', '1024M');
 
@@ -259,6 +303,7 @@ class Supplier extends Admin_Controller
 			->join('country_all b', 'a.id_country=b.iso3', 'left')
 			->get_where('new_supplier a', array('a.deleted_date' => NULL))
 			->result_array();
+		$this->auditData['row_count'] = count($product);
 
 		$Row		= 1;
 		$NewRow		= $Row + 1;

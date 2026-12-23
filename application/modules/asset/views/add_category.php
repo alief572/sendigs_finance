@@ -13,8 +13,8 @@ $status         = (!empty($data[0]->status))?$data[0]->status:'Y';
                 <label>Category Name</label>
             </div>
             <div class="col-md-9">
-                <input type="text" class="form-control" id="nm_category" name="nm_category" placeholder="Category Name" value='<?=$nm_category;?>'>
-                <input type="hidden" class="form-control" id="id" name="id" value='<?=$id;?>'>
+                <input type="text" class="form-control" id="nm_category" name="nm_category" placeholder="Category Name" value='<?=html_escape($nm_category);?>'>
+                <input type="hidden" class="form-control" id="id" name="id" value='<?=html_escape($id);?>'>
             </div>
         </div>
         <div class="form-group row">

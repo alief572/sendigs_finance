@@ -2144,9 +2144,11 @@ class Employees_model extends BF_Model
 	public function get_data_employees()
 	{
 		$draw   = $this->input->post('draw');
-		$start  = $this->input->post('start');
-		$length = $this->input->post('length');
+		$start  = max(0, (int) $this->input->post('start'));
+		$length = (int) $this->input->post('length');
+		if ($length !== -1 && $length < 1) $length = 10;
 		$search = $this->input->post('search');
+		if (!isset($search['value']) || !is_string($search['value'])) $search = array('value' => '');
 
 		$this->db->select('a.*, b.name as company_name, c.name as department_name,
 							d.name as division_name, e.name as title_name,
@@ -2191,9 +2193,12 @@ class Employees_model extends BF_Model
 		$recordsTotal = $this->db->where(array('flag_active' => 'Y', 'company_id' => 'COM003'))->from('hr_sentral.employees')->count_all_results();
 
 		$hasil = [];
-		$int = (0 + $start);
+		$int = $start;
 		foreach ($query->result() as $datas) {
 			$int++;
+			foreach ($datas as $column => $value) {
+				if (is_string($value)) $datas->$column = html_escape($value);
+			}
 
 			$agama = $datas->relid;
 			$jk    = $datas->genderid;

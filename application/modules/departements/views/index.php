@@ -33,13 +33,13 @@ $ENABLE_DELETE  = has_permission('Master_Department.Delete');
 
 						echo "<tr>";
 						echo "<td align='center'>$int</td>";
-						echo "<td align='left'>" . $datas->id . "</td>";
-						echo "<td align='left'>" . $datas->name . "</td>";
-						echo "<td align='left'>" . $datas->division_name . "</td>";
-						echo "<td align='left'>" . $datas->company_name . "</td>";
+						echo "<td align='left'>" . html_escape($datas->id) . "</td>";
+						echo "<td align='left'>" . html_escape($datas->name) . "</td>";
+						echo "<td align='left'>" . html_escape($datas->division_name) . "</td>";
+						echo "<td align='left'>" . html_escape($datas->company_name) . "</td>";
 						echo "<td align='center'>";
 						if ($ENABLE_MANAGE) {
-							echo "<a href='" . site_url('departements/edit/' . $datas->id) . "' class='btn btn-sm btn-primary' title='Edit Data' data-role='qtip'><i class='fa fa-eye'></i></a>";
+							echo "<a href='" . site_url('departements/edit/' . html_escape($datas->id)) . "' class='btn btn-sm btn-primary' title='Edit Data' data-role='qtip'><i class='fa fa-eye'></i></a>";
 						}
 
 						echo "</td>";

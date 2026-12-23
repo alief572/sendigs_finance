@@ -34,1048 +34,658 @@ class Master_customers extends Admin_Controller
 		date_default_timezone_set('Asia/Bangkok');
 	}
 
-	public function index()
-	{
-		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
-		$this->template->page_icon('fa fa-users');
-		$deleted = 'active';
-		$category = $this->Customer_model->get_data('child_customer_category', 'activation', $deleted);
-		$customer 			= $this->Customer_model->getCustomer();
-		$data = [
-			'customer' => $customer,
-			'category' => $category
-		];
-		$this->template->set('results', $data);
-		$this->template->title('Master Customer');
-		$this->template->render('index');
-	}
-	public function viewCustomer($id)
-	{
-		$this->auth->restrict($this->viewPermission);
-		$this->template->page_icon('fa fa-page');
-		$aktif = 'active';
-		$cus = $this->db->get_where('master_customers', array('id_customer' => $id))->result();
-		$pic = $this->db->get_where('child_customer_pic', array('id_customer' => $id))->result();
-		$cate = $this->db->get_where('child_category_customer', array('id_customer' => $id))->result();
-		$category = $this->Customer_model->get_data('child_customer_category', 'activation', $aktif);
-		$prof = $this->Customer_model->get_data('provinsi');
-		$kota = $this->Customer_model->get_data('kota');
-		$karyawan = $this->db->get_where('ms_karyawan', array('divisi' => 12, 'deleted' => 0))->result();
-		$data = [
-			'cus'	=> $cus,
-			'category' => $category,
-			'cate' => $cate,
-			'kota' => $kota,
-			'prof' => $prof,
-			'pic' => $pic,
-			'karyawan' => $karyawan
-		];
-		$this->template->set('results', $data);
-		$this->template->title('View Customer');
-		$this->template->render('view_customer');
-	}
-	public function editCustomer($id)
-	{
-		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
-		$this->template->page_icon('fa fa-edit');
-		$aktif = 'active';
-		$cus = $this->db->get_where('master_customers', array('id_customer' => $id))->result();
-		$pic = $this->db->get_where('child_customer_pic', array('id_customer' => $id))->result();
-		$cate = $this->db->get_where('child_category_customer', array('id_customer' => $id))->result();
-		$category = $this->Customer_model->get_data('child_customer_category', 'activation', $aktif);
-		$prof = $this->Customer_model->get_data('provinsi');
-		$kota = $this->Customer_model->get_data('kota');
-		$karyawan = $this->db->get_where('ms_karyawan', array('divisi' => 12, 'deleted' => 0))->result();
-		$data = [
-			'cus'	=> $cus,
-			'category' => $category,
-			'cate' => $cate,
-			'kota' => $kota,
-			'prof' => $prof,
-			'pic' => $pic,
-			'karyawan' => $karyawan
-		];
-		$this->template->set('results', $data);
-		$this->template->title('Edit Suplier');
-		$this->template->render('edit_customer');
-	}
-	public function EditCategory($id)
-	{
-		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
-		$this->template->page_icon('fa fa-edit');
-		$category = $this->db->get_where('child_customer_category', array('id_category_customer' => $id))->result();
-		$data = [
-			'category' => $category,
-		];
-		$this->template->set('results', $data);
-		$this->template->title('Edit Customer');
-		$this->template->render('edit_category');
-	}
-	public function ViewCategory($id)
-	{
-		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
-		$this->template->page_icon('fa fa-edit');
-		$category = $this->db->get_where('child_supplier_category', array('id_category_supplier' => $id))->result();
-		$data = [
-			'category' => $category,
-		];
-		$this->template->set('results', $data);
-		$this->template->title('Edit Suplier');
-		$this->template->render('view_category');
-	}
-	public function viewInventory()
-	{
-		$this->auth->restrict($this->viewPermission);
-		$id 	= $this->input->post('id');
-		$inven = $this->db->get_where('ms_inventory_category1', array('id_category1' => $id))->result();
-		$deleted = '0';
-		$komposisi = $this->db->get_where('ms_compotition', array('id_category1' => $id, 'deleted' => $deleted))->result();
-		$lvl1 = $this->Inventory_2_model->get_data('ms_inventory_type');
-		$data = [
-			'inven' => $inven,
-			'komposisi' => $komposisi,
-			'lvl1' => $lvl1
-		];
-		$this->template->set('results', $data);
-		$this->template->render('view_inventory');
-	}
-	public function addCustomer()
-	{
-		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
-		$this->template->page_icon('fa fa-pencil');
-		$aktif = 'active';
-		$category = $this->Customer_model->get_data('child_customer_category', 'activation', $aktif);
-		$prof = $this->Customer_model->get_data('provinsi');
-		$karyawan = $this->db->get_where('ms_karyawan', array('divisi' => 12, 'deleted' => 0))->result();
-		$data = [
-			'category' => $category,
-			'prof' => $prof,
-			'karyawan' => $karyawan
-		];
-		$this->template->set('results', $data);
-		$this->template->title('Add Customer');
-		$this->template->render('add_customer');
-	}
+    //============================================= AUDIT TRAIL =============================================
 
-	public function addInternational()
-	{
-		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
-		$this->template->page_icon('fa fa-pencil');
-		$category = $this->Suplier_model->get_data('child_supplier_category');
-		$negara = $this->Suplier_model->get_data('negara');
-		$data = [
-			'category' => $category,
-			'negara' => $negara
-		];
-		$this->template->set('results', $data);
-		$this->template->title('Add Suplier Local');
-		$this->template->render('add_international');
-	}
-	public function addCategory()
-	{
-		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
-		$this->template->page_icon('fa fa-pencil');
-		$this->template->title('Add Customer Local');
-		$this->template->render('add_category');
-	}
+    private $auditReason = null;
+    private $auditData = array();
 
-	public function delDetail()
-	{
-		$this->auth->restrict($this->deletePermission);
-		$id = $this->input->post('id');
-		// print_r($id);
-		// exit();
-		$data = [
-			'deleted' 		=> '1',
-			'deleted_by' 	=> $this->auth->user_id()
-		];
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
 
-		$this->db->trans_begin();
-		$this->db->where('id_compotition', $id)->update("ms_compotition", $data);
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('master_customers', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses master customer ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
 
-		echo json_encode($status);
-	}
+    private static $customerFields = array('id_category_customer', 'name_customer', 'telephone', 'telephone_2', 'fax', 'email', 'start_date',
+        'id_karyawan', 'id_prov', 'id_kota', 'address_office', 'zip_code', 'longitude', 'latitude', 'activation', 'facility', 'name_bank',
+        'no_rekening', 'nama_rekening', 'alamat_bank', 'swift_code', 'npwp', 'npwp_name', 'npwp_address', 'payment_term', 'nominal_dp',
+        'sisa_pembayaran', 'start_recive', 'end_recive');
 
-	public function deleteCategory()
-	{
-		$this->auth->restrict($this->deletePermission);
-		$id = $this->input->post('id');
-		// print_r($id);
-		// exit();
-		$data = [
-			'activation' 		=> 'inactive',
-			'deleted_by' 	=> $this->auth->user_id()
-		];
-		$this->db->trans_begin();
-		$this->db->where('id_category_customer', $id)->update("child_customer_category", $data);
+    private static $customerFlags = array('senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu', 'berita_acara', 'faktur', 'tdp',
+        'real_po', 'ttd_specimen', 'payement_certificate', 'photo', 'siup', 'spk', 'delivery_order', 'need_npwp');
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
+    private static $supplierFields = array('id_category_supplier', 'name_suplier', 'telephone', 'telephone_2', 'fax', 'email', 'start_date',
+        'address_office', 'zip_code', 'longitude', 'latitude', 'activation', 'name_bank', 'no_rekening', 'nama_rekening', 'alamat_bank',
+        'swift_code', 'payment_term');
 
-		echo json_encode($status);
-	}
-	public function deletelokal()
-	{
-		$this->auth->restrict($this->deletePermission);
-		$id = $this->input->post('id');
-		// print_r($id);
-		// exit();
-		$data = [
-			'deleted' 		=> '1',
-			'deleted_by' 	=> $this->auth->user_id()
-		];
-		$this->db->trans_begin();
-		$this->db->where('id_customer', $id)->update("master_customers", $data);
+    private function isCode($value)
+    {
+        return (is_string($value) || is_int($value)) && preg_match('/^[A-Za-z0-9_\-]{1,20}$/D', (string) $value) === 1;
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
+    private function rejectJson($message, $reason)
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array('pesan' => $message, 'status' => 0));
+    }
 
-		echo json_encode($status);
-	}
-	public function deleteinternational()
-	{
-		$this->auth->restrict($this->deletePermission);
-		$id = $this->input->post('id');
-		// print_r($id);
-		// exit();
-		$data = [
-			'deleted' 		=> '1',
-			'deleted_by' 	=> $this->auth->user_id()
-		];
-		$this->db->trans_begin();
-		$this->db->where('id_suplier', $id)->update("master_supplier", $data);
+    private function invalid($reason = 'invalid_input')
+    {
+        return $this->rejectJson($reason === 'not_found' ? 'Data tidak ditemukan.' : 'Data tidak valid.', $reason);
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
+    /** Nilai form skalar untuk daftar kolom; null bila ada yang bukan skalar. */
+    private function pick($source, array $fields)
+    {
+        $data = array();
+        foreach ($fields as $field) {
+            $value = isset($source[$field]) ? $source[$field] : '';
+            if (!is_scalar($value)) return null;
+            $data[$field] = $value;
+        }
+        return $data;
+    }
 
-		echo json_encode($status);
-	}
-	public function saveNewCategory()
-	{
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
-		$code = $this->Customer_model->generate_Category();
-		$this->db->trans_begin();
-		$data = [
-			'id_category_customer'		=> $code,
-			'name_category_customer'	=> $post['name_category_customer'],
-			'customer_code'				=> $post['customer_code'],
-			'activation'				=> 'active',
-			'created_on'				=> date('Y-m-d H:i:s'),
-			'created_by'				=> $this->auth->user_id()
-		];
+    /** Baris berulang dari form; null bila bentuknya tidak valid. $map: kolom tabel => kunci form. */
+    private function formRows($input, array $map, array $extra)
+    {
+        if (empty($input)) return array();
+        if (!is_array($input)) return null;
+        $rows = array();
+        foreach ($input as $values) {
+            if (!is_array($values)) return null;
+            $row = $this->pick($values, array_values($map));
+            if ($row === null) return null;
+            $rows[] = array_combine(array_keys($map), array_values($row)) + $extra;
+        }
+        return $rows;
+    }
 
-		$insert = $this->db->insert("child_customer_category", $data);
+    private function escapeData($value)
+    {
+        if (is_array($value)) return array_map(array($this, 'escapeData'), $value);
+        if (is_object($value)) return (object) array_map(array($this, 'escapeData'), (array) $value);
+        return is_string($value) ? html_escape($value) : $value;
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
+    private function exists($table, array $where)
+    {
+        return (bool) $this->db->get_where($table, $where)->row();
+    }
 
-		echo json_encode($status);
-	}
-	public function saveNewcustomer()
-	{
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
-		if (isset($post['senin'])) {
-			$senin = 'Y';
-		} else {
-			$senin = 'N';
-		};
-		if (isset($post['selasa'])) {
-			$selasa = 'Y';
-		} else {
-			$selasa = 'N';
-		};
-		if (isset($post['rabu'])) {
-			$rabu = 'Y';
-		} else {
-			$rabu = 'N';
-		};
-		if (isset($post['kamis'])) {
-			$kamis = 'Y';
-		} else {
-			$kamis = 'N';
-		};
-		if (isset($post['jumat'])) {
-			$jumat = 'Y';
-		} else {
-			$jumat = 'N';
-		};
-		if (isset($post['sabtu'])) {
-			$sabtu = 'Y';
-		} else {
-			$sabtu = 'N';
-		};
-		if (isset($post['minggu'])) {
-			$minggu = 'Y';
-		} else {
-			$minggu = 'N';
-		};
-		if (isset($post['berita_acara'])) {
-			$berita_acara = 'Y';
-		} else {
-			$berita_acara = 'N';
-		};
-		if (isset($post['faktur'])) {
-			$faktur = 'Y';
-		} else {
-			$faktur = 'N';
-		};
-		if (isset($post['tdp'])) {
-			$tdp = 'Y';
-		} else {
-			$tdp = 'N';
-		};
-		if (isset($post['real_po'])) {
-			$real_po = 'Y';
-		} else {
-			$real_po = 'N';
-		};
-		if (isset($post['ttd_specimen'])) {
-			$ttd_specimen = 'Y';
-		} else {
-			$ttd_specimen = 'N';
-		};
-		if (isset($post['payement_certificate'])) {
-			$payement_certificate = 'Y';
-		} else {
-			$payement_certificate = 'N';
-		};
-		if (isset($post['photo'])) {
-			$photo = 'Y';
-		} else {
-			$photo = 'N';
-		};
-		if (isset($post['siup'])) {
-			$siup = 'Y';
-		} else {
-			$siup = 'N';
-		};
-		if (isset($post['spk'])) {
-			$spk = 'Y';
-		} else {
-			$spk = 'N';
-		};
-		if (isset($post['delivery_order'])) {
-			$delivery_order = 'Y';
-		} else {
-			$delivery_order = 'N';
-		};
-		if (isset($post['need_npwp'])) {
-			$need_npwp = 'Y';
-		} else {
-			$need_npwp = 'N';
-		};
-		$session = $this->session->userdata('app_session');
-		$code = $this->Customer_model->generate_id();
-		$this->db->trans_begin();
-		$header1 =  array(
-			'id_customer'	 		=> $code,
-			'id_category_customer'	=> $post['id_category_customer'],
-			'name_customer'		    => $post['name_customer'],
-			'telephone'		    	=> $post['telephone'],
-			'telephone_2'		    => $post['telephone_2'],
-			'fax'		    		=> $post['fax'],
-			'email'			    	=> $post['email'],
-			'start_date'		    => $post['start_date'],
-			'id_karyawan'		    => $post['id_karyawan'],
-			'id_prov'		    	=> $post['id_prov'],
-			'id_kota'		    	=> $post['id_kota'],
-			'address_office'		=> $post['address_office'],
-			'zip_code'		    	=> $post['zip_code'],
-			'longitude'		    	=> $post['longitude'],
-			'latitude'		    	=> $post['latitude'],
-			'activation'		    => $post['activation'],
-			'facility'		   		=> $post['facility'],
-			'name_bank'		    	=> $post['name_bank'],
-			'no_rekening'		    => $post['no_rekening'],
-			'nama_rekening'		    => $post['nama_rekening'],
-			'alamat_bank'		    => $post['alamat_bank'],
-			'swift_code'		    => $post['swift_code'],
-			'npwp'		   			=> $post['npwp'],
-			'npwp_name'		    	=> $post['npwp_name'],
-			'npwp_address'		    => $post['npwp_address'],
-			'payment_term'		    => $post['payment_term'],
-			'nominal_dp'		    => $post['nominal_dp'],
-			'sisa_pembayaran'		=> $post['sisa_pembayaran'],
-			'start_recive'			=> $post['start_recive'],
-			'end_recive'			=> $post['end_recive'],
-			'adress_invoice'		=> $post['address_invoice'],
-			'senin'					=> $senin,
-			'selasa'				=> $selasa,
-			'rabu'					=> $rabu,
-			'kamis'					=> $kamis,
-			'jumat'					=> $jumat,
-			'sabtu'					=> $sabtu,
-			'minggu'				=> $minggu,
-			'berita_acara'			=> $berita_acara,
-			'faktur'				=> $faktur,
-			'tdp'					=> $tdp,
-			'real_po'				=> $real_po,
-			'ttd_specimen'			=> $ttd_specimen,
-			'payement_certificate'	=> $payement_certificate,
-			'photo'					=> $photo,
-			'siup'					=> $siup,
-			'spk'					=> $spk,
-			'delivery_order'		=> $delivery_order,
-			'need_npwp'				=> $need_npwp,
-			'deleted'				=> '0',
-			'created_on'			=> date('Y-m-d H:i:s'),
-			'created_by'			=> $this->auth->user_id()
-		);
-		//Add Data
-		$this->db->insert('master_customers', $header1);
-		$numb2 = 0;
-		foreach ($_POST['data1'] as $d1) {
-			$numb2++;
-			$data =  array(
-				'id_customer'	=> $code,
-				'name_pic'		=> $d1[name_pic],
-				'phone_pic'		=> $d1[phone_pic],
-				'email_pic'		=> $d1[email_pic],
-				'position_pic'	=> $d1[position_pic]
-			);
-			//Add Data
-			$this->db->insert('child_customer_pic', $data);
-		}
-		$numb2 = 0;
-		foreach ($_POST['data2'] as $d2) {
-			$numb2++;
-			$data =  array(
-				'id_customer'				=> $code,
-				'name_category_customer'	=> $d2[id_category_customer],
-			);
-			//Add Data
-			$this->db->insert('child_category_customer', $data);
-		}
+    private function insertAll($table, array $rows)
+    {
+        foreach ($rows as $row) {
+            if (!$this->db->insert($table, $row)) return false;
+        }
+        return true;
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'status'	=> 1
-			);
-		}
+    /** Jalankan tulis lalu balas JSON sesuai kontrak lama. */
+    private function saveResult($work, $historyText, $success = 'Success Save Item. Thanks ...')
+    {
+        $reason = $this->transaction($work);
+        if ($reason !== null) return $this->rejectJson('Gagal Save Item. Thanks ...', $reason);
+        history($historyText);
+        echo json_encode(array('pesan' => $success, 'status' => 1));
+    }
 
-		echo json_encode($status);
-	}
-	public function saveEditcustomer()
-	{
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
-		if (isset($post['senin'])) {
-			$senin = 'Y';
-		} else {
-			$senin = 'N';
-		};
-		if (isset($post['selasa'])) {
-			$selasa = 'Y';
-		} else {
-			$selasa = 'N';
-		};
-		if (isset($post['rabu'])) {
-			$rabu = 'Y';
-		} else {
-			$rabu = 'N';
-		};
-		if (isset($post['kamis'])) {
-			$kamis = 'Y';
-		} else {
-			$kamis = 'N';
-		};
-		if (isset($post['jumat'])) {
-			$jumat = 'Y';
-		} else {
-			$jumat = 'N';
-		};
-		if (isset($post['sabtu'])) {
-			$sabtu = 'Y';
-		} else {
-			$sabtu = 'N';
-		};
-		if (isset($post['minggu'])) {
-			$minggu = 'Y';
-		} else {
-			$minggu = 'N';
-		};
-		if (isset($post['berita_acara'])) {
-			$berita_acara = 'Y';
-		} else {
-			$berita_acara = 'N';
-		};
-		if (isset($post['faktur'])) {
-			$faktur = 'Y';
-		} else {
-			$faktur = 'N';
-		};
-		if (isset($post['tdp'])) {
-			$tdp = 'Y';
-		} else {
-			$tdp = 'N';
-		};
-		if (isset($post['real_po'])) {
-			$real_po = 'Y';
-		} else {
-			$real_po = 'N';
-		};
-		if (isset($post['ttd_specimen'])) {
-			$ttd_specimen = 'Y';
-		} else {
-			$ttd_specimen = 'N';
-		};
-		if (isset($post['payement_certificate'])) {
-			$payement_certificate = 'Y';
-		} else {
-			$payement_certificate = 'N';
-		};
-		if (isset($post['photo'])) {
-			$photo = 'Y';
-		} else {
-			$photo = 'N';
-		};
-		if (isset($post['siup'])) {
-			$siup = 'Y';
-		} else {
-			$siup = 'N';
-		};
-		if (isset($post['spk'])) {
-			$spk = 'Y';
-		} else {
-			$spk = 'N';
-		};
-		if (isset($post['delivery_order'])) {
-			$delivery_order = 'Y';
-		} else {
-			$delivery_order = 'N';
-		};
-		if (isset($post['need_npwp'])) {
-			$need_npwp = 'Y';
-		} else {
-			$need_npwp = 'N';
-		};
-		$session = $this->session->userdata('app_session');
-		$this->db->trans_begin();
-		$header1 =  array(
-			'id_category_customer'	=> $post['id_category_customer'],
-			'name_customer'		    => $post['name_customer'],
-			'telephone'		    	=> $post['telephone'],
-			'telephone_2'		    => $post['telephone_2'],
-			'fax'		    		=> $post['fax'],
-			'email'			    	=> $post['email'],
-			'start_date'		    => $post['start_date'],
-			'id_karyawan'		    => $post['id_karyawan'],
-			'id_prov'		    	=> $post['id_prov'],
-			'id_kota'		    	=> $post['id_kota'],
-			'address_office'		=> $post['address_office'],
-			'zip_code'		    	=> $post['zip_code'],
-			'longitude'		    	=> $post['longitude'],
-			'latitude'		    	=> $post['latitude'],
-			'activation'		    => $post['activation'],
-			'facility'		   		=> $post['facility'],
-			'name_bank'		    	=> $post['name_bank'],
-			'no_rekening'		    => $post['no_rekening'],
-			'nama_rekening'		    => $post['nama_rekening'],
-			'alamat_bank'		    => $post['alamat_bank'],
-			'swift_code'		    => $post['swift_code'],
-			'npwp'		   			=> $post['npwp'],
-			'npwp_name'		    	=> $post['npwp_name'],
-			'npwp_address'		    => $post['npwp_address'],
-			'payment_term'		    => $post['payment_term'],
-			'nominal_dp'		    => $post['nominal_dp'],
-			'sisa_pembayaran'		=> $post['sisa_pembayaran'],
-			'start_recive'			=> $post['start_recive'],
-			'end_recive'			=> $post['end_recive'],
-			'adress_invoice'		=> $post['address_invoice'],
-			'senin'					=> $senin,
-			'selasa'				=> $selasa,
-			'rabu'					=> $rabu,
-			'kamis'					=> $kamis,
-			'jumat'					=> $jumat,
-			'sabtu'					=> $sabtu,
-			'minggu'				=> $minggu,
-			'berita_acara'			=> $berita_acara,
-			'faktur'				=> $faktur,
-			'tdp'					=> $tdp,
-			'real_po'				=> $real_po,
-			'ttd_specimen'			=> $ttd_specimen,
-			'payement_certificate'	=> $payement_certificate,
-			'photo'					=> $photo,
-			'siup'					=> $siup,
-			'spk'					=> $spk,
-			'delivery_order'		=> $delivery_order,
-			'need_npwp'				=> $need_npwp,
-			'deleted'				=> '0',
-			'created_on'			=> date('Y-m-d H:i:s'),
-			'created_by'			=> $this->auth->user_id()
-		);
-		//Add Data
-		$this->db->where('id_customer', $post['id_customer'])->update("master_customers", $header1);
-		$this->db->delete('child_customer_pic', array('id_customer' => $post['id_customer']));
-		$numb2 = 0;
-		foreach ($_POST['data1'] as $d1) {
-			$numb2++;
-			$code = $post['id_customer'];
-			$data =  array(
-				'id_customer'	=> $code,
-				'name_pic'		=> $d1[name_pic],
-				'phone_pic'		=> $d1[phone_pic],
-				'email_pic'		=> $d1[email_pic],
-				'position_pic'	=> $d1[position_pic]
-			);
-			//Add Data
-			$this->db->insert('child_customer_pic', $data);
-		}
-		$this->db->delete('child_category_customer', array('id_customer' => $post['id_customer']));
-		$numb2 = 0;
-		foreach ($_POST['data2'] as $d2) {
-			$numb2++;
-			$data =  array(
-				'id_customer'	=> $code,
-				'name_category_customer'		=> $d2[id_category_customer],
-			);
-			//Add Data
-			$this->db->insert('child_category_customer', $data);
-		}
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'status'	=> 1
-			);
-		}
+    /** $work mengembalikan null bila semua tulis berhasil, selain itu kode alasan. */
+    private function transaction($work)
+    {
+        $this->db->trans_begin();
+        try {
+            $reason = $work();
+            if ($reason === null && ($this->db->trans_status() === FALSE || !$this->db->trans_commit())) {
+                $reason = 'commit_failed';
+            }
+            if ($reason !== null) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        return $reason;
+    }
 
-		echo json_encode($status);
-	}
-	public function saveNewInternational()
-	{
+    //============================================= ENDPOINT =============================================
 
+    public function index()
+    {
+        $this->audited(__FUNCTION__, 'Membuka master customer', 'runIndex');
+    }
 
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
-		$session = $this->session->userdata('app_session');
-		$code = $this->Suplier_model->generate_id();
-		$this->db->trans_begin();
-		$header1 =  array(
-			'id_suplier'	 		=> $code,
-			'id_category_supplier'	=> $post['id_category_supplier'],
-			'suplier_location'		=> 'international',
-			'name_suplier'		    => $post['name_suplier'],
-			'telephone'		    	=> $post['telephone'],
-			'telephone_2'		    => $post['telephone_2'],
-			'fax'		    		=> $post['fax'],
-			'email'			    	=> $post['email'],
-			'start_date'		    => $post['start_date'],
-			'id_negara'		    	=> $post['id_negara'],
-			'international_prov'	=> $post['international_prov'],
-			'international_kota'	=> $post['international_kota'],
-			'address_office'		=> $post['address_office'],
-			'zip_code'		    	=> $post['zip_code'],
-			'longitude'		    	=> $post['longitude'],
-			'latitude'		    	=> $post['latitude'],
-			'activation'		    => $post['activation'],
-			'name_bank'		    	=> $post['name_bank'],
-			'no_rekening'		    => $post['no_rekening'],
-			'nama_rekening'		    => $post['nama_rekening'],
-			'alamat_bank'		    => $post['alamat_bank'],
-			'swift_code'		    => $post['swift_code'],
-			'payment_term'		    => $post['payment_term'],
-			'deleted'				=> '0',
-			'created_on'			=> date('Y-m-d H:i:s'),
-			'created_by'			=> $this->auth->user_id()
-		);
-		//Add Data
-		$this->db->insert('master_supplier', $header1);
-		$numb2 = 0;
-		foreach ($_POST['data1'] as $d1) {
-			$numb2++;
-			$data =  array(
-				'id_suplier'	=> $code,
-				'name_pic'		=> $d1[name_pic],
-				'phone_pic'		=> $d1[phone_pic],
-				'email_pic'		=> $d1[email_pic],
-				'position_pic'	=> $d1[position_pic]
-			);
-			//Add Data
-			$this->db->insert('child_supplier_pic', $data);
-		}
+    public function viewCustomer($id)
+    {
+        $this->audited(__FUNCTION__, 'Membuka detail customer', 'runViewCustomer', array($id));
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'status'	=> 1
-			);
-		}
+    public function editCustomer($id)
+    {
+        $this->audited(__FUNCTION__, 'Membuka form edit customer', 'runEditCustomer', array($id));
+    }
 
-		echo json_encode($status);
-	}
-	public function saveEditLocal()
-	{
+    public function EditCategory($id)
+    {
+        $this->audited(__FUNCTION__, 'Membuka form edit kategori customer', 'runEditCategory', array($id));
+    }
 
+    public function ViewCategory($id)
+    {
+        $this->audited(__FUNCTION__, 'Membuka detail kategori supplier', 'runViewCategory', array($id));
+    }
 
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
-		$session = $this->session->userdata('app_session');
-		$this->db->trans_begin();
-		$header1 =  array(
-			'id_category_supplier'	=> $post['id_category_supplier'],
-			'suplier_location'		=> 'local',
-			'name_suplier'		    => $post['name_suplier'],
-			'telephone'		    	=> $post['telephone'],
-			'telephone_2'		    => $post['telephone_2'],
-			'fax'		    		=> $post['fax'],
-			'email'			    	=> $post['email'],
-			'start_date'		    => $post['start_date'],
-			'id_prov'		    	=> $post['id_prov'],
-			'id_kota'		    	=> $post['id_kota'],
-			'address_office'		=> $post['address_office'],
-			'zip_code'		    	=> $post['zip_code'],
-			'longitude'		    	=> $post['longitude'],
-			'latitude'		    	=> $post['latitude'],
-			'activation'		    => $post['activation'],
-			'name_bank'		    	=> $post['name_bank'],
-			'no_rekening'		    => $post['no_rekening'],
-			'nama_rekening'		    => $post['nama_rekening'],
-			'alamat_bank'		    => $post['alamat_bank'],
-			'swift_code'		    => $post['swift_code'],
-			'npwp'		   			=> $post['npwp'],
-			'npwp_name'		    	=> $post['npwp_name'],
-			'npwp_address'		    => $post['npwp_address'],
-			'payment_term'		    => $post['payment_term'],
-			'deleted'				=> '0',
-			'created_on'			=> date('Y-m-d H:i:s'),
-			'created_by'			=> $this->auth->user_id()
-		);
-		//Add Data
-		$this->db->where('id_suplier', $post['id_suplier'])->update("master_supplier", $header1);
-		$this->db->delete('child_supplier_pic', array('id_suplier' => $post['id_suplier']));
-		$numb2 = 0;
-		foreach ($_POST['data1'] as $d1) {
-			$numb2++;
-			$code = $post['id_suplier'];
-			$data =  array(
-				'id_suplier'	=> $code,
-				'name_pic'		=> $d1[name_pic],
-				'phone_pic'		=> $d1[phone_pic],
-				'email_pic'		=> $d1[email_pic],
-				'position_pic'	=> $d1[position_pic]
-			);
-			//Add Data
-			$this->db->insert('child_supplier_pic', $data);
-		}
+    public function viewInventory()
+    {
+        $this->audited(__FUNCTION__, 'Membuka detail inventory', 'runViewInventory');
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'status'	=> 1
-			);
-		}
+    public function addCustomer()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form customer baru', 'runAddCustomer');
+    }
 
-		echo json_encode($status);
-	}
-	public function saveEditInternational()
-	{
+    public function addInternational()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form supplier internasional', 'runAddInternational');
+    }
 
+    public function addCategory()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form kategori customer', 'runAddCategory');
+    }
 
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
-		$session = $this->session->userdata('app_session');
-		$this->db->trans_begin();
-		$header1 =  array(
-			'id_category_supplier'	=> $post['id_category_supplier'],
-			'suplier_location'		=> 'international',
-			'name_suplier'		    => $post['name_suplier'],
-			'telephone'		    	=> $post['telephone'],
-			'telephone_2'		    => $post['telephone_2'],
-			'fax'		    		=> $post['fax'],
-			'email'			    	=> $post['email'],
-			'start_date'		    => $post['start_date'],
-			'id_negara'		    	=> $post['id_negara'],
-			'international_prov'	=> $post['international_prov'],
-			'international_kota'	=> $post['international_kota'],
-			'address_office'		=> $post['address_office'],
-			'zip_code'		    	=> $post['zip_code'],
-			'longitude'		    	=> $post['longitude'],
-			'latitude'		    	=> $post['latitude'],
-			'activation'		    => $post['activation'],
-			'name_bank'		    	=> $post['name_bank'],
-			'no_rekening'		    => $post['no_rekening'],
-			'nama_rekening'		    => $post['nama_rekening'],
-			'alamat_bank'		    => $post['alamat_bank'],
-			'swift_code'		    => $post['swift_code'],
-			'payment_term'		    => $post['payment_term'],
-			'deleted'				=> '0',
-			'created_on'			=> date('Y-m-d H:i:s'),
-			'created_by'			=> $this->auth->user_id()
-		);
-		//Add Data
-		$this->db->where('id_suplier', $post['id_suplier'])->update("master_supplier", $header1);
-		$this->db->delete('child_supplier_pic', array('id_suplier' => $post['id_suplier']));
-		$code = $post['id_suplier'];
-		$numb2 = 0;
-		foreach ($_POST['data1'] as $d1) {
-			$numb2++;
-			$data =  array(
-				'id_suplier'	=> $code,
-				'name_pic'		=> $d1[name_pic],
-				'phone_pic'		=> $d1[phone_pic],
-				'email_pic'		=> $d1[email_pic],
-				'position_pic'	=> $d1[position_pic]
-			);
-			//Add Data
-			$this->db->insert('child_supplier_pic', $data);
-		}
+    public function delDetail()
+    {
+        $this->audited(__FUNCTION__, 'Menghapus komposisi inventory', 'runDelDetail');
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'status'	=> 1
-			);
-		}
+    public function deleteCategory()
+    {
+        $this->audited(__FUNCTION__, 'Menonaktifkan kategori customer', 'runDeleteCategory');
+    }
 
-		echo json_encode($status);
-	}
-	public function saveEditCategory()
-	{
-		$this->auth->restrict($this->editPermission);
-		$post = $this->input->post();
-		$this->db->trans_begin();
-		$data = [
-			'name_category_customer'	=> $post['name_category_customer'],
-			'customer_code'				=> $post['customer_code'],
-			'modified_on'		=> date('Y-m-d H:i:s'),
-			'modified_by'		=> $this->auth->user_id()
-		];
+    public function deletelokal()
+    {
+        $this->audited(__FUNCTION__, 'Menghapus customer', 'runDeletelokal');
+    }
 
-		$this->db->where('id_category_customer', $post['id_category_customer'])->update("child_customer_category", $data);
+    public function deleteinternational()
+    {
+        $this->audited(__FUNCTION__, 'Menghapus supplier internasional', 'runDeleteinternational');
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. Thanks ...',
-				'status'	=> 1
-			);
-		}
+    public function saveNewCategory()
+    {
+        $this->audited(__FUNCTION__, 'Menambah kategori customer', 'runSaveNewCategory');
+    }
 
-		echo json_encode($status);
-	}
-	public function saveEditinventory()
-	{
-		$this->auth->restrict($this->addPermission);
-		$session = $this->session->userdata('app_session');
-		$this->db->trans_begin();
+    public function saveNewcustomer()
+    {
+        $this->audited(__FUNCTION__, 'Menambah customer', 'runSaveNewcustomer');
+    }
 
-		$numb1 = 0;
-		foreach ($_POST['hd1'] as $h1) {
-			$numb1++;
-			$produk = $_POST['hd1']['1']['id_inventory'];
-			$header1 =  array(
-				'id_type'		    => $h1[inventory_1],
-				'nama'		        => $h1[nm_inventory],
-				'modified_on'		=> date('Y-m-d H:i:s'),
-				'modified_by'		=> $this->auth->user_id(),
-				'deleted'			=> '0'
-			);
-			//Add Data
-			$this->db->where('id_category1', $produk)->update("ms_inventory_category1", $header1);
-		}
-		if (empty($_POST['data1'])) {
-		} else {
-			$numb2 = 0;
-			foreach ($_POST['data1'] as $d1) {
-				$numb2++;
+    public function saveEditcustomer()
+    {
+        $this->audited(__FUNCTION__, 'Mengubah customer', 'runSaveEditcustomer');
+    }
 
-				$code = $_POST['hd1']['1']['id_inventory'];
-				$data1 =  array(
-					'id_category1' => $code,
-					'name_compotition' => $d1[name_compotition],
-					'deleted' => '0',
-					'created_on' => date('Y-m-d H:i:s'),
-					'created_by' => $session['id_user'],
-				);
-				//Add Data
-				$this->db->insert('ms_compotition', $data1);
-			}
-		}
-		$numb3 = 0;
-		foreach ($_POST['data2'] as $d2) {
-			$numb3++;
+    public function saveNewInternational()
+    {
+        $this->audited(__FUNCTION__, 'Menambah supplier internasional', 'runSaveNewInternational');
+    }
 
-			$info = $d2['id_compotition'];
-			$data2 =  array(
-				'name_compotition' => $d2[name_compotition],
-				'deleted' => '0',
-				'modified_on' => date('Y-m-d H:i:s'),
-				'modified_by' => $session['id_user'],
-			);
-			//Add Data
-			$this->db->where('id_compotition', $info)->update("ms_compotition", $data2);
-		}
+    public function saveEditLocal()
+    {
+        $this->audited(__FUNCTION__, 'Mengubah supplier lokal', 'runSaveEditLocal');
+    }
 
+    public function saveEditInternational()
+    {
+        $this->audited(__FUNCTION__, 'Mengubah supplier internasional', 'runSaveEditInternational');
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'status'	=> 1
-			);
-		}
+    public function saveEditCategory()
+    {
+        $this->audited(__FUNCTION__, 'Mengubah kategori customer', 'runSaveEditCategory');
+    }
 
-		echo json_encode($status);
-	}
-	function getkota()
-	{
-		$id_prov = $_GET['id_prov'];
-		$data = $this->Customer_model->carikota($id_prov);
-		echo "<select id='id_kota' name='id_kota' class='form-control input-sm select2'>";
-		echo "<option value=''>--Pilih--</option>";
-		foreach ($data as $key => $st) :
-			echo "<option value='$st->id_prov' set_select('id_kota', $st->id_prov, isset($data->id_prov) && $data->id_prov == $st->id_prov)>$st->nama_kota
-                    </option>";
-		endforeach;
-		echo "</select>";
-	}
-	public function saveNewinventoryold()
-	{
-		$this->auth->restrict($this->addPermission);
-		$post = $this->input->post();
-		$code = $this->Suplier_model->generate_id();
-		$this->db->trans_begin();
-		$data = [
-			'id_category1'	 	=> $code,
-			'id_type'		    => $post['inventory_1'],
-			'nama'		        => $post['nm_inventory'],
-			'aktif'				=> 'aktif',
-			'created_on'		=> date('Y-m-d H:i:s'),
-			'created_by'		=> $this->auth->user_id(),
-			'deleted'			=> '0'
-		];
+    public function saveEditinventory()
+    {
+        $this->audited(__FUNCTION__, 'Mengubah inventory', 'runSaveEditinventory');
+    }
 
-		$insert = $this->db->insert("ms_inventory_category1", $data);
+    public function getkota()
+    {
+        $this->audited(__FUNCTION__, 'Data kota', 'runGetkota');
+    }
 
-		if ($this->db->trans_status() === FALSE) {
-			$this->db->trans_rollback();
-			$status	= array(
-				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'status'	=> 0
-			);
-		} else {
-			$this->db->trans_commit();
-			$status	= array(
-				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'status'	=> 1
-			);
-		}
+    public function saveNewinventoryold()
+    {
+        $this->audited(__FUNCTION__, 'Menambah inventory', 'runSaveNewinventoryold');
+    }
 
-		echo json_encode($status);
-	}
+    //============================================= HALAMAN =============================================
+
+    private function runIndex()
+    {
+        $this->requirePermission($this->viewPermission);
+        $this->template->page_icon('fa fa-users');
+        $category = $this->Customer_model->get_data('child_customer_category', 'activation', 'active');
+        $customer = $this->Customer_model->getCustomer();
+        $this->auditData['row_count'] = count($customer);
+        $this->template->set('results', $this->escapeData(array('customer' => $customer, 'category' => $category)));
+        $this->template->title('Master Customer');
+        $this->template->render('index');
+    }
+
+    private function runViewCustomer($id)
+    {
+        $this->requirePermission($this->viewPermission);
+        $this->customerPage($id, 'fa fa-page', 'View Customer', 'view_customer');
+    }
+
+    private function runEditCustomer($id)
+    {
+        $this->requirePermission($this->managePermission);
+        $this->customerPage($id, 'fa fa-edit', 'Edit Suplier', 'edit_customer');
+    }
+
+    private function customerPage($id, $icon, $title, $view)
+    {
+        if (!$this->isCode($id)) return $this->invalid();
+        $this->auditData['id'] = (string) $id;
+        $cus = $this->db->get_where('master_customers', array('id_customer' => $id))->result();
+        if (!$cus) return $this->invalid('not_found');
+
+        $data = [
+            'cus'      => $cus,
+            'category' => $this->Customer_model->get_data('child_customer_category', 'activation', 'active'),
+            'cate'     => $this->db->get_where('child_category_customer', array('id_customer' => $id))->result(),
+            'kota'     => $this->Customer_model->get_data('kota'),
+            'prof'     => $this->Customer_model->get_data('provinsi'),
+            'pic'      => $this->db->get_where('child_customer_pic', array('id_customer' => $id))->result(),
+            'karyawan' => $this->db->get_where('ms_karyawan', array('divisi' => 12, 'deleted' => 0))->result()
+        ];
+        $this->template->page_icon($icon);
+        $this->template->set('results', $this->escapeData($data));
+        $this->template->title($title);
+        $this->template->render($view);
+    }
+
+    private function runEditCategory($id)
+    {
+        $this->requirePermission($this->managePermission);
+        $this->categoryPage($id, 'child_customer_category', 'id_category_customer', 'Edit Customer', 'edit_category');
+    }
+
+    private function runViewCategory($id)
+    {
+        $this->requirePermission($this->viewPermission);
+        $this->categoryPage($id, 'child_supplier_category', 'id_category_supplier', 'Edit Suplier', 'view_category');
+    }
+
+    private function categoryPage($id, $table, $column, $title, $view)
+    {
+        if (!$this->isCode($id)) return $this->invalid();
+        $this->auditData['id'] = (string) $id;
+        $category = $this->db->get_where($table, array($column => $id))->result();
+        if (!$category) return $this->invalid('not_found');
+        $this->template->page_icon('fa fa-edit');
+        $this->template->set('results', $this->escapeData(array('category' => $category)));
+        $this->template->title($title);
+        $this->template->render($view);
+    }
+
+    private function runViewInventory()
+    {
+        $this->requirePermission($this->viewPermission);
+        $id = $this->input->post('id');
+        if (!$this->isCode($id)) return $this->invalid();
+        $this->auditData['id'] = (string) $id;
+        $data = [
+            'inven'     => $this->db->get_where('ms_inventory_category1', array('id_category1' => $id))->result(),
+            'komposisi' => $this->db->get_where('ms_compotition', array('id_category1' => $id, 'deleted' => '0'))->result(),
+            // Inventory_2_model tidak pernah dimuat modul ini; endpoint sudah gagal sejak sebelum Fase 14.
+            'lvl1'      => $this->Inventory_2_model->get_data('ms_inventory_type')
+        ];
+        $this->template->set('results', $this->escapeData($data));
+        $this->template->render('view_inventory');
+    }
+
+    private function runAddCustomer()
+    {
+        $this->requirePermission($this->addPermission);
+        $data = [
+            'category' => $this->Customer_model->get_data('child_customer_category', 'activation', 'active'),
+            'prof'     => $this->Customer_model->get_data('provinsi'),
+            'karyawan' => $this->db->get_where('ms_karyawan', array('divisi' => 12, 'deleted' => 0))->result()
+        ];
+        $this->template->page_icon('fa fa-pencil');
+        $this->template->set('results', $this->escapeData($data));
+        $this->template->title('Add Customer');
+        $this->template->render('add_customer');
+    }
+
+    private function runAddInternational()
+    {
+        $this->requirePermission($this->addPermission);
+        $data = [
+            'category' => $this->Suplier_model->get_data('child_supplier_category'),
+            'negara'   => $this->Suplier_model->get_data('negara')
+        ];
+        $this->template->page_icon('fa fa-pencil');
+        $this->template->set('results', $this->escapeData($data));
+        $this->template->title('Add Suplier Local');
+        $this->template->render('add_international');
+    }
+
+    private function runAddCategory()
+    {
+        $this->requirePermission($this->addPermission);
+        $this->template->page_icon('fa fa-pencil');
+        $this->template->title('Add Customer Local');
+        $this->template->render('add_category');
+    }
+
+    //============================================= HAPUS =============================================
+
+    private function softDelete($table, $column, $data, $historyText)
+    {
+        $this->requirePermission($this->deletePermission);
+        $this->auditData['action'] = 'delete';
+        $id = $this->input->post('id');
+        if (!$this->isCode($id)) return $this->invalid();
+        $this->auditData['id'] = (string) $id;
+        if (!$this->exists($table, array($column => $id))) return $this->invalid('not_found');
+
+        $data += array('deleted_by' => $this->auth->user_id());
+        $this->saveResult(function () use ($table, $column, $id, $data) {
+            return $this->db->where($column, $id)->update($table, $data) ? null : 'write_failed';
+        }, $historyText . ' ' . $id);
+    }
+
+    private function runDelDetail()
+    {
+        $this->softDelete('ms_compotition', 'id_compotition', array('deleted' => '1'), 'Hapus komposisi');
+    }
+
+    private function runDeleteCategory()
+    {
+        $this->softDelete('child_customer_category', 'id_category_customer', array('activation' => 'inactive'), 'Nonaktifkan kategori customer');
+    }
+
+    private function runDeletelokal()
+    {
+        $this->softDelete('master_customers', 'id_customer', array('deleted' => '1'), 'Hapus customer');
+    }
+
+    private function runDeleteinternational()
+    {
+        $this->softDelete('master_supplier', 'id_suplier', array('deleted' => '1'), 'Hapus supplier');
+    }
+
+    //============================================= SIMPAN =============================================
+
+    private function runSaveNewCategory()
+    {
+        $this->requirePermission($this->addPermission);
+        $this->auditData['action'] = 'insert';
+        $data = $this->pick((array) $this->input->post(), array('name_category_customer', 'customer_code'));
+        if ($data === null || trim((string) $data['name_category_customer']) === '') return $this->invalid();
+
+        $code = $this->Customer_model->generate_Category();
+        $this->auditData['id'] = $code;
+        $data += array('id_category_customer' => $code, 'activation' => 'active', 'created_on' => date('Y-m-d H:i:s'), 'created_by' => $this->auth->user_id());
+        $this->saveResult(function () use ($data) {
+            return $this->db->insert('child_customer_category', $data) ? null : 'write_failed';
+        }, 'Tambah kategori customer ' . $code);
+    }
+
+    private function runSaveEditCategory()
+    {
+        $this->requirePermission($this->managePermission);
+        $this->auditData['action'] = 'update';
+        $post = (array) $this->input->post();
+        $id = $post['id_category_customer'] ?? null;
+        $data = $this->pick($post, array('name_category_customer', 'customer_code'));
+        if (!$this->isCode($id) || $data === null || trim((string) $data['name_category_customer']) === '') return $this->invalid();
+        $this->auditData['id'] = (string) $id;
+        if (!$this->exists('child_customer_category', array('id_category_customer' => $id))) return $this->invalid('not_found');
+
+        $data += array('modified_on' => date('Y-m-d H:i:s'), 'modified_by' => $this->auth->user_id());
+        $this->saveResult(function () use ($id, $data) {
+            return $this->db->where('id_category_customer', $id)->update('child_customer_category', $data) ? null : 'write_failed';
+        }, 'Ubah kategori customer ' . $id);
+    }
+
+    /** Header dan baris anak customer dari form; null bila tidak valid. */
+    private function customerInput(array $post)
+    {
+        $header = $this->pick($post, self::$customerFields);
+        if ($header === null || trim((string) $header['name_customer']) === '') return null;
+        $invoice = $post['address_invoice'] ?? '';
+        if (!is_scalar($invoice)) return null;
+        $header['adress_invoice'] = $invoice;
+        foreach (self::$customerFlags as $flag) $header[$flag] = isset($post[$flag]) ? 'Y' : 'N';
+
+        $pic = $this->formRows($post['data1'] ?? null, array('name_pic' => 'name_pic', 'phone_pic' => 'phone_pic', 'email_pic' => 'email_pic', 'position_pic' => 'position_pic'), array());
+        $category = $this->formRows($post['data2'] ?? null, array('name_category_customer' => 'id_category_customer'), array());
+        return ($pic === null || $category === null) ? null : array($header, $pic, $category);
+    }
+
+    private function withKey(array $rows, $column, $value)
+    {
+        return array_map(function ($row) use ($column, $value) { return array($column => $value) + $row; }, $rows);
+    }
+
+    private function runSaveNewcustomer()
+    {
+        $this->requirePermission($this->addPermission);
+        $this->auditData['action'] = 'insert';
+        $input = $this->customerInput((array) $this->input->post());
+        if ($input === null) return $this->invalid();
+        list($header, $pic, $category) = $input;
+
+        $code = $this->Customer_model->generate_id();
+        $this->auditData['id'] = $code;
+        $header = array('id_customer' => $code) + $header + array('deleted' => '0', 'created_on' => date('Y-m-d H:i:s'), 'created_by' => $this->auth->user_id());
+        $pic = $this->withKey($pic, 'id_customer', $code);
+        $category = $this->withKey($category, 'id_customer', $code);
+
+        $this->saveResult(function () use ($header, $pic, $category) {
+            $ok = $this->db->insert('master_customers', $header)
+                && $this->insertAll('child_customer_pic', $pic)
+                && $this->insertAll('child_category_customer', $category);
+            return $ok ? null : 'write_failed';
+        }, 'Tambah customer ' . $code, 'Success Save Item. invenThanks ...');
+    }
+
+    private function runSaveEditcustomer()
+    {
+        $this->requirePermission($this->managePermission);
+        $this->auditData['action'] = 'update';
+        $post = (array) $this->input->post();
+        $id = $post['id_customer'] ?? null;
+        $input = $this->customerInput($post);
+        if (!$this->isCode($id) || $input === null) return $this->invalid();
+        list($header, $pic, $category) = $input;
+        $this->auditData['id'] = (string) $id;
+        if (!$this->exists('master_customers', array('id_customer' => $id, 'deleted' => '0'))) return $this->invalid('not_found');
+
+        // created_on/created_by dibiarkan: edit tidak mengganti pembuat data.
+        $pic = $this->withKey($pic, 'id_customer', $id);
+        $category = $this->withKey($category, 'id_customer', $id);
+
+        $this->saveResult(function () use ($id, $header, $pic, $category) {
+            $ok = $this->db->where('id_customer', $id)->update('master_customers', $header)
+                && $this->db->delete('child_customer_pic', array('id_customer' => $id))
+                && $this->insertAll('child_customer_pic', $pic)
+                && $this->db->delete('child_category_customer', array('id_customer' => $id))
+                && $this->insertAll('child_category_customer', $category);
+            return $ok ? null : 'write_failed';
+        }, 'Ubah customer ' . $id, 'Success Save Item. invenThanks ...');
+    }
+
+    private function supplierInput(array $post, $location)
+    {
+        $extra = $location === 'local' ? array('id_prov', 'id_kota', 'npwp', 'npwp_name', 'npwp_address') : array('id_negara', 'international_prov', 'international_kota');
+        $header = $this->pick($post, array_merge(self::$supplierFields, $extra));
+        $pic = $this->formRows($post['data1'] ?? null, array('name_pic' => 'name_pic', 'phone_pic' => 'phone_pic', 'email_pic' => 'email_pic', 'position_pic' => 'position_pic'), array());
+        if ($header === null || $pic === null || trim((string) $header['name_suplier']) === '') return null;
+        return array($header + array('suplier_location' => $location), $pic);
+    }
+
+    private function runSaveNewInternational()
+    {
+        $this->requirePermission($this->addPermission);
+        $this->auditData['action'] = 'insert';
+        $input = $this->supplierInput((array) $this->input->post(), 'international');
+        if ($input === null) return $this->invalid();
+        list($header, $pic) = $input;
+
+        // Suplier_model tidak pernah dimuat modul ini; endpoint sudah gagal sejak sebelum Fase 14.
+        $code = $this->Suplier_model->generate_id();
+        $header = array('id_suplier' => $code) + $header + array('deleted' => '0', 'created_on' => date('Y-m-d H:i:s'), 'created_by' => $this->auth->user_id());
+        $pic = $this->withKey($pic, 'id_suplier', $code);
+        $this->saveResult(function () use ($header, $pic) {
+            return $this->db->insert('master_supplier', $header) && $this->insertAll('child_supplier_pic', $pic) ? null : 'write_failed';
+        }, 'Tambah supplier ' . $code, 'Success Save Item. invenThanks ...');
+    }
+
+    private function updateSupplier($location)
+    {
+        $this->requirePermission($this->managePermission);
+        $this->auditData['action'] = 'update';
+        $post = (array) $this->input->post();
+        $id = $post['id_suplier'] ?? null;
+        $input = $this->supplierInput($post, $location);
+        if (!$this->isCode($id) || $input === null) return $this->invalid();
+        list($header, $pic) = $input;
+        $this->auditData['id'] = (string) $id;
+        if (!$this->exists('master_supplier', array('id_suplier' => $id, 'deleted' => '0'))) return $this->invalid('not_found');
+
+        $pic = $this->withKey($pic, 'id_suplier', $id);
+        $this->saveResult(function () use ($id, $header, $pic) {
+            $ok = $this->db->where('id_suplier', $id)->update('master_supplier', $header)
+                && $this->db->delete('child_supplier_pic', array('id_suplier' => $id))
+                && $this->insertAll('child_supplier_pic', $pic);
+            return $ok ? null : 'write_failed';
+        }, 'Ubah supplier ' . $id, 'Success Save Item. invenThanks ...');
+    }
+
+    private function runSaveEditLocal()
+    {
+        $this->updateSupplier('local');
+    }
+
+    private function runSaveEditInternational()
+    {
+        $this->updateSupplier('international');
+    }
+
+    private function runSaveEditinventory()
+    {
+        $this->requirePermission($this->managePermission);
+        $this->auditData['action'] = 'update';
+        $post = (array) $this->input->post();
+        $hd = $post['hd1'] ?? null;
+        $id = is_array($hd) && isset($hd['1']['id_inventory']) ? $hd['1']['id_inventory'] : null;
+        if (!$this->isCode($id)) return $this->invalid();
+        $this->auditData['id'] = (string) $id;
+
+        $session = $this->session->userdata('app_session');
+        $headers = $this->formRows($hd, array('id_type' => 'inventory_1', 'nama' => 'nm_inventory'), array('modified_on' => date('Y-m-d H:i:s'), 'modified_by' => $this->auth->user_id(), 'deleted' => '0'));
+        $new = $this->formRows($post['data1'] ?? null, array('name_compotition' => 'name_compotition'), array('id_category1' => $id, 'deleted' => '0', 'created_on' => date('Y-m-d H:i:s'), 'created_by' => $session['id_user'] ?? null));
+        $old = $this->formRows($post['data2'] ?? null, array('id_compotition' => 'id_compotition', 'name_compotition' => 'name_compotition'), array('deleted' => '0', 'modified_on' => date('Y-m-d H:i:s'), 'modified_by' => $session['id_user'] ?? null));
+        if ($headers === null || $new === null || $old === null) return $this->invalid();
+        foreach ($old as $row) {
+            if (!$this->isCode($row['id_compotition'])) return $this->invalid();
+        }
+        if (!$this->exists('ms_inventory_category1', array('id_category1' => $id))) return $this->invalid('not_found');
+
+        $this->saveResult(function () use ($id, $headers, $new, $old) {
+            foreach ($headers as $row) {
+                if (!$this->db->where('id_category1', $id)->update('ms_inventory_category1', $row)) return 'write_failed';
+            }
+            if (!$this->insertAll('ms_compotition', $new)) return 'write_failed';
+            foreach ($old as $row) {
+                $info = $row['id_compotition'];
+                unset($row['id_compotition']);
+                // Komposisi milik inventory lain tidak ikut terubah.
+                if (!$this->db->where(array('id_compotition' => $info, 'id_category1' => $id))->update('ms_compotition', $row)) return 'write_failed';
+            }
+            return null;
+        }, 'Ubah inventory ' . $id, 'Success Save Item. invenThanks ...');
+    }
+
+    private function runGetkota()
+    {
+        $this->requirePermission(array($this->viewPermission, $this->addPermission, $this->managePermission));
+        $id_prov = $this->input->get('id_prov');
+        $data = array();
+        if ($this->isCode($id_prov)) {
+            $data = $this->Customer_model->carikota($id_prov);
+        } else {
+            $this->auditReason = 'invalid_input';
+        }
+        $this->auditData['row_count'] = count($data);
+        echo "<select id='id_kota' name='id_kota' class='form-control input-sm select2'>";
+        echo "<option value=''>--Pilih--</option>";
+        foreach ($data as $st) {
+            echo "<option value='" . html_escape($st->id_prov) . "'>" . html_escape($st->nama_kota) . "</option>";
+        }
+        echo "</select>";
+    }
+
+    private function runSaveNewinventoryold()
+    {
+        $this->requirePermission($this->addPermission);
+        $this->auditData['action'] = 'insert';
+        $data = $this->pick((array) $this->input->post(), array('inventory_1', 'nm_inventory'));
+        if ($data === null) return $this->invalid();
+
+        // Suplier_model tidak pernah dimuat modul ini; endpoint sudah gagal sejak sebelum Fase 14.
+        $code = $this->Suplier_model->generate_id();
+        $row = array('id_category1' => $code, 'id_type' => $data['inventory_1'], 'nama' => $data['nm_inventory'], 'aktif' => 'aktif',
+            'created_on' => date('Y-m-d H:i:s'), 'created_by' => $this->auth->user_id(), 'deleted' => '0');
+        $this->saveResult(function () use ($row) {
+            return $this->db->insert('ms_inventory_category1', $row) ? null : 'write_failed';
+        }, 'Tambah inventory ' . $code, 'Success Save Item. invenThanks ...');
+    }
 }

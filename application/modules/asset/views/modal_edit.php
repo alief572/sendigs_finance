@@ -1,6 +1,6 @@
 <?php
 
-$qData	= "SELECT * FROM asset WHERE id='" . $this->uri->segment(3) . "'";
+$qData	= "SELECT * FROM asset WHERE id='" . (int) $this->uri->segment(3) . "'";
 $dataD	= $this->db->query($qData)->result_array();
 // $list_dept = $this->Asset_model->getList('department');
 $list_catg = $this->Asset_model->getList('asset_category');
