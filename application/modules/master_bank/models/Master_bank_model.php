@@ -45,7 +45,8 @@ class Master_bank_model extends BF_Model
 
         $all_data = $this->db->count_all_results('', false);
 
-        $this->db->limit($length, $start);
+        $start = max(0, (int) $start);
+        $this->db->limit((int) $length > 0 ? (int) $length : 10, $start);
 
         $get_data = $this->db->get()->result_array();
 
@@ -76,10 +77,10 @@ class Master_bank_model extends BF_Model
 
             $hasil[] = [
                 'no' => $no,
-                'bank' => $item['nama_bank'],
-                'coa_bank' => $item['coa_bank'] . ' - ' . $nm_coa_bank,
-                'account_number' => $item['rekening'],
-                'account_name' => $item['nama'],
+                'bank' => html_escape($item['nama_bank']),
+                'coa_bank' => html_escape($item['coa_bank'] . ' - ' . $nm_coa_bank),
+                'account_number' => html_escape($item['rekening']),
+                'account_name' => html_escape($item['nama']),
                 'action' => $action
             ];
         endforeach;

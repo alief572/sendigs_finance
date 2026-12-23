@@ -2,6 +2,7 @@
 define('BASEPATH', __DIR__);
 class BF_Model {}
 function has_permission($permission) { return false; }
+function html_escape($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 require dirname(__DIR__) . '/models/Master_bank_model.php';
 class BankSearchInput
 {

@@ -30,9 +30,236 @@ class Menus extends Admin_Controller
     date_default_timezone_set("Asia/Bangkok");
   }
 
-  public function index()
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('menus', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses menu ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
+
+    private function isId($value)
+    {
+        return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/D', (string) $value) === 1;
+    }
+
+    private function rejectSave($reason, $key = 'save')
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array($key => false));
+    }
+
+    /** redirect() menghentikan proses, jadi event dicatat lebih dulu. */
+    private function failRedirect($reason)
+    {
+        $this->auditReason = $reason;
+        $this->completeAudit('Permintaan menu ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+        $this->template->set_message("Invalid ID", 'error');
+        redirect('Menus');
+    }
+
+    /** Nilai form skalar; null bila ada yang bukan string. */
+    private function fields(array $names)
+    {
+        $data = array();
+        foreach ($names as $name) {
+            $value = $this->input->post($name);
+            if ($value !== null && !is_string($value)) return null;
+            $data[$name] = $value;
+        }
+        return $data;
+    }
+
+    /** $work mengembalikan null bila semua tulis berhasil, selain itu kode alasan. */
+    private function transaction($work)
+    {
+        $this->db->trans_begin();
+        try {
+            $reason = $work();
+            if ($reason === null && ($this->db->trans_status() === FALSE || !$this->db->trans_commit())) {
+                $reason = 'commit_failed';
+            }
+            if ($reason !== null) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        return $reason;
+    }
+
+    //============================================= ENDPOINT =============================================
+
+    public function index()
+    {
+        $this->audited(__FUNCTION__, 'Membuka daftar menu', 'runIndex');
+    }
+
+    public function create()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form menu baru', 'runCreate');
+    }
+
+    public function edit()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form edit menu', 'runEdit');
+    }
+
+    public function modalAdd_Permission()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form tambah permission', 'runModalAddPermission');
+    }
+
+    public function save_data_Menus()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan menu', 'runSaveDataMenus');
+    }
+
+    public function hapus_Menus()
+    {
+        $this->audited(__FUNCTION__, 'Menghapus menu', 'runHapusMenus');
+    }
+
+    public function print_request($id)
+    {
+        $this->audited(__FUNCTION__, 'Mencetak data dari menu', 'runPrintRequest', array($id));
+    }
+
+    public function downloadExcel()
+    {
+        $this->audited(__FUNCTION__, 'Mengunduh data dari menu', 'runDownloadExcel');
+    }
+
+  private function runModalAddPermission()
   {
-    $this->auth->restrict($this->viewPermission);
+    $this->requirePermission(array($this->addPermission, $this->managePermission));
+    $this->template->render('modalAdd_Permission');
+  }
+
+  private function runSaveDataMenus()
+  {
+    $type = $this->input->post('type');
+    $edit = $type === 'edit';
+    // Izin diperiksa sebelum ada yang ditulis; dulu baris permission dibuat lebih dulu.
+    $this->requirePermission($edit ? $this->managePermission : $this->addPermission);
+    $this->auditData['action'] = $edit ? 'update' : 'insert';
+
+    $data = $this->fields(array('title', 'link', 'icon', 'target', 'group_menu', 'parent_id', 'permission_id', 'status', 'order'));
+    $id = $this->input->post('id');
+    if ($data === null || trim((string) $data['title']) === '' || ($edit && !$this->isId($id))) return $this->rejectSave('invalid_input');
+    if ($edit) {
+      $this->auditData['id'] = (string) (int) $id;
+      if (!$this->db->get_where('menus', array('id' => (int) $id))->row()) return $this->rejectSave('not_found');
+    }
+
+    $legacy = null;
+    $reason = $this->transaction(function () use ($edit, $id, &$data, &$legacy) {
+      if ($edit) {
+        if ($this->Menus_model->update_batch(array(array('id' => (int) $id) + $data), 'id') === false) return 'write_failed';
+        $this->auditData['id'] = (string) (int) $id;
+      } else {
+        $max = $this->db->select('MAX(id) AS id_max')->get('menus')->result_array();
+        $idMax = (int) ($max[0]['id_max'] ?? 0) + 1;
+        $status = $this->db->query("SHOW TABLE STATUS LIKE 'permissions' ")->row();
+        $first = (int) ($status->Auto_increment ?? 0);
+        $rows = array();
+        foreach (array('View', 'Add', 'Manage', 'Delete') as $i => $action) {
+          $rows[] = array(
+            'id_permission' => $first + $i,
+            'nm_permission' => str_replace(" ", "_", $data['title']) . '.' . $action,
+            'id_menu' => $idMax,
+            'nm_menu' => $data['title'],
+            'ket' => $action,
+            'created_on' => date("Y-m-d H:i:s"),
+            'created_by' => $this->auth->user_id()
+          );
+        }
+        if ($this->db->insert_batch('permissions', $rows) === false) return 'write_failed';
+        $data['permission_id'] = $first;
+        $newId = $this->Menus_model->insert($data);
+        if (!is_numeric($newId)) return 'write_failed';
+        $this->auditData['id'] = (string) $newId;
+      }
+      $legacy = $this->db->last_query();
+      return null;
+    });
+    if ($reason !== null) return $this->rejectSave($reason);
+
+    $label = $edit ? 'SUKSES, Edit data Menus ' : 'SUKSES, tambah data Menus ';
+    simpan_aktifitas($edit ? $this->managePermission : $this->addPermission, $this->auditData['id'], $label . $this->auditData['id'], 1, $legacy, 1);
+    echo json_encode(array('save' => true));
+  }
+
+  private function runHapusMenus()
+  {
+    $this->requirePermission($this->deletePermission);
+    $this->auditData['action'] = 'delete';
+    $id = $this->uri->segment(3);
+    if ($this->input->method() !== 'post') return $this->rejectSave('method_not_allowed', 'delete');
+    if (!$this->isId($id)) return $this->rejectSave('invalid_input', 'delete');
+    $this->auditData['id'] = (string) (int) $id;
+    $menu = $this->db->get_where('menus', array('id' => (int) $id))->row();
+    if (!$menu) return $this->rejectSave('not_found', 'delete');
+
+    // Permission dihapus berdasarkan judul; bila judulnya dipakai menu lain, permission itu dipertahankan.
+    $title = (string) $menu->title;
+    $shared = $this->db->get_where('menus', array('title' => $title))->num_rows() > 1;
+
+    $legacy = null;
+    $reason = $this->transaction(function () use ($id, $title, $shared, &$legacy) {
+      if (!$shared && $title !== '' && !$this->db->where('nm_menu', $title)->delete('permissions')) return 'write_failed';
+      if (!$this->Menus_model->delete((int) $id)) return 'write_failed';
+      $legacy = $this->db->last_query();
+      return null;
+    });
+    if ($reason !== null) return $this->rejectSave($reason, 'delete');
+
+    simpan_aktifitas($this->deletePermission, (int) $id, "SUKSES, Delete data Menus " . (int) $id, 1, $legacy, 1);
+    echo json_encode(array('delete' => true, 'idx' => (int) $id));
+  }
+
+  private function runIndex()
+  {
+    $this->requirePermission($this->viewPermission);
 
     $data = $this->Menus_model->where()->order_by('id', 'ASC')->find_all();
 
@@ -42,9 +269,9 @@ class Menus extends Admin_Controller
   }
 
   //Create New Customer
-  public function create()
+  private function runCreate()
   {
-    $this->auth->restrict($this->addPermission);
+    $this->requirePermission($this->addPermission);
     $datmenu       = $this->Menus_model->pilih_menu();
     $datgroupmenu    = $this->Menus_model->pilih_menu_group();
     $permission      = $this->Menus_model->pilih_permission();
@@ -57,15 +284,14 @@ class Menus extends Admin_Controller
     $this->template->render('menus_form');
   }
   //Edit Menus
-  public function edit()
+  private function runEdit()
   {
-    $this->auth->restrict($this->managePermission);
+    $this->requirePermission($this->managePermission);
     $id = $this->uri->segment(3);
-    $data  = $this->Menus_model->find_by(array('id' => $id));
-    if (!$data) {
-      $this->template->set_message("Invalid ID", 'error');
-      redirect('Menus');
-    }
+    if (!$this->isId($id)) return $this->failRedirect('invalid_input');
+    $this->auditData['id'] = (string) (int) $id;
+    $data  = $this->Menus_model->find_by(array('id' => (int) $id));
+    if (!$data) return $this->failRedirect('not_found');
     $datmenu       = $this->Menus_model->pilih_menu();
     $datgroupmenu    = $this->Menus_model->pilih_menu_group();
     $permission      = $this->Menus_model->pilih_permission();
@@ -78,183 +304,9 @@ class Menus extends Admin_Controller
     $this->template->title('Edit Master Menu');
     $this->template->render('menus_form');
   }
-  public function modalAdd_Permission()
+  private function runPrintRequest($id)
   {
-    $this->template->render('modalAdd_Permission');
-  }
-  //Save customer ajax
-  public function save_data_Menus()
-  {
-    //echo"<pre>";print_r($this->input->post());exit;
-    $type           = $this->input->post("type");
-    $id             = $this->input->post("id");
-    $title          = $this->input->post("title");
-    $link           = $this->input->post("link");
-    $icon           = $this->input->post('icon');
-    $target         = $this->input->post('target');
-    $group_menu     = $this->input->post('group_menu');
-    $parent_id      = $this->input->post('parent_id');
-    $permission_id  = $this->input->post('permission_id');
-
-    $max_menu = $this->db->select('MAX(id) AS id_max')->get('menus')->result_array();
-    $id_max = $max_menu[0]['id_max'] + 1;
-
-    if ($type != "edit") {
-      $query_id = $this->db->query("SHOW TABLE STATUS LIKE 'permissions' ");
-      $row_id = $query_id->row();
-      $id_permissions = $row_id->Auto_increment;
-      $permission_nm = str_replace(" ", "_", $title) . ".View";
-
-      $data_perm[0] = array(
-        'id_permission' => $id_permissions + 0,
-        'nm_permission' => str_replace(" ", "_", $title) . ".View",
-        'id_menu' => $id_max,
-        'nm_menu' => $title,
-        'ket' => 'View',
-        'created_on' => date("Y-m-d H:i:s"),
-        'created_by' => $this->auth->user_id()
-      );
-      $data_perm[1] = array(
-        'id_permission' => $id_permissions + 1,
-        'nm_permission' => str_replace(" ", "_", $title) . ".Add",
-        'id_menu' => $id_max,
-        'nm_menu' => $title,
-        'ket' => 'Add',
-        'created_on' => date("Y-m-d H:i:s"),
-        'created_by' => $this->auth->user_id()
-      );
-      $data_perm[2] = array(
-        'id_permission' => $id_permissions + 2,
-        'nm_permission' => str_replace(" ", "_", $title) . ".Manage",
-        'id_menu' => $id_max,
-        'nm_menu' => $title,
-        'ket' => 'Manage',
-        'created_on' => date("Y-m-d H:i:s"),
-        'created_by' => $this->auth->user_id()
-      );
-      $data_perm[3] = array(
-        'id_permission' => $id_permissions + 3,
-        'nm_permission' => str_replace(" ", "_", $title) . ".Delete",
-        'id_menu' => $id_max,
-        'nm_menu' => $title,
-        'ket' => 'Delete',
-        'created_on' => date("Y-m-d H:i:s"),
-        'created_by' => $this->auth->user_id()
-      );
-      $this->db->insert_batch("permissions", $data_perm);
-      $permission_id = $id_permissions;
-    }
-    $status         = $this->input->post('status');
-    $order          = $this->input->post('order');
-    if ($type == "edit") {
-      $this->auth->restrict($this->managePermission);
-      if ($id != "") {
-        $data = array(
-          array(
-            'id' => $id,
-            'title' => $title,
-            'link' => $link,
-            'icon' => $icon,
-            'target' => $target,
-            'group_menu' => $group_menu,
-            'parent_id' => $parent_id,
-            'permission_id' => $permission_id,
-            'status' => $status,
-            'order' => $order,
-          )
-        );
-        //Update data
-        $result = $this->Menus_model->update_batch($data, 'id');
-        $keterangan     = "SUKSES, Edit data Menus " . $id . ", atas Nama : " . $title;
-        $status         = 1;
-        $nm_hak_akses   = $this->addPermission;
-        $kode_universal = $id;
-        $jumlah         = 1;
-        $sql            = $this->db->last_query();
-      } else {
-        $result = FALSE;
-        $keterangan     = "GAGAL, Edit data Menus " . $id . ", atas Nama : " . $title;
-        $status         = 1;
-        $nm_hak_akses   = $this->addPermission;
-        $kode_universal = $kdcab;
-        $jumlah         = 1;
-        $sql            = $this->db->last_query();
-      }
-      simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-    } else //Add New
-    {
-      $this->auth->restrict($this->addPermission);
-      $data = array(
-        'title' => $title,
-        'link' => $link,
-        'icon' => $icon,
-        'target' => $target,
-        'group_menu' => $group_menu,
-        'parent_id' => $parent_id,
-        'permission_id' => $permission_id,
-        'status' => $status,
-        'order' => $order,
-      );
-      //Add Data
-      $id = $this->Menus_model->insert($data);
-      if (is_numeric($id)) {
-        $keterangan     = "SUKSES, tambah data Menus " . $id . ", atas Nama : " . $title;
-        $status         = 1;
-        $nm_hak_akses   = $this->addPermission;
-        $kode_universal = 'NewData';
-        $jumlah         = 1;
-        $sql            = $this->db->last_query();
-        $result         = TRUE;
-      } else {
-        $keterangan     = "GAGAL, tambah data Menus " . $id . ", atas Nama : " . $title;
-        $status         = 0;
-        $nm_hak_akses   = $this->addPermission;
-        $kode_universal = 'NewData';
-        $jumlah         = 1;
-        $sql            = $this->db->last_query();
-        $result = FALSE;
-      }
-      //Save Log
-      simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-    }
-    $param = array(
-      'save' => $result
-    );
-    echo json_encode($param);
-  }
-  function hapus_Menus()
-  {
-    $this->auth->restrict($this->deletePermission);
-    $id = $this->uri->segment(3);
-    if ($id != '') {
-      $get = $this->db->get_where('menus', array('id' => $id))->row();
-      $this->db->where(array('nm_menu' => $get->title))->delete('permissions');
-      $result = $this->Menus_model->delete($id);
-      $keterangan     = "SUKSES, Delete data Menus " . $id;
-      $status         = 1;
-      $nm_hak_akses   = $this->addPermission;
-      $kode_universal = $id;
-      $jumlah         = 1;
-      $sql            = $this->db->last_query();
-    } else {
-      $result = 0;
-      $keterangan     = "GAGAL, Delete data Menus " . $id;
-      $status         = 0;
-      $nm_hak_akses   = $this->addPermission;
-      $kode_universal = $id;
-      $jumlah         = 1;
-      $sql            = $this->db->last_query();
-    }
-    //Save Log
-    simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-    $param = array(
-      'delete' => $result,
-      'idx' => $id
-    );
-    echo json_encode($param);
-  }
-  function print_request($id)
-  {
+    $this->requirePermission($this->viewPermission);
     $id_customer = $id;
     $mpdf = new mPDF('', '', '', '', '', '', '', '', '', '');
     $mpdf->SetImportUse();
@@ -280,8 +332,9 @@ class Menus extends Admin_Controller
     $this->mpdf->Output();
   }
 
-  function downloadExcel()
+  private function runDownloadExcel()
   {
+    $this->requirePermission($this->viewPermission);
     $data = $this->Customer_model->select("customer.id_customer,
         customer.nm_customer,
         customer.bidang_usaha,

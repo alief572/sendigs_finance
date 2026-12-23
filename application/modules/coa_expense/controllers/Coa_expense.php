@@ -26,114 +26,209 @@ class Coa_expense extends Admin_Controller
         date_default_timezone_set('Asia/Bangkok');
     }
 
-    // list
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('coa_expense', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses COA expense ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
+
+    private function isId($value)
+    {
+        return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/D', (string) $value) === 1;
+    }
+
+    private function rejectSave($reason, $key = 'save')
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array($key => false));
+    }
+
+    private function findCoa($id)
+    {
+        return $this->db->get_where('coa_expense', array('id' => (int) $id))->row();
+    }
+
+    /** $work mengembalikan null bila semua tulis berhasil, selain itu kode alasan. */
+    private function transaction($work)
+    {
+        $this->db->trans_begin();
+        try {
+            $reason = $work();
+            if ($reason === null && ($this->db->trans_status() === FALSE || !$this->db->trans_commit())) {
+                $reason = 'commit_failed';
+            }
+            if ($reason !== null) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        return $reason;
+    }
+
+    //============================================= ENDPOINT =============================================
+
     public function index()
     {
+        $this->audited(__FUNCTION__, 'Membuka master COA expense', 'runIndex');
+    }
+
+    public function create()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form COA expense baru', 'runCreate');
+    }
+
+    public function edit($id)
+    {
+        $this->audited(__FUNCTION__, 'Membuka form edit COA expense', 'runEdit', array($id));
+    }
+
+    public function save()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan COA expense', 'runSave');
+    }
+
+    public function delete($id)
+    {
+        $this->audited(__FUNCTION__, 'Menghapus COA expense', 'runDelete', array($id));
+    }
+
+    private function runIndex()
+    {
+        $this->requirePermission($this->viewPermission);
         $data = $this->Coa_expense_model->GetList();
+        $this->auditData['row_count'] = $data ? count($data) : 0;
         $this->template->set('results', $data);
         $this->template->page_icon('fa fa-list');
         $this->template->title('Master Coa');
         $this->template->render('index');
     }
 
-    // create
-    public function create()
+    private function runCreate()
     {
-        $data_coa = $this->All_model->GetCoaCombo();
-        $this->template->set('datacoa', $data_coa);
+        $this->requirePermission($this->addPermission);
+        $this->template->set('datacoa', $this->All_model->GetCoaCombo());
         $this->template->render('form');
     }
 
-    // edit
-    public function edit($id)
+    private function runEdit($id)
     {
-        $data = $this->Coa_expense_model->GetData($id);
-        $data_coa = $this->All_model->GetCoaCombo();
-        // $data_approval = $this->All_model->GetOneTable('user_emp', '', 'nama_karyawan');
-        $this->template->set('datacoa', $data_coa);
-        // $this->template->set('data_approval', $data_approval);
+        $this->requirePermission($this->managePermission);
+        $data = $this->isId($id) ? $this->Coa_expense_model->GetData((int) $id) : false;
+        if (!$data) {
+            $this->auditReason = $this->isId($id) ? 'not_found' : 'invalid_input';
+            echo 'Data tidak ditemukan.';
+            return;
+        }
+        $this->auditData['id'] = (string) (int) $id;
+        $this->template->set('datacoa', $this->All_model->GetCoaCombo());
         $this->template->set('data', $data);
         $this->template->page_icon('fa fa-list');
         $this->template->render('form');
     }
 
-    // save
-    public function save()
+    private function runSave()
     {
-        $id                     = $this->input->post("id");
-        $jenis_pengeluaran      = $this->input->post("jenis_pengeluaran");
-        $keterangan             = $this->input->post("keterangan");
-        $coadata                = $this->input->post("coa");
+        $id = $this->input->post('id');
+        $id = $id === null ? '' : $id;
+        $this->requirePermission($id === '' ? $this->addPermission : $this->managePermission);
+        $this->auditData['action'] = $id === '' ? 'insert' : 'update';
 
-        $coa_numbers    = [];
-        $coa_string       = [];
-
-        foreach ($coadata as $cod) {
-            $parts = explode(' - ', $cod);
-
-            $coa_numbers[]   = trim($parts[0]);
-            $coa_string[]    = trim($parts[0]) . '-' . trim($parts[1]);
+        $jenis = $this->input->post('jenis_pengeluaran');
+        $keterangan = $this->input->post('keterangan');
+        $coadata = $this->input->post('coa');
+        if (($id !== '' && !$this->isId($id)) || !in_array($jenis, array('Expense', 'PR Department', 'Kasbon', 'Asset', 'Transport'), true)
+            || !is_string($keterangan) || !is_array($coadata) || !$coadata) {
+            return $this->rejectSave('invalid_input');
+        }
+        $numbers = array();
+        foreach ($coadata as $option) {
+            // Nilai pilihan berbentuk "nomor - nama"; yang disimpan hanya nomornya.
+            $parts = is_string($option) ? explode(' - ', $option) : array();
+            if (count($parts) < 2 || !preg_match('/^[0-9][0-9.\-]{1,29}$/D', trim($parts[0]))) return $this->rejectSave('invalid_input');
+            $numbers[] = trim($parts[0]);
+        }
+        if ($id !== '') {
+            $this->auditData['id'] = (string) (int) $id;
+            if (!$this->findCoa($id)) return $this->rejectSave('not_found');
         }
 
-        $coa          = implode(';', $coa_numbers);
-        $coa_name     = implode(';', $coa_string);
-
-        if ($id != "") {
-            $data = array(
-                array(
-                    'id'                => $id,
-                    'jenis_pengeluaran' => $jenis_pengeluaran,
-                    'keterangan'        => $keterangan,
-                    'coa'               => $coa,
-                    // 'coa_name'          => $coa_name,
-                )
-            );
-            $result         = $this->Coa_expense_model->update_batch($data, 'id');
-            $keterangan     = "SUKSES, Edit data " . $id;
-            $status         = 1;
-            $nm_hak_akses   = $this->managePermission;
-            $kode_universal = $id;
-            $jumlah         = 1;
-            $sql            = $this->db->last_query();
-            simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-        } else {
-            $data =  array(
-                'jenis_pengeluaran' => $jenis_pengeluaran,
-                'keterangan'        => $keterangan,
-                'coa'               => $coa,
-                // 'coa_name'          => $coa_name,
-            );
-            $id = $this->Coa_expense_model->insert($data);
-            if (is_numeric($id)) {
-                $keterangan     = "SUKSES, tambah data " . $id;
-                $status         = 1;
-                $nm_hak_akses   = $this->addPermission;
-                $kode_universal = 'NewData';
-                $jumlah         = 1;
-                $sql            = $this->db->last_query();
-                $result         = TRUE;
+        $data = array('jenis_pengeluaran' => $jenis, 'keterangan' => $keterangan, 'coa' => implode(';', $numbers));
+        $legacy = null;
+        $reason = $this->transaction(function () use ($id, $data, &$legacy) {
+            if ($id !== '') {
+                if ($this->Coa_expense_model->update_batch(array(array('id' => (int) $id) + $data), 'id') === false) return 'write_failed';
             } else {
-                $keterangan     = "GAGAL, tambah data" . $id;
-                $status         = 0;
-                $nm_hak_akses   = $this->addPermission;
-                $kode_universal = 'NewData';
-                $jumlah         = 1;
-                $sql            = $this->db->last_query();
-                $result         = FALSE;
+                $newId = $this->Coa_expense_model->insert($data);
+                if (!is_numeric($newId)) return 'write_failed';
+                $this->auditData['id'] = (string) $newId;
             }
-            simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-        }
-        $param = array(
-            'save' => $result
-        );
-        echo json_encode($param);
+            $legacy = $this->db->last_query();
+            return null;
+        });
+        if ($reason !== null) return $this->rejectSave($reason);
+
+        simpan_aktifitas($id !== '' ? $this->managePermission : $this->addPermission, $this->auditData['id'],
+            ($id !== '' ? 'SUKSES, Edit data ' : 'SUKSES, tambah data ') . $this->auditData['id'], 1, $legacy, 1);
+        echo json_encode(array('save' => true));
     }
 
-    // delete
-    public function delete($id)
+    private function runDelete($id)
     {
-        $result = $this->Coa_expense_model->delete($id);
-        $param = array('delete' => $result);
-        echo json_encode($param);
+        $this->requirePermission($this->deletePermission);
+        $this->auditData['action'] = 'delete';
+        if ($this->input->method() !== 'post') return $this->rejectSave('method_not_allowed', 'delete');
+        if (!$this->isId($id)) return $this->rejectSave('invalid_input', 'delete');
+        $this->auditData['id'] = (string) (int) $id;
+        if (!$this->findCoa($id)) return $this->rejectSave('not_found', 'delete');
+
+        $reason = $this->transaction(function () use ($id) {
+            return $this->Coa_expense_model->delete((int) $id) ? null : 'write_failed';
+        });
+        if ($reason !== null) return $this->rejectSave($reason, 'delete');
+
+        history('Delete COA expense ' . (int) $id);
+        echo json_encode(array('delete' => true));
     }
 }
