@@ -301,13 +301,19 @@ class Budget_periodik_model extends BF_Model
 
 	public function updatebudget($data)
 	{
+		// Angka dan teks dari database dipaksa/di-escape sebelum dirangkai ke SQL.
+		$data['nilai'] = (float) $data['nilai'];
+		$data['coa'] = $this->db->escape_str($data['coa']);
+		$data['tahun'] = (int) $data['tahun'];
+		$ok = true;
 		if ($data['tipe'] == 'bulan') {
-			$this->db->query("update ms_budget set bulan_1=(bulan_1+" . $data['nilai'] . "),bulan_2=(bulan_2+" . $data['nilai'] . "), bulan_3=(bulan_3+" . $data['nilai'] . "), bulan_4=(bulan_4+" . $data['nilai'] . "), bulan_5=(bulan_5+" . $data['nilai'] . "), bulan_6=(bulan_6+" . $data['nilai'] . "), bulan_7=(bulan_7+" . $data['nilai'] . "), bulan_8=(bulan_8+" . $data['nilai'] . "), bulan_9=(bulan_9+" . $data['nilai'] . "), bulan_10=(bulan_10+" . $data['nilai'] . "), bulan_11=(bulan_11+" . $data['nilai'] . "), bulan_12=(bulan_12+" . $data['nilai'] . "), total=(" . ($data['nilai'] * 12) . "), created_by_dept='" . $this->auth->user_id() . "', created_on_dept='" . date('Y-m-d H:i:s') . "' WHERE tahun='" . $data['tahun'] . "' and coa='" . $data['coa'] . "' and kategori='PEMBAYARAN PERIODIK'"); //and divisi='".$data['departement']."'
+			$ok = $this->db->query("update ms_budget set bulan_1=(bulan_1+" . $data['nilai'] . "),bulan_2=(bulan_2+" . $data['nilai'] . "), bulan_3=(bulan_3+" . $data['nilai'] . "), bulan_4=(bulan_4+" . $data['nilai'] . "), bulan_5=(bulan_5+" . $data['nilai'] . "), bulan_6=(bulan_6+" . $data['nilai'] . "), bulan_7=(bulan_7+" . $data['nilai'] . "), bulan_8=(bulan_8+" . $data['nilai'] . "), bulan_9=(bulan_9+" . $data['nilai'] . "), bulan_10=(bulan_10+" . $data['nilai'] . "), bulan_11=(bulan_11+" . $data['nilai'] . "), bulan_12=(bulan_12+" . $data['nilai'] . "), total=(" . ($data['nilai'] * 12) . "), created_by_dept='" . $this->auth->user_id() . "', created_on_dept='" . date('Y-m-d H:i:s') . "' WHERE tahun='" . $data['tahun'] . "' and coa='" . $data['coa'] . "' and kategori='PEMBAYARAN PERIODIK'"); //and divisi='".$data['departement']."'
 		}
 		if ($data['tipe'] == 'tahun') {
 			$bulan = date("n", strtotime('2021-' . $data['tanggal']));
-			$this->db->query("update ms_budget set bulan_" . $bulan . "=(bulan_" . $bulan . "+" . $data['nilai'] . "), total=(total+" . $data['nilai'] . "), created_by_dept='" . $this->auth->user_id() . "', created_on_dept='" . date('Y-m-d H:i:s') . "' WHERE tahun='" . $data['tahun'] . "' and coa='" . $data['coa'] . "' and kategori='PEMBAYARAN PERIODIK' "); //and divisi='".$data['departement']."'
+			$ok = $this->db->query("update ms_budget set bulan_" . $bulan . "=(bulan_" . $bulan . "+" . $data['nilai'] . "), total=(total+" . $data['nilai'] . "), created_by_dept='" . $this->auth->user_id() . "', created_on_dept='" . date('Y-m-d H:i:s') . "' WHERE tahun='" . $data['tahun'] . "' and coa='" . $data['coa'] . "' and kategori='PEMBAYARAN PERIODIK' "); //and divisi='".$data['departement']."'
 		}
+		return $ok !== false;
 	}
 	// get data
 	public function GetDataBudgetRutin($id)

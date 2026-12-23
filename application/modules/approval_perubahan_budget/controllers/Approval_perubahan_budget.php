@@ -23,6 +23,54 @@ class Approval_perubahan_budget extends Admin_Controller
 		date_default_timezone_set('Asia/Bangkok');
 	}
 
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('approval_perubahan_budget', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses approval perubahan budget ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
+
 	private function deptNames()
 	{
 		$names = $this->All_model->GetDeptCombo();
@@ -41,9 +89,9 @@ class Approval_perubahan_budget extends Admin_Controller
 	}
 
 	/** Halaman daftar: hanya kerangka, isi tabel datang dari get_data (DataTables server-side). */
-	public function index()
+	private function runIndex()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->requirePermission($this->viewPermission);
 		$this->template->title('Approval Perubahan Budget');
 		$this->template->render('index');
 	}
@@ -53,9 +101,9 @@ class Approval_perubahan_budget extends Admin_Controller
 	 * Respons membawa pending_total supaya judul tab "Menunggu approval (n)" ikut diperbarui.
 	 * shortcut: semua BG dimuat lalu disaring/diurut/dipotong di memori (nama departemen dari DB HRIS tidak bisa di-JOIN); pindahkan ke SQL bila BG sudah ribuan.
 	 */
-	public function get_data()
+	private function runGetData()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->requirePermission($this->viewPermission);
 		$e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
 		$names = $this->deptNames();
 		$dname = function ($d) use ($names) { return isset($names[$d]) ? $names[$d] : $d; };
@@ -159,9 +207,11 @@ class Approval_perubahan_budget extends Admin_Controller
 	}
 
 	/** Modal "Lihat" satu BG: sebelum dan sesudah tiap baris. */
-	public function view($no = '')
+	private function runView($no = '')
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->requirePermission($this->viewPermission);
+		if (!$this->isNo($no)) return $this->badRequest();
+		$this->auditData['no_doc'] = $no;
 		$bgs = $this->Budget_periodik_model->GetBgs(null, null, $no);
 		$bg = is_array($bgs) && isset($bgs[$no]) ? $bgs[$no] : null;
 		$names = $this->deptNames();
@@ -172,12 +222,16 @@ class Approval_perubahan_budget extends Admin_Controller
 	}
 
 	/** Form keputusan per baris. */
-	public function proses($no = '')
+	private function runProses($no = '')
 	{
-		$this->auth->restrict($this->managePermission);
+		$this->requirePermission($this->managePermission);
+		if (!$this->isNo($no)) return $this->badRequest();
+		$this->auditData['no_doc'] = $no;
 		$bgs = $this->Budget_periodik_model->GetBgs(null, null, $no);
 		$bg = is_array($bgs) && isset($bgs[$no]) ? $bgs[$no] : null;
 		if (!$bg || $bg['status'] !== 'pending') {
+			$this->auditReason = $bg ? 'already_processed' : 'not_found';
+			$this->completeAudit('Membuka form keputusan ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
 			$this->template->set_message($bg ? 'Perubahan ini sudah diputuskan dan tidak bisa diubah.' : 'Invalid Data', 'error');
 			redirect('approval_perubahan_budget');
 			return;
@@ -190,10 +244,17 @@ class Approval_perubahan_budget extends Admin_Controller
 	}
 
 	/** POST: no_bg, decision[id_baris] = A|R, note[id_baris]. */
-	public function save_decision()
+	private function runSaveDecision()
 	{
-		$this->auth->restrict($this->managePermission);
+		$this->requirePermission($this->managePermission);
+		$this->auditData['action'] = 'decide';
 		$no = trim((string) $this->input->post('no_bg'));
+		if (!$this->isNo($no)) {
+			$this->auditReason = 'invalid_input';
+			$this->jsonOut(array('save' => 0, 'msg' => 'Data tidak valid.'));
+			return;
+		}
+		$this->auditData['no_doc'] = $no;
 		$decision = (array) $this->input->post('decision');
 		$note = (array) $this->input->post('note');
 		$decisions = array();
@@ -202,10 +263,50 @@ class Approval_perubahan_budget extends Admin_Controller
 		}
 		list($ok, $msg, $a, $r) = $this->Budget_periodik_model->DecideBg($no, $decisions, $this->userName());
 		simpan_aktifitas($this->managePermission, 'UpdateData', ($ok ? 'SUKSES' : 'GAGAL') . ', keputusan perubahan budget ' . $no, $a + $r, '', $ok ? 1 : 0);
+		$this->auditData['row_count'] = $a + $r;
 		if (!$ok) {
+			$this->auditReason = 'rejected';
 			$this->jsonOut(array('save' => 0, 'msg' => $msg));
 			return;
 		}
 		$this->jsonOut(array('save' => 1, 'no_bg' => $no, 'approved' => $a, 'rejected' => $r));
 	}
+
+	private function isNo($value)
+	{
+		return is_string($value) && preg_match('/^[A-Za-z0-9\-]{1,30}$/D', $value) === 1;
+	}
+
+	private function badRequest()
+	{
+		$this->auditReason = 'invalid_input';
+		echo 'Data tidak valid.';
+	}
+
+    //============================================= ENDPOINT =============================================
+
+    public function index()
+    {
+        $this->audited(__FUNCTION__, 'Membuka approval perubahan budget', 'runIndex');
+    }
+
+    public function get_data()
+    {
+        $this->audited(__FUNCTION__, 'Data approval perubahan budget', 'runGetData');
+    }
+
+    public function view($no = '')
+    {
+        $this->audited(__FUNCTION__, 'Membuka rincian perubahan budget', 'runView', array($no));
+    }
+
+    public function proses($no = '')
+    {
+        $this->audited(__FUNCTION__, 'Membuka form keputusan budget', 'runProses', array($no));
+    }
+
+    public function save_decision()
+    {
+        $this->audited(__FUNCTION__, 'Memutuskan perubahan budget', 'runSaveDecision');
+    }
 }

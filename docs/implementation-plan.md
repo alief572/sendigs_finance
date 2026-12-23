@@ -874,3 +874,8 @@ Fitur yang sudah rusak sebelumnya (model tidak dimuat) tidak dihidupkan. Rincian
 
 `users`, `menus`, `permissions`, `master_bank`, `coa_expense`, dan 4 endpoint 2FA. Tanpa migrasi.
 Penyalin izin massal dimatikan; 2FA butuh konfirmasi password milik sendiri. Rincian: `docs/audits/phase-15-completion.md`.
+
+## Audit Trail Fase 16 — Budget (selesai 23 Desember 2026)
+
+41 endpoint `budget_rutin`, `budget_periodik`, `budget_coa`, ditambah `approval_perubahan_budget`. Tanpa migrasi.
+Controller lama `budget_coa/budget` dimatikan; bug loop simpan budget tahunan diperbaiki. Rincian: `docs/audits/phase-16-completion.md`.

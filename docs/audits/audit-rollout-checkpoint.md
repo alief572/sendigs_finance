@@ -1,5 +1,9 @@
 # Checkpoint rollout Audit Trail
 
+## Terbaru: Fase 16 SELESAI (41/41), 23 Desember 2026
+
+`budget_rutin` 10, `budget_periodik` 7, `budget_coa` 24, plus approval perubahan budget 5. Berikutnya Fase 17 hanya jika diminta. [Penutupan Fase 16](phase-16-completion.md).
+
 ## Terbaru: Fase 15 SELESAI, 23 Desember 2026
 
 `users` 6 + 2FA 4, `menus` 8, `permissions` 7, `coa_expense` 5, `master_bank` 6. Berikutnya Fase 16 hanya jika diminta. [Penutupan Fase 15](phase-15-completion.md).

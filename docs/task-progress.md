@@ -1,3 +1,13 @@
+# Audit Trail Fase 16 SELESAI: budget (23 Desember 2026)
+
+- **Status**: selesai lokal, tervalidasi fixture, belum di-commit. Fase 0-16 selesai; 17-20 belum.
+- **File**: controller `budget_coa` (Budget_coa, Budget), `budget_rutin`, `budget_periodik`, `approval_perubahan_budget`; model rutin dan periodik; dua tes baru; manifest; `docs/audits/phase-16-completion.md`.
+- **Keputusan dan masalah**: lihat laporan penutupan.
+- **Validasi**: 545 dan 698 PASS; tes lama periodik PASS (Controller dengan view dinormalkan ke LF). DB nyata dan browser tidak diuji.
+- **Langkah berikutnya**: cek izin, periksa data budget tahunan, commit bila diminta; Fase 17 hanya bila diminta.
+
+---
+
 # Audit Trail Fase 15 SELESAI: settings dan keuangan (23 Desember 2026)
 
 - **Status**: selesai lokal, tervalidasi fixture, belum di-commit. Fase 0-15 selesai; 16-20 belum.
