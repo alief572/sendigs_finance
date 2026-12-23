@@ -1,3 +1,14 @@
+# Kasbon Expense Report mengikuti pembuat PR: selesai (23 Desember 2026)
+
+- **Status**: selesai, belum di-commit dan belum di-deploy. Tidak ada fase tersisa.
+- **File**: `expense/controllers/Expense.php`, `expense/tests/Kasbon_selection_test.php`, `expense/tests/Batch2_audit_test.php` (mock `user_id`).
+- **Keputusan**: pemilik = pembuat PR (permintaan user); PR/`tipe_pr` tidak dikenali disembunyikan dari user biasa.
+- **Validasi**: `Kasbon_selection_test` 97 PASS; `php -l` PASS; `SELECT` read-only `.107`: 214 kasbon di modal semuanya punya pemilik. Tidak diuji lewat web.
+- **Masalah lama (gagal sama di `HEAD`)**: `Company_flow`, `Query_state`, `Subtabs_expense`, `Upload_permission_failure`, `Upload_requests`, `Visibility`. Test MySQL/repair tidak dijalankan.
+- **Terbuka**: daftar expense report masih per pembuat report; report buatan `finance` tidak terlihat oleh pembuat PR.
+
+---
+
 # Penutupan temuan Fase 20: Tahap 3 selesai di development (23 Desember 2026)
 
 - **Status**: 47 method di modul luar rencana kini tercatat. Belum di-commit; belum dibawa ke `upgrade/php-8.5`.

@@ -388,6 +388,7 @@ class ExpenseBatch2Load {
 
 class ExpenseBatch2Auth {
     public function is_admin() { return false; }
+    public function user_id() { return '206'; }
     public function user_name() {
         return 'tester';
     }
