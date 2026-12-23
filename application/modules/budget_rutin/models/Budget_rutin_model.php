@@ -85,9 +85,10 @@ class Budget_rutin_model extends BF_Model
     public function get_data()
     {
         $draw   = $this->input->post('draw');
-        $length = $this->input->post('length') ? intval($this->input->post('length')) : 10;
+        $length = intval($this->input->post('length')) > 0 ? intval($this->input->post('length')) : 10;
         $start  = $this->input->post('start') ? intval($this->input->post('start')) : 0;
         $search = $this->input->post('search');
+        if (!isset($search['value']) || !is_string($search['value'])) $search = array('value' => '');
 
         // Total count
         $this->db->from('warehouse w');
@@ -144,7 +145,7 @@ class Budget_rutin_model extends BF_Model
         foreach ($query->result() as $row) {
             $no++;
             $action = '';
-            $code_budget = !empty($row->code_budget) ? $row->code_budget : 'BR-00002';
+            $code_budget = !empty($row->code_budget) ? preg_replace('/[^A-Za-z0-9\-]/', '', $row->code_budget) : 'BR-00002';
 
             if (has_permission('Budget_Rutin.Manage')) {
                 $action .= '<a class="btn btn-sm btn-primary" href="javascript:void(0)" title="Kelola / Edit Budget" onclick="edit_warehouse_budget(\'' . $code_budget . '\')"><i class="fa fa-edit"></i> Edit</a> ';
@@ -160,7 +161,7 @@ class Budget_rutin_model extends BF_Model
 
             $data[] = [
                 'no'          => $no,
-                'warehouse'   => '<b>' . strtoupper($row->nm_gudang) . '</b>',
+                'warehouse'   => '<b>' . html_escape(strtoupper($row->nm_gudang)) . '</b>',
                 'last_update' => $last_date_str,
                 'action'      => $action
             ];

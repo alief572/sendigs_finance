@@ -30,6 +30,54 @@ class Budget_periodik extends Admin_Controller
 		$this->waktu = array("bulan" => "bulan", "tahun" => "tahun");
 	}
 
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('budget_periodik', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses budget periodik ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
+
 	private function deptNames()
 	{
 		$names = $this->All_model->GetDeptCombo();
@@ -97,9 +145,9 @@ class Budget_periodik extends Admin_Controller
 		return array($rows, $byDept, $pending, $names);
 	}
 
-	public function index()
+	private function runIndex()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->requirePermission($this->viewPermission);
 		list(, $byDept, $pending, $names) = $this->overview();
 		$dd = array();
 		foreach ($names as $id => $name) {
@@ -120,9 +168,9 @@ class Budget_periodik extends Admin_Controller
 	 * dan BG (nama departemen datang dari DB HRIS), jadi cari/urut/halaman dilakukan di sini, bukan di browser.
 	 * shortcut: seluruh ringkasan dihitung di memori tiap request, cukup untuk puluhan departemen; pindahkan ke SQL bila lebih.
 	 */
-	public function get_data()
+	private function runGetData()
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->requirePermission($this->viewPermission);
 		$e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
 		$fmt = function ($n) { return number_format((float) $n, 0, ',', '.'); };
 		list($rows) = $this->overview();
@@ -178,13 +226,15 @@ class Budget_periodik extends Admin_Controller
 					. ($canAdd && !$p ? ' <a class="btn o sm" href="' . $e(base_url('budget_periodik/edit/' . rawurlencode($r['dept']))) . '" style="text-decoration:none">Edit</a>' : ''),
 			);
 		}
+		$this->auditData['row_count'] = count($data);
 		$this->jsonOut(array('draw' => (int) $this->input->post('draw'), 'recordsTotal' => $total, 'recordsFiltered' => $filtered, 'data' => $data));
 	}
 
 	/** Modal "Lihat": rincian budget dan riwayat perubahan satu departemen. */
-	public function view($dept = '')
+	private function runView($dept = '')
 	{
-		$this->auth->restrict($this->viewPermission);
+		$this->requirePermission($this->viewPermission);
+		if (!$this->isDept($dept, true)) return $this->badRequest();
 		$masters = $this->Budget_periodik_model->GetMasters($dept);
 		$bgs = $this->Budget_periodik_model->GetBgs($dept);
 		$masters = is_array($masters) ? $masters : array();
@@ -241,15 +291,17 @@ class Budget_periodik extends Admin_Controller
 		$this->template->render('input_form');
 	}
 
-	public function create($key)
+	private function runCreate($key)
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->requirePermission($this->addPermission);
+		if (!$this->isDept($key)) return $this->badRequest();
 		$this->renderForm($key, 'Input Master Pembayaran Periodik');
 	}
 
-	public function edit($key)
+	private function runEdit($key)
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->requirePermission($this->addPermission);
+		if (!$this->isDept($key)) return $this->badRequest();
 		$this->renderForm($key, 'Input Master Pembayaran Periodik');
 	}
 
@@ -264,12 +316,15 @@ class Budget_periodik extends Admin_Controller
 	 * sebagai BG-YYMM-NNN pending dan baru berlaku setelah disetujui di Approval Perubahan Budget.
 	 * POST: departement, rows (JSON: seluruh baris form, baris lama dengan id, baris baru tanpa id).
 	 */
-	public function save_data()
+	private function runSaveData()
 	{
-		$this->auth->restrict($this->addPermission);
+		$this->requirePermission($this->addPermission);
+		$this->auditData['action'] = 'insert';
 		$dept = trim((string) $this->input->post('departement'));
 		$draft = json_decode((string) $this->input->post('rows'), true);
+		if ($this->isDept($dept)) $this->auditData['id'] = $dept;
 		$fail = function ($msg) use ($dept) {
+			$this->auditReason = 'rejected';
 			simpan_aktifitas($this->addPermission, 'NewData', 'GAGAL, ajukan perubahan budget ' . $dept, 0, '', 0);
 			$this->jsonOut(array('save' => 0, 'msg' => $msg));
 		};
@@ -308,68 +363,122 @@ class Budget_periodik extends Admin_Controller
 		if (!$ok) {
 			return $fail($msg !== '' ? $msg : 'Please try again later !');
 		}
+		$this->auditData['no_doc'] = $no;
+		$this->auditData['row_count'] = count($lines);
 		simpan_aktifitas($this->addPermission, 'NewData', 'SUKSES, ajukan perubahan budget ' . $dept . ' ' . $no, count($lines), '', 1);
 		$this->jsonOut(array('save' => 1, 'no_bg' => $no, 'count' => count($lines)));
 	}
 
-	function proses_budget_periodik()
+	private function runProsesBudgetPeriodik()
 	{
-		$this->auth->restrict($this->managePermission);
+		$this->requirePermission($this->managePermission);
+		$this->auditData['action'] = 'recalculate';
+		if ($this->input->method() !== 'post') return $this->saveResult(false, 'method_not_allowed');
+
 		$data = $this->Budget_periodik_model->GetBudgetRutin();
-		$this->db->trans_begin();
-		if (!empty($data)) {
-			$this->db->query("update ms_budget set bulan_1=0,bulan_2=0, bulan_3=0, bulan_4=0, bulan_5=0, bulan_6=0, bulan_7=0, bulan_8=0, bulan_9=0, bulan_10=0, bulan_11=0, bulan_12=0,total=0 WHERE tahun='" . date("Y") . "' and kategori='PEMBAYARAN PERIODIK'");
+		$tahun = date('Y');
+		$this->auditData['id'] = $tahun;
+		$count = 0;
+		$reason = $this->transaction(function () use ($data, $tahun, &$count) {
+			if (empty($data)) return null;
+			$reset = "update ms_budget set bulan_1=0,bulan_2=0, bulan_3=0, bulan_4=0, bulan_5=0, bulan_6=0, bulan_7=0, bulan_8=0, bulan_9=0, bulan_10=0, bulan_11=0, bulan_12=0,total=0 WHERE tahun=? and kategori='PEMBAYARAN PERIODIK'";
+			if (!$this->db->query($reset, array($tahun))) return 'write_failed';
 			foreach ($data as $record) {
 				if (isset($record->aktif) && !(int) $record->aktif) {
 					continue; // item dinonaktifkan lewat Approval Perubahan Budget tidak ikut anggaran
 				}
-
-				$databudget['tipe'] = $record->tipe;
-				$databudget['coa'] = $record->coa;
-				$databudget['tanggal'] = $record->tanggal;
-				$databudget['nilai'] = $record->nilai;
-				$databudget['departement'] = $record->departement;
-				$databudget['kode_id'] = $record->kode_id;
-				$databudget['tahun'] = date("Y");
-				if ($record->kode_id != '') {
-					$dtalok = $this->db->query("select * from ms_budget_rutin_alokasi where kode='" . $record->kode_id . "'")->result();
-					if (!empty($dtalok)) {
-						foreach ($dtalok as $rdetail) {
-							$databudget['coa'] = $rdetail->coa;
-							$databudget['nilai'] = ($rdetail->nilai * $record->nilai / 100);
-							$this->Budget_periodik_model->updatebudget($databudget);
-						}
-					} else {
-						$this->Budget_periodik_model->updatebudget($databudget);
-					}
+				$row = array('tipe' => $record->tipe, 'coa' => $record->coa, 'tanggal' => $record->tanggal, 'nilai' => $record->nilai,
+					'departement' => $record->departement, 'kode_id' => $record->kode_id, 'tahun' => $tahun);
+				$parts = $record->kode_id != '' ? $this->db->query('select * from ms_budget_rutin_alokasi where kode=?', array($record->kode_id))->result() : array();
+				if (!$parts) {
+					if ($this->Budget_periodik_model->updatebudget($row) === false) return 'write_failed';
 				} else {
-					$this->Budget_periodik_model->updatebudget($databudget);
+					foreach ($parts as $part) {
+						$split = array('coa' => $part->coa, 'nilai' => ($part->nilai * $record->nilai / 100)) + $row;
+						if ($this->Budget_periodik_model->updatebudget($split) === false) return 'write_failed';
+					}
 				}
+				$count++;
 			}
-		}
-		if ($this->db->trans_status()) {
-			$keterangan     = "SUKSES, proses data ";
-			$status         = 1;
-			$nm_hak_akses   = $this->addPermission;
-			$kode_universal = 'UpdateData';
-			$jumlah         = 1;
-			$sql            = $this->db->last_query();
-			$result         = TRUE;
-		} else {
-			$keterangan     = "GAGAL, proses data ";
-			$status         = 0;
-			$nm_hak_akses   = $this->addPermission;
-			$kode_universal = 'UpdateData';
-			$jumlah         = 1;
-			$sql            = $this->db->last_query();
-			$result = FALSE;
-		}
-		$this->db->trans_complete();
-		simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-		$this->db->trans_complete();
-		$param = array(
-			'save' => $result
-		);
-		echo json_encode($param);
+			return null;
+		});
+		if ($reason !== null) return $this->saveResult(false, $reason);
+
+		$this->auditData['row_count'] = $count;
+		simpan_aktifitas($this->managePermission, 'UpdateData', 'SUKSES, proses data ', $count, '', 1);
+		echo json_encode(array('save' => true));
 	}
+
+	/** ID departemen dari HRIS; kosong hanya diterima untuk halaman rincian. */
+	private function isDept($value, $allowEmpty = false)
+	{
+		return is_string($value) && preg_match('/^[A-Za-z0-9_\-]{' . ($allowEmpty ? '0' : '1') . ',20}$/D', $value) === 1;
+	}
+
+	private function badRequest()
+	{
+		$this->auditReason = 'invalid_input';
+		echo 'Data tidak valid.';
+	}
+
+	private function saveResult($ok, $reason)
+	{
+		if (!$ok) $this->auditReason = $reason;
+		echo json_encode(array('save' => $ok));
+	}
+
+    /** $work mengembalikan null bila semua tulis berhasil, selain itu kode alasan. */
+    private function transaction($work)
+    {
+        $this->db->trans_begin();
+        try {
+            $reason = $work();
+            if ($reason === null && ($this->db->trans_status() === FALSE || !$this->db->trans_commit())) {
+                $reason = 'commit_failed';
+            }
+            if ($reason !== null) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        return $reason;
+    }
+
+    //============================================= ENDPOINT =============================================
+
+    public function index()
+    {
+        $this->audited(__FUNCTION__, 'Membuka budget periodik', 'runIndex');
+    }
+
+    public function get_data()
+    {
+        $this->audited(__FUNCTION__, 'Data daftar budget periodik', 'runGetData');
+    }
+
+    public function view($dept = '')
+    {
+        $this->audited(__FUNCTION__, 'Membuka rincian budget periodik', 'runView', array($dept));
+    }
+
+    public function create($key)
+    {
+        $this->audited(__FUNCTION__, 'Membuka form budget periodik', 'runCreate', array($key));
+    }
+
+    public function edit($key)
+    {
+        $this->audited(__FUNCTION__, 'Membuka form edit budget periodik', 'runEdit', array($key));
+    }
+
+    public function save_data()
+    {
+        $this->audited(__FUNCTION__, 'Mengajukan perubahan budget periodik', 'runSaveData');
+    }
+
+    public function proses_budget_periodik()
+    {
+        $this->audited(__FUNCTION__, 'Menghitung ulang budget periodik', 'runProsesBudgetPeriodik');
+    }
+
 }
