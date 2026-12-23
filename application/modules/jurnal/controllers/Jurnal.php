@@ -11,6 +11,68 @@ class Jurnal extends Admin_Controller
 
     protected $consultant;
 
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditOwned = false;
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function auditBegin($method)
+    {
+        $this->auditOwned = false;
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
+        // Saat dipanggil Jurnal All, event sudah dibuka di sana: controller ini tidak membuat atau menutup event.
+        if (isset($this->module_audit_recorder)) {
+            $this->auditOwned = (bool) $this->module_audit_recorder->begin('jurnal', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'));
+        }
+    }
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if ($this->auditOwned) {
+            $this->auditOwned = false;
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    private function auditId($value, $key = 'id')
+    {
+        if (is_scalar($value) && preg_match('/^[A-Za-z0-9.\-\/]{1,50}$/D', (string) $value)) $this->auditData[$key] = (string) $value;
+    }
+
+    /** $posting: hasil dibaca dari JSON handler; selain status/save = 1 dicatat gagal. */
+    private function audited($method, $label, $run, $posting = false)
+    {
+        $this->auditBegin($method);
+        if ($posting) {
+            $this->auditData['action'] = strpos($method, 'revisi') !== false ? 'revise' : 'post';
+            $this->auditId($_POST['id'] ?? null);
+        }
+        ob_start();
+        try {
+            $this->$run();
+        } catch (Throwable $e) {
+            ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        $output = (string) ob_get_clean();
+        echo $output;
+        if ($posting && $this->auditReason === null) {
+            $reply = json_decode(trim($output), true);
+            $flag = is_array($reply) ? ($reply['save'] ?? $reply['status'] ?? null) : null;
+            if ($flag === null) $this->auditReason = 'unknown_result';
+            elseif ((string) (int) $flag !== '1') $this->auditReason = 'posting_failed';
+        }
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' gagal', 0, array('reason' => $this->auditReason, 'outcome' => $this->auditReason === 'permission_denied' ? 'denied' : 'failed'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
     public function __construct()
     {
         parent::__construct();
@@ -29,11 +91,21 @@ class Jurnal extends Admin_Controller
 
     public function index()
     {
+        $this->audited('index', 'Membuka jurnal', 'runIndex');
+    }
+
+    private function runIndex()
+    {
         $this->template->title('Jurnal');
         $this->template->render('index');
     }
 
     public function add_jurnal()
+    {
+        $this->audited('add_jurnal', 'Membuka form posting jurnal', 'runAddJurnal');
+    }
+
+    private function runAddJurnal()
     {
         $id = $this->input->post('id');
 
@@ -116,6 +188,11 @@ class Jurnal extends Admin_Controller
     }
 
     public function save_posting_jurnal()
+    {
+        $this->audited('save_posting_jurnal', 'Memposting jurnal', 'runSavePostingJurnal', true);
+    }
+
+    private function runSavePostingJurnal()
     {
         $post = $this->input->post();
 
@@ -343,6 +420,11 @@ class Jurnal extends Admin_Controller
     }
 
     public function get_data_jurnal()
+    {
+        $this->audited('get_data_jurnal', 'Data jurnal', 'runGetDataJurnal');
+    }
+
+    private function runGetDataJurnal()
     {
         $this->Jurnal_model->get_data_jurnal();
     }
