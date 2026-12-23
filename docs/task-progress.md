@@ -1,3 +1,13 @@
+# Audit Trail Fase 18 SELESAI (13/13): laporan operasional (23 Desember 2026)
+
+- **Status**: selesai lokal, belum di-commit. Fase 0-18 selesai; 19-20 belum.
+- **File**: controller `report_actual_plan_tagih`, `report_piutang_per_invoice`, `report_petty_cash`; `audit_trail/tests/Phase18_audit_test.php`; manifest; `docs/audits/phase-18-completion.md`.
+- **Keputusan**: user memilih **tidak** menambah cek izin pada Report Actual Plan Tagih; `get_data_report_apt_backup` dimatikan.
+- **Validasi**: 92 PASS (gagal di kode lama); 7 tes piutang per invoice PASS. DB nyata dan browser belum diuji.
+- **Langkah berikutnya**: commit bila diminta; Fase 19 hanya bila diminta.
+
+---
+
 # Audit Trail Fase 17 SELESAI (31/31) + perbaikan pencatatan 68 controller (23 Desember 2026)
 
 - **Penting**: wrapper audit Fase sebelumnya tidak mencatat apa pun di aplikasi asli karena `isset()` pada library HMVC. Diperbaiki di `application/core/Base_Controller.php`. Rincian: `docs/audits/phase-17-completion.md`.

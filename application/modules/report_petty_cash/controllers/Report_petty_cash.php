@@ -18,7 +18,12 @@ class Report_petty_cash extends Admin_Controller
 
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->audited('index', 'Membuka Report Petty Cash', 'runIndex');
+    }
+
+    private function runIndex()
+    {
+        $this->requirePermission($this->viewPermission);
 
         $data = [
             'has_download' => has_permission($this->downloadPermission)
@@ -30,10 +35,17 @@ class Report_petty_cash extends Admin_Controller
 
     public function get_data()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->audited('get_data', 'Melihat data Report Petty Cash', 'runGetData');
+    }
+
+    private function runGetData()
+    {
+        $this->requirePermission($this->viewPermission);
 
         $start_date = $this->input->post('start_date');
         $end_date = $this->input->post('end_date');
+        $this->auditFilter('start_date', $start_date);
+        $this->auditFilter('end_date', $end_date);
 
         if (empty($start_date) && empty($end_date)) {
             echo json_encode([
@@ -95,12 +107,20 @@ class Report_petty_cash extends Admin_Controller
 
     public function export_excel()
     {
-        $this->auth->restrict($this->downloadPermission);
+        $this->audited('export_excel', 'Mengunduh Report Petty Cash', 'runExportExcel');
+    }
+
+    private function runExportExcel()
+    {
+        $this->requirePermission($this->downloadPermission);
 
         $start_date = $this->input->get('start_date');
         $end_date = $this->input->get('end_date');
+        $this->auditFilter('start_date', $start_date);
+        $this->auditFilter('end_date', $end_date);
 
         if (empty($start_date) && empty($end_date)) {
+            $this->auditReason = 'missing_period';
             echo "<script>alert('Silakan pilih filter periode laporan terlebih dahulu!'); window.close();</script>";
             return;
         }
@@ -116,5 +136,66 @@ class Report_petty_cash extends Admin_Controller
         ];
 
         $this->load->view('export_excel', $data);
+    }
+
+    // ---- Audit Trail ----
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    /** Satu event per request. Metadata hanya filter; isi laporan dan teks pencarian tidak dicatat. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        $this->auditBegin($method);
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    private function auditBegin($method)
+    {
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('report_petty_cash', $method, array(), array('start_date', 'end_date', 'reason', 'outcome'));
+        }
+    }
+
+    /** Pemanggilan kedua diabaikan recorder, jadi export boleh menutup event sebelum exit. */
+    private function completeAudit($message, $status, $data)
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => array_merge($this->auditData, $data)));
+        }
+    }
+
+    /** Hanya nilai pendek berbentuk kode/tanggal yang masuk metadata; selain itu diabaikan. */
+    private function auditFilter($key, $value)
+    {
+        $values = array_values(is_array($value) ? $value : array($value));
+        if (count($values) > 20) return;
+        foreach ($values as $item) {
+            if ((!is_string($item) && !is_int($item)) || !preg_match('#^[A-Za-z0-9_,./-]{1,64}$#D', (string) $item)) return;
+        }
+        $this->auditData[$key] = is_array($value) ? $values : $value;
+    }
+
+    private function requirePermission($permission)
+    {
+        if (has_permission($permission)) return;
+        $this->completeAudit('Akses laporan ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permission);
     }
 }

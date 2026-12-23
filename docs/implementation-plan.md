@@ -884,3 +884,8 @@ Controller lama `budget_coa/budget` dimatikan; bug loop simpan budget tahunan di
 
 31 endpoint lima modul jurnal. Controller hanya menutup event yang ia buka sendiri (aman saat dipanggil Jurnal All).
 Keputusan teknis: `Base_Controller::__isset` dibatasi pada `module_audit_recorder`; tanpa itu wrapper audit tidak aktif.
+
+## Audit Trail Fase 18 — Laporan operasional (selesai 23 Desember 2026)
+
+13 endpoint tiga modul laporan. Satu event per request, metadata hanya filter; export menutup event sebelum file dikirim.
+Izin tidak diubah (keputusan user). Penutupan: `docs/audits/phase-18-completion.md`.
