@@ -1,3 +1,10 @@
+# Fase 17 dan 18 dibawa ke upgrade/php-8.5 (23 Desember 2026)
+
+- **Fase 17 di php-8.5 hanya audit** (keputusan user): halaman jurnal lama tetap aktif, tidak ada izin yang ditambah. `jurnal/add_jurnal`, `save_posting_jurnal`, `get_data_jurnal` di server **masih tanpa cek izin**.
+- **Validasi**: tes jurnal tanpa MySQL sama sebelum dan sesudah (5 tes sudah gagal sebelumnya, daftar kegagalan identik). Tes MySQL, browser, dan tabel audit belum diuji.
+
+---
+
 # Audit Trail Fase 18 SELESAI (13/13): laporan operasional (23 Desember 2026)
 
 - **Status**: selesai lokal, belum di-commit. Fase 0-18 selesai; 19-20 belum.
