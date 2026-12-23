@@ -53,6 +53,8 @@ class Monitoring_piutang_model extends BF_Model
             }
         }
         foreach ($rows as &$r) {
+            // Nilai filter dari browser di-trim (Piutang_aging::param); nama dengan spasi di ujung harus disamakan di sini.
+            $r['customer'] = trim((string) ($r['customer'] ?? ''));
             $r['extra_fu'] = $extra[$r['id']] ?? [];
             $r['bukti_extra'] = $bukti[$r['id']] ?? [];
         }
