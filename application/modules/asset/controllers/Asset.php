@@ -40,6 +40,7 @@ class Asset extends Admin_Controller
 		$this->auth->restrict($this->viewPermission);
 		$this->template->title('List Assets');
 		$dataArr = array(
+			'period' => $this->Asset_model->reportPeriod($this->input->get('period')),
 			'filters' => $this->Asset_model->reportFilters(),
 			'import_ready' => has_permission($this->addPermission) && $this->assetImportReady(),
 			'import_nonce' => has_permission($this->addPermission) ? $this->assetImportNonce() : ''
@@ -180,24 +181,39 @@ class Asset extends Admin_Controller
 		$this->Asset_model->get_json_category();
 	}
 
-	public function modal_edit()
+	public function create()
 	{
-		$get_company = $this->assetCompanies();
+		$this->auth->restrict($this->addPermission);
+		$this->assetForm([]);
+	}
 
+	public function update($id = null)
+	{
+		$this->auth->restrict($this->managePermission);
+		$asset = $this->db->get_where('asset', ['id'=>(int)$id, 'deleted'=>'N'])->row_array();
+		if (!$asset) return show_404();
+		$this->assetForm($asset);
+	}
+
+	private function assetForm($asset)
+	{
 		$this->hris()->select('a.id, a.name as nm_dept, b.name as nm_comp');
 		$this->hris()->from('departments a');
 		$this->hris()->join('companies b', 'b.id = a.company_id', 'left');
 		$get_dept = $this->hris()->get()->result_array();
 
 		$data = [
-			'list_company' => $get_company,
-			'list_dept' => $get_dept
+			'asset' => $asset, 'companies' => $this->assetCompanies(), 'departments' => $get_dept,
+			'categories' => $this->Asset_model->getList('asset_category'),
+			'period' => $this->Asset_model->reportPeriod($this->input->get('period')),
+			'hasPlan' => $this->db->field_exists('rencana_operasional', 'asset')
 		];
 
-		$data['posted'] = $this->db->query("SELECT COUNT(*) AS months, COALESCE(SUM(g.nilai_susut),0) AS amount
+		$data['posted'] = $asset ? $this->db->query("SELECT COUNT(*) AS months, COALESCE(SUM(g.nilai_susut),0) AS amount
 			FROM asset_generate g JOIN asset a ON a.kd_asset=g.kd_asset WHERE a.id=? AND g.flag IN ('Y','L')",
-			[$this->uri->segment(3)])->row_array();
-		$this->load->view('modal_edit', $data);
+			[$asset['id']])->row_array() : [];
+		$this->template->title($asset ? 'Edit Aset' : 'Tambah Aset');
+		$this->template->render('asset_form', $data);
 	}
 
 	private function localJournal($period)
@@ -233,23 +249,16 @@ class Asset extends Admin_Controller
 		]);
 	}
 
-	public function modal()
+	private function formDetails($data)
 	{
-
-		$this->hris()->select('a.id, a.name as nm_dept, b.name as nm_comp');
-		$this->hris()->from('departments a');
-		$this->hris()->join('companies b', 'b.id = a.company_id', 'left');
-		$get_dept = $this->hris()->get()->result_array();
-
-		$get_company = $this->assetCompanies();
-
-		$dataArr = array(
-			'list_dept' => $get_dept,
-			'list_catg' => $this->Asset_model->getList('asset_category'),
-			'list_comp' => $get_company
-		);
-
-		$this->template->render('modal', $dataArr);
+		$details = Asset_details::parse($data);
+		if (isset($data['rencana_operasional'])) {
+			if (!$this->db->field_exists('rencana_operasional', 'asset')) {
+				throw new InvalidArgumentException('Migrasi rencana operasional belum diterapkan.');
+			}
+			$details['rencana_operasional'] = Asset_details::operationalPlan($data['rencana_operasional']);
+		}
+		return $details;
 	}
 
 	public function InsertJurnal()
@@ -279,10 +288,10 @@ class Asset extends Admin_Controller
 	public function saved()
 	{
 
-		$Arr_Kembali	= array();
+		$this->auth->restrict($this->addPermission);
 		$data			= $this->input->post();
 		try {
-			$details = Asset_details::parse($data);
+			$details = $this->formDetails($data);
 			$cost = str_replace(',', '', $data['nilai_asset']);
 			if (!ctype_digit($cost) || !filter_var($data['qty'], FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>99]])) {
 				throw new InvalidArgumentException('Isi nilai rupiah utuh dan Qty 1 sampai 99.');
@@ -383,6 +392,7 @@ class Asset extends Admin_Controller
 
 	public function edit()
 	{
+		$this->auth->restrict($this->managePermission);
 		$data = $this->input->post();
 		$session = $this->session->userdata('app_session');
 		if (!$this->db->trans_begin()) {
@@ -390,7 +400,7 @@ class Asset extends Admin_Controller
 			return;
 		}
 		try {
-			$details = Asset_details::parse($data);
+			$details = $this->formDetails($data);
 			$group = $data['helpa'] === 'Y';
 			$asset = $this->db->query("SELECT * FROM asset WHERE id=? AND deleted='N' FOR UPDATE", [$data['id']])->row_array();
 			if (!$asset) throw new InvalidArgumentException('Aset tidak ditemukan.');

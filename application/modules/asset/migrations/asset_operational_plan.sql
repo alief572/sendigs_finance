@@ -1,0 +1,1 @@
+ALTER TABLE asset ADD COLUMN rencana_operasional MEDIUMTEXT CHARACTER SET utf8mb4 NULL;

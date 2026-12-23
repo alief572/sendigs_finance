@@ -110,7 +110,7 @@ $ENABLE_DELETE = has_permission('Assets.Delete');
 		</div>
 		<div class="asset-filters">
 			<label>Periode laporan
-				<input type="month" class="form-control input-sm" id="asset-month" value="<?= date('Y-m') ?>">
+				<input type="month" class="form-control input-sm" id="asset-month" value="<?= html_escape($period) ?>">
 			</label>
 			<?php foreach (['kategori'=>'Kategori', 'company'=>'Company', 'department'=>'Department', 'location'=>'Lokasi', 'status'=>'Status penyusutan', 'journal'=>'Status jurnal'] as $key=>$label): ?>
 			<label><?= $label ?>
@@ -242,11 +242,11 @@ $(function () {
 		$('#view').text('Memuat data...').load(siteurl + 'asset/' + path);
 		$('#ModalView').modal();
 	}
-	$('#add').on('click', function(){ openAsset('Tambah Aset Baru','modal'); });
+	$('#add').on('click', function(){ location.href = siteurl + 'asset/create?period=' + shownMonth; });
 	$('#jurnal').on('click', function(){ openAsset('Jurnal Penyusutan Lokal','modal_jurnal?period='+shownMonth); });
 	$('#example1').on('click','[data-asset-action]',function () {
 		var action = this.dataset.assetAction, id = this.dataset.id;
-		if (action === 'edit') return openAsset('Edit Aset','modal_edit/'+id);
+		if (action === 'edit') return location.href = siteurl + 'asset/update/' + id + '?period=' + shownMonth;
 		var history = action === 'history';
 		openAsset(history ? 'Riwayat Penyusutan' : 'Detail Aset',
 			'modal_view/'+id+'?period='+shownMonth+'&history='+(history ? 1 : 0));

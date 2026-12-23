@@ -39,4 +39,45 @@ class Asset_details
         }
         return $fields;
     }
+
+    const PLAN_FIELDS = [
+        'perawatan' => ['tahun', 'tanggal', 'jenis', 'biaya'],
+        'kalibrasi' => ['tahun', 'tanggal', 'jenis', 'biaya'],
+        'bahan' => ['tipe', 'bahan', 'fungsi', 'pemakaian']
+    ];
+
+    public static function operationalPlan($json)
+    {
+        $input = is_string($json) ? json_decode($json, true) : null;
+        $result = [];
+        foreach (self::PLAN_FIELDS as $section => $keys) {
+            if (!isset($input[$section]) || !is_array($input[$section])) {
+                throw new InvalidArgumentException('Data ' . $section . ' tidak lengkap.');
+            }
+            $result[$section] = [];
+            foreach ($input[$section] as $i => $row) {
+                $clean = [];
+                foreach ($keys as $key) {
+                    $value = $row[$key] ?? null;
+                    if (!is_string($value) || ($key !== 'fungsi' && trim($value) === '') || mb_strlen($value, 'UTF-8') > 150) {
+                        throw new InvalidArgumentException("Periksa $key pada tabel $section.");
+                    }
+                    $clean[$key] = trim($value);
+                }
+                if ($section === 'bahan') {
+                    if (!in_array($clean['tipe'], ['Consumable', 'APD'], true)) {
+                        throw new InvalidArgumentException('Tipe bahan tidak valid.');
+                    }
+                } else {
+                    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $clean['tanggal']);
+                    if (!$date || $date->format('Y-m-d') !== $clean['tanggal'] || $date->format('Y') !== $clean['tahun']
+                        || !preg_match('/^[0-9]{1,12}$/D', $clean['biaya'])) {
+                        throw new InvalidArgumentException("Periksa tahun, tanggal, dan biaya $section.");
+                    }
+                }
+                $result[$section][] = $clean;
+            }
+        }
+        return json_encode($result, JSON_UNESCAPED_UNICODE);
+    }
 }

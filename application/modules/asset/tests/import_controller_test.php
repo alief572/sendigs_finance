@@ -27,6 +27,7 @@ class ImportTestOutput {
     public function set_output($json) { $this->data=json_decode($json,true); return $this; }
 }
 class ImportTestDB {
+    public function field_exists($key,$table) { return $key==='rencana_operasional' && $table==='asset'; }
     public $inserted=[]; public $updated=[];
     public function initialize() { throw new RuntimeException('DB must not be reached for denied/invalid request'); }
     public function trans_begin() { return true; } public function trans_rollback() {}
@@ -64,14 +65,21 @@ $controller->session->set_userdata('asset_import_nonce',str_repeat('a',64)); $co
 assert_controller(strpos($controller->output->data['pesan'],'Session form')!==false,'wrong nonce');
 // Execute the real existing saved() method with an in-memory DB adapter: no browser/no live writes.
 $manual=new ImportTestAsset();
+$manual->auth->allowed=true;
+$plan = [
+    'perawatan'=>[['tahun'=>'2027','tanggal'=>'2027-03-01','jenis'=>'Servis','biaya'=>'500000']],
+    'kalibrasi'=>[],
+    'bahan'=>[['tipe'=>'APD','bahan'=>'Masker','fungsi'=>'','pemakaian'=>'1 per tes']]
+];
 $manual->input->data=['nm_asset'=>'Laptop','category'=>3,'lokasi_asset'=>'','company_asset'=>1,'depresiasi'=>4,'nilai_asset'=>'3,000,000','value'=>'62,500','qty'=>2,'tanggal'=>'2026-10-12'];
 $manual->input->data += [
-    'merk'=>'Joanlab', 'lokasi_fisik'=>'Lab Kimia', 'disposal_persen'=>'12.50',
+    'rencana_operasional'=>json_encode($plan), 'merk'=>'Joanlab', 'lokasi_fisik'=>'Lab Kimia', 'disposal_persen'=>'12.50',
     'utilitas_per_hari'=>'8', 'hari_per_tahun'=>'250', 'no_seri'=>'SN-01'
 ];
 ob_start(); $manual->saved(); $result=json_decode(ob_get_clean(),true);
 assert_controller($result['status']===1,'manual saved regression');
 $assets=$manual->db->inserted['asset']; $schedule=$manual->db->inserted['asset_generate'];
+assert_controller(json_decode($assets[1]['rencana_operasional'], true)===$plan, 'plan saved per unit');
 assert_controller(count($assets)===2 && count($schedule)===96,'manual qty/schedules');
 assert_controller($assets[0]['kd_asset']==='AST-100202610-03-00601' && $assets[1]['kd_asset']==='AST-100202610-03-00602','manual code pattern');
 assert_controller((int)$assets[0]['nilai_asset']===3000000 && (int)$assets[0]['value']===54688 && $assets[0]['lokasi_asset']==='' && $assets[0]['cost_center']==='','manual per-unit fields');
@@ -88,6 +96,11 @@ assert_controller(count($pending)===46 && $pending[0]['bulan']==='12' && array_s
 echo "Controller permission/method/nonce and real manual saved() regression OK\n";
 
 assert_controller($manual->db->updated['asset']['lokasi_fisik']==='Lab 2' && $manual->db->updated['asset']['disposal_persen']==='5.25','edit asset details');
+$plan['perawatan'][0]['tanggal']='2027-02-30';
+$manual->input->data=['rencana_operasional'=>json_encode($plan)];
+ob_start(); $manual->saved(); $invalidPlan=json_decode(ob_get_clean(),true);
+assert_controller($invalidPlan['status']===2, 'reject invalid service date');
+assert_controller(in_array('Assets.Manage',$manual->auth->permissions,true), 'edit requires Manage');
 foreach (['disposal_persen'=>'100.01', 'hari_per_tahun'=>'367', 'utilitas_per_hari'=>'-1'] as $key=>$invalid) {
     $manual->input->data=[$key=>$invalid];
     ob_start(); $manual->edit(); $result=json_decode(ob_get_clean(),true);

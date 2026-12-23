@@ -1,0 +1,42 @@
+#asset-form {color:#172337;font:14px/1.45 "Source Sans Pro",Arial,sans-serif;max-width:1560px;margin:auto;padding:12px;background:#fafafa}
+#asset-form nav,#asset-form small {color:#64748b;font-size:12px}
+#asset-form h2 {font-size:26px;font-weight:700;margin:8px 0 24px}
+#asset-form .af-pair,#asset-form .af-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:18px}
+#asset-form section,#asset-form details {background:white;border:1px solid #e1e4e9;border-radius:12px;box-shadow:0 1px 2px #1823350d;min-width:0}
+#asset-form .af-pair,#asset-form details,#asset-form .af-group {margin-bottom:18px}
+#asset-form header,#asset-form summary {display:block;padding:16px 20px;font-size:15px;font-weight:600}
+#asset-form summary {cursor:pointer;list-style:none}
+#asset-form summary::after {content:"⌄";float:right}
+#asset-form details[open] summary::after {transform:rotate(180deg)}
+#asset-form small {display:block;font-weight:400;margin-top:4px}
+#asset-form .af-fields,#asset-form fieldset {padding:20px;border:0;border-top:1px solid #e4e7ec;min-width:0}
+#asset-form label {font-weight:600;font-size:13px;display:block;margin:0;min-width:0}
+#asset-form b,#asset-form .af-remove,#af-error {color:#c22935}
+#asset-form .af-wide {grid-column:1/-1}
+#asset-form input:not([type=checkbox]),#asset-form select,#asset-form textarea,#asset-form button,#asset-form footer a {
+    border:1px solid #d7dce3;background:white;border-radius:8px;box-shadow:0 1px 2px #1523390c;
+    color:inherit;padding:8px 11px;font-size:13px;line-height:1.4;font-family:inherit;font-weight:400
+}
+#asset-form input:not([type=checkbox]),#asset-form select,#asset-form textarea {display:block;width:100%;height:37px;margin:6px 0 0}
+#asset-form textarea {height:auto;resize:vertical}
+#asset-form :focus-visible {outline:2px solid #4783d6;outline-offset:1px}
+#asset-form input:disabled,#asset-form select:disabled,#asset-form input[readonly] {background:#f8fafc;color:#475569}
+#asset-form .af-money {display:block;position:relative}
+#asset-form .af-money::before {content:"Rp";position:absolute;left:0;top:1px;bottom:1px;display:flex;align-items:center;padding:0 10px;border-right:1px solid #e4e7ec;color:#64748b;font-weight:400}
+#asset-form .af-money input:not([type=checkbox]) {padding-left:46px}
+#asset-form .af-money #af-estimate {font-size:21px;font-weight:700;color:#172337;height:46px}
+#asset-form .af-scroll {overflow-x:auto;border:1px solid #e5e7eb;border-radius:9px}
+#asset-form table {width:100%;min-width:680px;border-collapse:collapse;font-size:13px}
+#asset-form th {background:#fafafa;text-align:center;border-bottom:1px solid #e5e7eb;font-weight:600}
+#asset-form td,#asset-form th {padding:7px}
+#asset-form td:last-child {width:44px}
+#asset-form td input:not([type=checkbox]),#asset-form td select {margin:0}
+#asset-form button:hover,#asset-form footer a:hover {background:#f1f5f9}
+#asset-form button:disabled {opacity:.55}
+#asset-form button.af-remove {border:none;box-shadow:none;color:#c22935}
+#asset-form .af-add {display:block;margin:12px auto 0}
+#asset-form footer {display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+#asset-form button.af-save {background:#ffbd17;border-color:#efb315;font-weight:600}
+#asset-form button.af-save:hover {background:#f5ae00}
+@media(max-width:960px){#asset-form .af-pair {grid-template-columns:1fr}}
+@media(max-width:560px){#asset-form .af-fields {grid-template-columns:1fr} #asset-form,#asset-form .af-fields,#asset-form fieldset {padding:12px}}
