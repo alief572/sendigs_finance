@@ -94,45 +94,14 @@ foreach (['disposal_persen'=>'100.01', 'hari_per_tahun'=>'367', 'utilitas_per_ha
     assert_controller($result['status']===2, 'invalid '.$key);
 }
 function html_escape($value) { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
-function site_url($path) { return '/'.$path; }
-function has_permission($permission) { return true; }
+$asset=$assets[0]+['nm_company'=>'', 'keterangan'=>'<test>'];
 $department='Finance';
-$period='2026-12';
-$list_company=$list_dept=$list_catg=[];
-foreach (['add','edit','detail'] as $mode) {
-    $asset=$mode==='add' ? [] : $assets[0]+['id'=>1,'nm_company'=>'', 'keterangan'=>'<test>'];
-    ob_start(); require __DIR__.'/../views/asset_page.php'; $html=ob_get_clean();
-    foreach (['umum','spesifikasi','perawatan','perbaikan','keuangan','dokumen'] as $tabId) {
-        assert_controller(substr_count($html,'id="'.$tabId.'"')===1 && strpos($html,'href="#'.$tabId.'"')!==false, $mode.' missing tab '.$tabId);
-    }
-    assert_controller((strpos($html,'<form ')!==false)===($mode!=='detail'), $mode.' form visibility');
-    assert_controller(strpos($html,'/asset?period=2026-12')!==false,'report period');
-    assert_controller(strpos($html,'Belum ada work order perawatan')!==false, $mode.' empty maintenance list');
-    assert_controller(strpos($html,'aria-describedby="perawatan-note" disabled')!==false, $mode.' work order unavailable');
-    assert_controller(strpos($html,'Belum ada tiket perbaikan')!==false, $mode.' empty repair list');
-    assert_controller(strpos($html,'aria-describedby="perbaikan-note" disabled')!==false && strpos($html,'Buat Tiket')!==false, $mode.' ticket unavailable');
-    if ($mode!=='detail') {
-        $action=$mode==='add' ? 'saved' : 'edit';
-        assert_controller(strpos($html,'action="/asset/'.$action.'"')!==false, $mode.' save endpoint');
-    }
-}
+$list_company=[];
+ob_start(); require __DIR__.'/../views/modal_view.php'; $html=ob_get_clean();
 foreach (['Lab Kimia', 'Finance', 'Rp 375.000,00', '8.000 Tes', '&lt;test&gt;'] as $expected) {
     assert_controller(strpos($html,$expected)!==false,'detail missing '.$expected);
 }
 echo "Asset details OK\n";
-
-$workOrders=[['number'=>'WO-261222-TEST','job'=>'Cek <alat>','priority'=>'Normal',
-    'scheduled_date'=>'2026-12-22','pic'=>'Teknisi','status'=>'Pending Approval','cost'=>125000]];
-$repairTickets=[['number'=>'TKT-01','issue'=>'Layar <rusak>','priority'=>'Tinggi',
-    'created_date'=>'2026-12-21','pic'=>'Teknisi B','status'=>'Terbuka','reporter'=>'Rina & Tim']];
-ob_start(); require __DIR__.'/../views/asset_service_history.php'; $maintenance=ob_get_clean();
-foreach (['WO-261222-TEST','Cek &lt;alat&gt;','Normal','22-12-2026','Teknisi','Pending Approval','Rp 125.000'] as $expected) {
-    assert_controller(strpos($maintenance,$expected)!==false,'maintenance missing '.$expected);
-}
-foreach (['TKT-01','Layar &lt;rusak&gt;','Tinggi','21-12-2026','Teknisi B','Terbuka','Pelapor','Rina &amp; Tim'] as $expected) {
-    assert_controller(strpos($maintenance,$expected)!==false,'repair missing '.$expected);
-}
-echo "Maintenance and repair lists OK\n";
 
 foreach ([0, 0.01, 10, 99.99, 100] as $percent) {
     foreach ([1, 120, 12000000, 999999999999] as $cost) {

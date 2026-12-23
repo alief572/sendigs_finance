@@ -1,0 +1,307 @@
+{
+  "info": {
+    "name": "Sendigs Asset API",
+    "description": "Endpoint baca-saja atas register aset Sendigs, untuk dikonsumsi ITAM.\n\nSebelum dipakai, isi dua variabel pada tab Variables koleksi ini:\n- baseUrl  : alamat aplikasi + /asset_api, contoh http://127.0.0.1:8915/asset_api\n- token    : nilai asset_api_token di application/config/asset_api.php\n\nAutentikasi disetel di tingkat koleksi, jadi setiap request mewarisinya.\n\nSetiap jawaban memakai envelope dengan lima kunci yang selalu ada: success,\nschema, data, meta, error. Bercabanglah pada success, dan pada error.code bila\nperlu membedakan jenis kegagalan.\n\nDokumentasi lengkap ada di application/modules/asset_api/README.md",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8915/asset_api",
+      "description": "Alamat aplikasi Sendigs diikuti /asset_api"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "description": "Nilai asset_api_token di application/config/asset_api.php. Jangan dibagikan."
+    },
+    {
+      "key": "kdAsset",
+      "value": "AST-100202301-03-00701",
+      "description": "Contoh kd_asset untuk dicoba"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Berlaku untuk setiap request: envelope harus utuh.",
+          "pm.test('envelope lengkap', () => {",
+          "  const b = pm.response.json();",
+          "  pm.expect(b).to.have.all.keys('success', 'schema', 'data', 'meta', 'error');",
+          "  pm.expect(b.success).to.be.a('boolean');",
+          "  pm.expect(b.meta).to.be.an('object');",
+          "});",
+          "pm.test('success selaras dengan status', () => {",
+          "  const b = pm.response.json();",
+          "  if (pm.response.code === 200) {",
+          "    pm.expect(b.success).to.be.true;",
+          "    pm.expect(b.error).to.be.null;",
+          "  } else {",
+          "    pm.expect(b.success).to.be.false;",
+          "    pm.expect(b.data).to.be.null;",
+          "    pm.expect(b.error.status).to.eql(pm.response.code);",
+          "    pm.expect(b.error.code).to.be.a('string');",
+          "  }",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Ringkasan endpoint",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}", "host": ["{{baseUrl}}"] },
+        "description": "Memastikan token sudah benar. Jawaban 200 berarti autentikasi lolos."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('mengenali dirinya', () => {",
+              "  pm.expect(pm.response.json().data.service).to.eql('sendigs-asset-api');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Daftar aset",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/assets?page=1&per_page=50",
+          "host": ["{{baseUrl}}"],
+          "path": ["assets"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "per_page", "value": "50", "description": "maksimum 200" }
+          ]
+        },
+        "description": "Register aset, berhalaman. Nilai page dan per_page yang tidak masuk akal dikembalikan ke default, bukan menimbulkan error."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test('data berupa array', () => pm.expect(b.data).to.be.an('array'));",
+              "pm.test('meta memuat informasi halaman', () => {",
+              "  pm.expect(b.meta).to.have.all.keys('total', 'page', 'per_page', 'last_page', 'count');",
+              "  pm.expect(b.meta.count).to.eql(b.data.length);",
+              "});",
+              "pm.test('field entri lengkap', () => {",
+              "  if (b.data.length === 0) return;",
+              "  pm.expect(b.data[0]).to.have.all.keys(",
+              "    'kd_asset', 'nm_asset', 'category_id', 'nm_category', 'tgl_perolehan',",
+              "    'nilai_asset', 'depresiasi_tahun', 'qty', 'asset_ke', 'kdcab',",
+              "    'lokasi_asset', 'cost_center', 'id_company', 'nm_company',",
+              "    'merk', 'no_seri', 'rentang_ukur', 'resolusi', 'lokasi_fisik',",
+              "    'operator_default', 'deskripsi_alat', 'keterangan', 'utilitas_per_hari',",
+              "    'hari_per_tahun', 'disposal_persen', 'disposal_rp', 'target_utilitas', 'dasar_susut');",
+              "});",
+              "pm.test('tipe data konsisten', () => {",
+              "  b.data.forEach(a => {",
+              "    pm.expect(a.kd_asset).to.be.a('string');",
+              "    if (a.nilai_asset !== null) pm.expect(a.nilai_asset).to.be.a('number');",
+              "    if (a.tgl_perolehan !== null) pm.expect(a.tgl_perolehan).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Satu aset",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/assets/{{kdAsset}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["assets", "{{kdAsset}}"]
+        },
+        "description": "Satu aset berdasarkan kd_asset. Bisa juga lewat query string: /assets?kd_asset=..."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test('data berupa objek, bukan array', () => {",
+              "  pm.expect(b.data).to.be.an('object');",
+              "  pm.expect(b.data).to.not.be.an('array');",
+              "});",
+              "pm.test('kd_asset sesuai yang diminta', () => {",
+              "  pm.expect(b.data.kd_asset).to.eql(pm.collectionVariables.get('kdAsset'));",
+              "});",
+              "pm.test('meta.count bernilai 1', () => pm.expect(b.meta.count).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Penyusutan dan nilai buku",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/depreciation/{{kdAsset}}"
+      }
+    },
+    {
+      "name": "Status pelepasan",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/disposals/{{kdAsset}}"
+      }
+    },
+    {
+      "name": "Kategori aset",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/categories",
+          "host": ["{{baseUrl}}"],
+          "path": ["categories"]
+        },
+        "description": "Kategori di Sendigs adalah kelompok penyusutan pajak, bukan kategori operasional. Dipakai untuk memetakan ke kategori ITAM."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('setiap kategori punya id dan nama', () => {",
+              "  pm.response.json().data.forEach(c => {",
+              "    pm.expect(c).to.have.all.keys('id', 'nm_category', 'tipe');",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negatif — tanpa token (harap 401)",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/assets",
+          "host": ["{{baseUrl}}"],
+          "path": ["assets"]
+        },
+        "description": "Memastikan endpoint benar-benar tertutup. Harus 401 dengan badan JSON, bukan 200 dan bukan badan kosong."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 401', () => pm.response.to.have.status(401));",
+              "pm.test('badan jawaban tidak kosong', () => {",
+              "  pm.expect(pm.response.text().length).to.be.above(0);",
+              "});",
+              "pm.test('kode error unauthorized', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('unauthorized');",
+              "});",
+              "pm.test('header WWW-Authenticate ada', () => {",
+              "  pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('Bearer');",
+              "});",
+              "pm.test('tidak membocorkan data aset', () => {",
+              "  pm.expect(pm.response.text()).to.not.include('kd_asset');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negatif — token salah (harap 401)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "token-sengaja-salah-untuk-pengujian", "type": "string" }]
+        },
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/assets",
+          "host": ["{{baseUrl}}"],
+          "path": ["assets"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 401', () => pm.response.to.have.status(401));",
+              "pm.test('kode error unauthorized', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('unauthorized');",
+              "});",
+              "pm.test('pesan tidak memuat token apa pun', () => {",
+              "  pm.expect(pm.response.text()).to.not.include('token-sengaja-salah');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negatif — kd_asset tidak ada (harap 404)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/assets/AST-TIDAK-ADA-00000",
+          "host": ["{{baseUrl}}"],
+          "path": ["assets", "AST-TIDAK-ADA-00000"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 404', () => pm.response.to.have.status(404));",
+              "pm.test('kode error not_found', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('not_found');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

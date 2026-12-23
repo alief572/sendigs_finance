@@ -40,7 +40,6 @@ class Asset extends Admin_Controller
 		$this->auth->restrict($this->viewPermission);
 		$this->template->title('List Assets');
 		$dataArr = array(
-			'period' => $this->Asset_model->reportPeriod($this->input->get('period')),
 			'filters' => $this->Asset_model->reportFilters(),
 			'import_ready' => has_permission($this->addPermission) && $this->assetImportReady(),
 			'import_nonce' => has_permission($this->addPermission) ? $this->assetImportNonce() : ''
@@ -181,6 +180,26 @@ class Asset extends Admin_Controller
 		$this->Asset_model->get_json_category();
 	}
 
+	public function modal_edit()
+	{
+		$get_company = $this->assetCompanies();
+
+		$this->hris()->select('a.id, a.name as nm_dept, b.name as nm_comp');
+		$this->hris()->from('departments a');
+		$this->hris()->join('companies b', 'b.id = a.company_id', 'left');
+		$get_dept = $this->hris()->get()->result_array();
+
+		$data = [
+			'list_company' => $get_company,
+			'list_dept' => $get_dept
+		];
+
+		$data['posted'] = $this->db->query("SELECT COUNT(*) AS months, COALESCE(SUM(g.nilai_susut),0) AS amount
+			FROM asset_generate g JOIN asset a ON a.kd_asset=g.kd_asset WHERE a.id=? AND g.flag IN ('Y','L')",
+			[$this->uri->segment(3)])->row_array();
+		$this->load->view('modal_edit', $data);
+	}
+
 	private function localJournal($period)
 	{
 		$this->db->initialize();
@@ -197,55 +216,40 @@ class Asset extends Admin_Controller
 		$this->load->view('modal_jurnal', compact('period','rows','nonce'));
 	}
 
-	public function add()
-	{
-		$this->auth->restrict($this->addPermission);
-		$this->assetPage('add');
-	}
-
-	public function update($id = 0)
-	{
-		$this->auth->restrict($this->managePermission);
-		$this->assetPage('edit', $id);
-	}
-
-	public function detail($id = 0)
+	public function modal_view()
 	{
 		$this->auth->restrict($this->viewPermission);
-		$this->assetPage('detail', $id);
+		$id = (int)$this->uri->segment(3);
+		$period = $this->Asset_model->reportPeriod($this->input->get('period'));
+		$report = $this->Asset_model->reportDetail($id, $period);
+		if (!$report) return show_404();
+		$asset = $this->db->get_where('asset', ['id'=>$id])->row_array();
+		$history = $this->db->order_by('tahun, bulan')->get_where('asset_generate', ['kd_asset'=>$asset['kd_asset']])->result_array();
+		$this->load->view('modal_view', [
+			'asset'=>$asset, 'report'=>$report, 'period'=>$period, 'schedule'=>$history,
+			'historyOnly'=>$this->input->get('history') === '1',
+			'department'=>$report['dept'] ?: ($asset['lokasi_asset'] ?: '-'),
+			'list_company'=>$this->assetCompanies()
+		]);
 	}
 
-	private function assetPage($mode, $id = 0)
+	public function modal()
 	{
-		$period = $this->Asset_model->reportPeriod($this->input->get('period'));
-		$asset = [];
-		if ($mode !== 'add') {
-			if (!ctype_digit((string)$id)) return show_404();
-			$asset = $this->db->get_where('asset', ['id'=>$id, 'deleted'=>'N'])->row_array();
-			if (!$asset) return show_404();
-		}
 
-		$data = compact('mode', 'asset', 'period');
-		$data['list_company'] = $this->assetCompanies();
-		if ($mode === 'detail') {
-			$report = $this->Asset_model->reportDetail((int)$id, $period);
-			if (!$report) return show_404();
-			$data['report'] = $report;
-			$data['department'] = $report['dept'] ?: ($asset['lokasi_asset'] ?: '-');
-			$data['schedule'] = $this->db->order_by('tahun, bulan')
-				->get_where('asset_generate', ['kd_asset'=>$asset['kd_asset']])->result_array();
-		} else {
-			$data['list_catg'] = $this->Asset_model->getList('asset_category');
-			$data['list_dept'] = $this->hris()->select('a.id, a.name as nm_dept, b.name as nm_comp')
-				->from('departments a')->join('companies b', 'b.id = a.company_id', 'left')
-				->get()->result_array();
-			if ($asset) {
-				$data['posted'] = $this->db->query("SELECT COUNT(*) AS months, COALESCE(SUM(nilai_susut),0) AS amount
-					FROM asset_generate WHERE kd_asset=? AND flag IN ('Y','L')", [$asset['kd_asset']])->row_array();
-			}
-		}
-		$this->template->title(['add'=>'Tambah Aset', 'edit'=>'Edit Aset', 'detail'=>'Detail Aset'][$mode]);
-		$this->template->render('asset_page', $data);
+		$this->hris()->select('a.id, a.name as nm_dept, b.name as nm_comp');
+		$this->hris()->from('departments a');
+		$this->hris()->join('companies b', 'b.id = a.company_id', 'left');
+		$get_dept = $this->hris()->get()->result_array();
+
+		$get_company = $this->assetCompanies();
+
+		$dataArr = array(
+			'list_dept' => $get_dept,
+			'list_catg' => $this->Asset_model->getList('asset_category'),
+			'list_comp' => $get_company
+		);
+
+		$this->template->render('modal', $dataArr);
 	}
 
 	public function InsertJurnal()

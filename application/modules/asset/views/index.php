@@ -110,7 +110,7 @@ $ENABLE_DELETE = has_permission('Assets.Delete');
 		</div>
 		<div class="asset-filters">
 			<label>Periode laporan
-				<input type="month" class="form-control input-sm" id="asset-month" value="<?= html_escape($period) ?>">
+				<input type="month" class="form-control input-sm" id="asset-month" value="<?= date('Y-m') ?>">
 			</label>
 			<?php foreach (['kategori'=>'Kategori', 'company'=>'Company', 'department'=>'Department', 'location'=>'Lokasi', 'status'=>'Status penyusutan', 'journal'=>'Status jurnal'] as $key=>$label): ?>
 			<label><?= $label ?>
@@ -184,8 +184,8 @@ $(function () {
 	var report = $('#asset-report');
 	var period = $('#asset-month');
 	var filters = report.find('[data-filter]');
-	var currentMonth = "<?= date('Y-m') ?>";
-	var shownMonth = period.val();
+	var currentMonth = period.val();
+	var shownMonth = currentMonth;
 	function number(value) { return Number(value).toLocaleString('id-ID'); }
 
 	var table = $('#example1').DataTable({
@@ -242,13 +242,14 @@ $(function () {
 		$('#view').text('Memuat data...').load(siteurl + 'asset/' + path);
 		$('#ModalView').modal();
 	}
-	$('#add').on('click', function(){ window.location.assign(siteurl + 'asset/add?period=' + shownMonth); });
+	$('#add').on('click', function(){ openAsset('Tambah Aset Baru','modal'); });
 	$('#jurnal').on('click', function(){ openAsset('Jurnal Penyusutan Lokal','modal_jurnal?period='+shownMonth); });
 	$('#example1').on('click','[data-asset-action]',function () {
 		var action = this.dataset.assetAction, id = this.dataset.id;
-		var path = action === 'edit' ? 'update/' : 'detail/';
-		window.location.assign(siteurl + 'asset/' + path + id + '?period=' + shownMonth +
-			(action === 'history' ? '#keuangan' : ''));
+		if (action === 'edit') return openAsset('Edit Aset','modal_edit/'+id);
+		var history = action === 'history';
+		openAsset(history ? 'Riwayat Penyusutan' : 'Detail Aset',
+			'modal_view/'+id+'?period='+shownMonth+'&history='+(history ? 1 : 0));
 	});
 });
 </script>
