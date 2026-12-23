@@ -29,6 +29,16 @@ class Base_Controller extends MX_Controller
         $this->saveRequestPage();
     }
 
+    /**
+     * MX_Controller hanya punya __get, sehingga isset() pada library yang dimuat selalu false. Wrapper audit
+     * memeriksa isset($this->module_audit_recorder) sebelum mencatat, jadi tanpa ini tidak ada event tercatat.
+     * Sengaja dibatasi pada satu nama agar isset() properti lain tidak berubah perilaku.
+     */
+    public function __isset($name)
+    {
+        return $name === 'module_audit_recorder' && isset(CI::$APP->module_audit_recorder);
+    }
+
     protected function saveRequestPage()
     {
         $uri = empty($_SERVER['REQUEST_URI']) ? null : $_SERVER['REQUEST_URI'];
