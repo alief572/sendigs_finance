@@ -89,6 +89,16 @@ if (($argv[1] ?? '') !== '') {
     exit(0);
 }
 
+/** Output biner ditulis langsung ke file: pipe shell_exec di Windows bermode teks dan memotong di byte 0x1A. */
+function child($case, $eventFile) {
+    $outFile = tempnam(sys_get_temp_dir(), 'out');
+    $process = proc_open(array(PHP_BINARY, __FILE__, $case, $eventFile), array(1 => array('file', $outFile, 'w')), $pipes);
+    proc_close($process);
+    $out = file_get_contents($outFile);
+    unlink($outFile);
+    return $out;
+}
+
 $n = 0;
 function check($value, $message) { global $n; $n++; if (!$value) { fwrite(STDERR, "FAIL: $message\n"); exit(1); } }
 
@@ -190,7 +200,7 @@ expect($e, PETTY, 'export_excel', 0, 'permission_denied');
 // ---- Export Excel (proses anak) ----
 foreach (array('apt' => "\xD0\xCF\x11\xE0", 'macet' => "\xD0\xCF\x11\xE0", 'piutang' => 'PK') as $case => $magic) {
     $file = tempnam(sys_get_temp_dir(), 'p18');
-    $out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . " $case " . escapeshellarg($file));
+    $out = child($case, $file);
     $lines = file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     unlink($file);
     check(strncmp($out, $magic, strlen($magic)) === 0, "export $case menghasilkan file Excel");
