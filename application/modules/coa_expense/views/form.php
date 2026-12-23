@@ -42,7 +42,7 @@ if (isset($data->id)) $readonly = " readonly"; ?>
                 <div class="form-group ">
                     <label for="keterangan" class="col-sm-2 control-label">Keterangan</label>
                     <div class="col-sm-4">
-                        <textarea class="form-control" id="keterangan" name="keterangan" placeholder="Keterangan"><?php echo (isset($data->keterangan) ? $data->keterangan : ""); ?></textarea>
+                        <textarea class="form-control" id="keterangan" name="keterangan" placeholder="Keterangan"><?php echo (isset($data->keterangan) ? html_escape($data->keterangan) : ""); ?></textarea>
                     </div>
                 </div>
 

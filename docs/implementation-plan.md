@@ -869,3 +869,8 @@ Tujuan: 19 endpoint mencatat satu event per request; izin, validasi, dan upload 
 65 endpoint: `departements` (5), `supplier` (7), `employees` (13), `master_customers` (23), `asset` (17). Tanpa migrasi.
 Izin View/Add/Manage/Delete per modul; jurnal asset Manage; endpoint perusak tanpa pemanggil GET wajib POST.
 Fitur yang sudah rusak sebelumnya (model tidak dimuat) tidak dihidupkan. Rincian: `docs/audits/phase-14-completion.md`.
+
+## Audit Trail Fase 15 — Settings dan keuangan (selesai 23 Desember 2026)
+
+`users`, `menus`, `permissions`, `master_bank`, `coa_expense`, dan 4 endpoint 2FA. Tanpa migrasi.
+Penyalin izin massal dimatikan; 2FA butuh konfirmasi password milik sendiri. Rincian: `docs/audits/phase-15-completion.md`.

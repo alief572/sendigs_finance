@@ -3921,24 +3921,24 @@
                     "line": 30,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "create",
                     "line": 40,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "edit",
                     "line": 48,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "save",
@@ -3956,16 +3956,16 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "delete",
                     "line": 133,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 }
             ],
             "endpoint_count": 5,
@@ -3980,12 +3980,12 @@
             "classification": "partial",
             "rollout": {
                 "phase": 15,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "c85c6c11ca5cbba5cddee02cded18abf62f89ed38b4565fb7024a4b023be94a7",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "89be82c08126d5550f415ad613be7131eaf423c7912fa30c692ea362704ae022",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 3,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "create",
@@ -3993,11 +3993,17 @@
                             "save",
                             "delete"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "master_bank/tests/Phase15_audit_test.php (408 pemeriksaan untuk coa_expense dan master_bank); RED 0 event, GREEN",
+                            "php -l",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/coa_expense"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Diuji dengan fixture; DB nyata dan browser belum diuji."
             }
         },
         {
@@ -7914,48 +7920,48 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4
                 },
                 {
                     "name": "add",
                     "line": 53,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4
                 },
                 {
                     "name": "get_data_bank",
                     "line": 58,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4
                 },
                 {
                     "name": "save_bank",
                     "line": 63,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4
                 },
                 {
                     "name": "del_bank",
                     "line": 126,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4
                 },
                 {
                     "name": "EditBank",
                     "line": 154,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 4
                 }
             ],
             "endpoint_count": 6,
@@ -7974,12 +7980,12 @@
             "classification": "partial",
             "rollout": {
                 "phase": 15,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "9f0b12bdc1ef0975edfbd3419a65e39d8a995c0a7d2c7089f24b2ce0de923a3a",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "fa58644447ef0eb71f88336dfbf1918d39085152e51a223239e5b89aa93bcefb",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 4,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "add",
@@ -7988,11 +7994,17 @@
                             "del_bank",
                             "EditBank"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "master_bank/tests/Phase15_audit_test.php (408 pemeriksaan untuk coa_expense dan master_bank); RED 0 event, GREEN",
+                            "php -l",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/master_bank"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Diuji dengan fixture; DB nyata dan browser belum diuji."
             }
         },
         {
@@ -8306,32 +8318,32 @@
                     "line": 33,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2
                 },
                 {
                     "name": "create",
                     "line": 45,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2
                 },
                 {
                     "name": "edit",
                     "line": 60,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2
                 },
                 {
                     "name": "modalAdd_Permission",
                     "line": 81,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2
                 },
                 {
                     "name": "save_data_Menus",
@@ -8349,8 +8361,8 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2
                 },
                 {
                     "name": "hapus_Menus",
@@ -8363,24 +8375,24 @@
                         }
                     ],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2
                 },
                 {
                     "name": "print_request",
                     "line": 256,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2
                 },
                 {
                     "name": "downloadExcel",
                     "line": 283,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 2
                 }
             ],
             "endpoint_count": 8,
@@ -8397,12 +8409,12 @@
             "classification": "partial",
             "rollout": {
                 "phase": 15,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "b4cf83e8f97e536b8eb096f505ac47d0b9ce5722759d19af397f38bedfe8d339",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "f20f1b9e59fb9b7bdfc9247463bf4316e12a1a4ae3510cf860efd5b2b4b40410",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 2,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "create",
@@ -8413,11 +8425,17 @@
                             "print_request",
                             "downloadExcel"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "menus/tests/Phase15_audit_test.php (441 pemeriksaan untuk menus dan permissions); RED 0 event, GREEN",
+                            "php -l",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/menus"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Diuji dengan fixture; DB nyata dan browser belum diuji."
             }
         },
         {
@@ -10993,24 +11011,24 @@
                     "line": 31,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "create",
                     "line": 43,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "edit",
                     "line": 60,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "save_data_permissions",
@@ -11028,8 +11046,8 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "hapus_Permissions",
@@ -11042,24 +11060,24 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "print_request",
                     "line": 228,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 },
                 {
                     "name": "downloadExcel",
                     "line": 254,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
-                    "rollout_batch": 1
+                    "rollout_status": "selesai",
+                    "rollout_batch": 3
                 }
             ],
             "endpoint_count": 7,
@@ -11075,12 +11093,12 @@
             "classification": "partial",
             "rollout": {
                 "phase": 15,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "160152a2e186bd82c5296cb3f9a012db96d13ac59c7eaac6b6ca02e462073fb4",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "8355aff9a2f60c446d6dc8863cb0e0296acb20d5b6d08ff750ef1eb418927395",
                 "batches": [
                     {
-                        "batch": 1,
-                        "status": "belum dikerjakan",
+                        "batch": 3,
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "create",
@@ -11090,11 +11108,17 @@
                             "print_request",
                             "downloadExcel"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "menus/tests/Phase15_audit_test.php (441 pemeriksaan untuk menus dan permissions); RED 0 event, GREEN",
+                            "php -l",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/permissions"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Diuji dengan fixture; DB nyata dan browser belum diuji."
             }
         },
         {
@@ -17450,7 +17474,7 @@
                         }
                     ],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17458,7 +17482,7 @@
                     "line": 160,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17466,7 +17490,7 @@
                     "line": 183,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17474,7 +17498,7 @@
                     "line": 234,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17482,7 +17506,7 @@
                     "line": 507,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "dihapus",
                     "rollout_batch": 1
                 },
                 {
@@ -17490,7 +17514,7 @@
                     "line": 512,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "dihapus",
                     "rollout_batch": 1
                 },
                 {
@@ -17498,7 +17522,7 @@
                     "line": 539,
                     "hooks": [],
                     "possible_write": true,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 },
                 {
@@ -17506,7 +17530,7 @@
                     "line": 544,
                     "hooks": [],
                     "possible_write": false,
-                    "rollout_status": "belum dikerjakan",
+                    "rollout_status": "selesai",
                     "rollout_batch": 1
                 }
             ],
@@ -17527,27 +17551,31 @@
             "classification": "partial",
             "rollout": {
                 "phase": 15,
-                "status": "belum dikerjakan",
-                "controller_sha256_at_checkpoint": "cf9abb1dbe4450e6ca606ece82c713ffab531bed236b918017f78da694804dd2",
+                "status": "selesai",
+                "controller_sha256_at_checkpoint": "f747c28a2a0bd56c42c1f4805ea5f1632c881ba3b572624c530e00ef656ca122",
                 "batches": [
                     {
                         "batch": 1,
-                        "status": "belum dikerjakan",
+                        "status": "selesai",
                         "endpoints": [
                             "index",
                             "create",
                             "edit",
                             "permission",
-                            "default_select",
-                            "getArray",
                             "update_user_permission",
                             "get_titles"
                         ],
-                        "checks": [],
-                        "changed_files": []
+                        "checks": [
+                            "users/tests/Phase15_audit_test.php (372 pemeriksaan); RED 0 event, GREEN",
+                            "php -l",
+                            "git diff --check"
+                        ],
+                        "changed_files": [
+                            "application/modules/users"
+                        ]
                     }
                 ],
-                "note": "Baseline hook presence is not completed instrumentation."
+                "note": "Diuji dengan fixture; DB nyata dan browser belum diuji."
             }
         },
         {
@@ -17820,10 +17848,10 @@
     "rollout": {
         "schema_version": 1,
         "updated_at_wib": "2026-12-23",
-        "current_phase": 14,
-        "phase_status": "Fase 14 selesai (65/65); Fase 15 belum dimulai",
-        "next_phase": 15,
-        "next_module": "users",
+        "current_phase": 15,
+        "phase_status": "Fase 15 selesai; Fase 16 belum dimulai",
+        "next_phase": 16,
+        "next_module": "budget_coa",
         "next_batch": 1,
         "maximum_endpoints_per_batch": 10,
         "phases": [
@@ -18050,14 +18078,18 @@
             {
                 "phase": 15,
                 "title": "Settings dan master keuangan",
-                "status": "belum dikerjakan",
+                "status": "selesai",
                 "modules": [
                     "users",
                     "menus",
                     "permissions",
                     "master_bank",
                     "coa_expense"
-                ]
+                ],
+                "completed_endpoints": 34,
+                "total_endpoints": 34,
+                "remaining_endpoints": 0,
+                "note": "Fase 15 selesai: 32 endpoint tercatat, 2 dihapus, ditambah 4 endpoint 2FA. Penutupan: docs/audits/phase-15-completion.md."
             },
             {
                 "phase": 16,

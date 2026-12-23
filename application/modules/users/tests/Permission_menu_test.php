@@ -12,6 +12,9 @@ function form_open($path, $attributes = array()) { return '<form>'; }
 function form_close() { return '</form>'; }
 function form_hidden($name, $value) { return ''; }
 $checks = 0;
+// Audit Trail Fase 15: controller memakai has_permission(); izin yang diminta tetap diperiksa.
+function has_permission($permission) { permissionCheck($permission === 'Users.Manage', 'Permission form remains restricted'); return true; }
+function history($message) {}
 function permissionCheck($ok, $message) {
     global $checks; $checks++;
     if (!$ok) { throw new RuntimeException($message); }

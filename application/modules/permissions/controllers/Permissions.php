@@ -28,9 +28,202 @@ class Permissions extends Admin_Controller {
         date_default_timezone_set("Asia/Bangkok");
     }
 
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('permissions', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses permission ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
+
+    private function isId($value)
+    {
+        return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/D', (string) $value) === 1;
+    }
+
+    private function rejectSave($reason, $key = 'save')
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array($key => false));
+    }
+
+    /** redirect() menghentikan proses, jadi event dicatat lebih dulu. */
+    private function failRedirect($reason)
+    {
+        $this->auditReason = $reason;
+        $this->completeAudit('Permintaan permission ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+        $this->template->set_message("Invalid ID", 'error');
+        redirect('Permissions');
+    }
+
+    /** Nilai form skalar; null bila ada yang bukan string. */
+    private function fields(array $names)
+    {
+        $data = array();
+        foreach ($names as $name) {
+            $value = $this->input->post($name);
+            if ($value !== null && !is_string($value)) return null;
+            $data[$name] = $value;
+        }
+        return $data;
+    }
+
+    /** $work mengembalikan null bila semua tulis berhasil, selain itu kode alasan. */
+    private function transaction($work)
+    {
+        $this->db->trans_begin();
+        try {
+            $reason = $work();
+            if ($reason === null && ($this->db->trans_status() === FALSE || !$this->db->trans_commit())) {
+                $reason = 'commit_failed';
+            }
+            if ($reason !== null) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        return $reason;
+    }
+
+    //============================================= ENDPOINT =============================================
+
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->audited(__FUNCTION__, 'Membuka daftar permission', 'runIndex');
+    }
+
+    public function create()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form permission baru', 'runCreate');
+    }
+
+    public function edit()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form edit permission', 'runEdit');
+    }
+
+    public function save_data_permissions()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan permission', 'runSaveDataPermissions');
+    }
+
+    public function hapus_Permissions()
+    {
+        $this->audited(__FUNCTION__, 'Menghapus permission', 'runHapusPermissions');
+    }
+
+    public function print_request($id)
+    {
+        $this->audited(__FUNCTION__, 'Mencetak data dari permission', 'runPrintRequest', array($id));
+    }
+
+    public function downloadExcel()
+    {
+        $this->audited(__FUNCTION__, 'Mengunduh data dari permission', 'runDownloadExcel');
+    }
+
+    private function runSaveDataPermissions()
+    {
+        $edit = $this->input->post('type') === 'edit';
+        $this->requirePermission($edit ? $this->managePermission : $this->addPermission);
+        $this->auditData['action'] = $edit ? 'update' : 'insert';
+
+        $form = $this->fields(array('id_permission', 'nm_permission', 'ket'));
+        if ($form === null || trim((string) $form['nm_permission']) === '' || trim((string) $form['ket']) === ''
+            || ($edit ? !$this->isId($form['id_permission']) : ((string) $form['id_permission'] !== '' && !$this->isId($form['id_permission'])))) {
+            return $this->rejectSave('invalid_input');
+        }
+        $id = $form['id_permission'];
+        if ($edit) {
+            $this->auditData['id'] = (string) (int) $id;
+            if (!$this->db->get_where('permissions', array('id_permission' => (int) $id))->row()) return $this->rejectSave('not_found');
+        }
+        $data = array('id_permission' => $id, 'nm_permission' => $form['nm_permission'] . '.' . $form['ket'], 'nm_menu' => $form['nm_permission'], 'ket' => $form['ket']);
+
+        $legacy = null;
+        $reason = $this->transaction(function () use ($edit, $data, &$legacy) {
+            if ($edit) {
+                if ($this->Permissions_model->update_batch(array($data), 'id_permission') === false) return 'write_failed';
+            } else {
+                $newId = $this->Permissions_model->insert($data);
+                if (!is_numeric($newId)) return 'write_failed';
+                $this->auditData['id'] = (string) $newId;
+            }
+            $legacy = $this->db->last_query();
+            return null;
+        });
+        if ($reason !== null) return $this->rejectSave($reason);
+
+        $label = $edit ? "SUKSES, Edit data Permissions " : "SUKSES, tambah data Permissions ";
+        simpan_aktifitas($edit ? $this->managePermission : $this->addPermission, $this->auditData['id'] ?? $id, $label . ($this->auditData['id'] ?? $id), 1, $legacy, 1);
+        echo json_encode(array('save' => true));
+    }
+
+    private function runHapusPermissions()
+    {
+        $this->requirePermission($this->deletePermission);
+        $this->auditData['action'] = 'delete';
+        $id = $this->uri->segment(3);
+        if ($this->input->method() !== 'post') return $this->rejectSave('method_not_allowed', 'delete');
+        if (!$this->isId($id)) return $this->rejectSave('invalid_input', 'delete');
+        $this->auditData['id'] = (string) (int) $id;
+        if (!$this->db->get_where('permissions', array('id_permission' => (int) $id))->row()) return $this->rejectSave('not_found', 'delete');
+
+        $legacy = null;
+        $reason = $this->transaction(function () use ($id, &$legacy) {
+            if (!$this->Permissions_model->delete((int) $id)) return 'write_failed';
+            $legacy = $this->db->last_query();
+            return null;
+        });
+        if ($reason !== null) return $this->rejectSave($reason, 'delete');
+
+        simpan_aktifitas($this->deletePermission, (int) $id, "SUKSES, Delete data Permissions " . (int) $id, 1, $legacy, 1);
+        echo json_encode(array('delete' => true, 'idx' => (int) $id));
+    }
+
+    private function runIndex()
+    {
+        $this->requirePermission($this->viewPermission);
 
         $data = $this->Permissions_model->where()->order_by('id_permission','ASC')->find_all();
 
@@ -40,9 +233,9 @@ class Permissions extends Admin_Controller {
     }
 
     //Create New Customer
-    public function create()
+    private function runCreate()
     {
-        $this->auth->restrict($this->addPermission);
+        $this->requirePermission($this->addPermission);
         $datmenu    	 = $this->Permissions_model->pilih_menu_permission();
 		$datgroupmenu    = $this->Permissions_model->pilih_menu_group();
 		$permission      = $this->Permissions_model->pilih_permission();
@@ -57,17 +250,15 @@ class Permissions extends Admin_Controller {
     }
 
     //Edit Permissions
-    public function edit()
+    private function runEdit()
     {
-        $this->auth->restrict($this->managePermission);
+        $this->requirePermission($this->managePermission);
 
         $id = $this->uri->segment(3);
-        $data  = $this->Permissions_model->find_by(array('id_permission' => $id));
-        if(!$data)
-        {
-            $this->template->set_message("Invalid ID", 'error');
-            redirect('Permissions');
-        }
+        if (!$this->isId($id)) return $this->failRedirect('invalid_input');
+        $this->auditData['id'] = (string) (int) $id;
+        $data  = $this->Permissions_model->find_by(array('id_permission' => (int) $id));
+        if (!$data) return $this->failRedirect('not_found');
 
         $datmenu    	 = $this->Permissions_model->pilih_menu_permission();
 		$datgroupmenu    = $this->Permissions_model->pilih_menu_group();
@@ -85,147 +276,9 @@ class Permissions extends Admin_Controller {
        
     }
 
-    //Save customer ajax
-    public function save_data_permissions(){
-		
-		//echo"<pre>";print_r($this->input->post());exit;
-
-        $type           = $this->input->post("type");
-        $id             = $this->input->post("id_permission");
-		$nama           = $this->input->post("nm_permission");    
-		$ket            = $this->input->post("ket");
-        $namapermission = $nama.'.'.$ket;  
-               
-		
-        if($type=="edit")
-        {
-            $this->auth->restrict($this->managePermission);
-
-            if($id!="")
-            {
-                $data = array(
-                            array(
-                                'id_permission'=>$id,
-                                'nm_permission'=>$namapermission,
-								'nm_menu'=>$nama,
-                                'ket'=>$ket,
-                                )
-                        );
-
-                //Update data
-                $result = $this->Permissions_model->update_batch($data,'id_permission');
-
-                $keterangan     = "SUKSES, Edit data Permissions ".$id.", atas Nama : ".$nama;
-                $status         = 1;
-                $nm_hak_akses   = $this->addPermission;
-                $kode_universal = $id;
-                $jumlah         = 1;
-                $sql            = $this->db->last_query();
-
-            }
-            else
-            {
-                $result = FALSE;
-
-                $keterangan     = "GAGAL, Edit data Permissions ".$id.", atas Nama : ".$nama;
-                $status         = 1;
-                $nm_hak_akses   = $this->addPermission;
-                $kode_universal = $kdcab;
-                $jumlah         = 1;
-                $sql            = $this->db->last_query();
-            }
-
-            simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-
-        }
-        else //Add New
-        {
-            $this->auth->restrict($this->addPermission);
-
-            $data = $data = array(
-                                'id_permission'=>$id,
-                                'nm_permission'=>$namapermission,
-								'nm_menu'=>$nama,
-                                'ket'=>$ket,
-								);
-
-            //Add Data
-            $id = $this->Permissions_model->insert($data);
-
-            if(is_numeric($id))
-            {
-                $keterangan     = "SUKSES, tambah data Permissions ".$id.", atas Nama : ".$nama;
-                $status         = 1;
-                $nm_hak_akses   = $this->addPermission;
-                $kode_universal = 'NewData';
-                $jumlah         = 1;
-                $sql            = $this->db->last_query();
-
-                $result         = TRUE;
-            }
-            else
-            {
-                $keterangan     = "GAGAL, tambah data Permissions ".$id.", atas Nama : ".$nama;
-                $status         = 0;
-                $nm_hak_akses   = $this->addPermission;
-                $kode_universal = 'NewData';
-                $jumlah         = 1;
-                $sql            = $this->db->last_query();
-                $result = FALSE;
-            }
-            //Save Log
-            simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-
-        }
-
-        $param = array(
-                'save' => $result
-                );
-
-        echo json_encode($param);
-    }
-
-    function hapus_Permissions()
-    {
-        $this->auth->restrict($this->deletePermission);
-        $id = $this->uri->segment(3);
-
-        if($id!=''){
-
-            $result = $this->Permissions_model->delete($id);
-
-            $keterangan     = "SUKSES, Delete data Permissions ".$id;
-            $status         = 1;
-            $nm_hak_akses   = $this->addPermission;
-            $kode_universal = $id;
-            $jumlah         = 1;
-            $sql            = $this->db->last_query();
-
-        }
-        else
-        {
-            $result = 0;
-            $keterangan     = "GAGAL, Delete data Permissions ".$id;
-            $status         = 0;
-            $nm_hak_akses   = $this->addPermission;
-            $kode_universal = $id;
-            $jumlah         = 1;
-            $sql            = $this->db->last_query();
-
-        }
-
-        //Save Log
-            simpan_aktifitas($nm_hak_akses, $kode_universal, $keterangan, $jumlah, $sql, $status);
-
-        $param = array(
-                'delete' => $result,
-                'idx'=>$id
-                );
-
-        echo json_encode($param);
-    }
-
-    function print_request($id){
+  private function runPrintRequest($id)
+  {
+    $this->requirePermission($this->viewPermission);
         $id_customer = $id;
         $mpdf=new mPDF('','','','','','','','','','');
         $mpdf->SetImportUse();
@@ -251,8 +304,9 @@ class Permissions extends Admin_Controller {
         $this->mpdf->Output();
     }
 
-    function downloadExcel()
-    {
+  private function runDownloadExcel()
+  {
+    $this->requirePermission($this->viewPermission);
         $data = $this->Customer_model->select("customer.id_customer,
         customer.nm_customer,
         customer.bidang_usaha,
@@ -378,5 +432,3 @@ class Permissions extends Admin_Controller {
  
     }
 }
-
-?>

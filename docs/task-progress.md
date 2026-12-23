@@ -1,3 +1,13 @@
+# Audit Trail Fase 15 SELESAI: settings dan keuangan (23 Desember 2026)
+
+- **Status**: selesai lokal, tervalidasi fixture, belum di-commit. Fase 0-15 selesai; 16-20 belum.
+- **File**: controller `users` (Setting, Users), `menus`, `permissions`, `coa_expense`, `master_bank`; model permissions dan bank; dua view COA; tiga tes baru; manifest; `docs/audits/phase-15-completion.md`.
+- **Keputusan dan masalah**: lihat laporan penutupan.
+- **Validasi**: 372, 441, 408 PASS; tes lama terkait PASS. DB nyata dan browser tidak diuji.
+- **Langkah berikutnya**: tutup `update_user_permission` di server, cek izin, commit bila diminta; Fase 16 hanya bila diminta.
+
+---
+
 # Audit Trail Fase 14 SELESAI (65/65): master operasional (23 Desember 2026)
 
 - **Status**: selesai lokal, tervalidasi fixture, belum di-commit (Fase 13 juga belum). Fase 0-14 selesai; 15-20 belum.

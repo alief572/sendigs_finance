@@ -57,40 +57,193 @@ class Users extends Front_Controller
         return !empty($user->ga_secret);
     }
 
-    public function setup_2fa()
+    //============================================= AUDIT TRAIL =============================================
+
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
     {
-        if (!$this->input->post()) {
-            $user = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row();
-            if ($user->ga_secret) {
-                $this->template->set_message('2FA sudah diaktifkan. Silakan reset 2FA terlebih dahulu jika ingin mengatur ulang.', 'danger');
-                redirect('users/profile');
-            }
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
         }
+    }
 
-        // Cek apakah user sudah login
-        if (!$this->auth->is_login()) {
-            $this->template->set_message('Anda harus login terlebih dahulu untuk mengatur 2FA.', 'danger');
-            redirect('users/login');
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('auth', $method, array(), array('id', 'action', 'reason', 'outcome'));
         }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
 
-        $ga = new PHPGangsta_GoogleAuthenticator();
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses pengaturan 2FA ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
 
-        $secret = $ga->createSecret();
+    private function leave($to, $reason = null, $message = null)
+    {
+        if ($reason !== null) {
+            $this->auditReason = $reason;
+            $this->completeAudit('Permintaan 2FA ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+            if ($message !== null) $this->session->set_flashdata('error', $message);
+        }
+        redirect($to);
+    }
 
-        // Simpan secret ke DB user
-        $this->db->update('users', ['ga_secret' => $secret], ['id_user' => $this->auth->user_id()]);
-        $user = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row();
-        $qrCodeUrl = $ga->getQRCodeGoogleUrl($user->nm_lengkap . '@SENDIGS-ERP', $secret);
+    private function requireLogin()
+    {
+        if ($this->auth->is_login()) {
+            $this->auditData['id'] = (string) $this->auth->user_id();
+            return true;
+        }
+        $this->leave('users/login', 'not_logged_in');
+        return false;
+    }
 
-        $data['secret'] = $secret;
-        $data['qrCodeUrl'] = $qrCodeUrl;
+    private function currentUser()
+    {
+        return $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row();
+    }
 
+    /** Penanda sekali pakai dari halaman konfirmasi password; berlaku 5 menit. */
+    private function consumeConfirmation($action)
+    {
+        $flag = $this->session->userdata('confirm_2fa');
+        $this->session->set_userdata('confirm_2fa', null);
+        return is_array($flag) && ($flag['action'] ?? null) === $action && (string) ($flag['id'] ?? '') === (string) $this->auth->user_id()
+            && time() - (int) ($flag['time'] ?? 0) <= 300;
+    }
+
+    private function confirmPage($action, $title, $view, $target)
+    {
+        if (!$this->requireLogin()) return;
         $identitas = $this->identitas_model->find_by(array('ididentitas' => 1));
         $this->template->set('idt', $identitas);
         $this->template->set_theme('default');
         $this->template->set_layout('login');
+        $this->template->title($title);
+
+        $data = ['user' => $this->currentUser()];
+        if (!$this->input->post()) {
+            $this->template->render($view, $data);
+            return;
+        }
+
+        $this->auditData['action'] = $action;
+        $username = $this->input->post('username');
+        $password = $this->input->post('password');
+        $user = $data['user'];
+        // Hanya password milik user yang sedang login yang diterima.
+        if (!is_string($username) || !is_string($password) || !$user || strcasecmp($username, (string) $user->username) !== 0
+            || !password_verify($password, (string) $user->password)) {
+            $this->auditReason = 'invalid_credentials';
+            $this->session->set_flashdata('error', 'Username atau Password salah.');
+            $this->template->render($view, $data);
+            return;
+        }
+
+        $this->session->set_userdata('confirm_2fa', array('action' => $action, 'id' => $this->auth->user_id(), 'time' => time()));
+        $this->completeAudit('Konfirmasi password 2FA', 1, array('outcome' => 'success'));
+        redirect($target);
+    }
+
+    //============================================= ENDPOINT =============================================
+
+    public function setup_2fa()
+    {
+        $this->audited(__FUNCTION__, 'Mengaktifkan 2FA', 'runSetup2fa');
+    }
+
+    public function confirm_reset_2fa()
+    {
+        $this->audited(__FUNCTION__, 'Membuka konfirmasi reset 2FA', 'runConfirmReset2fa');
+    }
+
+    public function reset_2fa()
+    {
+        $this->audited(__FUNCTION__, 'Mereset 2FA', 'runReset2fa');
+    }
+
+    public function confirm_setup_2fa()
+    {
+        $this->audited(__FUNCTION__, 'Membuka konfirmasi setup 2FA', 'runConfirmSetup2fa');
+    }
+
+    private function runSetup2fa()
+    {
+        if (!$this->requireLogin()) return;
+        $this->auditData['action'] = 'setup';
+        $user = $this->currentUser();
+        if (!$user) return $this->leave('users/login', 'not_found');
+        if ($user->ga_secret) {
+            $this->template->set_message('2FA sudah diaktifkan. Silakan reset 2FA terlebih dahulu jika ingin mengatur ulang.', 'danger');
+            return $this->leave('users/profile', 'already_enabled');
+        }
+        if (!$this->consumeConfirmation('setup')) return $this->leave('users/confirm_setup_2fa', 'not_confirmed', 'Konfirmasi password terlebih dahulu.');
+
+        $ga = new PHPGangsta_GoogleAuthenticator();
+        $secret = $ga->createSecret();
+        if (!$this->db->update('users', ['ga_secret' => $secret], ['id_user' => $this->auth->user_id()])) {
+            return $this->leave('users/confirm_setup_2fa', 'write_failed', 'Gagal menyimpan 2FA.');
+        }
+        history('Aktifkan 2FA');
+        $data = ['secret' => $secret, 'qrCodeUrl' => $ga->getQRCodeGoogleUrl($user->nm_lengkap . '@SENDIGS-ERP', $secret)];
+
+        $this->template->set('idt', $this->identitas_model->find_by(array('ididentitas' => 1)));
+        $this->template->set_theme('default');
+        $this->template->set_layout('login');
         $this->template->title('Setup 2FA');
         $this->template->render('setup_2fa', $data);
+    }
+
+    private function runConfirmReset2fa()
+    {
+        $this->confirmPage('reset', 'Konfirmasi Reset 2FA', 'confirm_reset_2fa', 'users/reset_2fa');
+    }
+
+    private function runReset2fa()
+    {
+        if (!$this->requireLogin()) return;
+        $this->auditData['action'] = 'reset';
+        if (!$this->consumeConfirmation('reset')) return $this->leave('users/confirm_reset_2fa', 'not_confirmed', 'Konfirmasi password terlebih dahulu.');
+        if (!$this->db->update('users', ['ga_secret' => null], ['id_user' => $this->auth->user_id()])) {
+            return $this->leave('users/confirm_reset_2fa', 'write_failed', 'Gagal mereset 2FA.');
+        }
+        history('Reset 2FA');
+        $this->session->set_userdata('2fa_verified', false);
+        $this->template->set_message('2FA telah berhasil direset. Silakan atur ulang 2FA Anda.', 'success');
+        $this->completeAudit('Mereset 2FA', 1, array('outcome' => 'success'));
+        redirect('users/profile');
+    }
+
+    private function runConfirmSetup2fa()
+    {
+        $this->confirmPage('setup', 'Konfirmasi Setup 2FA', 'confirm_setup_2fa', 'users/setup_2fa');
     }
 
     public function verify_2fa()
@@ -109,103 +262,6 @@ class Users extends Front_Controller
         $this->template->set_layout('login');
         $this->template->title('Verifikasi 2FA');
         $this->template->render('verify_2fa');
-    }
-
-    public function confirm_reset_2fa()
-    {
-        $identitas = $this->identitas_model->find_by(array('ididentitas' => 1));
-        $this->template->set('idt', $identitas);
-        $this->template->set_theme('default');
-        $this->template->set_layout('login');
-        $this->template->title('Konfirmasi Reset 2FA');
-
-        $user = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row();
-        $data = [
-            'user' => $user,
-        ];
-
-        if ($this->input->post()) {
-            $username = $this->input->post('username');
-            $password = $this->input->post('password');
-            if (!$username || !$password) {
-                $this->session->set_flashdata('error', 'Username dan Password tidak boleh kosong.');
-                $this->template->render('confirm_reset_2fa', $data);
-                return;
-            }
-            // Verifikasi username dan password
-            $user_check = $this->db->get_where('users', ['username' => $username])->row();
-            if (!$user_check) {
-                $this->session->set_flashdata('error', 'Username tidak ditemukan.');
-                $this->template->render('confirm_reset_2fa', $data);
-                return;
-            }
-            if (!password_verify($password, $user_check->password)) {
-                $this->session->set_flashdata('error', 'Password salah.');
-                $this->template->render('confirm_reset_2fa', $data);
-                return;
-            }
-
-            redirect('users/reset_2fa');
-            return;
-        }
-
-        $this->template->render('confirm_reset_2fa', $data);
-    }
-
-    public function reset_2fa()
-    {
-        $user = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row();
-        if (!$user) {
-            $this->session->set_flashdata('error', 'User tidak ditemukan.');
-            redirect('users/confirm_reset_2fa');
-        }
-
-        // Hapus secret 2FA dari database
-        $this->db->update('users', ['ga_secret' => null], ['id_user' => $user->id_user]);
-        $this->session->set_userdata('2fa_verified', false);
-        $this->template->set_message('2FA telah berhasil direset. Silakan atur ulang 2FA Anda.', 'success');
-        redirect('users/profile');
-    }
-
-    public function confirm_setup_2fa()
-    {
-        $identitas = $this->identitas_model->find_by(array('ididentitas' => 1));
-        $this->template->set('idt', $identitas);
-        $this->template->set_theme('default');
-        $this->template->set_layout('login');
-        $this->template->title('Konfirmasi Setup 2FA');
-
-        $user = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row();
-        $data = [
-            'user' => $user,
-        ];
-
-        if ($this->input->post()) {
-            $username = $this->input->post('username');
-            $password = $this->input->post('password');
-            if (!$username || !$password) {
-                $this->session->set_flashdata('error', 'Username dan Password tidak boleh kosong.');
-                $this->template->render('confirm_setup_2fa', $data);
-                return;
-            }
-            // Verifikasi username dan password
-            $user_check = $this->db->get_where('users', ['username' => $username])->row();
-            if (!$user_check) {
-                $this->session->set_flashdata('error', 'Username tidak ditemukan.');
-                $this->template->render('confirm_setup_2fa', $data);
-                return;
-            }
-            if (!password_verify($password, $user_check->password)) {
-                $this->session->set_flashdata('error', 'Password salah.');
-                $this->template->render('confirm_setup_2fa', $data);
-                return;
-            }
-
-            redirect('users/setup_2fa');
-            return;
-        }
-
-        $this->template->render('confirm_setup_2fa', $data);
     }
 
     public function check_otp()

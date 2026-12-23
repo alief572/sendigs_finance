@@ -27,10 +27,207 @@ class Master_bank extends Admin_Controller
 		$this->accounting = $this->load->database('accounting', true);
 	}
 
-	public function index()
-	{
+    //============================================= AUDIT TRAIL =============================================
 
-		$this->auth->restrict($this->viewPermission);
+    private $auditReason = null;
+    private $auditData = array();
+
+    private function completeAudit($message, $status, $data = array())
+    {
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+        }
+    }
+
+    /** Satu event per request; gagal bila ada alasan tercatat atau exception. */
+    private function audited($method, $label, $run, $args = array(), $capture = true)
+    {
+        $this->auditReason = null;
+        $this->auditData = array();
+        if (isset($this->load)) $this->load->library('Module_audit_recorder');
+        if (isset($this->module_audit_recorder)) {
+            $this->module_audit_recorder->begin('master_bank', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+        }
+        if ($capture) ob_start();
+        try {
+            call_user_func_array(array($this, $run), $args);
+        } catch (Throwable $e) {
+            if ($capture) ob_end_clean();
+            $this->completeAudit($label . ' gagal', 0, array('reason' => 'exception', 'outcome' => 'failed'));
+            throw $e;
+        }
+        echo $capture ? ob_get_clean() : '';
+        if ($this->auditReason !== null) {
+            $this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason, 'outcome' => 'rejected'));
+            return;
+        }
+        $this->completeAudit($label, 1, array('outcome' => 'success'));
+    }
+
+    /** Lolos bila punya salah satu izin. */
+    private function requirePermission($permissions)
+    {
+        $permissions = (array) $permissions;
+        foreach ($permissions as $permission) {
+            if (has_permission($permission)) return;
+        }
+        $this->completeAudit('Akses master bank ditolak', 0, array('reason' => 'permission_denied', 'outcome' => 'denied'));
+        $this->auth->restrict($permissions[0]);
+    }
+
+    private function isId($value)
+    {
+        return (is_string($value) || is_int($value)) && preg_match('/^[0-9]{1,10}$/D', (string) $value) === 1;
+    }
+
+    private function rejectJson($message, $reason)
+    {
+        $this->auditReason = $reason;
+        echo json_encode(array('status' => 0, 'msg' => $message));
+    }
+
+    private function findBank($id)
+    {
+        return $this->db->get_where('ms_bank', array('id' => (int) $id))->row();
+    }
+
+    /** $work mengembalikan null bila semua tulis berhasil, selain itu kode alasan. */
+    private function transaction($work)
+    {
+        $this->db->trans_begin();
+        try {
+            $reason = $work();
+            if ($reason === null && ($this->db->trans_status() === FALSE || !$this->db->trans_commit())) {
+                $reason = 'commit_failed';
+            }
+            if ($reason !== null) $this->db->trans_rollback();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        }
+        return $reason;
+    }
+
+    //============================================= ENDPOINT =============================================
+
+    public function index()
+    {
+        $this->audited(__FUNCTION__, 'Membuka master bank', 'runIndex');
+    }
+
+    public function add()
+    {
+        $this->audited(__FUNCTION__, 'Membuka form bank', 'runAdd');
+    }
+
+    public function get_data_bank()
+    {
+        $this->audited(__FUNCTION__, 'Data master bank', 'runGetDataBank');
+    }
+
+    public function save_bank()
+    {
+        $this->audited(__FUNCTION__, 'Menyimpan master bank', 'runSaveBank');
+    }
+
+    public function del_bank()
+    {
+        $this->audited(__FUNCTION__, 'Menghapus master bank', 'runDelBank');
+    }
+
+    public function EditBank()
+    {
+        $this->audited(__FUNCTION__, 'Membuka data bank', 'runEditBank');
+    }
+
+    private function runAdd()
+    {
+        $this->requirePermission(array($this->addPermission, $this->managePermission));
+        $this->template->render('add');
+    }
+
+    private function runGetDataBank()
+    {
+        $this->requirePermission($this->viewPermission);
+        $this->Master_bank_model->get_data_bank();
+    }
+
+    private function runSaveBank()
+    {
+        $id = $this->input->post('id');
+        $this->requirePermission($id === '' || $id === null ? $this->addPermission : $this->managePermission);
+        $id = $id === null ? '' : $id;
+        $this->auditData['action'] = $id === '' ? 'insert' : 'update';
+
+        $bank = $this->input->post('bank');
+        $rekening = $this->input->post('no_rek');
+        $nama = $this->input->post('nama_rek');
+        $coa = $this->input->post('coa_bank');
+        if (($id !== '' && !$this->isId($id)) || !$this->isId($bank) || !is_string($rekening) || trim($rekening) === ''
+            || !is_string($nama) || trim($nama) === '' || !is_string($coa)) {
+            return $this->rejectJson('Data tidak valid.', 'invalid_input');
+        }
+        if ($id !== '') {
+            $this->auditData['id'] = (string) (int) $id;
+            if (!$this->findBank($id)) return $this->rejectJson('Data bank tidak ditemukan.', 'not_found');
+        }
+
+        $data = array('bank' => $bank, 'rekening' => $rekening, 'nama' => $nama, 'coa_bank' => $coa);
+        $reason = $this->transaction(function () use ($id, $data) {
+            if ($id !== '') {
+                $data += array('updated_by' => $this->auth->user_id(), 'updated_date' => date('Y-m-d H:i:s'));
+                return $this->db->update('ms_bank', $data, array('id' => (int) $id)) ? null : 'write_failed';
+            }
+            $data += array('created_by' => $this->auth->user_id(), 'created_date' => date('Y-m-d H:i:s'));
+            if (!$this->db->insert('ms_bank', $data)) return 'write_failed';
+            $this->auditData['id'] = (string) $this->db->insert_id();
+            return null;
+        });
+        if ($reason !== null) return $this->rejectJson('Please try again later !', $reason);
+
+        history('Simpan master bank ' . $this->auditData['id']);
+        echo json_encode(array('status' => 1, 'msg' => 'Save data bank success !'));
+    }
+
+    private function runDelBank()
+    {
+        $this->requirePermission($this->deletePermission);
+        $this->auditData['action'] = 'delete';
+        $id = $this->input->post('id');
+        if (!$this->isId($id)) return $this->rejectJson('Data tidak valid.', 'invalid_input');
+        $this->auditData['id'] = (string) (int) $id;
+        if (!$this->findBank($id)) return $this->rejectJson('Data bank tidak ditemukan.', 'not_found');
+
+        $reason = $this->transaction(function () use ($id) {
+            return $this->db->update('ms_bank', array('deleted' => '1', 'deleted_date' => date('Y-m-d H:i:s')), array('id' => (int) $id)) ? null : 'write_failed';
+        });
+        if ($reason !== null) return $this->rejectJson('Please try again later !', $reason);
+
+        history('Hapus master bank ' . (int) $id);
+        echo json_encode(array('status' => 1, 'msg' => 'Hapus data bank success !'));
+    }
+
+    private function runEditBank()
+    {
+        $this->requirePermission($this->managePermission);
+        $id = $this->input->post('id');
+        if (!$this->isId($id)) return $this->rejectJson('Data bank tidak ditemukan.', 'invalid_input');
+        $this->auditData['id'] = (string) (int) $id;
+        $row = $this->findBank($id);
+        if (!$row) return $this->rejectJson('Data bank tidak ditemukan.', 'not_found');
+
+        echo json_encode(array(
+            'id' => $row->id,
+            'bank' => $row->bank,
+            'no_rek' => (string) $row->rekening,
+            'nama_rek' => $row->nama,
+            'coa_bank' => $row->coa_bank
+        ));
+    }
+
+	private function runIndex()
+	{
+		$this->requirePermission($this->viewPermission);
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-users');
 
@@ -68,128 +265,5 @@ class Master_bank extends Admin_Controller
 			show_error('Daftar COA bank tidak dapat dimuat. Silakan coba lagi.', 500);
 		}
 		return $result->result_array();
-	}
-
-	public function add()
-	{
-		$this->template->render('add');
-	}
-
-	public function get_data_bank()
-	{
-		$this->Master_bank_model->get_data_bank();
-	}
-
-	public function save_bank()
-	{
-		$post = $this->input->post();
-
-		$this->db->trans_begin();
-
-		if ($post['id'] !== '') {
-			$arr_update = [
-				'bank' => $post['bank'],
-				'rekening' => $post['no_rek'],
-				'nama' => $post['nama_rek'],
-				'coa_bank' => $post['coa_bank'],
-				'updated_by' => $this->auth->user_id(),
-				'updated_date' => date('Y-m-d H:i:s')
-			];
-
-			$update_bank = $this->db->update('ms_bank', $arr_update, ['id' => $post['id']]);
-			if (!$update_bank) {
-				$this->db->trans_rollback();
-
-				print_r($this->db->last_query());
-				exit;
-			}
-		} else {
-			$arr_insert = [
-				'bank' => $post['bank'],
-				'rekening' => $post['no_rek'],
-				'nama' => $post['nama_rek'],
-				'coa_bank' => $post['coa_bank'],
-				'created_by' => $this->auth->user_id(),
-				'created_date' => date('Y-m-d H:i:s')
-			];
-
-			$insert_bank = $this->db->insert('ms_bank', $arr_insert);
-			if (!$insert_bank) {
-				$this->db->trans_rollback();
-
-				print_r($this->db->last_query());
-				exit;
-			}
-		}
-
-
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-
-			$valid = 0;
-			$msg = 'Please try again later !';
-		} else {
-			$this->db->trans_commit();
-
-			$valid = 1;
-			$msg = 'Save data bank success !';
-		}
-
-		$response = [
-			'status' => $valid,
-			'msg' => $msg
-		];
-
-		echo json_encode($response);
-	}
-
-	public function del_bank()
-	{
-		$id = $this->input->post('id');
-
-		$this->db->trans_begin();
-
-		$this->db->update('ms_bank', ['deleted' => '1', 'deleted_date' => date('Y-m-d H:i:s')], ['id' => $id]);
-
-		if ($this->db->trans_status() === false) {
-			$this->db->trans_rollback();
-
-			$valid = 0;
-			$msg = 'Please try again later !';
-		} else {
-			$this->db->trans_commit();
-
-			$valid = 1;
-			$msg = 'Hapus data bank success !';
-		}
-
-		$response = [
-			'status' => $valid,
-			'msg' => $msg
-		];
-
-		echo json_encode($response);
-	}
-
-	public function EditBank()
-	{
-		$id = $this->input->post('id');
-
-		$get_data_bank = $this->db->get_where('ms_bank', ['id' => $id])->row();
-
-		if (empty($get_data_bank)) {
-			echo json_encode(['status' => 0, 'msg' => 'Data bank tidak ditemukan.']);
-			return;
-		}
-
-		$response = [
-			'id' => $get_data_bank->id,
-			'bank' => $get_data_bank->bank,
-			'no_rek' => (string) $get_data_bank->rekening,
-			'nama_rek' => $get_data_bank->nama,
-			'coa_bank' => $get_data_bank->coa_bank
-		];
-
-		echo json_encode($response);
 	}
 }

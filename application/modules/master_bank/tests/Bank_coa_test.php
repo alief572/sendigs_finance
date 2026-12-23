@@ -5,6 +5,8 @@ define('BASEPATH', __DIR__);
 class Admin_Controller {}
 require dirname(__DIR__) . '/controllers/Master_bank.php';
 
+// Audit Trail Fase 15: controller memakai has_permission().
+function has_permission($permission) { return true; }
 function history($message) {}
 function log_message($level, $message) { $GLOBALS['bank_coa_log'][] = $message; }
 function show_error($message, $status = 500) { throw new RuntimeException($message, $status); }

@@ -37,7 +37,7 @@ $ENABLE_DELETE  = has_permission('Coa_expense.Delete');
                             <tr>
                                 <td><?= $numb; ?></td>
                                 <td><?= $record->jenis_pengeluaran ?></td>
-                                <td><?= $record->keterangan ?></td>
+                                <td><?= html_escape($record->keterangan) ?></td>
                                 <td>
                                     <?php if ($ENABLE_MANAGE) : ?>
                                         <a class="btn btn-success btn-sm edit" href="javascript:void(0)" title="Edit" onclick="data_edit('<?= $record->id ?>')"><i class="fa fa-edit"></i></a>
