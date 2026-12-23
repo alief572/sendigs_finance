@@ -244,6 +244,23 @@ class Expense extends Admin_Controller
 		return $this->auth->is_admin() || $this->auth->user_name() === 'finance';
 	}
 
+	// Pemilik kasbon adalah pembuat PR-nya; kasbon tanpa PR tetap milik pembuat kasbon.
+	private function kasbonOwnerSql($kasbon)
+	{
+		$sql = "((COALESCE($kasbon.tipe_pr, '') = '' OR COALESCE($kasbon.id_pr, '') = '') AND $kasbon.created_by = "
+			. $this->db->escape($this->auth->user_name()) . ")";
+		$sources = array(
+			'pr departemen' => 'rutin_non_planning_header',
+			'pr stok' => 'material_planning_base_on_produksi',
+			'pr asset' => 'tran_pr_header',
+		);
+		foreach ($sources as $type => $table) {
+			$sql .= " OR ($kasbon.tipe_pr = '$type' AND EXISTS (SELECT 1 FROM $table pr WHERE pr.no_pr = $kasbon.id_pr"
+				. " AND pr.created_by = " . $this->db->escape($this->auth->user_id()) . "))";
+		}
+		return '(' . $sql . ')';
+	}
+
 	private function ownsReportKasbonReferences($documents, $routineDetails)
 	{
 		$normalize = function ($values) {
@@ -261,7 +278,7 @@ class Expense extends Admin_Controller
 		if ((!$documents && !$routineDetails) || $this->canViewAllExpenses()) { return true; }
 		if ($documents) {
 			$query = $this->db->select('no_doc')->where_in('no_doc', $documents)
-				->where('created_by', $this->auth->user_name())->get('tr_kasbon');
+				->where($this->kasbonOwnerSql('tr_kasbon'), null, false)->get('tr_kasbon');
 			$this->auditObserve($query);
 			if (!$query || array_diff($documents, array_column($query->result_array(), 'no_doc'))) { return false; }
 		}
@@ -916,7 +933,7 @@ class Expense extends Admin_Controller
 		$where_creator = '';
 		$where_routine_creator = '';
 		if (!$this->canViewAllExpenses()) {
-			$where_creator = ' AND a.created_by = ' . $this->db->escape($this->auth->user_name());
+			$where_creator = ' AND ' . $this->kasbonOwnerSql('a');
 			$where_routine_creator = ' AND b.created_by = ' . $this->db->escape($this->auth->user_id());
 		}
 		if (!empty($nama) && !empty($departement)) {
@@ -1717,7 +1734,7 @@ class Expense extends Admin_Controller
 		$this->beginAudit(__FUNCTION__, array('id_kasbon' => $id_kasbon), array('id_kasbon', 'item_count', 'outcome'));
 		$id_kasbon = urldecode($id_kasbon);
 		$where_kasbon = array('no_doc' => $id_kasbon);
-		if (!$this->canViewAllExpenses()) { $where_kasbon['created_by'] = $this->auth->user_name(); }
+		if (!$this->canViewAllExpenses()) { $this->db->where($this->kasbonOwnerSql('tr_kasbon'), null, false); }
 		$q_kb = $this->db->get_where('tr_kasbon', $where_kasbon);
 		$this->auditObserve($q_kb);
 		$data_kasbon = $q_kb ? $q_kb->row() : null;

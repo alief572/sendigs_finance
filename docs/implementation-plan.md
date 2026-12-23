@@ -1,3 +1,9 @@
+## Kasbon Expense Report mengikuti pembuat PR (23 Desember 2026)
+
+1. `Expense::kasbonOwnerSql`: kasbon ber-PR milik pembuat PR (`rutin_non_planning_header`, `material_planning_base_on_produksi`, `tran_pr_header` sesuai `tipe_pr`); tanpa PR milik pembuat kasbon.
+2. Dipakai di `get_kasbon`, `create_report`, `ownsReportKasbonReferences`. Admin/`finance` dan item pengajuan rutin tidak berubah.
+3. Di luar cakupan: daftar expense report, pengembalian, approval. Tanpa migrasi, commit, atau deploy.
+
 ## Keamanan PR Departemen `non_rutin` (16 Desember 2026)
 
 1. Fase 0: petakan jalur approval dan pemanggil luar View/Print.

@@ -37,18 +37,20 @@ class SelectionDb {
     public $begins = 0;
     private $from = '';
     private $filters = array();
+    private $owner = false; // where() berisi syarat kepemilikan kasbon
     public function escape($value) { return "'" . addslashes($value) . "'"; }
     public function __call($method, $args) { return $this; }
     public function from($table) { $this->from = $table; return $this; }
-    public function where($key, $value = null) { $this->filters[$key] = $value; return $this; }
+    public function where($key, $value = null) { if (strpos($key, 'tipe_pr') !== false) { $this->owner = true; } else { $this->filters[$key] = $value; } return $this; }
     public function where_in($key, $values) { $this->filters[$key] = $values; return $this; }
     public function get($table = '') {
         if (!$table) { $table = $this->from; }
         $filters = $this->filters; $this->filters = array(); $this->from = '';
+        $owner = $this->owner; $this->owner = false;
         if (strpos($table, 'tr_kasbon') !== false) {
             if ($this->fail) { return false; }
             $documents = isset($filters['no_doc']) ? (array)$filters['no_doc'] : array();
-            $allowed = array_filter($documents, function($doc) use ($filters) { return !isset($filters['created_by']) || $doc === 'KS-OWN'; });
+            $allowed = array_filter($documents, function($doc) use ($owner) { return !$owner || $doc === 'KS-OWN'; });
             return new SelectionResult(array_map(function($doc) { return array('no_doc'=>$doc); }, array_values($allowed)));
         }
         if (strpos($table, 'tr_pengajuan_rutin_detail') !== false) {
@@ -60,11 +62,12 @@ class SelectionDb {
         return new SelectionResult();
     }
     public function get_where($table, $where) {
+        $owner = $this->owner; $this->owner = false;
         if ($this->fail) { return false; }
         $doc = $where['no_doc'];
         if ($doc === 'MISSING') { return new SelectionResult(); }
         $creator = $doc === 'KS-OWN' ? $this->username : 'someone_else';
-        if (isset($where['created_by']) && $where['created_by'] !== $creator) { return new SelectionResult(); }
+        if ($owner && $doc !== 'KS-OWN') { return new SelectionResult(); }
         return new SelectionResult(array(array('id'=>1,'no_doc'=>$doc,'created_by'=>$creator,'coa'=>'6001','jumlah_kasbon'=>100,'tgl_doc'=>'2026-10-28')));
     }
     public function query($sql) {
@@ -177,4 +180,32 @@ foreach (array('failure','exception') as $writer) {
     selectionCheck(count($c->module_audit_recorder->events)===1, 'Failed writer does not duplicate denied event');
 }
 $GLOBALS['selectionWriter']='';
+
+// Aturan pemilik dijalankan sungguhan: SQL dari controller dievaluasi di SQLite in-memory.
+$sqlite = new PDO('sqlite::memory:');
+$sqlite->exec("CREATE TABLE tr_kasbon (no_doc TEXT, tipe_pr TEXT, id_pr TEXT, created_by TEXT)");
+foreach (array('rutin_non_planning_header','material_planning_base_on_produksi','tran_pr_header') as $table) {
+    $sqlite->exec("CREATE TABLE $table (no_pr TEXT, created_by TEXT)");
+}
+$sqlite->exec("INSERT INTO rutin_non_planning_header VALUES ('D-MINE','206'),('D-OTHER','7'),('X','7')");
+$sqlite->exec("INSERT INTO material_planning_base_on_produksi VALUES ('S-MINE','206')");
+$sqlite->exec("INSERT INTO tran_pr_header VALUES ('A-MINE','206'),('X','206')");
+$cases = array(
+    'dept-mine'      => array('pr departemen','D-MINE','finance',true),
+    'stok-mine'      => array('pr stok','S-MINE','finance',true),
+    'asset-mine'     => array('pr asset','A-MINE','finance',true),
+    'input-by-me'    => array('pr departemen','D-OTHER','alief',false),
+    'wrong-source'   => array('pr departemen','X','alief',false),
+    'missing-pr'     => array('pr stok','NOPE','alief',false),
+    'unknown-type'   => array('pr lain','D-MINE','alief',false),
+    'no-pr-mine'     => array('',null,'alief',true),
+    'null-type-mine' => array(null,'','alief',true),
+    'empty-id-mine'  => array('pr departemen','','alief',true),
+    'no-pr-other'    => array('',null,'finance',false),
+);
+$insert = $sqlite->prepare('INSERT INTO tr_kasbon VALUES (?,?,?,?)');
+foreach ($cases as $doc => $case) { $insert->execute(array($doc,$case[0],$case[1],$case[2])); }
+$method = new ReflectionMethod('Expense','kasbonOwnerSql'); if (PHP_VERSION_ID < 80100) { $method->setAccessible(true); }
+$visible = $sqlite->query('SELECT no_doc FROM tr_kasbon a WHERE ' . $method->invoke(selectionController(),'a'))->fetchAll(PDO::FETCH_COLUMN);
+foreach ($cases as $doc => $case) { selectionCheck(in_array($doc,$visible,true)===$case[3], 'PR creator ownership rule: '.$doc); }
 echo 'PASS Kasbon selection ownership: '.$checks.' checks'.PHP_EOL;
