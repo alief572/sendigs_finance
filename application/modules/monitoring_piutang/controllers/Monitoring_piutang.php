@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+
 require_once __DIR__ . '/../libraries/Piutang_aging.php';
 require_once __DIR__ . '/../libraries/Piutang_export.php';
 require_once __DIR__ . '/../libraries/Surat_konfirmasi.php';
@@ -8,6 +10,8 @@ require_once __DIR__ . '/../libraries/Surat_konfirmasi.php';
 /** Monitoring Piutang: card umur, list per invoice, rekap per customer, detail, Excel (MP-FR-01..07, MP-FR-12). */
 class Monitoring_piutang extends Admin_Controller
 {
+    use Audit_endpoint;
+
     protected $viewPermission = 'Monitoring_Piutang.View';
     const FILTER_KEYS = ['company', 'customer', 'cari', 'kategori', 'tahun', 'bulan', 'dari', 'sampai'];
     const KAT_LABEL = ['all' => 'Semua', 'lancar' => 'Lancar', 'potensi' => 'Potensi Macet', 'macet' => 'Macet'];
@@ -26,7 +30,12 @@ class Monitoring_piutang extends Admin_Controller
 
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('monitoring_piutang', 'index', 'Membuka Monitoring Piutang', 'runIndex');
+    }
+
+    private function runIndex()
+    {
+        $this->endpointRestrict($this->viewPermission);
         $this->template->render('index');
     }
 
@@ -68,7 +77,12 @@ class Monitoring_piutang extends Admin_Controller
 
     public function data()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('monitoring_piutang', 'data', 'Memuat ringkasan piutang', 'runData', array(), 'read');
+    }
+
+    private function runData()
+    {
+        $this->endpointRestrict($this->viewPermission);
         try {
             $f = $this->filters();
             list($base, $today) = $this->base($f);
@@ -100,7 +114,12 @@ class Monitoring_piutang extends Admin_Controller
     /** Sumber DataTables server-side tab "List Piutang per Invoice": filter sama dengan data(). */
     public function list_data()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('monitoring_piutang', 'list_data', 'Memuat daftar piutang', 'runListData', array(), 'read');
+    }
+
+    private function runListData()
+    {
+        $this->endpointRestrict($this->viewPermission);
         try {
             $f = $this->filters();
             list($base, $today) = $this->base($f);
@@ -120,7 +139,12 @@ class Monitoring_piutang extends Admin_Controller
     /** Sumber DataTables server-side tab "Rekap per Customer": filter sama dengan data(); nominal dalam sen. */
     public function rekap_data()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('monitoring_piutang', 'rekap_data', 'Memuat rekap piutang', 'runRekapData', array(), 'read');
+    }
+
+    private function runRekapData()
+    {
+        $this->endpointRestrict($this->viewPermission);
         try {
             $f = $this->filters();
             list($base, $today) = $this->base($f);
@@ -146,7 +170,12 @@ class Monitoring_piutang extends Admin_Controller
 
     public function detail($id = '')
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('monitoring_piutang', 'detail', 'Melihat detail piutang', 'runDetail', array($id), 'read');
+    }
+
+    private function runDetail($id)
+    {
+        $this->endpointRestrict($this->viewPermission);
         $row = $this->row_in_scope($id);
         if (!$row) {
             return $this->json(['status' => 'error', 'msg' => 'Invoice tidak ditemukan.'], 404);
@@ -161,14 +190,21 @@ class Monitoring_piutang extends Admin_Controller
     /** Surat Konfirmasi Status Tagihan (MP-FR-16): hanya Potensi Macet / Macet yang belum close dan masih bersisa; selain itu ditolak. */
     public function surat($id = '')
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('monitoring_piutang', 'surat', 'Mencetak surat konfirmasi', 'runSurat', array($id));
+    }
+
+    private function runSurat($id)
+    {
+        $this->endpointRestrict($this->viewPermission);
         $row = $this->row_in_scope($id);
         if (!$row) {
+            $this->endpointReject('not_found');
             show_error('Invoice tidak ditemukan.', 404);
         }
         $today = Piutang_aging::today();
         $why = Surat_konfirmasi::can_print($row, $today);
         if ($why !== null) {
+            $this->endpointReject('not_printable');
             show_error(html_escape($why), 422);
         }
         $this->output->set_content_type('text/html', 'UTF-8')
@@ -182,7 +218,12 @@ class Monitoring_piutang extends Admin_Controller
      */
     public function bukti($id = '', $n = '0')
     {
-        $this->auth->restrict(has_permission($this->viewPermission) ? $this->viewPermission : 'Follow_Up_Piutang.View');
+        return $this->endpointAudit('monitoring_piutang', 'bukti', 'Membuka bukti terima', 'runBukti', array($id, $n));
+    }
+
+    private function runBukti($id, $n)
+    {
+        $this->endpointRestrict(has_permission($this->viewPermission) ? $this->viewPermission : 'Follow_Up_Piutang.View');
         $row = $this->Monitoring_piutang_model->get_row($id);
         $list = $row ? Piutang_aging::bukti_list($row) : [];
         $path = ctype_digit((string) $n) ? (string) ($list[(int) $n]['path'] ?? '') : '';
@@ -190,6 +231,7 @@ class Monitoring_piutang extends Admin_Controller
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $file = FCPATH . self::BUKTI_DIR . $name;
         if ($path !== self::BUKTI_DIR . $name || !isset(self::BUKTI_MIME[$ext]) || !is_file($file)) {
+            $this->endpointReject('not_found');
             show_404();
         }
         $this->output->set_content_type(self::BUKTI_MIME[$ext])
@@ -201,12 +243,18 @@ class Monitoring_piutang extends Admin_Controller
 
     public function export()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('monitoring_piutang', 'export', 'Mengunduh Monitoring Piutang', 'runExport');
+    }
+
+    private function runExport()
+    {
+        $this->endpointRestrict($this->viewPermission);
         try {
             $f = $this->filters();
             list($base, $today) = $this->base($f);
             $rows = $this->list_rows($base, $f['kategori'], $today);
         } catch (InvalidArgumentException $e) {
+            $this->endpointReject('invalid_input');
             show_error(html_escape($e->getMessage()), 400);
         }
         // Satu sheet seperti mockup exportMP: judul, blok ringkasan (Total = rumus L+P+M, Belum diterima, Total keseluruhan = rumus), lalu daftar.
@@ -260,6 +308,7 @@ class Monitoring_piutang extends Admin_Controller
             ['h' => 'Umur (hari)', 'k' => 'umur', 't' => 'int'], ['h' => 'Kategori', 'k' => 'kategori_label'], ['h' => 'Tanggal Terima', 'k' => 'tgl_terima', 't' => 'date'],
             ['h' => 'FU Berikutnya', 'k' => 'fu_berikutnya'], ['h' => 'Plan Bayar', 'k' => 'plan_bayar', 't' => 'date']],
             'rows' => $rows, 'sum' => ['nilai', 'terbayar', 'saldo']];
+        $this->endpointDone();
         Piutang_export::send([$list], 'Monitoring_Piutang_' . ($kat !== 'all' ? str_replace(' ', '_', self::KAT_LABEL[$kat]) . '_' : '') . date('Ymd') . '.xlsx');
     }
 }

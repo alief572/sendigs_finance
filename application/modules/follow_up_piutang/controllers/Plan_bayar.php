@@ -1,12 +1,16 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+
 require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_aging.php';
 require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_export.php';
 
 /** Dashboard Plan Bayar: rencana bayar per bulan vs realisasi penerimaan (MP-FR-14, MP-FR-15). */
 class Plan_bayar extends Admin_Controller
 {
+    use Audit_endpoint;
+
     protected $viewPermission = 'Dashboard_Plan_Bayar.View';
 
     public function __construct()
@@ -20,7 +24,12 @@ class Plan_bayar extends Admin_Controller
 
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('plan_bayar', 'index', 'Membuka Dashboard Plan Bayar', 'runIndex');
+    }
+
+    private function runIndex()
+    {
+        $this->endpointRestrict($this->viewPermission);
         $mulaiTahun = $this->Monitoring_piutang_model->get_dashboard_start_year();
         $this->template->set('years', range(max((int) date('Y'), $mulaiTahun), $mulaiTahun));
         $this->template->render('plan_bayar');
@@ -69,7 +78,12 @@ class Plan_bayar extends Admin_Controller
 
     public function data()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('plan_bayar', 'data', 'Memuat ringkasan plan bayar', 'runData', array(), 'read');
+    }
+
+    private function runData()
+    {
+        $this->endpointRestrict($this->viewPermission);
         try {
             list($plan, $real, $summary, $year) = $this->load_data();
         } catch (InvalidArgumentException $e) {
@@ -119,7 +133,7 @@ class Plan_bayar extends Admin_Controller
     /** Endpoint DataTables serverside (draw/start/length/search[value]) untuk tabel Plan dan Realisasi; urutan tetap dari server. */
     private function table_page($which)
     {
-        $this->auth->restrict($this->viewPermission);
+        $this->endpointRestrict($this->viewPermission);
         $draw = (int) $this->input->get('draw');
         try {
             list($plan, $real) = $this->load_data();
@@ -156,20 +170,36 @@ class Plan_bayar extends Admin_Controller
 
     public function plan_data()
     {
+        return $this->endpointAudit('plan_bayar', 'plan_data', 'Memuat tabel plan bayar', 'runPlanData', array(), 'read');
+    }
+
+    private function runPlanData()
+    {
         return $this->table_page('plan');
     }
 
     public function real_data()
+    {
+        return $this->endpointAudit('plan_bayar', 'real_data', 'Memuat tabel realisasi bayar', 'runRealData', array(), 'read');
+    }
+
+    private function runRealData()
     {
         return $this->table_page('real');
     }
 
     public function export()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('plan_bayar', 'export', 'Mengunduh Dashboard Plan Bayar', 'runExport');
+    }
+
+    private function runExport()
+    {
+        $this->endpointRestrict($this->viewPermission);
         try {
             list($plan, $real, $summary, $year) = $this->load_data();
         } catch (InvalidArgumentException $e) {
+            $this->endpointReject('invalid_input');
             show_error(html_escape($e->getMessage()), 400);
         }
         $bulan = (int) $this->input->get('bulan');
@@ -209,6 +239,7 @@ class Plan_bayar extends Admin_Controller
         if (!$month) {
             array_unshift($sheets, Piutang_export::plan_summary_sheet($summary, count($plan), count($real), $title, 5, $info));
         }
+        $this->endpointDone();
         Piutang_export::send($sheets, 'Dashboard_Plan_Bayar_' . ($month ? $nm[$bulan] . '_' : '') . $year . '_' . date('Ymd') . '.xlsx');
     }
 }

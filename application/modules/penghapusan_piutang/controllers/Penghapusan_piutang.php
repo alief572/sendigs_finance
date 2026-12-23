@@ -1,12 +1,16 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+
 require_once dirname(__DIR__) . '/libraries/Penghapusan_piutang_rules.php';
 require_once dirname(__DIR__, 2) . '/invoicing/libraries/Invoice_consulting_service.php';
 
 /** Finance > Penghapusan Piutang dan Approval > Approval Penghapusan Piutang (PH-R-01..03). */
 class Penghapusan_piutang extends Admin_Controller
 {
+    use Audit_endpoint;
+
     protected $viewPermission = 'Penghapusan_Piutang.View';
     protected $addPermission = 'Penghapusan_Piutang.Add';
     protected $managePermission = 'Penghapusan_Piutang.Manage';
@@ -37,7 +41,12 @@ class Penghapusan_piutang extends Admin_Controller
 
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('penghapusan_piutang', 'index', 'Membuka Penghapusan Piutang', 'runIndex');
+    }
+
+    private function runIndex()
+    {
+        $this->endpointRestrict($this->viewPermission);
         $f = $this->filters();
         $this->template->set(['f' => $f, 'rows' => $this->pp->listing($f), 'summary' => $this->pp->summary($f),
             'can_add' => has_permission($this->addPermission), 'can_manage' => has_permission($this->managePermission)]);
@@ -46,16 +55,27 @@ class Penghapusan_piutang extends Admin_Controller
 
     public function add()
     {
-        $this->auth->restrict($this->addPermission);
+        return $this->endpointAudit('penghapusan_piutang', 'add', 'Membuka form penghapusan piutang', 'runAdd');
+    }
+
+    private function runAdd()
+    {
+        $this->endpointRestrict($this->addPermission);
         $this->form(null);
     }
 
     public function edit($id = 0)
     {
-        $this->auth->restrict($this->managePermission);
+        return $this->endpointAudit('penghapusan_piutang', 'edit', 'Membuka revisi penghapusan piutang', 'runEdit', array($id));
+    }
+
+    private function runEdit($id)
+    {
+        $this->endpointRestrict($this->managePermission);
         $h = $this->pp->get($id);
         if (!$h || !in_array($h['status'], Penghapusan_piutang_rules::TERBUKA, true)) {
             $this->template->set_message('Pengajuan ini tidak bisa direvisi.', 'error');
+            $this->endpointReject('not_revisable');
             redirect('penghapusan_piutang');
         }
         $this->form($h);
@@ -80,14 +100,24 @@ class Penghapusan_piutang extends Admin_Controller
 
     public function customers()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('penghapusan_piutang', 'customers', 'Memuat customer penghapusan', 'runCustomers', array(), 'read');
+    }
+
+    private function runCustomers()
+    {
+        $this->endpointRestrict($this->viewPermission);
         $buku = (string) $this->input->get('company');
         return $this->json(isset(Penghapusan_piutang_rules::BUKU[$buku]) ? $this->pp->customers($buku) : []);
     }
 
     public function invoices()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('penghapusan_piutang', 'invoices', 'Memuat invoice penghapusan', 'runInvoices', array(), 'read');
+    }
+
+    private function runInvoices()
+    {
+        $this->endpointRestrict($this->viewPermission);
         $buku = (string) $this->input->get('company');
         if (!isset(Penghapusan_piutang_rules::BUKU[$buku])) {
             return $this->json([]);
@@ -208,24 +238,37 @@ class Penghapusan_piutang extends Admin_Controller
 
     public function file($id = 0)
     {
+        return $this->endpointAudit('penghapusan_piutang', 'file', 'Mengunduh lampiran penghapusan', 'runFile', array($id));
+    }
+
+    private function runFile($id)
+    {
         if (!has_permission($this->approvalView)) {
-            $this->auth->restrict($this->viewPermission);
+            $this->endpointRestrict($this->viewPermission);
         }
         $f = $this->pp->file($id);
         $path = $f ? APPPATH . self::UPLOAD_DIR . basename($f['path']) : '';
         if (!$f || !is_file($path)) {
+            $this->endpointReject('not_found');
             show_404();
         }
         $this->load->helper('download');
+        $this->endpointDone();
         force_download($f['nama'], file_get_contents($path));
     }
 
     public function view($id = 0)
     {
+        return $this->endpointAudit('penghapusan_piutang', 'view', 'Membuka detail penghapusan piutang', 'runView', array($id));
+    }
+
+    private function runView($id)
+    {
         $dariApproval = $this->input->get('dari') === 'approval';
-        $this->auth->restrict($dariApproval ? $this->approvalView : $this->viewPermission);
+        $this->endpointRestrict($dariApproval ? $this->approvalView : $this->viewPermission);
         $h = $this->pp->get($id);
         if (!$h) {
+            $this->endpointReject('not_found');
             show_404();
         }
         $review = $dariApproval && $this->input->get('mode') !== 'view';
@@ -245,7 +288,12 @@ class Penghapusan_piutang extends Admin_Controller
 
     public function approval()
     {
-        $this->auth->restrict($this->approvalView);
+        return $this->endpointAudit('penghapusan_piutang', 'approval', 'Membuka approval penghapusan piutang', 'runApproval');
+    }
+
+    private function runApproval()
+    {
+        $this->endpointRestrict($this->approvalView);
         $tab = $this->input->get('tab') === 'riwayat' ? 'riwayat' : 'menunggu';
         $rows = $this->pp->listing([]);
         $this->template->title('Approval Penghapusan Piutang');
@@ -259,7 +307,12 @@ class Penghapusan_piutang extends Admin_Controller
 
     public function export()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('penghapusan_piutang', 'export', 'Mengunduh Penghapusan Piutang', 'runExport');
+    }
+
+    private function runExport()
+    {
+        $this->endpointRestrict($this->viewPermission);
         require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_export.php';
         $rows = array_map(function ($r) {
             $r['company'] = Penghapusan_piutang_rules::NAMA_BUKU[$r['id_company']] ?? $r['id_company'];
@@ -270,6 +323,7 @@ class Penghapusan_piutang extends Admin_Controller
             ['h' => 'Nilai Invoice', 'k' => 'nilai_invoice', 't' => 'num'], ['h' => 'Piutang Dihapus', 'k' => 'saldo_before', 't' => 'num'], ['h' => 'COA Biaya', 'k' => 'coa'],
             ['h' => 'No Jurnal', 'k' => 'no_jurnal'], ['h' => 'Disetujui oleh', 'k' => 'approved_by'], ['h' => 'Tgl Disetujui', 'k' => 'approved_at', 't' => 'date'],
             ['h' => 'Keterangan', 'k' => 'keterangan']];
+        $this->endpointDone();
         Piutang_export::send([['title' => 'Penghapusan Piutang', 'heading' => ['Penghapusan Piutang - Disetujui', count($rows) . ' invoice'],
             'cols' => $cols, 'rows' => $rows, 'sum' => ['nilai_invoice', 'saldo_before']]], 'Penghapusan_Piutang_' . date('Ymd') . '.xlsx');
     }

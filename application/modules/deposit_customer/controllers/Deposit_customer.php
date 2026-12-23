@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+
 class Deposit_customer extends Admin_Controller
 {
+    use Audit_endpoint;
+
     protected $viewPermission = 'Deposit_Customer.View';
     protected $exportPermission = 'Deposit_Customer.Export';
 
@@ -15,6 +19,11 @@ class Deposit_customer extends Admin_Controller
     }
 
     public function index()
+    {
+        return $this->endpointAudit('deposit_customer', 'index', 'Membuka Monitoring Deposit', 'runIndex');
+    }
+
+    private function runIndex()
     {
         if (function_exists('has_permission') && !has_permission($this->viewPermission)) {
             if (isset($this->auth)) $this->auth->restrict($this->viewPermission);
@@ -31,6 +40,11 @@ class Deposit_customer extends Admin_Controller
     }
 
     public function detail($id_customer = null)
+    {
+        return $this->endpointAudit('deposit_customer', 'detail', 'Membuka detail deposit customer', 'runDetail', array($id_customer));
+    }
+
+    private function runDetail($id_customer)
     {
         if (function_exists('has_permission') && !has_permission($this->viewPermission)) {
             if (isset($this->auth)) $this->auth->restrict($this->viewPermission);
@@ -52,6 +66,11 @@ class Deposit_customer extends Admin_Controller
 
     public function export_excel($id_customer = null)
     {
+        return $this->endpointAudit('deposit_customer', 'export_excel', 'Mengunduh Monitoring Deposit', 'runExportExcel', array($id_customer));
+    }
+
+    private function runExportExcel($id_customer)
+    {
         if (function_exists('has_permission') && !has_permission($this->exportPermission)) {
             if (isset($this->auth)) $this->auth->restrict($this->exportPermission);
         }
@@ -64,6 +83,7 @@ class Deposit_customer extends Admin_Controller
         if (!empty($id_customer)) {
             $data = $this->customer_ledger_data($id_customer);
             if ($data === null) {
+                $this->endpointReject('not_found');
                 redirect('deposit_customer');
                 return;
             }
@@ -71,6 +91,7 @@ class Deposit_customer extends Admin_Controller
         } else {
             $spec = Xlsx_export::deposit_index_spec($this->Deposit_customer_model->get_customer_summary());
         }
+        $this->endpointDone();
         Xlsx_export::download($spec, $spec['filename']);
     }
 

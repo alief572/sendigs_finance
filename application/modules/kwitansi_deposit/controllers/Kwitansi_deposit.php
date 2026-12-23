@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+
 class Kwitansi_deposit extends Admin_Controller
 {
+    use Audit_endpoint;
+
     protected $viewPermission = 'Kwitansi_Deposit.View';
     protected $addPermission = 'Kwitansi_Deposit.Add';
     protected $exportPermission = 'Kwitansi_Deposit.Export';
@@ -17,6 +21,11 @@ class Kwitansi_deposit extends Admin_Controller
     }
 
     public function index()
+    {
+        return $this->endpointAudit('kwitansi_deposit', 'index', 'Membuka Kwitansi Deposit', 'runIndex');
+    }
+
+    private function runIndex()
     {
         if (function_exists('has_permission') && !has_permission($this->viewPermission)) {
             if (isset($this->auth)) $this->auth->restrict($this->viewPermission);
@@ -43,6 +52,11 @@ class Kwitansi_deposit extends Admin_Controller
 
     public function add()
     {
+        return $this->endpointAudit('kwitansi_deposit', 'add', 'Membuka form kwitansi deposit', 'runAdd');
+    }
+
+    private function runAdd()
+    {
         if (function_exists('has_permission') && !has_permission($this->addPermission)) {
             if (isset($this->auth)) $this->auth->restrict($this->addPermission);
         }
@@ -63,6 +77,11 @@ class Kwitansi_deposit extends Admin_Controller
 
     public function preview_no_kwitansi()
     {
+        return $this->endpointAudit('kwitansi_deposit', 'preview_no_kwitansi', 'Pratinjau nomor kwitansi', 'runPreviewNoKwitansi', array(), 'read');
+    }
+
+    private function runPreviewNoKwitansi()
+    {
         $date = $this->input->post('tanggal_kwitansi') ?: date('Y-m-d');
         $noKwitansi = $this->Kwitansi_deposit_model->generate_no_kwitansi(null, $date);
         $this->output
@@ -72,7 +91,12 @@ class Kwitansi_deposit extends Admin_Controller
 
     public function get_spk_by_customer()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('kwitansi_deposit', 'get_spk_by_customer', 'Memuat SPK customer', 'runGetSpkByCustomer', array(), 'read');
+    }
+
+    private function runGetSpkByCustomer()
+    {
+        $this->endpointRestrict($this->viewPermission);
         $customerId = $this->input->post('id_customer');
         $nmCustomer = $this->input->post('nm_customer');
 
@@ -84,6 +108,11 @@ class Kwitansi_deposit extends Admin_Controller
     }
 
     public function save()
+    {
+        return $this->endpointAudit('kwitansi_deposit', 'save', 'Membuat kwitansi deposit', 'runSave', array(), 'write');
+    }
+
+    private function runSave()
     {
         if (function_exists('has_permission') && !has_permission($this->addPermission)) {
             $this->output
@@ -134,10 +163,16 @@ class Kwitansi_deposit extends Admin_Controller
 
     public function detail($id = null)
     {
+        return $this->endpointAudit('kwitansi_deposit', 'detail', 'Membuka detail kwitansi deposit', 'runDetail', array($id));
+    }
+
+    private function runDetail($id)
+    {
         if (!$id) {
             $id = $this->input->get('id');
         }
         if (!$id) {
+            $this->endpointReject('not_found');
             redirect('kwitansi_deposit');
             return;
         }
@@ -145,6 +180,7 @@ class Kwitansi_deposit extends Admin_Controller
         $header = $this->Kwitansi_deposit_model->get_kwitansi_by_id($id);
         if (!$header) {
             $this->session->set_flashdata('error', 'Kwitansi deposit tidak ditemukan.');
+            $this->endpointReject('not_found');
             redirect('kwitansi_deposit');
             return;
         }
@@ -169,10 +205,16 @@ class Kwitansi_deposit extends Admin_Controller
      */
     public function print_kwitansi($id = null)
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('kwitansi_deposit', 'print_kwitansi', 'Mencetak kwitansi deposit', 'runPrintKwitansi', array($id));
+    }
+
+    private function runPrintKwitansi($id)
+    {
+        $this->endpointRestrict($this->viewPermission);
 
         $header = $id ? $this->Kwitansi_deposit_model->get_kwitansi_by_id($id) : null;
         if (!$header) {
+            $this->endpointReject('not_found');
             show_error('Kwitansi deposit tidak ditemukan.', 404);
             return;
         }
@@ -187,12 +229,14 @@ class Kwitansi_deposit extends Admin_Controller
             $error = 'Keterangan Print wajib diisi (maksimal 1000 karakter).';
         }
         if ($error !== null) {
+            $this->endpointReject('invalid_input');
             show_error($error, 400);
             return;
         }
 
         $keterangan = trim($keterangan);
         if (!$this->Kwitansi_deposit_model->save_print_note($header['no_kwitansi'], $keterangan)) {
+            $this->endpointReject('save_failed');
             show_error('Gagal menyimpan keterangan print.', 500);
             return;
         }
@@ -217,6 +261,11 @@ class Kwitansi_deposit extends Admin_Controller
     }
 
     public function journal($id = null)
+    {
+        return $this->endpointAudit('kwitansi_deposit', 'journal', 'Melihat jurnal kwitansi', 'runJournal', array($id), 'read');
+    }
+
+    private function runJournal($id)
     {
         if (function_exists('has_permission') && !has_permission($this->viewPermission)) {
             $this->output
@@ -268,6 +317,11 @@ class Kwitansi_deposit extends Admin_Controller
 
     public function export_excel()
     {
+        return $this->endpointAudit('kwitansi_deposit', 'export_excel', 'Mengunduh Kwitansi Deposit', 'runExportExcel');
+    }
+
+    private function runExportExcel()
+    {
         if (function_exists('has_permission') && !has_permission($this->exportPermission)) {
             if (isset($this->auth)) $this->auth->restrict($this->exportPermission);
         }
@@ -286,10 +340,16 @@ class Kwitansi_deposit extends Admin_Controller
 
         require_once APPPATH . 'libraries/Xlsx_export.php';
         $spec = Xlsx_export::kwitansi_spec($kwitansiList);
+        $this->endpointDone();
         Xlsx_export::download($spec, $spec['filename']);
     }
 
     public function post_journal()
+    {
+        return $this->endpointAudit('kwitansi_deposit', 'post_journal', 'Posting jurnal kwitansi', 'runPostJournal', array(), 'write');
+    }
+
+    private function runPostJournal()
     {
         require_once dirname(__DIR__, 2).'/invoicing/libraries/Consulting_posting.php';
         $id=$this->input->post('id');

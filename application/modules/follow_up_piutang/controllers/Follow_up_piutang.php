@@ -1,12 +1,16 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+
 require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_aging.php';
 require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_export.php';
 
 /** Menu kerja finance AR: kirim, terima, follow up, plan bayar, close (MP-FR-08..11, MP-FR-13). */
 class Follow_up_piutang extends Admin_Controller
 {
+    use Audit_endpoint;
+
     protected $viewPermission = 'Follow_Up_Piutang.View';
     protected $managePermission = 'Follow_Up_Piutang.Manage';
     const PER_PAGE = 100;
@@ -26,7 +30,12 @@ class Follow_up_piutang extends Admin_Controller
 
     public function index()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('follow_up_piutang', 'index', 'Membuka Follow Up Piutang', 'runIndex');
+    }
+
+    private function runIndex()
+    {
+        $this->endpointRestrict($this->viewPermission);
         $this->template->set('can_manage', has_permission($this->managePermission));
         $this->template->set('years', range((int) date('Y') + 1, (int) date('Y') - 5));
         $mulaiTahun = min(array_map(function ($no) { return (int) substr($no, -4); }, Piutang_aging::FOLLOW_UP_INVOICES));
@@ -100,7 +109,12 @@ class Follow_up_piutang extends Admin_Controller
      */
     public function data()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('follow_up_piutang', 'data', 'Memuat daftar follow up', 'runData', array(), 'read');
+    }
+
+    private function runData()
+    {
+        $this->endpointRestrict($this->viewPermission);
         $draw = (int) $this->input->get('draw');
         try {
             $f = $this->filters();
@@ -151,7 +165,12 @@ class Follow_up_piutang extends Admin_Controller
     /** Data form Update: baris + status kunci per step + usulan jadwal FU. */
     public function form($id = '')
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('follow_up_piutang', 'form', 'Membuka form follow up', 'runForm', array($id), 'read');
+    }
+
+    private function runForm($id)
+    {
+        $this->endpointRestrict($this->viewPermission);
         $row = $this->row_in_scope($id);
         if (!$row) {
             return $this->luar_cakupan();
@@ -198,7 +217,12 @@ class Follow_up_piutang extends Admin_Controller
 
     public function save()
     {
-        $this->auth->restrict($this->managePermission);
+        return $this->endpointAudit('follow_up_piutang', 'save', 'Menyimpan follow up', 'runSave', array(), 'write');
+    }
+
+    private function runSave()
+    {
+        $this->endpointRestrict($this->managePermission);
         if (!$this->input->is_ajax_request()) {
             return $this->bukan_ajax();
         }
@@ -299,7 +323,12 @@ class Follow_up_piutang extends Admin_Controller
 
     public function close()
     {
-        $this->auth->restrict($this->managePermission);
+        return $this->endpointAudit('follow_up_piutang', 'close', 'Menutup invoice follow up', 'runClose', array(), 'write');
+    }
+
+    private function runClose()
+    {
+        $this->endpointRestrict($this->managePermission);
         if (!$this->input->is_ajax_request()) {
             return $this->bukan_ajax();
         }
@@ -313,7 +342,12 @@ class Follow_up_piutang extends Admin_Controller
 
     public function history($id = '')
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('follow_up_piutang', 'history', 'Melihat riwayat follow up', 'runHistory', array($id), 'read');
+    }
+
+    private function runHistory($id)
+    {
+        $this->endpointRestrict($this->viewPermission);
         if (!$this->row_in_scope($id)) {
             return $this->luar_cakupan();
         }
@@ -322,11 +356,17 @@ class Follow_up_piutang extends Admin_Controller
 
     public function export()
     {
-        $this->auth->restrict($this->viewPermission);
+        return $this->endpointAudit('follow_up_piutang', 'export', 'Mengunduh Follow Up Piutang', 'runExport');
+    }
+
+    private function runExport()
+    {
+        $this->endpointRestrict($this->viewPermission);
         try {
             $f = $this->filters();
             $rows = $this->filtered($f);
         } catch (InvalidArgumentException $e) {
+            $this->endpointReject('invalid_input');
             show_error(html_escape($e->getMessage()), 400);
         }
         // Urutan kolom dan judul mengikuti mockup exportFU (satu informasi per kolom supaya bisa difilter; tanpa PPh 23 dan Divisi).
@@ -361,6 +401,7 @@ class Follow_up_piutang extends Admin_Controller
             return $r;
         }, $rows);
         $label = self::TAB_LABEL[$f['tab']] . ($f['tab'] === 'close' ? ' ' . $f['close_tahun'] : '');
+        $this->endpointDone();
         Piutang_export::send([['title' => 'Follow Up Piutang', 'heading' => ['Follow Up Piutang - ' . $label, 'Posisi per ' . date('d-m-Y') . ' - ' . count($rows) . ' invoice'],
             'cols' => $cols, 'rows' => $rows, 'sum' => ['dpp', 'ppn', 'nilai', 'terbayar', 'saldo']]], 'Follow_Up_Piutang_' . ($f['tab'] === 'all' ? 'semua' : $f['tab']) . '_' . date('Ymd') . '.xlsx');
     }

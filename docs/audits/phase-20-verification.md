@@ -23,3 +23,8 @@ Method publik tanpa pencatatan (47): `kwitansi_deposit` 10, `penghapusan_piutang
 
 ## Cara cek dan batasannya
 Analisis statis: tiap method publik harus mencapai pemanggilan pencatat, langsung atau lewat method kelasnya. `expense` (5) dan `invoicing` (2) memakai pemanggilan dinamis dan sudah diperiksa manual. Ini tidak membuktikan setiap cabang di dalam method. Modul di luar manifest pada `upgrade/php-8.5` belum diperiksa. Browser belum diuji.
+
+## Tindak lanjut Tahap 3 (development, 23 Desember 2026)
+Temuan 3 ditutup: 47 method kini tercatat lewat trait `Audit_endpoint`. `save` dan `post_journal` kwitansi serta `proses_save` dan `pindahkan` unlocated sebelumnya sudah tercatat lewat `Invoice_consulting_service::mutate`; kini satu event dengan nama endpoint.
+
+**Celah izin lama (belum diperbaiki):** `if (isset($this->auth)) $this->auth->restrict(...)` di `kwitansi_deposit` (index, add, export_excel) dan `deposit_customer` (index, detail, export_excel) tidak pernah dijalankan.

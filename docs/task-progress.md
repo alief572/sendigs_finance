@@ -1,3 +1,14 @@
+# Penutupan temuan Fase 20: Tahap 3 selesai di development (23 Desember 2026)
+
+- **Status**: 47 method di modul luar rencana kini tercatat. Belum di-commit; belum dibawa ke `upgrade/php-8.5`.
+- **File**: `application/libraries/Audit_endpoint.php` (trait baru), 7 controller, `audit_trail/tests/Gap_modules_audit_test.php`.
+- **Keputusan**: izin tidak diubah. Jangan memakai `isset($this->auth|output|input|db|session)` di HMVC: selalu false.
+- **Temuan terbuka**: `kwitansi_deposit` (index, add, export) dan `deposit_customer` (index, detail, export) tidak menegakkan izin (celah lama, terbukti di `.106`).
+- **Validasi**: 272 PASS (gagal di kode lama); tes modul terkait identik; framework asli PASS.
+- **Langkah berikutnya**: Tahap 2 (php-8.5) dan port Tahap 3 bila diminta.
+
+---
+
 # Penutupan temuan Fase 20: Tahap 1 selesai lokal (23 Desember 2026)
 
 - **Tahap 1**: penampil Audit Trail disalin ke `upgrade/php-8.5` (worktree `C:/Users/Febry/wt/php85-v1`, belum di-commit). Tes 8/8 PASS; uji baca framework asli di `.106` PASS.
