@@ -1,14 +1,34 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed');
 $rp = function ($n) { return number_format((float)$n, fmod((float)$n, 1) ? 2 : 0); };
 $tgl = function ($d) { return $d ? date('d-M-Y', strtotime($d)) : '-'; };
+// Ringkasan tab DP: menunggu invoice, sudah diterima tapi belum dibayar, dan lunas.
+$nilai_tunggu = 0;
+foreach ($belum as $b) $nilai_tunggu += Po_journal::ri_dp((float)$b['subtotal'] - (float)$b['total_ppn'], (float)$b['progress'], (float)$b['total_ppn'] > 0)['total'];
+$lunas = array_filter($sudah, function ($s) { return (string)$s['status_bayar'] === '2'; });
+$proses = array_filter($sudah, function ($s) { return (string)$s['status_bayar'] !== '2'; });
+$kartu = array(
+    array('yellow', 'Menunggu invoice supplier', count($belum) . ' termin', $nilai_tunggu),
+    array('aqua', 'Proses pembayaran', count($proses) . ' invoice', array_sum(array_column($proses, 'total_invoice'))),
+    array('green', 'Lunas', count($lunas) . ' invoice', array_sum(array_column($lunas, 'total_invoice'))),
+);
 ?>
 <div class="box">
     <div class="box-body">
+        <ul class="nav nav-pills" id="riJenis" style="margin-bottom:10px">
+            <li class="active"><a href="#riDp" data-toggle="pill"><i class="fa fa-shopping-cart"></i> Invoice DP <span class="badge"><?= count($belum) ?> menunggu</span><br><small>Uang muka sesuai TOP, sebelum barang / jasa diterima</small></a></li>
+            <li><a href="#riInc" data-toggle="pill"><i class="fa fa-check-square-o"></i> Invoice Umum (by Incoming) <span class="badge"><?= count($umum_belum) ?> belum ditagih</span><br><small>Setelah barang / jasa diterima, pilih Incoming yang ditagih</small></a></li>
+        </ul>
+        <div class="tab-content">
+        <div class="tab-pane active" id="riDp">
+        <ol class="breadcrumb"><li>1. Terima invoice DP dari supplier</li><li>2. Request Payment &amp; Approval</li><li>3. Payment (lunas)</li><li>4. Incoming bisa dibuat</li></ol>
+        <div class="row">
+            <?php foreach ($kartu as $k): ?>
+                <div class="col-sm-4"><div class="callout bg-gray" style="border-left-color:<?= array('yellow' => '#f39c12', 'aqua' => '#00c0ef', 'green' => '#00a65a')[$k[0]] ?>"><small><?= $k[1] ?></small><h4 style="margin:2px 0"><?= $k[2] ?></h4>Rp <?= $rp($k[3]) ?></div></div>
+            <?php endforeach ?>
+        </div>
         <ul class="nav nav-tabs">
-            <li class="active"><a href="#riBelum" data-toggle="tab">Invoice DP · Belum ditagih <span class="badge"><?= count($belum) ?></span></a></li>
-            <li><a href="#riSudah" data-toggle="tab">Invoice DP · Sudah ditagih <span class="badge"><?= count($sudah) ?></span></a></li>
-            <li><a href="#riUmum" data-toggle="tab">Invoice Umum · Belum ditagih <span class="badge"><?= count($umum_belum) ?></span></a></li>
-            <li><a href="#riUmumSudah" data-toggle="tab">Invoice Umum · Sudah ditagih <span class="badge"><?= count($umum_sudah) ?></span></a></li>
+            <li class="active"><a href="#riBelum" data-toggle="tab">Belum ditagih <span class="badge"><?= count($belum) ?></span></a></li>
+            <li><a href="#riSudah" data-toggle="tab">Sudah ditagih <span class="badge"><?= count($sudah) ?></span></a></li>
         </ul>
         <div class="tab-content" style="padding-top:10px">
             <div class="tab-pane active table-responsive" id="riBelum">
@@ -41,7 +61,15 @@ $tgl = function ($d) { return $d ? date('d-M-Y', strtotime($d)) : '-'; };
                     </tbody>
                 </table>
             </div>
-            <div class="tab-pane table-responsive" id="riUmum">
+        </div>
+        </div>
+        <div class="tab-pane" id="riInc">
+        <ul class="nav nav-tabs">
+            <li class="active"><a href="#riUmum" data-toggle="tab">Belum ditagih <span class="badge"><?= count($umum_belum) ?></span></a></li>
+            <li><a href="#riUmumSudah" data-toggle="tab">Sudah ditagih <span class="badge"><?= count($umum_sudah) ?></span></a></li>
+        </ul>
+        <div class="tab-content" style="padding-top:10px">
+            <div class="tab-pane active table-responsive" id="riUmum">
                 <p class="text-muted">1 baris = 1 Incoming. Terima Invoice menagih <b>semua PO</b> di dalamnya sekaligus. PO DP 100% tidak muncul (sudah habis dipotong saat Incoming).</p>
                 <table class="table table-bordered table-striped">
                     <thead class="bg-blue"><tr><th>No Incoming</th><th>Tanggal</th><th>Supplier</th><th>PO</th><th class="text-right">Nilai diterima (tanpa PPN)</th><th class="text-center">Aksi</th></tr></thead>
@@ -67,6 +95,8 @@ $tgl = function ($d) { return $d ? date('d-M-Y', strtotime($d)) : '-'; };
                     </tbody>
                 </table>
             </div>
+        </div>
+        </div>
         </div>
     </div>
 </div>

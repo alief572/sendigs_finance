@@ -10,10 +10,10 @@ class Po_journal
     const GRUP_DP = 75;
     const GRUP_PROGRESS = 76;
 
-    const COA_UANG_MUKA = '1050-30-1';
-    const COA_PPN_MASUKAN = '1050-40-6';
-    const COA_HUTANG = '2010-10-0';
-    const COA_UNBILL = '2010-10-2';
+    const COA_UANG_MUKA = '1105-01-07';
+    const COA_PPN_MASUKAN = '1106-01-06';
+    const COA_HUTANG = '2101-01-01';
+    const COA_UNBILL = '2101-01-02';
     const PPN = 0.11;
 
     public static function ppn($dpp, $pkp)

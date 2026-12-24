@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS tr_po_coa_setting (
     updated_by VARCHAR(100) NULL,
     updated_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO tr_po_coa_setting (jenis_pr, coa) VALUES ('stok', '1070-10-8'), ('departemen', ''), ('asset', '');
+INSERT IGNORE INTO tr_po_coa_setting (jenis_pr, coa) VALUES ('stok', '1104-01-01'), ('departemen', ''), ('asset', '');
 
 -- Group TOP DP (75) dipakai kode Receive Invoice; tambahkan bila master belum punya.
 INSERT INTO list_help (id, group_by, name, data1, data2, sts, urut)

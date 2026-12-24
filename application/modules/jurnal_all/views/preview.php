@@ -48,7 +48,7 @@ foreach($sections as $index=>$section):
 </tr></thead><tbody>
 <?php foreach($section['rows'] as $line):
     if((float)$line['debit']==0&&(float)$line['kredit']==0) continue;
-    $reference=$line['no_transaksi']; $description=$line['keterangan']; if($h['source']==='PO') $reference=explode('#',(string)$reference)[0];
+    $reference=$line['no_transaksi']; $description=$line['keterangan']; if($h['source']==='PO'){ require_once dirname(__DIR__).'/libraries/Po_posting.php'; $reference=Po_posting::no_reff($line['keterangan'],$reference); }
     if($debt)$reference=$section['no_referensi'];
     // Penghapusan Piutang: referensi baris = nomor invoice yang dihapus (sama dengan header), bukan nomor dokumen penghapusan.
     if(in_array($h['jenis_transaksi'] ?? '',['Penghapusan Piutang','Pembatalan Invoice'],true))$reference=$h['no_referensi'];

@@ -961,6 +961,7 @@ class Ros extends Admin_Controller
         $this->db->join('tr_ros b', 'b.no_po = a.no_surat', 'left');
         // $this->db->where('b.no_po', null);
         $this->db->where('a.id_suplier', $kode_supplier);
+        $this->db->where('a.alur_versi !=', 2);
         $list_po = $this->db->get()->result_array();
 
         $hasil = '';

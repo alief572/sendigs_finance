@@ -6772,3 +6772,28 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Uji browser: PO uji dengan lampiran, status Approval → RI DP → Payment DP, Print PDF, form email dan validasi alamat, Close ditolak (sisa DP 3.000.000) lalu berhasil setelah DP dihapus, tampilan lama dengan sakelar mati. Data uji dihapus.
 - Belum diuji: pengiriman email sungguhan (SMTP belum disetel, `config/email.php` tidak ada); isi visual PDF (hanya dipastikan `application/pdf` 30 KB); tahap Incoming ke atas di daftar (hanya tes unit); akun non-admin.
 - Temuan untuk B10: `SaveEditPO` belum mengenal alur versi 2 (ongkir/TOP tidak dihitung ulang); PrintH2 lama error `ms_department` untuk PR Departemen (masalah lama, PO versi 2 tidak lewat sana).
+
+## Checkpoint 2026-12-24 — Jalur PO B10 (sakelar mati, belum di-commit)
+
+- Edit PO versi 2: `purchase_order/controllers/Po_edit.php` + `views/po_edit.php` (total dihitung server lewat `Po_v2::hitung`, hanya sebelum ada RI DP / Incoming, kembali Waiting Approval). Edit lama mengarahkan ke sini. Keputusan: form terpisah, bukan menambal `Edit.php` yang percaya total dari browser dan rusak oleh baris ongkir.
+- Jalur lama ditutup untuk PO versi 2: `SaveEditPO`, `SaveEdit`, `purchase_order/Approved`, Incoming material (daftar + proses), daftar PO di ROS. Belum ditutup: controller `incoming` lama (tidak ada menu aktif, hanya lewat URL).
+- UI: Receive Invoice PO jadi tab dua tingkat + langkah + ringkasan DP; Incoming PO dapat langkah, kolom Diterima, `ke-n`, tombol Jurnal; daftar PO label mengikuti mockup.
+- Uji browser E1–E5 (PR Departemen, E2 non-PKP DP 100%): nilai RI sama dengan `prosedur-po.xlsx` bagian E, Uang Muka dan Unbill nol di semua case, 18 jurnal di card PO, PPN terkunci di Request Payment. Edit PO dan penolakan jalur lama teruji. Data uji dihapus; COA departemen dikembalikan kosong.
+- Regresi: gagal hanya 12 tes yang sudah gagal sebelumnya (butuh DB MySQL terpisah / Batch8 metode_pembelian / request_payment Batch2).
+- Belum diuji: Payment tersimpan dan posting (COA belum ada), PO stok lewat Incoming PO (costbook), PO Asset, multi PO dalam 1 Incoming pada sesi ini, akun non-admin, klik ganda, sebagian besar case 1–20 di `test-case-po.md`.
+- Selisih mockup yang tersisa: Create PO / Approval PO memakai form sistem + tambahan (tidak dibandingkan ulang); Receive Invoice tanpa filter supplier; susunan kolom daftar RI dan Incoming sedikit berbeda.
+- Sebelum menyalakan `po_alur_v2`: akun 1070-10-8, 1050-30-1, 1050-40-6, 2010-10-0, 2010-10-2 di COA; isi Setting COA PO (departemen, asset); kop `po_kop`; SMTP.
+
+## Checkpoint 2026-12-24 — Akun COA jalur PO diganti, Payment dan posting teruji (belum di-commit)
+
+- Keputusan user: Uang Muka `1105-01-07`, PPN Masukan `1106-01-06`, Persediaan `1104-01-01`, Hutang Usaha `2101-01-01`, Unbill `2101-01-02` (ada di keempat buku dev). Diubah di `Po_journal`, cabang PO versi 2 `Pembayaran_material_model`, migrasi 002 + setting stok di DB dev, pesan Close PO, `Po_posting_test`. Jurnal jalur PO lama (Incoming Stok, Receive Invoice lama) tidak diubah. Dokumen `specs` masih memakai nomor lama.
+- Uji nyata di dev: PO DP 20% → RI DP → Incoming → RI Umum → Request Payment (PGJ-0088) → approval → simpan Payment (BK--1226-0003, Dr Hutang 8.880.000 / Cr PPh 23 160.000 / Cr Bank 8.720.000) → posting 4 jurnal ke accounting. Semua berhasil; data uji dibatalkan dan diverifikasi (sisa beda hanya `logs` dan sesi).
+- TEMUAN (belum diputuskan): jurnal RI / Incoming PO masuk buku Vuca (`Po_post::unit` menyalin pemetaan PO lama: COM003/006/012 → 4), sedangkan Request Payment dan jurnal transfer Payment memakai STM untuk COM003 (`Request_payment_model::company_map`: COM003→7, COM006→3, COM012→4). Akibatnya Hutang terbentuk di buku Vuca tetapi dilunasi di buku STM.
+- Belum diuji: posting PO stok (akun Persediaan), Payment untuk termin DP, departemen selain COM003.
+
+## Checkpoint 2026-12-24 — Company jurnal PO disamakan dengan Request Payment (belum di-commit)
+
+- Keputusan user: jurnal PO ikut STM / Sustain / Vuca (`Po_post::COMPANY`, sama dengan `Request_payment_model::company_map`; dijaga `tests/Po_company_test.php`).
+- Akibat lanjutan yang ditemukan saat uji dan sudah diperbaiki: `no_reff` accounting jurnal PO semula nomor RI, sehingga pengaman dobel posting Payment (`Payment_reference::assertNoAccounting`, `Payment_posting`) memblokir posting Payment RI tersebut. `Po_posting::no_reff` sekarang memakai nomor PO (juga di preview). Pengaman Payment tidak diubah.
+- Uji nyata di dev (diulang dari baseline): 3 departemen → Incoming PO masuk buku STM, Sustain, Vuca; alur DP 20% lengkap dengan 2 Payment (DP dan pelunasan + PPh 23); 7 transaksi terposting. Buku STM: Uang Muka, Unbill, Hutang nol. Data uji dibatalkan; sisa beda hanya `logs` dan sesi.
+- Belum diuji: posting PO stok (1104-01-01), RI multi PO dengan kode `no_reff` baru (hanya tes unit), departemen COM004/005 (tidak terpetakan, posting diblokir; sama dengan Request Payment).

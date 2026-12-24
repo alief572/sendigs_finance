@@ -37,7 +37,7 @@ class Incoming_material extends Admin_Controller
         $data_Group    = $this->db->query('SELECT * FROM groups')->result_array();
         $pusat        = $this->db->query("SELECT * FROM warehouse WHERE 'desc'='pusat' ORDER BY urut ASC")->result_array();
         $no_po        = $this->db->query("
-										SELECT a.no_po, a.no_surat, a.status, 'PO' as ket_,b.nama AS nm_supplier FROM tr_purchase_order a LEFT JOIN new_supplier b ON b.kode_supplier = a.id_suplier WHERE a.status = '2' AND a.tipe IS NULL AND (SELECT IF(SUM(aa.qty_oke + aa.qty_ng) IS NULL, 0, SUM(aa.qty_oke + aa.qty_ng)) FROM tr_checked_incoming_detail aa WHERE aa.no_ipp = a.no_po) < (SELECT SUM(ab.qty) FROM dt_trans_po ab WHERE ab.no_po = a.no_po) AND (SELECT COUNT(ac.id) FROM dt_trans_po ac JOIN new_inventory_4 ca ON ca.code_lv4 = ac.idmaterial WHERE ac.no_po = a.no_po AND ac.idmaterial <> '') > 0 ORDER BY a.no_po ASC
+										SELECT a.no_po, a.no_surat, a.status, 'PO' as ket_,b.nama AS nm_supplier FROM tr_purchase_order a LEFT JOIN new_supplier b ON b.kode_supplier = a.id_suplier WHERE a.status = '2' AND a.alur_versi <> 2 AND a.tipe IS NULL AND (SELECT IF(SUM(aa.qty_oke + aa.qty_ng) IS NULL, 0, SUM(aa.qty_oke + aa.qty_ng)) FROM tr_checked_incoming_detail aa WHERE aa.no_ipp = a.no_po) < (SELECT SUM(ab.qty) FROM dt_trans_po ab WHERE ab.no_po = a.no_po) AND (SELECT COUNT(ac.id) FROM dt_trans_po ac JOIN new_inventory_4 ca ON ca.code_lv4 = ac.idmaterial WHERE ac.no_po = a.no_po AND ac.idmaterial <> '') > 0 ORDER BY a.no_po ASC
 										")->result_array();
         $list_po    = $this->db->group_by('no_ipp')->get_where('warehouse_adjustment', array('category' => 'incoming material'))->result_array();
         $data_gudang = $this->db->group_by('id_gudang_ke')->get_where('warehouse_adjustment', array('category' => 'incoming material'))->result_array();
@@ -77,6 +77,12 @@ class Incoming_material extends Admin_Controller
 
     public function process_in_material()
     {
+        require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
+        $dokumen = array_values(array_filter(array_map('trim', explode(',', (string)$this->input->post('no_po'))), 'strlen'));
+        if (Po_post::ada_v2($this->db, $dokumen)) {
+            echo json_encode(array('status' => 0, 'pesan' => 'PO alur versi 2 diterima lewat menu Incoming PO.'));
+            return;
+        }
         $this->Incoming_material_model->process_in_material();
     }
 
@@ -85,7 +91,7 @@ class Incoming_material extends Admin_Controller
         $kode_supplier = $this->input->post('kode_supplier');
 
         $no_po = $this->db->query("
-            SELECT a.no_po, a.no_surat, a.status, 'PO' as ket_,b.nama AS nm_supplier FROM tr_purchase_order a LEFT JOIN new_supplier b ON b.kode_supplier = a.id_suplier WHERE a.status = '2' AND a.tipe IS NULL AND a.id_suplier = '".$kode_supplier."' AND (SELECT IF(SUM(aa.qty_oke + aa.qty_ng) IS NULL, 0, SUM(aa.qty_oke + aa.qty_ng)) FROM tr_checked_incoming_detail aa WHERE aa.no_ipp = a.no_po) < (SELECT SUM(ab.qty) FROM dt_trans_po ab WHERE ab.no_po = a.no_po) AND (SELECT COUNT(ac.id) FROM dt_trans_po ac JOIN new_inventory_4 ca ON ca.code_lv4 = ac.idmaterial WHERE ac.no_po = a.no_po AND ac.idmaterial <> '') > 0 AND a.close_po IS NULL ORDER BY a.no_po ASC
+            SELECT a.no_po, a.no_surat, a.status, 'PO' as ket_,b.nama AS nm_supplier FROM tr_purchase_order a LEFT JOIN new_supplier b ON b.kode_supplier = a.id_suplier WHERE a.status = '2' AND a.alur_versi <> 2 AND a.tipe IS NULL AND a.id_suplier = '".$kode_supplier."' AND (SELECT IF(SUM(aa.qty_oke + aa.qty_ng) IS NULL, 0, SUM(aa.qty_oke + aa.qty_ng)) FROM tr_checked_incoming_detail aa WHERE aa.no_ipp = a.no_po) < (SELECT SUM(ab.qty) FROM dt_trans_po ab WHERE ab.no_po = a.no_po) AND (SELECT COUNT(ac.id) FROM dt_trans_po ac JOIN new_inventory_4 ca ON ca.code_lv4 = ac.idmaterial WHERE ac.no_po = a.no_po AND ac.idmaterial <> '') > 0 AND a.close_po IS NULL ORDER BY a.no_po ASC
             ")
             ->result();
         

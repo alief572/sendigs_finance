@@ -48,7 +48,22 @@ class Incoming_po extends Admin_Controller
             if (!isset($data[$r['id']])) $data[$r['id']] = $r + array('po' => array());
             $data[$r['id']]['po'][] = $r;
         }
-        $this->template->set(array('rows' => $data, 'can_add' => has_permission($this->addPermission)));
+        $items = array();
+        $jurnal = array();
+        if ($data) {
+            foreach ($this->db->query('SELECT ip.id_incoming, d.namamaterial, i.qty, d.qty AS qty_po FROM tr_po_incoming_item i
+                    JOIN tr_po_incoming_po ip ON ip.id = i.id_incoming_po JOIN dt_trans_po d ON d.id = i.id_dt_po
+                    WHERE ip.id_incoming IN ? ORDER BY i.id', array(array_keys($data)))->result_array() as $r) {
+                $items[$r['id_incoming']][] = $r;
+            }
+            foreach ($data as $id => $h) {
+                foreach ($this->db->select('no_transaksi, coa, nm_coa, debit, kredit')->where('jenis_transaksi', 'Incoming PO')
+                        ->like('no_transaksi', $h['no_incoming'] . '#', 'after')->order_by('no_transaksi, id')->get('tr_jurnal')->result_array() as $j) {
+                    $jurnal[$id][] = $j;
+                }
+            }
+        }
+        $this->template->set(array('rows' => $data, 'items' => $items, 'jurnal' => $jurnal, 'can_add' => has_permission($this->addPermission)));
         $this->template->render('index');
     }
 

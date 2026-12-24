@@ -59,6 +59,11 @@ class Po_v2
         $ongkir = isset($post['ongkir_v2']) ? self::angka($post['ongkir_v2']) : 0;
         if ($ongkir < 0) return 'Ongkos kirim tidak boleh minus.';
 
+        return $this->check_files();
+    }
+
+    public function check_files()
+    {
         foreach ($this->files() as $f) {
             if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 10485760) return 'Lampiran "' . $f['name'] . '" gagal diunggah atau lebih dari 10 MB.';
             $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
@@ -68,6 +73,35 @@ class Po_v2
             if (!$sah) return 'Lampiran PO hanya png, jpg, atau pdf.';
         }
         return null;
+    }
+
+    /**
+     * Total PO dihitung di server (dipakai Edit PO). $items = [id => ['qty','harga','diskon']].
+     * Diskon rupiah per baris; PPN per baris dibulatkan seperti Create PO.
+     */
+    public static function hitung(array $items, $ongkir, $pkp)
+    {
+        $out = array('items' => array(), 'gross' => 0.0, 'diskon' => 0.0, 'ppn' => 0.0, 'total' => 0.0, 'ongkir' => (float)$ongkir);
+        foreach ($items as $id => $it) {
+            $gross = round((float)$it['qty'] * (float)$it['harga'], 2);
+            if ($it['qty'] <= 0 || $it['harga'] <= 0) throw new InvalidArgumentException('Qty dan harga harus lebih dari 0.');
+            if ($it['diskon'] < 0 || $it['diskon'] > $gross) throw new InvalidArgumentException('Diskon tidak boleh minus atau melebihi nilai barang.');
+            $dpp = $gross - (float)$it['diskon'];
+            $ppn = Po_journal::ppn($dpp, $pkp);
+            $out['items'][$id] = array('gross' => $gross, 'diskon' => (float)$it['diskon'], 'ppn' => $ppn, 'total' => $dpp + $ppn);
+            $out['gross'] += $gross;
+            $out['diskon'] += (float)$it['diskon'];
+            $out['ppn'] += $ppn;
+        }
+        if ($ongkir < 0) throw new InvalidArgumentException('Ongkos kirim tidak boleh minus.');
+        if ($ongkir > 0) {
+            $ppn = Po_journal::ppn($ongkir, $pkp);
+            $out['ongkir_ppn'] = $ppn;
+            $out['gross'] += (float)$ongkir;
+            $out['ppn'] += $ppn;
+        }
+        $out['total'] = $out['gross'] - $out['diskon'] + $out['ppn'];
+        return $out;
     }
 
     private function files()
@@ -122,6 +156,12 @@ class Po_v2
             $this->must($db->update('tr_top_po', array('nilai' => round($total * $top['progress'] / 100, 2)), array('id' => $top['id'])));
         }
 
+        $this->store_files($no_po, $user);
+    }
+
+    public function store_files($no_po, $user)
+    {
+        $db = $this->ci->db;
         $dir = APPPATH . self::UPLOAD_DIR;
         foreach ($this->files() as $f) {
             if (!is_dir($dir) && !@mkdir($dir, 0775, true)) throw new RuntimeException('Folder lampiran tidak dapat dibuat.');

@@ -1,7 +1,7 @@
 <?php if (!empty($sisa_dp) && $sisa_dp > 0.005) : ?>
     <div class="col-md-12">
         <div class="callout callout-danger" data-close-blocked>
-            <b>Close PO ditolak.</b> <?= html_escape($no_surat) ?> masih punya sisa <b>Uang Muka (DP) <?= number_format($sisa_dp) ?></b> (1050-30-1).
+            <b>Close PO ditolak.</b> <?= html_escape($no_surat) ?> masih punya sisa <b>Uang Muka (DP) <?= number_format($sisa_dp) ?></b> (1105-01-07).
             Selesaikan dulu Incoming dan Receive Invoice Umum sampai DP terpotong habis.
         </div>
     </div>

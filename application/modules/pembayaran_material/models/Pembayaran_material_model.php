@@ -1473,14 +1473,14 @@ class Pembayaran_material_model extends BF_Model
 						$ppn_item = (float) ($item_payment->total_ppn ?? 0);
 						$pph_item = (float) (isset($item_pph_arr[$item_payment->id]) ? $item_pph_arr[$item_payment->id] : $nilai_pph);
 						$coa_pph = (($pph_data[$item_payment->id] ?? '') == '21') ? '2104-01-02' : '2104-01-03';
-						$load_coas(['2010-10-0', $coa_pph]);
+						$load_coas([Po_journal::COA_HUTANG, $coa_pph]);
 						$details = $this->db->get_where('tr_po_invoice_detail', ['id_invoice' => $get_inv_po->id])->result_array();
 						$po_utama = null;
 						foreach (Po_post::porsi($details, (float) $item_payment->jumlah + (float) $ppn_item) as $porsi) {
 							$po_v2 = $this->db->get_where('tr_purchase_order', ['no_po' => $porsi['no_po']])->row_array();
 							$unit = $po_post->unit($po_v2);
 							if ($po_utama === null) $po_utama = $unit;
-							$hasil_jurnal .= $generate_tr(++$no_jurnal, $item_ref_id, $tgl_bayar_display, $tgl_bayar_value, $unit['id_company'], $unit['nm_company'], $unit['id_divisi'], $unit['nm_divisi'], '2010-10-0', $coa_cache['2010-10-0'] ?? '', 'Hutang Usaha - ' . $po_v2['no_surat'], $porsi['bayar'], 0, 'id_div', 'id_coa');
+							$hasil_jurnal .= $generate_tr(++$no_jurnal, $item_ref_id, $tgl_bayar_display, $tgl_bayar_value, $unit['id_company'], $unit['nm_company'], $unit['id_divisi'], $unit['nm_divisi'], Po_journal::COA_HUTANG, $coa_cache[Po_journal::COA_HUTANG] ?? '', 'Hutang Usaha - ' . $po_v2['no_surat'], $porsi['bayar'], 0, 'id_div', 'id_coa');
 						}
 						if ($pph_item > 0 && $po_utama !== null) {
 							$hasil_jurnal .= $generate_tr(++$no_jurnal, $item_ref_id, $tgl_bayar_display, $tgl_bayar_value, $po_utama['id_company'], $po_utama['nm_company'], $po_utama['id_divisi'], $po_utama['nm_divisi'], $coa_pph, $coa_cache[$coa_pph] ?? '', ($coa_pph === '2104-01-02') ? 'PPh 21' : 'PPh 23', 0, $pph_item, 'id_div', 'id_coa');

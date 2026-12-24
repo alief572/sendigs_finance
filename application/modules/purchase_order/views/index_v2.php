@@ -54,12 +54,12 @@ if (!empty($results)) {
 					<th width="5">#</th>
 					<th>No PR</th>
 					<th>No PO</th>
-					<th>Tgl PO</th>
+					<th>Tanggal PO</th>
 					<th>Nilai PO</th>
 					<th>Keterangan</th>
 					<th>Reject Reason</th>
 					<th>Status</th>
-					<th class="text-center">Aksi</th>
+					<th class="text-center">Action</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -87,7 +87,7 @@ if (!empty($results)) {
 							<?php if ($v2 && $record->mode_pr === 'partial') : ?><div class="small text-muted">PO Partial dari PR</div><?php endif ?>
 						</td>
 						<td><b><?= html_escape($record->no_surat) ?></b></td>
-						<td><?= date('d M Y', strtotime($record->tanggal)) ?></td>
+						<td><?= date('d-M-Y', strtotime($record->tanggal)) ?></td>
 						<td class="text-right"><?= number_format($total) ?></td>
 						<td><?= html_escape($record->note) ?></td>
 						<td>

@@ -18,12 +18,12 @@ class Res
 }
 class Db
 {
-    public $log = array(); public $coa = array('1070-10-8', '2010-10-2'); public $failInsert = ''; public $company = '4'; public $sts = '';
+    public $log = array(); public $coa = array('1104-01-01', '2101-01-02'); public $failInsert = ''; public $company = '4'; public $sts = '';
     private $where = array(); private $affected = 0;
     function lines() {
         return array(
-            array('id' => 1, 'jenis_transaksi' => 'Incoming PO', 'no_transaksi' => 'TRS1#P1', 'id_company' => $this->company, 'coa' => '1070-10-8', 'debit' => 500, 'kredit' => 0, 'keterangan' => 'a', 'tgl_jurnal' => '2026-12-24', 'sts' => $this->sts),
-            array('id' => 2, 'jenis_transaksi' => 'Incoming PO', 'no_transaksi' => 'TRS1#P1', 'id_company' => $this->company, 'coa' => '2010-10-2', 'debit' => 0, 'kredit' => 500, 'keterangan' => 'a', 'tgl_jurnal' => '2026-12-24', 'sts' => $this->sts),
+            array('id' => 1, 'jenis_transaksi' => 'Incoming PO', 'no_transaksi' => 'TRS1#P1', 'id_company' => $this->company, 'coa' => '1104-01-01', 'debit' => 500, 'kredit' => 0, 'keterangan' => 'Persediaan - PO-9/MP/12/2026 - TRS1', 'tgl_jurnal' => '2026-12-24', 'sts' => $this->sts),
+            array('id' => 2, 'jenis_transaksi' => 'Incoming PO', 'no_transaksi' => 'TRS1#P1', 'id_company' => $this->company, 'coa' => '2101-01-02', 'debit' => 0, 'kredit' => 500, 'keterangan' => 'a', 'tgl_jurnal' => '2026-12-24', 'sts' => $this->sts),
         );
     }
     function get_where($t, $w) {
@@ -58,10 +58,10 @@ function run($db) {
 
 $db = new Db(); $r = run($db);
 check('sukses', $r['save'] === 1 && $r['accounting_numbers'][0]['number'] === 'JV-1');
-check('header lalu detail lalu status', in_array('insert:gl_vuca.javh', $db->log, true) && in_array('batch:gl_vuca.jurnal:2:TRS1', $db->log, true) && in_array('update:tr_jurnal', $db->log, true) && in_array('commit', $db->log, true));
+check('header lalu detail lalu status', in_array('insert:gl_vuca.javh', $db->log, true) && in_array('batch:gl_vuca.jurnal:2:PO-9/MP/12/2026', $db->log, true) && in_array('update:tr_jurnal', $db->log, true) && in_array('commit', $db->log, true));
 
-$db = new Db(); $db->coa = array('1070-10-8'); $r = run($db);
-check('COA kurang ditolak sebelum menulis', $r['save'] === 0 && strpos($r['msg'], '2010-10-2') !== false && !preg_grep('/^(insert|batch|update)/', $db->log));
+$db = new Db(); $db->coa = array('1104-01-01'); $r = run($db);
+check('COA kurang ditolak sebelum menulis', $r['save'] === 0 && strpos($r['msg'], '2101-01-02') !== false && !preg_grep('/^(insert|batch|update)/', $db->log));
 
 $db = new Db(); $db->company = ''; $r = run($db);
 check('company kosong ditolak', $r['save'] === 0 && !preg_grep('/^(insert|batch)/', $db->log));
@@ -71,6 +71,10 @@ check('sudah diposting ditolak', $r['save'] === 0 && !preg_grep('/^insert/', $db
 
 $db = new Db(); $db->failInsert = 'gl_vuca.jurnal'; $r = run($db);
 check('gagal detail: rollback dan JV baru dihapus', $r['save'] === 0 && in_array('rollback', $db->log, true) && in_array('delete:gl_vuca.javh', $db->log, true) && in_array('delete:gl_vuca.jurnal', $db->log, true) && !in_array('commit', $db->log, true));
+
+// No. Reff tidak boleh sama dengan nomor RI, supaya Payment RI itu masih bisa diposting.
+check('no_reff Receive Invoice = nomor PO', Po_posting::no_reff('Hutang Dagang Usaha - PO-002/MP/12/2026 - RI-2026-12-000001', 'RI-2026-12-000001') === 'PO-002/MP/12/2026');
+check('keterangan tak dikenal tetap bukan nomor dokumen', Po_posting::no_reff('a', 'RI-1') === 'PO RI-1');
 
 echo "$pass PASS, $fail FAIL\n";
 exit($fail ? 1 : 0);

@@ -9,6 +9,9 @@ require_once __DIR__ . '/Po_journal.php';
  */
 class Po_post
 {
+    /** Company HRIS departemen => kons_tr_company. Harus sama dengan Request_payment_model::company_map(). */
+    const COMPANY = array('COM003' => '7', 'COM006' => '3', 'COM012' => '4');
+
     private $ci;
 
     public function __construct()
@@ -133,8 +136,8 @@ class Po_post
             $out['id_divisi'] = $div['id'];
             $out['nm_divisi'] = $div['name'];
         }
-        if (in_array($d['company_id'], array('COM003', 'COM006', 'COM012'), true)) {
-            $c = $this->ci->load->database('consultant', true)->get_where('kons_tr_company', array('id' => '4'))->row_array();
+        if (isset(self::COMPANY[$d['company_id']])) {
+            $c = $this->ci->load->database('consultant', true)->get_where('kons_tr_company', array('id' => self::COMPANY[$d['company_id']]))->row_array();
             if ($c) {
                 $out['id_company'] = $c['id'];
                 $out['nm_company'] = $c['nm_company'];

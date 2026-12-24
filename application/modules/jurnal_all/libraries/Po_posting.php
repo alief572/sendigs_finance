@@ -18,6 +18,16 @@ class Po_posting
         $this->ci = $ci ?: get_instance();
     }
 
+    /**
+     * No. Reff accounting = nomor PO dari keterangan baris ("akun - no PO - dokumen"), bukan nomor dokumen:
+     * pengaman dobel posting Payment menganggap no_reff = nomor RI sebagai tanda Payment sudah dibukukan.
+     */
+    public static function no_reff($keterangan, $no_transaksi)
+    {
+        $parts = explode(' - ', (string)$keterangan);
+        return count($parts) >= 3 ? trim($parts[count($parts) - 2]) : 'PO ' . explode('#', (string)$no_transaksi)[0];
+    }
+
     private function read($query)
     {
         if ($query === false) throw new RuntimeException('Gagal membaca data accounting.');
@@ -83,7 +93,6 @@ class Po_posting
             if ($this->target($rows) !== $target) throw new DomainException('Company jurnal berubah. Muat ulang sebelum posting.');
 
             $first = $rows[0];
-            $reference = explode('#', $first->no_transaksi)[0];
             $debit = $credit = 0;
             $details = $ids = array();
             foreach ($rows as $row) {
@@ -95,7 +104,7 @@ class Po_posting
                 $ids[] = (int)$row->id;
                 if ($d === 0 && $c === 0) continue;
                 $details[] = array('tipe' => 'JV', 'tanggal' => $row->tgl_jurnal, 'no_perkiraan' => $row->coa, 'keterangan' => $row->keterangan,
-                    'no_reff' => $reference, 'debet' => $row->debit, 'kredit' => $row->kredit, 'stspos' => 1);
+                    'no_reff' => self::no_reff($row->keterangan, $row->no_transaksi), 'debet' => $row->debit, 'kredit' => $row->kredit, 'stspos' => 1);
             }
             if ($debit === 0 || $debit !== $credit) throw new InvalidArgumentException('Data jurnal tidak balance untuk diposting.');
 

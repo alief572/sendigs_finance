@@ -222,6 +222,11 @@ class Purchase_order extends Admin_Controller
 	private function renderEdit($no_po)
 	{
 		if (!$this->validId($no_po)) return array('reason' => 'invalid_input');
+		require_once __DIR__ . '/../libraries/Po_post.php';
+		if (Po_post::ada_v2($this->db, array($no_po))) {
+			$this->completeAudit('Edit PO diarahkan ke form versi 2', 1, array('outcome' => 'success'));
+			redirect('purchase_order/po_edit/index/' . rawurlencode($no_po));
+		}
 		$session = $this->session->userdata('app_session');
 		// $getparam = explode(";", $_GET['param']);
 
@@ -1743,6 +1748,7 @@ class Purchase_order extends Admin_Controller
 	private function runApproved()
 	{
 		$id = $this->postText('id');
+		if ($this->tolakV2($id)) return array('id' => $id, 'reason' => 'invalid_input');
 		$reason = $this->writeTarget($id, 'tr_purchase_order', 'no_po');
 		if ($reason) {
 			echo json_encode(array('pesan' => 'Gagal Approve P.R. Thanks ...', 'status' => 0));
@@ -2271,9 +2277,19 @@ class Purchase_order extends Admin_Controller
 		$this->auditedWrite(__FUNCTION__, 'Merevisi purchase order', $this->addPermission, 'runSaveEditPO');
 	}
 
+	/** PO versi 2 hanya boleh diubah / disetujui lewat jalurnya sendiri. */
+	private function tolakV2($no_po)
+	{
+		require_once __DIR__ . '/../libraries/Po_post.php';
+		if (!is_string($no_po) || $no_po === '' || !Po_post::ada_v2($this->db, array($no_po))) return false;
+		echo json_encode(array('status' => 0, 'pesan' => 'PO alur versi 2 tidak bisa diproses lewat menu ini.'));
+		return true;
+	}
+
 	private function runSaveEditPO()
 	{
 		$post = $this->input->post();
+		if ($this->tolakV2($post['no_po'] ?? null)) return array('reason' => 'invalid_input');
 		if (!$this->validPoItems($post['dt'] ?? null, true) || !is_string($post['tanggal'] ?? null) || $post['tanggal'] === ''
 			|| !is_string($post['no_po'] ?? null) || $post['no_po'] === '') {
 			return $this->failSave(null, null, 'invalid_input');
@@ -2428,6 +2444,7 @@ class Purchase_order extends Admin_Controller
 	private function runSaveEdit()
 	{
 		$post = $this->input->post();
+		if ($this->tolakV2($post['no_po'] ?? null)) return array('reason' => 'invalid_input');
 		if (!$this->validPoItems($post['dt'] ?? null, false) || !is_string($post['tanggal'] ?? null) || $post['tanggal'] === ''
 			|| !is_string($post['no_po'] ?? null) || $post['no_po'] === '') {
 			return $this->failSave(null, null, 'invalid_input');
@@ -4251,7 +4268,7 @@ class Purchase_order extends Admin_Controller
 				if (!$po || !empty($po['close_po'])) throw new InvalidArgumentException('PO sudah Closed.');
 				$sisa = $lib->sisa_dp($po);
 				if ($sisa > 0.005) {
-					throw new InvalidArgumentException($po['no_surat'] . ' masih punya sisa Uang Muka (DP) ' . number_format($sisa) . ' (1050-30-1). Selesaikan Incoming dan Receive Invoice Umum sampai DP terpotong habis.');
+					throw new InvalidArgumentException($po['no_surat'] . ' masih punya sisa Uang Muka (DP) ' . number_format($sisa) . ' (1105-01-07). Selesaikan Incoming dan Receive Invoice Umum sampai DP terpotong habis.');
 				}
 				$lib->must($this->db->update('tr_purchase_order', array('close_po' => 1, 'close_po_desc' => $reason), array('no_po' => $no_po)));
 			});
