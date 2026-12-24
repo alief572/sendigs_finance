@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alur PO ke Payment</title>
+<style>
+:root{--bg:#ecf0f5;--card:#fff;--ink:#222d32;--mut:#5f6b73;--line:#d2d6de;--pri:#3c8dbc;--chg:#e67e22;--ok:#00a65a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Source Sans Pro","Segoe UI",Arial,sans-serif}
+header{background:var(--pri);color:#fff;padding:18px 24px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.9}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+.box{background:var(--card);border-top:3px solid var(--pri);border-radius:3px;box-shadow:0 1px 1px rgba(0,0,0,.08);padding:16px 18px;margin-bottom:18px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.flow a{background:#f4f6f8;border:1px solid var(--line);border-radius:14px;padding:3px 10px;color:var(--ink);text-decoration:none}
+.flow a:hover{border-color:var(--pri)}
+.flow span{color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--pri);color:#fff;font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+.step{scroll-margin-top:10px}
+.step h2{margin:0 0 4px;font-size:18px}
+.step h2 b{display:inline-block;min-width:30px;background:var(--pri);color:#fff;border-radius:3px;text-align:center;margin-right:8px;font-size:14px;padding:1px 6px}
+.where{color:var(--mut);font-size:12px;margin-bottom:8px}
+.step ul{margin:6px 0 10px;padding-left:20px}
+.jv{font-family:Consolas,monospace;font-size:12.5px;background:#f9fafc;border-left:3px solid var(--ok);padding:6px 10px;margin:8px 0;white-space:pre-wrap}
+.new{border:1px dashed var(--chg);border-radius:3px;padding:6px 10px;background:#fffaf3;margin:8px 0}
+.tag{background:var(--chg);color:#fff;font-size:10px;font-weight:700;border-radius:2px;padding:0 4px;margin-left:4px}
+img{width:100%;height:auto;border:1px solid var(--line);border-radius:3px;display:block;margin-top:8px}
+.mut{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Alur PO dari Create PO sampai Payment</h1>
+  <p>Contoh foto <code>PO 2.png</code>: PO-014 (di gambar masih toner; data mockup sekarang jasa uji laboratorium 4 sampel, PO-R-23) 100.000 + PPN 11%, TOP DP 20% + Progress 80%. Screenshot dari mockup <code>index.html</code> (Jalur PO) dan <code>request-payment.html</code> (Request Payment terbaru), per 26-Nov-2026.</p>
+</header>
+<main>
+
+<div class="box">
+  <div class="flow">
+    <a href="#sM">Master Supplier</a><span>→</span><a href="#s0">Pilih PR</a><span>→</span><a href="#sR">RFQ</a><span>→</span><a href="#s1">Create PO</a><span>→</span><a href="#s2">Approval PO</a><span>→</span><a href="#s3">Receive Invoice DP</a><span>→</span>
+    <a href="#s5">Request Payment</a><span>→</span><a href="#s7">Approval RP</a><span>→</span><a href="#s8">Payment DP</a><span>→</span>
+    <a href="#s11">Incoming</a><span>→</span><a href="#s12">Receive Invoice Umum</a><span>→</span><a href="#s14">Request Payment</a><span>→</span><a href="#s15">Payment pelunasan</a><span>→</span><a href="#s16">Jurnal All</a><span>→</span><a href="#s17">Daftar PO</a>
+  </div>
+  <p class="mut" style="margin:10px 0 0">Mau coba sendiri: buka <a href="index.html">index.html</a> lalu klik <b>Tutorial → PO dengan DP (contoh foto PO 2)</b>. Request Payment dan Payment ada di <a href="request-payment.html">request-payment.html</a>, dan kedua halaman tersambung otomatis.</p>
+</div>
+
+<div class="box">
+  <b>Ringkasan angka PO-014</b>
+  <table style="margin-top:8px">
+    <tr><th>Tahap</th><th>Jurnal</th><th class="n">Nilai</th></tr>
+    <tr><td>Receive Invoice DP (20%)</td><td>Dr Uang Muka 1050-30-1 20.000 + Dr PPN Masukan 1050-40-6 2.200 / Cr Hutang 2010-10-0</td><td class="n">22.200</td></tr>
+    <tr><td>Payment DP</td><td>Dr Hutang 2010-10-0 / Cr Bank</td><td class="n">22.200</td></tr>
+    <tr><td>Incoming 4 pcs</td><td>Dr Persediaan 1070-10-8 100.000 / Cr Uang Muka 20.000 / Cr Unbill 2010-10-2 80.000</td><td class="n">100.000</td></tr>
+    <tr><td>Receive Invoice Umum</td><td>Dr Unbill 2010-10-2 80.000 + Dr PPN Masukan 8.800 / Cr Hutang 2010-10-0</td><td class="n">88.800</td></tr>
+    <tr><td>Payment pelunasan</td><td>Dr Hutang 2010-10-0 / Cr Bank</td><td class="n">88.800</td></tr>
+  </table>
+  <p class="mut" style="margin:8px 0 0">Akhir: Uang Muka 0, Unbill 0, Hutang 0, Persediaan 100.000, PPN Masukan 11.000. Total dibayar 111.000 = PO + PPN. PPh tidak dipakai di contoh ini. Kalau Finance mencentang PPh di Request Payment: Cr Bank berkurang, dan ada baris Cr Hutang PPh.</p>
+</div>
+
+<section class="box step" id="s0">
+  <h2><b>0</b>Pilih PR</h2>
+  <div class="where">Purchase → Purchase Order → Add (seperti sistem: daftar PR, Clear Checked PR, Proses PO)</div>
+  <ul>
+    <li>Daftar PR yang masih punya sisa: <b>Outstanding</b> (belum ada PO) atau <b>Partial</b> (sebagian sudah di-PO). Nomor PR mengikuti format sistem: <b>PR</b>yymm+5 digit (Stok), <b>PRN</b>yymm+4 digit (Departemen), <b>PRA</b>yy+4 digit (Asset).</li>
+    <li>Centang satu atau beberapa PR, lalu klik <b>Proses PO</b>. Kolom Jenis PR dan Item (sisa) ditambahkan supaya isi PR terlihat tanpa harus dibuka satu per satu.</li>
+    <li>Mockup sementara menolak gabungan PR beda jenis. Boleh atau tidaknya masih menunggu jawaban (diisi user).</li>
+  </ul>
+  <img src="alur/00-pilih-pr.png" alt="Daftar PR untuk dibuatkan PO" loading="lazy">
+</section>
+
+<section class="box step" id="sM">
+  <h2><b>M</b>Master Supplier</h2>
+  <div class="where">Master Data → Master Supplier</div>
+  <ul>
+    <li>Supplier untuk RFQ dan PO <b>wajib dari Master Supplier</b> dan aktif<span class="tag">BARU</span> (PO-R-49); input supplier manual di PO dihapus, rekening di PO diambil dari master.</li>
+    <li>Field mengikuti menu Master Supplier sistem (tabel new_supplier) + baru: <b>jenis</b> (Vendor / E-commerce), <b>status PKP</b> (NPWP wajib bila PKP), rekening <b>bisa lebih dari 1</b> (bank / no / atas nama, 1 utama; PO-R-70; bidang jasa dihapus), <b>status aktif</b>. Supplier nonaktif tidak muncul di RFQ / PO.</li>
+    <li><b>E-commerce cukup 1 supplier</b> (E-COMMERCE) (PO-R-56); <b>tanpa platform dan nama toko</b> (PO-R-63).</li>
+    <li><b>Penilaian supplier</b><span class="tag">BARU</span> (PO-R-64/65): kolom Penilaian (rata-rata bintang 1–5) dan tombol <b>Nilai</b> (skor, catatan wajib, referensi PO opsional, riwayat). Penilaian tampil saat memilih supplier di RFQ, perbandingan, pemilihan, approval pemilihan, dan Create PO.</li>
+  </ul>
+  <img src="alur/00a-master-supplier.png" alt="Master Supplier" loading="lazy">
+</section>
+
+<section class="box step" id="sR">
+  <h2><b>R</b>RFQ &amp; Perbandingan Penawaran (sebelum PO)</h2>
+  <div class="where">Purchase → <b>RFQ</b> (buat RFQ, penawaran, tutup penawaran) → <b>Perbandingan Penawaran</b> (bandingkan, pilih, ajukan approval, Create PO) — menu terpisah (PO-R-68)</div>
+  <ul>
+    <li>Purchasing memilih <b>metode pembelian</b> di menu <b>Metode Pembelian</b> yang sama dengan sistem (Add: PO / NON PO / Cash / Direct Payment + Category, centang PR, Create; PO-R-78, PO-R-82). <b>Hanya PR metode PO</b> yang lanjut ke RFQ dan wajib lewat RFQ (PO-R-48); tanpa RFQ hanya untuk <b>penunjukan langsung</b> dengan alasan wajib. Approval Pemilihan oleh <b>Management / Direktur</b>. Prosedur dan FR RFQ ada di <code>specs/docs/rfq</code>.</li>
+    <li><b>Buat RFQ:</b> pop-up <b>pilih item PR</b> (per PR, bisa dari beberapa PR satu jenis)<span class="tag">BARU</span> → form: item terpilih + <b>supplier dipilih sekali</b> untuk semua item (urut penilaian) → <b>1 RFQ</b> (PO-R-61/70/71). Sisa item PR bisa dibuatkan RFQ lain. Nomor <b>RFQ-YYMM-NNN</b>, tiap supplier dapat sub nomor RFQ-…-001. PO dari RFQ hanya berisi item RFQ itu.</li>
+    <li><b>Tab 1. Penawaran</b> (PO-R-52): spesifikasi diminta per item (ikut Print RFQ); gear per supplier: Print / Email RFQ, <b>Catat harga dari supplier</b> (disalin Purchasing dari surat penawaran; harga, spesifikasi ditawarkan, <b>TOP terstruktur</b>, lead time, berlaku s.d., upload file; tiga terakhir opsional), atau <b>Tidak menawar</b> (alasan). E-commerce: <b>Input harga marketplace</b> (harga tayang, ongkir, link + screenshot wajib, TOP DP 100%; tanpa platform / toko), bisa beberapa harga.</li>
+    <li><b>Tutup penawaran</b> hanya bila semua supplier sudah berstatus; setelah ditutup penawaran terkunci.</li>
+  </ul>
+  <img src="alur/00b-rfq-penawaran.png" alt="RFQ tab Penawaran" loading="lazy">
+  <ul>
+    <li><b>Tab 2. Perbandingan &amp; Pemilihan:</b> tabel perbandingan (harga, spesifikasi diminta vs ditawarkan, ongkir, PPN, total, TOP + tanda minta DP, lead time, masa berlaku + tanda lewat, file); termurah ditandai. <b>Pilih pemenang per item</b> (boleh beda supplier / cross supplier, PO-R-73) + alasan + PIC RFQ dan tabel perbandingan → Ajukan Approval. Setelah disetujui, Create PO dibuat <b>per supplier pemenang</b>.</li>
+  </ul>
+  <img src="alur/00c-rfq-perbandingan.png" alt="Perbandingan Penawaran (gambar lama: tab Perbandingan &amp; Pemilihan)" loading="lazy">
+  <ul>
+    <li><b>Approval Pemilihan</b> (approver: diisi user): Approve / Reject (alasan). Setelah disetujui, <b>Create PO</b> dari RFQ (atau centang PR-nya di Create PO): supplier, harga, spesifikasi, TOP, file, ongkir terisi otomatis (PO-R-51, 54, 57, 59).</li>
+  </ul>
+  <img src="alur/00d-approval-pemilihan.png" alt="Approval Pemilihan Supplier" loading="lazy">
+</section>
+
+<section class="box step" id="s1">
+  <h2><b>1</b>Create PO + TOP</h2>
+  <div class="where">Purchase → Purchase Order → Add (Purchasing)</div>
+  <ul>
+    <li>Field sama seperti sistem, tapi dikelompokkan jadi 3 bagian: <b>1. Supplier &amp; PR</b>, <b>2. Detail PO</b> (Tanggal PO, Local/Import, Currency, Keterangan, item dari PR; Delivery Date dihapus), <b>3. TOP</b>. Total Order dan tombol Simpan selalu terlihat di bawah.</li>
+    <li><b>Catatan PO-R-49:</b> supplier sekarang dipilih dari Master Supplier (tidak lagi diketik manual); poin berikut adalah keadaan sebelumnya. <b>Nama Supplier diketik manual</b>. Supplier yang pernah dipakai muncul sebagai saran dan rekeningnya terisi otomatis. Nama baru disimpan saat PO disimpan. Rekening (Bank, No. Rekening, Atas Nama) opsional dan bisa dilengkapi di Receive Invoice.</li>
+    <li>TOP: Group TOP per baris hanya <b>DP</b> atau <b>Progress</b>. Progress % dan Value saling mengisi. Tersedia isi cepat <b>DP 100%</b> / <b>Progress 100%</b>, dan baris total menunjukkan "Total 100%", "Kurang x%", atau "Lebih x%".</li>
+    <li><b>Pengambilan PR</b> wajib dipilih<span class="tag">BARU</span>: <b>Penuh</b> (semua sisa PR masuk PO ini, item dan qty terkunci) atau <b>Partial</b> (sebagian PR, sisanya untuk PO berikutnya, jadi 1 PR bisa jadi beberapa PO). PO yang Partial dari PR diberi tanda di daftar PO.</li>
+    <li>Item dari semua PR yang dicentang muncul di tabel. Setiap baris bisa dicentang atau tidak (seperti sistem), dan PO Qty boleh lebih kecil dari Qty PR. Sisanya membuat PR tetap tampil sebagai Partial.</li>
+    <li>Contoh di gambar: 2 PR (PRN26110045 + PRN26110047), item "Map plastik" tidak dicentang, supplier baru "CV Maju Jaya", DP 20% + Progress 80%.</li>
+  </ul>
+  <div class="new">Aturan Group TOP<span class="tag">BARU</span>: <b>DP</b> = dibayar sebelum Incoming (full sebelum Incoming = DP 100%). <b>Progress</b> = dibayar setelah Incoming (full setelah Incoming = Progress 100%).</div>
+  <img src="alur/01-create-po.png" alt="Form Create PO dengan TOP DP 20% dan Progress 80%" loading="lazy">
+</section>
+
+<section class="box step" id="s2">
+  <h2><b>2</b>Approval PO</h2>
+  <div class="where">Purchase → Approval PO</div>
+  <ul><li>Approval sama seperti sistem. PO-014 di data contoh sudah di-approve; di gambar tersisa PO-013 yang menunggu.</li>
+    <li><b>Print PO dan Kirim Email</b><span class="tag">BARU</span> (PO-R-45): setelah Approved, menu gear PO punya <b>Print PO</b> (template PO baru: kop company, supplier, item, PPN, total, termin TOP, ketentuan, tanda tangan; Cetak / Simpan PDF) dan <b>Kirim Email</b> (tujuan dari email master supplier, CC, subjek dan isi terisi, lampiran PDF PO, riwayat kirim di View PO). PO yang belum di-approve tidak punya menu ini. Sistem sekarang: print muncul di semua status dan memakai kop perusahaan lain.</li></ul>
+  <img src="alur/02-approval-po.png" alt="Daftar Approval PO" loading="lazy">
+  <img src="alur/02b-print-po.png" alt="Template Print PO" loading="lazy" style="margin-top:10px">
+</section>
+
+<section class="box step" id="s3">
+  <h2><b>3</b>Receive Invoice DP</h2>
+  <div class="where">Purchase → Receive Invoice → pilih "Receive Invoice DP"</div>
+  <ul>
+    <li>Pilihan tinggal dua: <b>Receive Invoice DP</b> (termin DP) dan <b>Receive Invoice Umum (by Incoming)</b>.</li>
+    <li>Incoming PO yang punya DP baru bisa dibuat setelah semua termin DP di-Receive Invoice.</li>
+    <li>Tab Invoice DP punya sub-tab <b>Belum ditagih</b> (termin menunggu invoice supplier + Terima Invoice) dan <b>Sudah ditagih</b> (invoice DP + status bayar, filter Status)<span class="tag">BARU</span> (PO-R-38). Gambar: tampilan per 07-Dec dengan data contoh.</li>
+    <li><b>Tidak ada Partial</b> di Receive Invoice DP<span class="tag">BARU</span>: 1 baris = 1 termin DP, ditagih penuh sesuai % termin. DP yang dibayar bertahap dibuat sebagai beberapa termin DP di TOP. Contohnya PO-011 (DP 10% + DP 20% + Progress 70%) tampil 2 baris "DP ke-1 dari 2" dan "DP ke-2 dari 2", masing-masing dengan Receive Invoice DP, Request Payment, dan Payment sendiri.</li>
+  </ul>
+  <img src="alur/03-ri-dp-list.png" alt="Daftar Receive Invoice DP" loading="lazy">
+</section>
+
+<section class="box step" id="s4">
+  <h2><b>4</b>Form Receive Invoice DP</h2>
+  <div class="where">Klik Receive Invoice pada termin DP PO-014</div>
+  <div class="jv">Dr 1050-30-1 Uang Muka (DP) Pembelian   20.000
+Dr 1050-40-6 PPN Masukan                  2.200
+   Cr 2010-10-0 Hutang Usaha                      22.200</div>
+  <ul><li>Setelah Save, <b>RI-2026-11-000001</b> otomatis masuk Request Payment dengan keterangan "Pembayaran DP : PO-014/MP/11/2026 (CV SINAR ATK)", seperti sistem.</li></ul>
+  <img src="alur/04-ri-dp-form.png" alt="Form Receive Invoice DP dengan jurnal" loading="lazy">
+</section>
+
+<section class="box step" id="s5">
+  <h2><b>5</b>Request Payment: RI- DP masuk otomatis</h2>
+  <div class="where">Pengeluaran Non Pembelian → Request Payment, filter kategori PO</div>
+  <ul>
+    <li>DPP 20.000, PPN 2.200, Dibayarkan 22.200.</li>
+    <li>PPh 23 / PPh 21 tetap dicentang manual oleh Finance kalau perlu.</li>
+  </ul>
+  <div class="new">PPN dari Receive Invoice <b>otomatis tercentang dan terkunci</b> (tulisan "dari RI")<span class="tag">BARU</span>. Nilainya diambil dari Receive Invoice, tidak dihitung ulang.</div>
+  <img src="alur/05-rp-list.png" alt="Request Payment dengan PPN tercentang otomatis" loading="lazy">
+</section>
+
+<section class="box step" id="s6">
+  <h2><b>6</b>Atur Pembayaran &amp; Ajukan</h2>
+  <div class="where">Centang RI- → Atur Pembayaran</div>
+  <ul><li>Konsep Request Payment terbaru: 1 dokumen = 1 transfer (bisa digabung), rekening tujuan terisi dari Informasi Bank di Receive Invoice, admin diisi 1x per transfer.</li></ul>
+  <img src="alur/06-rp-atur.png" alt="Atur Pembayaran" loading="lazy">
+</section>
+
+<section class="box step" id="s7">
+  <h2><b>7</b>Approval Request Payment</h2>
+  <div class="where">Pengeluaran Non Pembelian → Approval Request Payment → buka PGJ</div>
+  <img src="alur/07-rp-approval.png" alt="Approval Request Payment" loading="lazy">
+</section>
+
+<section class="box step" id="s8">
+  <h2><b>8</b>Payment List</h2>
+  <div class="where">Payment List → Payment → Jenis "Pembayaran Non PR" → Proses</div>
+  <ul><li>Daftar transfer yang sudah di-approve, dipilih per transfer.</li></ul>
+  <img src="alur/08-payment-list.png" alt="Payment List per transfer" loading="lazy">
+</section>
+
+<section class="box step" id="s9">
+  <h2><b>9</b>Form Payment DP</h2>
+  <div class="where">Centang transfer → Proses</div>
+  <ul>
+    <li>Pilih Bank, Payment Bank terisi otomatis (= transfer ke penerima), Bank Charge kalau ada, upload bukti bayar.</li>
+    <li>Preview jurnal memakai 1 nomor BK.</li>
+  </ul>
+  <div class="jv">Dr 2010-10-0 Hutang Usaha   22.200
+   Cr 1101-02-09 Bank STM             22.200</div>
+  <div class="new">PPN tidak dijurnal lagi di Payment<span class="tag">BARU</span>: PPN Masukan sudah diakui saat Receive Invoice, jadi yang didebit adalah Hutang penuh (DPP + PPN).</div>
+  <img src="alur/09-payment-form.png" alt="Form Payment DP dengan jurnal" loading="lazy">
+</section>
+
+<section class="box step" id="s10">
+  <h2><b>10</b>Receive Invoice DP: Lunas</h2>
+  <div class="where">Purchase → Receive Invoice</div>
+  <ul><li>Status termin DP jadi Lunas dan No. Payment tampil, terbaca dari Payment di Request Payment.</li></ul>
+  <img src="alur/10-ri-dp-lunas.png" alt="Status DP Lunas" loading="lazy">
+</section>
+
+<section class="box step" id="s11">
+  <h2><b>11</b>Incoming</h2>
+  <div class="where">Warehouse → Incoming → Incoming baru → pilih supplier → centang PO (Purchasing)</div>
+  <div class="jv">Contoh PO-014 (DP 20%), 1 jurnal per PO:
+Dr Biaya / Persediaan / Aset               100.000
+   Cr 2010-10-2 Hutang Belum Ditagih (Unbill)     100.000
+(DP dipotong di Receive Invoice, kecuali PO DP 100%)</div>
+  <ul>
+    <li>Daftar Incoming hanya di halaman depan; klik <b>Incoming baru</b> membuka form saja, dengan tombol <b>Kembali ke Daftar Incoming</b><span class="tag">BARU</span> (PO-R-39).</li>
+    <li><b>Pilih PO dengan checkbox</b><span class="tag">BARU</span> (PO-R-41): centang satu atau beberapa PO dari supplier yang sama untuk 1 Incoming. Daftar tidak menyusut, PO terpilih naik ke atas, info "n dipilih".</li>
+    <li><b>PO yang ada DP = 1 Incoming 1 PO</b><span class="tag">BARU</span> (PO-R-42): tidak bisa digabung dengan PO lain; checkbox terkunci dengan keterangan "Ada DP: Incoming sendiri". Penggabungan hanya untuk PO tanpa DP.</li>
+    <li><b>Isian per PO tampil sekaligus</b> (bukan tab)<span class="tag">BARU</span> (PO-R-43): tiap PO punya blok sendiri berisi Jenis Penerimaan (Penuh / Partial), isian item, subtotal (Diterima / Potong DP / Unbill), status sudah / belum diisi, dan <b>preview jurnal PO itu sendiri</b>. Di bawah ada Total Incoming. Dokumen penerimaan (BAST) diisi sekali.</li>
+    <li><b>Jenis Penerimaan</b> wajib per PO: <b>Penuh</b> (sisa PO otomatis dan terkunci, PO jadi Complete) atau <b>Partial</b> (isi sebagian, 1 PO bisa beberapa kali Incoming). Barang: qty; jasa: qty, % atau Rp, saling mengisi.</li>
+    <li>Jurnal sebesar yang <b>diterima</b>; <b>DP tidak dipotong di Incoming</b><span class="tag">BARU</span> (PO-R-46), kecuali PO DP 100% yang dipotong habis di sini. <b>1 jurnal per PO</b>: Incoming berisi 2 PO = 2 jurnal (No. Transaksi sama), masuk Jurnal All tab PO dan diposting per PO.</li>
+  </ul>
+  <img src="alur/11-incoming.png" alt="Form Incoming 2 PO: blok per PO dengan preview jurnal masing-masing" loading="lazy">
+</section>
+
+<section class="box step" id="s12">
+  <h2><b>12</b>Receive Invoice Umum (by Incoming)</h2>
+  <div class="where">Purchase → Receive Invoice → tab Invoice Umum → sub-tab Belum ditagih → Terima Invoice pada baris Incoming</div>
+  <ul>
+    <li>Sub-tab <b>Belum ditagih</b> dan <b>Sudah ditagih</b> (PO-R-36).</li>
+    <li><b>1 Receive Invoice = tepat 1 Incoming</b><span class="tag">BARU</span> (PO-R-47): 1 baris = 1 Incoming, berisi daftar PO di dalamnya ("2 PO dalam Incoming ini"), dengan tombol <b>Terima Invoice</b>. Semua PO dalam Incoming ditagih sekaligus; tidak bisa sebagian PO, tidak bisa menggabung beberapa Incoming. Kalau supplier menagih sebagian PO, Incoming dipecah sejak awal.</li>
+    <li>Kolom <b>Sisa DP PO</b> menunjukkan Uang Muka yang belum dipotong. Gambar: TRS26110020 (PO-006 + PO-007) belum ditagih; TRS26110019 (PO-004 + PO-005) sudah ditagih RI-2026-11-000090.</li>
+  </ul>
+  <img src="alur/12-ri-umum-list.png" alt="Invoice Umum: 1 baris per Incoming" loading="lazy">
+</section>
+
+<section class="box step" id="s13">
+  <h2><b>13</b>Form Receive Invoice by Incoming: potong DP</h2>
+  <div class="jv">Contoh PO-003 (DP 30%), Incoming 50% = 3.000.000, Proporsional:
+Dr 2010-10-2 Hutang Belum Ditagih (Unbill)   3.000.000
+Dr 1050-40-6 PPN Masukan                       231.000
+   Cr 1050-30-1 Uang Muka (DP) Pembelian              900.000
+   Cr 2010-10-0 Hutang Usaha                        2.331.000</div>
+  <ul>
+    <li><b>Potong DP dipilih di sini</b><span class="tag">BARU</span> (PO-R-46), per PO: <b>Proporsional</b> (default) = % DP di TOP × nilai yang ditagih, atau <b>Full</b> = seluruh sisa DP, mengikuti invoice supplier. Ganti pilihan tidak menghapus isian invoice.</li>
+    <li><b>Tagihan terakhir PO</b> (sudah diterima penuh, tidak ada Incoming lain yang belum ditagih) otomatis <b>Full</b> supaya Uang Muka habis, tanpa pilihan.</li>
+    <li>PPN = 11% × (nilai − potong DP). Setelah Save, RI- masuk Request Payment "Pembayaran PO : PO-… (supplier)". Jurnal tetap per PO.</li>
+  </ul>
+  <img src="alur/13-ri-umum-form.png" alt="Form Receive Invoice dengan pilihan potong DP" loading="lazy">
+</section>
+
+<section class="box step" id="s14">
+  <h2><b>14</b>Request Payment pelunasan</h2>
+  <ul><li>DPP 80.000 + PPN 8.800 (tercentang otomatis, terkunci) = 88.800. Lalu Atur Pembayaran → Approval, sama seperti langkah 6–7.</li></ul>
+  <img src="alur/14-rp-list-umum.png" alt="Request Payment pelunasan" loading="lazy">
+</section>
+
+<section class="box step" id="s15">
+  <h2><b>15</b>Form Payment pelunasan</h2>
+  <div class="jv">Dr 2010-10-0 Hutang Usaha   88.800
+   Cr 1101-02-09 Bank STM             88.800</div>
+  <ul><li>Kalau satu RI berisi Incoming dari beberapa PO, jurnal Payment ke Jalur PO dibagi per PO.</li></ul>
+  <img src="alur/15-payment-form-umum.png" alt="Form Payment pelunasan dengan jurnal" loading="lazy">
+</section>
+
+<section class="box step" id="s16">
+  <h2><b>16</b>Jurnal All · card PO</h2>
+  <div class="where">Accounting → Jurnal All → card / tab PO (lalu Report Jurnal All)</div>
+  <ul>
+    <li>Menu Jurnal PO diganti <b>Jurnal All</b> mengikuti sistem<span class="tag">BARU</span> (PO-R-37): card + tab per sumber, filter Tahun / Bulan / Company / Kategori Transaksi, <b>+ Post</b> → Detail jurnal (template sistem) → <b>Posting</b>; yang sudah diposting pindah ke <b>Report Jurnal All</b>.</li>
+    <li><b>Card PO</b> (baru) berisi jurnal Receive Invoice DP, Incoming, Receive Invoice Umum. Payment PO masuk card <b>Pembayaran</b> (kategori Payment PO).</li>
+    <li><b>Incoming = 1 transaksi per PO</b> (PO-R-43): TRS26110020 berisi 4 PO tampil 4 baris (No. Transaksi sama, No. Referensi = PO), diposting per PO (No. Jurnal Accounting JV-TRS…-PO-nnn). Receive Invoice / Payment tetap 1 transaksi per dokumen dengan baris per PO.</li>
+    <li>Tabel bantu <b>Saldo per PO</b> (Uang Muka, Unbill, Hutang, Biaya) ada di bawah tab PO.</li>
+  </ul>
+  <img src="alur/16-jurnal.png" alt="Jurnal All card PO: Incoming per PO" loading="lazy">
+</section>
+
+<section class="box step" id="s17">
+  <h2><b>17</b>Daftar PO: posisi dokumen</h2>
+  <div class="where">Purchase → Purchase Order</div>
+  <ul>
+    <li>Kolom Status mengikuti pola progress PR di sistem (PO-R-20): <b>baris titik</b> per tahap, <b>nama tahap sekarang</b>, <b>badge status</b> (misalnya "Menunggu Receive Invoice DP"), dan <b>satu baris keterangan dokumen</b> (misalnya "DP 20% dari TOP · PO dibuat 05 Nov 2026"). Titik hijau = selesai, cokelat = posisi sekarang, merah = ditolak (badge "Ditolak" + alasan), abu-abu = belum.</li>
+    <li>Tahap: Create PO → Approval PO → Receive Invoice DP → Payment DP → Incoming → Receive Invoice Umum → Payment pelunasan. PO tanpa DP hanya punya 5 titik (tahap DP tidak digambar). Arahkan kursor ke titik untuk melihat detail tiap tahap. (Screenshot di halaman ini masih tampilan stepper lama per 26-Nov.)</li>
+    <li>Contoh di gambar setelah alur PO-014 selesai: PO-014 <b>Selesai</b>, PO-013 di Approval, PO-012 dan PO-008 di Receive Invoice DP, PO-010 (tanpa DP) di Incoming.</li>
+    <li>Kolom Action diringkas jadi tombol <b>gear</b>. Klik untuk memunculkan menu View, Print, Edit, dan Close PO (Edit hanya muncul sebelum ada Incoming, Close PO hanya muncul kalau PO belum di-close). Gambar menunjukkan menu gear PO-012 sedang terbuka.</li>
+  </ul>
+  <img src="alur/17-daftar-po.png" alt="Daftar PO dengan stepper posisi dokumen" loading="lazy">
+</section>
+
+<div class="box"><b>Belum diketahui</b>
+  <ul style="margin:6px 0 0"><li>COA debit Incoming untuk PO Departemen (Biaya) dan Asset (Aset). Menyusul.</li></ul>
+</div>
+</main>
+</body>
+</html>
