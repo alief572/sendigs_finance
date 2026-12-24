@@ -281,6 +281,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 			cache: false,
 			success: function(result) {
 				$('#ModalViewCP').html(result);
+				$('#CP-frm-data [type=submit]').toggle($('#ModalViewCP [data-close-blocked]').length === 0);
 				$('#dialog-popupCP').modal('show');
 			},
 			error: function(result) {
@@ -293,7 +294,8 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 		});
 	});
 
-	$(document).on('submit', '#CP-frm-data', function() {
+	$(document).on('submit', '#CP-frm-data', function(e) {
+		e.preventDefault();
 		var data = new FormData($('#CP-frm-data')[0]);
 
 		$.ajax({
@@ -310,11 +312,13 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 						title: 'Success !',
 						text: 'PO has been closed',
 						type: 'success'
+					}, function() {
+						window.location.reload();
 					});
 				} else {
 					swal({
 						title: 'Failed !',
-						text: 'PO has not been closed',
+						text: result.msg || 'PO has not been closed',
 						type: 'warning'
 					});
 				}

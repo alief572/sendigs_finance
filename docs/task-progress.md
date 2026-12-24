@@ -6760,3 +6760,15 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Posting: `jurnal_all/libraries/Po_posting.php` + `controllers/Jurnal_po.php` (pola Jurnal Expense: lock penghitung JV yang sama, cek COA di buku tujuan, rollback dan hapus JV bila gagal). Tes `Po_posting_test.php` 6 PASS (DB tiruan).
 - Uji browser: 3 transaksi (2 Incoming + 1 RI multi PO), detail seimbang, posting diblokir karena COA belum ada. Posting sukses BELUM diuji pada accounting asli. Data uji dihapus.
 - Tes jurnal_all dan report_jurnal_all sama dengan baseline (6 gagal sebelum perubahan, butuh MySQL terpisah).
+
+## Checkpoint 2026-12-24 — Jalur PO B9 selesai (sakelar mati, belum di-commit)
+
+- Close PO: PO versi 2 ditolak selama `Po_post::sisa_dp() > 0` (dialog dan server, di bawah kunci `po_v2_write`). PO lama tidak berubah. `index.php` kini `preventDefault` saat submit Close (dulu halaman reload sebelum pesan tampil).
+- Daftar PO: saat sakelar aktif memakai `views/index_v2.php` (kolom mockup, menu gear, status progress dari `libraries/Po_progress.php`). Sakelar mati = tampilan lama. Edit disembunyikan setelah ada RI DP / Incoming.
+- Print/Email: `controllers/Po_dokumen.php` (template baru mPDF, hanya Approved; PrintH/H2/H3 untuk PO versi 2 diarahkan ke sana). Email dicatat di `tr_po_email` hanya bila terkirim.
+- Lampiran PO tampil di View PO dan Approval PO, diunduh lewat controller berizin.
+- Kop PO di `config/po.php` (`po_kop`): alamat, NPWP, telp, email masih kosong, menunggu diisi.
+- Tes: `Po_progress_test` 11 PASS; purchase_order, approval_po, purchase_order_payment, incoming_stok lulus (kecuali `cash_receipt_test`, gagal sebelumnya, butuh DB).
+- Uji browser: PO uji dengan lampiran, status Approval → RI DP → Payment DP, Print PDF, form email dan validasi alamat, Close ditolak (sisa DP 3.000.000) lalu berhasil setelah DP dihapus, tampilan lama dengan sakelar mati. Data uji dihapus.
+- Belum diuji: pengiriman email sungguhan (SMTP belum disetel, `config/email.php` tidak ada); isi visual PDF (hanya dipastikan `application/pdf` 30 KB); tahap Incoming ke atas di daftar (hanya tes unit); akun non-admin.
+- Temuan untuk B10: `SaveEditPO` belum mengenal alur versi 2 (ongkir/TOP tidak dihitung ulang); PrintH2 lama error `ms_department` untuk PR Departemen (masalah lama, PO versi 2 tidak lewat sana).

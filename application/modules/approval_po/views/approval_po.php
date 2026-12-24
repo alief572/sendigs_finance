@@ -12,6 +12,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Request.Delete');
 		<form id="data-form" method="post">
 			<input type="hidden" name="no_po" value="<?= $results['header_po']->no_po ?>">
 			<?php $this->load->view('purchase_order/_info_sumber_rfq', array('no_po' => $results['header_po']->no_po)); ?>
+			<?php $this->load->view('purchase_order/_lampiran', array('no_po' => $results['header_po']->no_po)); ?>
 			<div class="col-sm-12">
 				<div class="input_fields_wrap2">
 					<div class="row">

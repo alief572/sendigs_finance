@@ -171,7 +171,17 @@ class Purchase_order extends Admin_Controller
 		$this->template->set('results', $data);
 		$this->template->set('list_no_incoming', $link_no_incoming);
 		$this->template->title('Purchase Order');
-		$this->template->render('index');
+		require_once __DIR__ . '/../libraries/Po_v2.php';
+		if (Po_v2::active()) {
+			require_once __DIR__ . '/../libraries/Po_progress.php';
+			$v2 = array_filter($data, function ($r) {
+				return !empty($r->alur_versi) && (int)$r->alur_versi === 2;
+			});
+			$this->template->set('progress', Po_progress::load($this->db, $v2));
+			$this->template->render('index_v2');
+		} else {
+			$this->template->render('index');
+		}
 		return array('row_count' => count($data));
 	}
 
@@ -2506,6 +2516,7 @@ class Purchase_order extends Admin_Controller
 			ob_end_clean();
 			return array('reason' => 'not_found');
 		}
+		$this->cetakV2($data['header']);
 		$data['detail']  = $this->db->query("SELECT * FROM dt_trans_po WHERE no_po = '" . $id . "' ")->result();
 		$data['detailsum'] = $this->db->query("SELECT AVG(width) as totalwidth, AVG(qty) as totalqty FROM dt_trans_po WHERE no_po = '" . $id . "' ")->result();
 		$this->load->view('print', $data);
@@ -2517,6 +2528,15 @@ class Purchase_order extends Admin_Controller
 		$html2pdf->WriteHTML($html);
 		ob_end_clean();
 		$html2pdf->Output('Penawran.pdf', 'I');
+	}
+
+	/** PO versi 2 dicetak lewat template baru yang hanya untuk PO Approved (FR-PO-11). */
+	private function cetakV2(array $header)
+	{
+		if (empty($header[0]->alur_versi) || (int)$header[0]->alur_versi !== 2) return;
+		ob_end_clean();
+		$this->completeAudit('Cetak PO diarahkan ke template baru', 1, array('outcome' => 'success'));
+		redirect('purchase_order/po_dokumen/cetak/' . rawurlencode($header[0]->no_po));
 	}
 
 	/** Nilai request yang digabung ke SQL: tolak kutip/backslash (boleh kosong). */
@@ -2559,6 +2579,7 @@ class Purchase_order extends Admin_Controller
 			ob_end_clean();
 			return array('reason' => 'not_found');
 		}
+		$this->cetakV2($data['header']);
 		// print_r($data['header'][0]->tipe);
 		// exit;
 		if ($data['header'][0]->tipe !== '' && $data['header'][0]->tipe !== null) {
@@ -2763,6 +2784,10 @@ class Purchase_order extends Admin_Controller
 			'detailsum' => $this->db->query("SELECT AVG(width) as totalwidth, AVG(qty) as totalqty FROM dt_trans_po WHERE no_po = '" . $id . "' ")->result()
 		];
 		if (empty($data['header'])) return array('reason' => 'not_found');
+		if (!empty($data['header'][0]->alur_versi) && (int)$data['header'][0]->alur_versi === 2) {
+			ob_start();
+			$this->cetakV2($data['header']);
+		}
 		$this->load->view('print3', $data);
 	}
 
@@ -3730,7 +3755,7 @@ class Purchase_order extends Admin_Controller
 		if (isset($result['id']) && $this->validId($result['id'])) $data['id'] = (string)$result['id'];
 		if (isset($result['row_count'])) $data['row_count'] = (int)$result['row_count'];
 		if (!empty($result['reason'])) {
-			$rejected = in_array($result['reason'], array('invalid_input', 'not_found', 'qty_exceeded'), true);
+			$rejected = in_array($result['reason'], array('invalid_input', 'not_found', 'qty_exceeded', 'close_ditolak'), true);
 			$data['reason'] = $result['reason'];
 			$data['outcome'] = $rejected ? 'rejected' : 'failed';
 			$this->completeAudit($label . ($rejected ? ' ditolak' : ' gagal'), 0, $data);
@@ -4176,8 +4201,14 @@ class Purchase_order extends Admin_Controller
 		$get_no_surat = $this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row();
 		if (!$get_no_surat) return array('reason' => 'not_found');
 
+		$sisa = 0;
+		if (!empty($get_no_surat->alur_versi) && (int)$get_no_surat->alur_versi === 2) {
+			require_once __DIR__ . '/../libraries/Po_post.php';
+			$sisa = (new Po_post())->sisa_dp((array)$get_no_surat);
+		}
 		$this->template->set('no_po', $no_po);
 		$this->template->set('no_surat', $get_no_surat->no_surat);
+		$this->template->set('sisa_dp', $sisa);
 		$this->template->render('close_po_modal');
 	}
 
@@ -4191,17 +4222,42 @@ class Purchase_order extends Admin_Controller
 		$no_po = $this->postText('no_po');
 		$reason = $this->postText('close_po_reason');
 		$result = array('id' => $no_po);
+		$msg = '';
 		if ($no_po === null || $reason === null) {
 			$result['reason'] = 'invalid_input';
-		} elseif (!$this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row()) {
+		} elseif (!($po = $this->db->get_where('tr_purchase_order', ['no_po' => $no_po])->row())) {
 			$result['reason'] = 'not_found';
+		} elseif (!empty($po->alur_versi) && (int)$po->alur_versi === 2) {
+			$msg = $this->closeV2($no_po, $reason);
+			if ($msg !== '') $result['reason'] = 'close_ditolak';
 		} else {
 			$failed = $this->transact(function () use ($no_po, $reason) {
 				return $this->db->update('tr_purchase_order', ['close_po' => 1, 'close_po_desc' => $reason], ['no_po' => $no_po]);
 			});
 			if ($failed) $result['reason'] = $failed;
 		}
-		echo json_encode(['status' => empty($result['reason']) ? 1 : 0]);
+		echo json_encode(['status' => empty($result['reason']) ? 1 : 0] + ($msg !== '' ? ['msg' => $msg] : []));
 		return $result;
+	}
+
+	/** PO versi 2: kunci yang sama dengan RI / Incoming, ditolak selama masih ada sisa Uang Muka (PO-R-79). Kosong = berhasil. */
+	private function closeV2($no_po, $reason)
+	{
+		require_once __DIR__ . '/../libraries/Po_post.php';
+		$lib = new Po_post();
+		try {
+			$lib->write(function () use ($lib, $no_po, $reason) {
+				$po = $this->db->query('SELECT * FROM tr_purchase_order WHERE no_po = ? FOR UPDATE', array($no_po))->row_array();
+				if (!$po || !empty($po['close_po'])) throw new InvalidArgumentException('PO sudah Closed.');
+				$sisa = $lib->sisa_dp($po);
+				if ($sisa > 0.005) {
+					throw new InvalidArgumentException($po['no_surat'] . ' masih punya sisa Uang Muka (DP) ' . number_format($sisa) . ' (1050-30-1). Selesaikan Incoming dan Receive Invoice Umum sampai DP terpotong habis.');
+				}
+				$lib->must($this->db->update('tr_purchase_order', array('close_po' => 1, 'close_po_desc' => $reason), array('no_po' => $no_po)));
+			});
+		} catch (InvalidArgumentException $e) {
+			return $e->getMessage();
+		}
+		return '';
 	}
 }

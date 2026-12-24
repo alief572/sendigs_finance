@@ -6,3 +6,6 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * PO yang dibuat saat TRUE tidak diproses lewat menu lama.
  */
 $config['po_alur_v2'] = false;
+
+// Kop Print / Email PO versi 2. Isi alamat, NPWP, telepon, dan email perusahaan; yang kosong tidak dicetak.
+$config['po_kop'] = array('nama' => 'PT Sentral Tehnologi Managemen', 'alamat' => '', 'npwp' => '', 'telp' => '', 'email' => '');
