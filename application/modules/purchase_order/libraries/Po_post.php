@@ -25,6 +25,38 @@ class Po_post
         return !empty($row->n);
     }
 
+    /**
+     * Tagihan PO versi 2 di Request Payment: DPP = total - PPN, PPN diambil dari Receive Invoice (tidak dihitung ulang).
+     * Mengembalikan [no_doc => ['dpp', 'ppn']] hanya untuk dokumen RI versi 2.
+     */
+    public static function tagihan_rp($db, array $no_docs)
+    {
+        $ri = array_values(array_filter($no_docs, function ($n) {
+            return is_string($n) && strpos($n, 'RI-') === 0;
+        }));
+        if (!$ri || !method_exists($db, 'query')) return array();
+        $q = $db->query('SELECT id, total_invoice, nilai_ppn FROM tr_invoice_po WHERE jenis IS NOT NULL AND id IN ?', array($ri));
+        $out = array();
+        foreach (is_object($q) && method_exists($q, 'result_array') ? $q->result_array() : array() as $r) {
+            if (isset($r['id'])) $out[$r['id']] = array('dpp' => (float)$r['total_invoice'] - (float)$r['nilai_ppn'], 'ppn' => (float)$r['nilai_ppn']);
+        }
+        return $out;
+    }
+
+    /** Bagi $bayar ke PO di dalam satu RI sebanding nilai tagihannya; baris terakhir menerima sisa pembulatan. */
+    public static function porsi(array $details, $bayar)
+    {
+        $total = array_sum(array_column($details, 'total'));
+        $sisa = round((float)$bayar, 2);
+        $out = array();
+        foreach (array_values($details) as $i => $d) {
+            $nilai = $i === count($details) - 1 ? $sisa : ($total > 0 ? round($bayar * $d['total'] / $total, 2) : 0);
+            $sisa = round($sisa - $nilai, 2);
+            $out[] = $d + array('bayar' => $nilai);
+        }
+        return $out;
+    }
+
     public function must($ok)
     {
         if ($ok === false) throw new RuntimeException('Gagal menyimpan dokumen PO.');
@@ -88,7 +120,7 @@ class Po_post
     }
 
     /** Company dan divisi jurnal dari departemen PO, sama dengan pemetaan jurnal PO sistem sekarang. */
-    private function unit(array $po)
+    public function unit(array $po)
     {
         $out = array('id_company' => '', 'nm_company' => '', 'id_divisi' => '', 'nm_divisi' => '');
         $dept = explode(',', (string)$po['id_dept'])[0];

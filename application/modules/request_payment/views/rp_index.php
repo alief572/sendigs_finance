@@ -628,7 +628,8 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 	// ceiling calc (mirror server)
 	function rpCalc(st) {
 		var dpp = Number(st.dpp) || 0;
-		var ppn = st.ppn ? Math.ceil(dpp * 0.11) : 0;
+		// Tagihan PO versi 2 membawa PPN dari Receive Invoice (po_ppn), tidak dihitung ulang.
+		var ppn = st.po_ppn != null ? Number(st.po_ppn) : (st.ppn ? Math.ceil(dpp * 0.11) : 0);
 		var pph = 0;
 		if (st.pph21) pph = Math.ceil(dpp * 0.025);
 		else if (st.pph23) pph = Math.ceil(dpp * 0.02);
@@ -763,6 +764,8 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 					render: function(data, type, row) {
 						var st = rpGetState(row.no_dokumen);
 						st.dpp = row.dpp;
+						st.po_ppn = row.po_ppn;
+						if (row.po_ppn != null) st.ppn = row.po_ppn > 0;
 						st.company_id = row.company_id;
 						st.company_nama = row.company_nama;
 						st.urut_jenis = row.urut_jenis;
@@ -836,7 +839,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 					render: function(data, type, row) {
 						var no = row.no_dokumen;
 						var st = rpGetState(no);
-						return '<div class="rp-tax-wrap"><input type="checkbox" class="rp-ppn" data-no="' + no + '" ' + (st.ppn ? 'checked' : '') + (row.kategori === 'pengembalian_pph' ? ' disabled title="Pengembalian PPh tidak dikenai pajak"' : '') + '>' +
+						return '<div class="rp-tax-wrap"><input type="checkbox" class="rp-ppn" data-no="' + no + '" ' + (st.ppn ? 'checked' : '') + (row.kategori === 'pengembalian_pph' ? ' disabled title="Pengembalian PPh tidak dikenai pajak"' : (row.po_ppn != null ? ' disabled title="PPN dari Receive Invoice, tidak bisa diubah"' : '')) + '>' +
 							'<div class="rp-tax-amt" id="rp_ppn_amt_' + no + '"></div></div>';
 					}
 				},

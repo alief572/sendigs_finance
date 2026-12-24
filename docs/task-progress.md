@@ -6743,3 +6743,12 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Uji browser E3 (DP 20%, 2 Incoming 50%): DP 2.220.000, RI 4.440.000 (proporsional) dan 4.440.000 (full), Uang Muka dan Unbill habis, Hutang 11.100.000; tolak tagih ulang. Data uji dihapus.
 - Belum diuji: beberapa PO dalam 1 Incoming, supplier non-PKP, DP 100%.
 - Untuk B7: jurnal Payment lama (`Pembayaran_material_model`) membaca `tr_invoice_po.id_top` dan satu PO; RI Umum (`id_top` NULL, multi PO) harus dijurnal dari `tr_po_invoice_detail`, PPN dikunci dari RI.
+
+## Checkpoint 2026-12-24 — Jalur PO B7 Request Payment dan Payment selesai (sakelar mati)
+
+- `Po_post::tagihan_rp()`: untuk dokumen RI versi 2, DPP = total - PPN dan PPN dari Receive Invoice. Dipakai di daftar/atur/submit Request Payment (checkbox PPN terkunci), dan company mengikuti departemen PO.
+- Jurnal PO2/PO5: cabang baru di `Pembayaran_material_model::set_jurnal` (Dr Hutang DPP+PPN per PO); `Rp_transfer_payment::journal` tidak menambah baris PPN 1106-01-06 untuk dokumen PO versi 2. Jalur non-PO dan PO lama tidak berubah.
+- Uji browser E1: DPP 10.000.000, PPN 1.100.000 terkunci, PPh 200.000, PGJ → approval → preview jurnal Dr Hutang 11.100.000 / Cr PPh 200.000 / Cr Bank 10.900.000. Data uji dihapus.
+- Preview jurnal hanya bisa dilihat dengan pengecekan nama COA dimatikan sementara (akun 2010-10-0 belum ada di master); simpan Payment BELUM diuji dan akan ditolak sampai akun ada.
+- Belum diuji: form Payment jalur lama (non-transfer), tagihan multi PO di Payment, Excel/print Record.
+- Tes request_payment, pembayaran_material, purchase_order, approval_request_payment: gagal hanya Batch2, Coa_completion_mysql, Voucher_repair_mysql (gagal juga di HEAD) dan Remote_voucher_mysql (butuh DB).

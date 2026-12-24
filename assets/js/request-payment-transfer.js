@@ -25,7 +25,7 @@
         : (group.docs.length > 1 ? 'Penerima dokumen: ' : '') + [...new Set(group.docs.map(no => documents[no].request_by))].join(', ');
     function tax(doc) {
         const dpp = Math.round(Number(doc.nilai_pengajuan) * 100);
-        const ppn = doc.flags.ppn ? Math.ceil(dpp * 11 / 10000) : 0;
+        const ppn = doc.po_ppn != null ? Math.round(Number(doc.po_ppn) * 100) / 100 : (doc.flags.ppn ? Math.ceil(dpp * 11 / 10000) : 0);
         const pph23 = doc.flags.pph23 ? Math.ceil(dpp / 5000) : 0;
         const pph21 = doc.flags.pph21 ? Math.ceil(dpp / 4000) : 0;
         return { ppn, pph23, pph21, net: dpp / 100 + ppn - pph21 - pph23 };

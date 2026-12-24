@@ -5,6 +5,8 @@ require_once dirname(__DIR__, 2).'/jurnal_all/libraries/Payment_reference.php';
 require_once dirname(__DIR__, 2).'/expense/libraries/Expense_company.php';
 require_once __DIR__.'/Payment_journal_validator.php';
 
+require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
+
 final class Rp_transfer_payment
 {
     public static function nextVoucher($db, $date)
@@ -364,12 +366,16 @@ final class Rp_transfer_payment
             $suffix = ' - ' . $doc['no_dokumen'];
             $add((string) $line['coa'], substr($label, -strlen($suffix)) === $suffix ? $label : $label . $suffix, $debit, $credit, $division);
         }
+        // Tagihan PO versi 2: pokoknya Hutang sebesar DPP + PPN, karena PPN sudah dijurnal saat Receive Invoice.
+        $po_docs = Po_post::tagihan_rp($controller->db, array_column($docs, 'no_dokumen'));
         foreach ($docs as $id => $doc) {
-            if (!isset($divisions[$id]) || $principal[$id] !== Rp_transfer::cents($doc['dpp'])) {
+            $po = isset($po_docs[$doc['no_dokumen']]);
+            $pokok = Rp_transfer::cents($doc['dpp']) + ($po ? Rp_transfer::cents($doc['nilai_ppn']) : 0);
+            if (!isset($divisions[$id]) || $principal[$id] !== $pokok) {
                 throw new DomainException('COA atau nominal pokok jurnal belum lengkap untuk ' . $doc['no_dokumen'] . '.');
             }
             $is21 = (bool) $doc['flag_pph21'];
-            $add('1106-01-06', 'PPN - ' . $doc['no_dokumen'], Rp_transfer::cents($doc['nilai_ppn']), 0, $divisions[$id]);
+            if (!$po) $add('1106-01-06', 'PPN - ' . $doc['no_dokumen'], Rp_transfer::cents($doc['nilai_ppn']), 0, $divisions[$id]);
             $add($is21 ? '2104-01-02' : '2104-01-03', 'PPh ' . ($is21 ? '21' : '23') . ' - ' . $doc['no_dokumen'], 0, Rp_transfer::cents($doc['nilai_pph']), $divisions[$id]);
         }
         $first = reset($divisions);

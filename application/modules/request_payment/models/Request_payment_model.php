@@ -2393,6 +2393,15 @@ class Request_payment_model extends BF_Model
             }
         }
 
+        // Tagihan PO versi 2 (RI-): company mengikuti departemen PO, bukan departemen pembuat Receive Invoice.
+        if (strpos((string) ($r->no_dokumen ?? ''), 'RI-') === 0) {
+            $po = $this->db->query('SELECT p.id_dept FROM tr_po_invoice_detail d JOIN tr_purchase_order p ON p.no_po = d.no_po WHERE d.id_invoice = ? ORDER BY d.id LIMIT 1', [$r->no_dokumen]);
+            $po = is_object($po) ? $po->row() : null;
+            if (!empty($po->id_dept)) {
+                return $this->resolve_company_via_hris_dept(explode(',', $po->id_dept)[0]);
+            }
+        }
+
         $company_map   = self::company_map();
         $company_names = $this->get_company_names_lookup();
 
@@ -2705,6 +2714,16 @@ class Request_payment_model extends BF_Model
                 '_r'           => $r, // untuk build_print_url
             ];
         }
+        // Tagihan PO versi 2: DPP tanpa PPN, PPN terkunci dari Receive Invoice.
+        require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
+        $po = Po_post::tagihan_rp($this->db, array_column($out, 'no_dokumen'));
+        foreach ($out as &$row) {
+            $row['po_ppn'] = null;
+            if (!isset($po[$row['no_dokumen']])) continue;
+            $row['dpp'] = $po[$row['no_dokumen']]['dpp'];
+            $row['po_ppn'] = $po[$row['no_dokumen']]['ppn'];
+        }
+        unset($row);
         return Rp_sort::sort($out);
     }
 
@@ -2814,6 +2833,7 @@ class Request_payment_model extends BF_Model
                 'tanggal_disetujui' => (!empty($row['tgl_disetujui']) && strtotime($row['tgl_disetujui'])) ? date('d-M-Y', strtotime($row['tgl_disetujui'])) : '',
                 'keperluan'     => $row['keperluan'],
                 'dpp'           => (float) $row['dpp'],
+                'po_ppn'        => $row['po_ppn'] ?? null,
                 'reject_reason' => isset($reject_last[$row['no_dokumen']]) ? $reject_last[$row['no_dokumen']] : '',
                 'print_url'     => $this->build_print_url($row['_r']),
             ];

@@ -11,6 +11,8 @@ require_once dirname(__DIR__).'/libraries/Rp_sort.php';
  */
 
 $status = array();
+require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
+
 class Request_payment extends Admin_Controller
 {
 
@@ -187,8 +189,13 @@ class Request_payment extends Admin_Controller
 				throw new DomainException('Sebagian dokumen sudah tidak tersedia. Muat ulang daftar.');
 			}
 			$this->load->model('record_request_payment/Record_request_payment_model');
+			$po_rp = Po_post::tagihan_rp($this->db, array_column($rows, 'no_dokumen'));
 			$result = [];
 			foreach ($rows as $row) {
+				if (isset($po_rp[$row['no_dokumen']])) {
+					$row['nilai_pengajuan'] = Rp_transfer::money((int) round($po_rp[$row['no_dokumen']]['dpp'] * 100));
+					$row['po_ppn'] = $po_rp[$row['no_dokumen']]['ppn'];
+				}
 				$row['request_by'] = $this->Request_payment_model->resolve_request_by($row['no_dokumen'], $row['kategori'], $row['request_by']);
 				$row['account'] = $this->Record_request_payment_model->resolve_bank_info($row['no_dokumen'], $row['kategori']);
 				$row['group_type'] = Rp_transfer::groupType($row['kategori']);
@@ -326,6 +333,7 @@ class Request_payment extends Admin_Controller
 		$user = $this->auth->user_name();
 
 		// Hitung item + total
+		$po_rp = Po_post::tagihan_rp($this->db, $no_dokumen_list);
 		$detail_rows = [];
 		$total_dibayarkan = 0.0;
 		foreach ($items as $it) {
@@ -349,7 +357,18 @@ class Request_payment extends Admin_Controller
 
 			$dpp  = (float) $src->nilai_pengajuan;
 			$isTransfer = $modern && Rp_transfer::groupType($src->kategori) !== 'debt';
+			// Tagihan PO versi 2: DPP = total - PPN dan PPN dari Receive Invoice, apa pun yang dikirim browser.
+			$po = $po_rp[$nd] ?? null;
+			if ($po) {
+				$dpp = $po['dpp'];
+				$src->nilai_pengajuan = number_format($dpp, 2, '.', '');
+				$flag_ppn = $po['ppn'] > 0 ? 1 : 0;
+			}
 			$calc = $isTransfer ? Rp_transfer::taxes($src->nilai_pengajuan, $flag_ppn, $flag_pph21, $flag_pph23) : $this->Request_payment_model->calc_tax($dpp, $flag_ppn, $flag_pph23, $flag_pph21, $admin);
+			if ($po) {
+				$calc['dibayarkan'] = number_format((float) $calc['dibayarkan'] - (float) $calc['nilai_ppn'] + $po['ppn'], 2, '.', '');
+				$calc['nilai_ppn'] = number_format($po['ppn'], 2, '.', '');
+			}
 
 			$detail_rows[] = [
 				'no_dokumen' => $nd,
