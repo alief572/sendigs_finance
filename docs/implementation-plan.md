@@ -461,3 +461,7 @@ Sumber: `specs/docs/expense-report-pajak/` (README, FR/NFR) dan `specs/docs/requ
 5. Request Payment: hapus baris PPh ditanggung; cek Payment.
 6. Pengujian: tes unit/modul, lalu browser di lokal.
 7. Penutupan: checkpoint, FR/NFR spec.
+
+## Jurnal DPM dari PR Stok per barang (2026-12-24)
+
+Cabang `pr stok` di `Pembayaran_material_model::set_jurnal`: satu debet per barang, COA `accessories.no_coa`, porsi `propose_purchase x price_ref` atas `payment_approve.jumlah` (`libraries/Stock_dpm_journal.php`). COA kosong/tidak terdaftar menolak preview. Cabang PR Departemen dan PR Asset tidak diubah.
