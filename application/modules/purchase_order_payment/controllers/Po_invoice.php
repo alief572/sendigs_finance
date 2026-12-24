@@ -222,7 +222,7 @@ class Po_invoice extends Admin_Controller
                 'ppn' => $hitung['ppn'], 'total' => $hitung['total'])));
 
             $this->buat_tagihan($no, $form, $hitung['total'], $hitung['ppn'], 'Pembayaran DP : ' . $po['no_surat'] . ' (' . $supplier['nama'] . ')', $po['no_po'], $user);
-            $lib->jurnal($po, $hitung['jurnal'], $no, 'Receive Invoice', $form['tgl'], $user);
+            $lib->jurnal($po, $hitung['jurnal'], $no, 'Receive Invoice PO', $form['tgl'], $user);
             $lib->must($this->db->update('tr_purchase_order', array('po_inv_create' => 1), array('no_po' => $po['no_po'])));
             return $no;
         });
@@ -298,7 +298,7 @@ class Po_invoice extends Admin_Controller
             foreach ($baris as $b) {
                 $lib->must($this->db->insert('tr_po_invoice_detail', array('id_invoice' => $no, 'no_po' => $b['po']['no_po'], 'nilai' => $b['nilai'],
                     'mode_potong' => $b['mode'], 'potong_dp' => $b['potong'], 'ppn' => $b['hitung']['ppn'], 'total' => $b['hitung']['total'])));
-                $lib->jurnal($b['po'], $b['hitung']['jurnal'], $no, 'Receive Invoice', $form['tgl'], $user);
+                $lib->jurnal($b['po'], $b['hitung']['jurnal'], $no, 'Receive Invoice PO', $form['tgl'], $user);
             }
             // Bila DP menutup seluruh tagihan, tidak ada yang perlu dibayar.
             if ($total > 0) {

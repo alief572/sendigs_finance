@@ -6752,3 +6752,11 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Preview jurnal hanya bisa dilihat dengan pengecekan nama COA dimatikan sementara (akun 2010-10-0 belum ada di master); simpan Payment BELUM diuji dan akan ditolak sampai akun ada.
 - Belum diuji: form Payment jalur lama (non-transfer), tagihan multi PO di Payment, Excel/print Record.
 - Tes request_payment, pembayaran_material, purchase_order, approval_request_payment: gagal hanya Batch2, Coa_completion_mysql, Voucher_repair_mysql (gagal juga di HEAD) dan Remote_voucher_mysql (butuh DB).
+
+## Checkpoint 2026-12-24 — Jalur PO B8 Jurnal All selesai (sakelar mati)
+
+- Sumber baru `PO` di `Jurnal_all_model` (card, tab, filter kategori, Report): `Receive Invoice PO`, `Incoming PO`. Jenis transaksi PO versi 2 diganti dari `Receive Invoice` / `Incoming` supaya tidak bercampur jurnal PO lama.
+- Keputusan: `tr_jurnal.no_transaksi` Incoming PO = `nomor#no_po` (1 transaksi dan posting per PO); tampilan memotong bagian setelah `#`.
+- Posting: `jurnal_all/libraries/Po_posting.php` + `controllers/Jurnal_po.php` (pola Jurnal Expense: lock penghitung JV yang sama, cek COA di buku tujuan, rollback dan hapus JV bila gagal). Tes `Po_posting_test.php` 6 PASS (DB tiruan).
+- Uji browser: 3 transaksi (2 Incoming + 1 RI multi PO), detail seimbang, posting diblokir karena COA belum ada. Posting sukses BELUM diuji pada accounting asli. Data uji dihapus.
+- Tes jurnal_all dan report_jurnal_all sama dengan baseline (6 gagal sebelum perubahan, butuh MySQL terpisah).

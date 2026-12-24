@@ -295,7 +295,7 @@ class Incoming_po extends Admin_Controller
                     }
                     $stok[] = array('id' => $it['idmaterial'], 'qty' => $it['terima'], 'detail' => $it);
                 }
-                $lib->jurnal($po, $b['hitung']['jurnal'], $no, 'Incoming', $tanggal, $user);
+                $lib->jurnal($po, $b['hitung']['jurnal'], $no . '#' . $po['no_po'], 'Incoming PO', $tanggal, $user);
             }
 
             if ($stok) {

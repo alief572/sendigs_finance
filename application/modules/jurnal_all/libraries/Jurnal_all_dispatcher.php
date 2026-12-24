@@ -9,7 +9,8 @@ class Jurnal_all_dispatcher
         'RCV'=>['post'=>'jurnal_penerimaan/save_posting_jurnal','revise'=>'jurnal_penerimaan/update_sts_revisi_jurnal'],
         'PAY'=>['post'=>'jurnal_payment/save_posting_jurnal'],
         'EXP'=>['post'=>'jurnal_expense/save_posting_jurnal'],
-        'PCS'=>['post'=>'jurnal_payment_petty_cash/save_posting_jurnal']
+        'PCS'=>['post'=>'jurnal_payment_petty_cash/save_posting_jurnal'],
+        'PO'=>['post'=>'jurnal_all/jurnal_po/save_posting_jurnal']
     ];
     private $ci;
 

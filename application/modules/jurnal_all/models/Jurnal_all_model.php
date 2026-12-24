@@ -12,9 +12,10 @@ class Jurnal_all_model extends BF_Model
         'INV'=>['Invoicing','Penghapusan Piutang','Pembatalan Invoice'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang','Unlocated Penerimaan'],
         'PAY'=>['Payment','Transport','Transportasi','Kasbon','Expense'],
         'EXP'=>['Expense Report','Expense Report Consultant','Pengembalian Kasbon','Pengembalian Expense Project'],
-        'PCS'=>['Petty Cash','Refill Pettycash','Payment Hutang Petty Cash']
+        'PCS'=>['Petty Cash','Refill Pettycash','Payment Hutang Petty Cash'],
+        'PO'=>['Receive Invoice PO','Incoming PO']
     ];
-    const TITLES = ['INV'=>'Jurnal Invoicing','RCV'=>'Jurnal Penerimaan','PAY'=>'Jurnal Pembayaran','EXP'=>'Jurnal Expense Report','PCS'=>'Jurnal Pencatatan Petty Cash'];
+    const TITLES = ['INV'=>'Jurnal Invoicing','RCV'=>'Jurnal Penerimaan','PAY'=>'Jurnal Pembayaran','EXP'=>'Jurnal Expense Report','PCS'=>'Jurnal Pencatatan Petty Cash','PO'=>'Jurnal PO'];
     private $metadataReady=null;
     private $payments=[];
     private $paymentKeys=[];
@@ -81,7 +82,7 @@ class Jurnal_all_model extends BF_Model
         }
         $search = is_array($values['search'] ?? null) ? ($values['search']['value'] ?? '') : ($values['q'] ?? '');
         return ['tab'=>$tab,'year'=>$year === '' ? '' : (int)$year,'month'=>$month,'company'=>$this->scalar($values['company'] ?? ''),
-            'category'=>in_array($tab,['INV','PAY','RCV'],true) ? $this->scalar($values['category'] ?? '') : '', 'bank'=>$tab === 'PAY' ? $this->scalar($values['bank'] ?? '') : '',
+            'category'=>in_array($tab,['INV','PAY','RCV','PO'],true) ? $this->scalar($values['category'] ?? '') : '', 'bank'=>$tab === 'PAY' ? $this->scalar($values['bank'] ?? '') : '',
             'q'=>$this->scalar($search)];
     }
 
@@ -110,7 +111,7 @@ class Jurnal_all_model extends BF_Model
         }
         if ($posted) $this->db->where('a.sts', '1');
         else $this->db->group_start()
-            ->group_start()->where_in('a.jenis_transaksi', array_merge(self::SOURCES['INV'],self::SOURCES['KWD'],self::SOURCES['EXP']))
+            ->group_start()->where_in('a.jenis_transaksi', array_merge(self::SOURCES['INV'],self::SOURCES['KWD'],self::SOURCES['EXP'],self::SOURCES['PO']))
                 ->group_start()->where_in('a.sts',['','0'])->or_where('a.sts IS NULL',null,false)->group_end()->group_end()
             ->or_group_start()->where_in('a.jenis_transaksi',array_merge(self::SOURCES['RCV'],self::SOURCES['PAY']))->where('a.sts <>','1')->group_end()
             ->or_group_start()->where_in('a.jenis_transaksi',self::SOURCES['PCS'])->where_in('a.sts',['','0'])->group_end()
@@ -287,6 +288,15 @@ class Jurnal_all_model extends BF_Model
         $anchor['active_lines']=count(array_filter($rows,function($r){return $this->cents($r['debit'])>0||$this->cents($r['kredit'])>0;}));
         $headers=[$anchor]; $this->enrich($headers, $posted); $anchor=$headers[0];
         if (!$posted && !$this->eligible($anchor)) throw new InvalidArgumentException('Dokumen sumber jurnal tidak tersedia.');
+        if (!$posted && $anchor['source'] === 'PO') {
+            try {
+                require_once dirname(__DIR__).'/libraries/Po_posting.php';
+                $anchor['accounting_target'] = (new Po_posting())->target($rows)['schema'];
+                $anchor['company_error'] = '';
+            } catch (Throwable $error) {
+                $anchor['company_error'] = $error instanceof DomainException ? $error->getMessage() : 'Validasi COA tujuan belum dapat dilakukan; posting diblokir.';
+            }
+        }
         if (!$posted && $anchor['source'] === 'EXP') {
             try {
                 $company = $this->validate_expense_company($rows);
@@ -326,6 +336,18 @@ class Jurnal_all_model extends BF_Model
             }
         }
         return ['header'=>$anchor,'rows'=>$rows,'is_balance'=>$validAmounts && $debit>0 && $debit===$credit,'can_post'=>empty($anchor['payment_reference_error']) && empty($anchor['company_error'])];
+    }
+
+    /** Referensi jurnal PO: nomor PO (Incoming) atau daftar PO di dalam Receive Invoice. */
+    private function poReference($no_transaksi)
+    {
+        $parts=explode('#',(string)$no_transaksi,2);
+        if (isset($parts[1])) {
+            $rows=$this->read($this->db->select('no_surat')->get_where('tr_purchase_order',['no_po'=>$parts[1]]))->result_array();
+        } else {
+            $rows=$this->read($this->db->query('SELECT p.no_surat FROM tr_po_invoice_detail d JOIN tr_purchase_order p ON p.no_po = d.no_po WHERE d.id_invoice = ? ORDER BY d.id',[$parts[0]]))->result_array();
+        }
+        return implode(', ',array_column($rows,'no_surat'));
     }
 
     private function unlocated_coa_error($rows)
@@ -971,7 +993,7 @@ class Jurnal_all_model extends BF_Model
     public function pending($row)
     {
         $source=$this->source($row['jenis_transaksi']); $status=$row['sts'];
-        if (in_array($source,['INV','KWD','EXP'],true)) return in_array($status,[null,'','0',0],true);
+        if (in_array($source,['INV','KWD','EXP','PO'],true)) return in_array($status,[null,'','0',0],true);
         if ($source==='PCS') return in_array($status,['','0',0],true);
         return $source!==null && $status!==null && (string)$status!=='1';
     }
@@ -1044,6 +1066,8 @@ class Jurnal_all_model extends BF_Model
             $row['source']=$this->source($row['jenis_transaksi']); $row['tab']=$this->tab($row['jenis_transaksi']);
             $row['display_no_transaksi']=$row['source']==='INV'?'':$row['no_transaksi'];
             $row['no_referensi']=$row['source']==='INV'?'':$row['no_transaksi']; $row['categories']=[$row['jenis_transaksi']];
+            // PO versi 2: no_transaksi Incoming = "nomor#no_po" supaya 1 transaksi (dan posting) per PO.
+            if ($row['source']==='PO') { $row['display_no_transaksi']=explode('#',$row['no_transaksi'])[0]; $row['no_referensi']=$this->poReference($row['no_transaksi']); }
             $row['staging_numbers']=$row['source_numbers'] ?? null; $row['source_numbers']=null;
             $row['posted_at']=!empty($row['db_tgl_posting']) ? $row['db_tgl_posting'] : (!empty($row['tgl_posting']) ? $row['tgl_posting'] : null);
             $row['posted_by']=null;

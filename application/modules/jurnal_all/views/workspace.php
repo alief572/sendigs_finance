@@ -2,7 +2,7 @@
 $e = function ($v) {
     return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 };
-$shortTitles = ['INV' => 'Invoicing', 'RCV' => 'Penerimaan', 'PAY' => 'Pembayaran', 'EXP' => 'Expense Report', 'PCS' => 'Pencatatan Petty Cash'];
+$shortTitles = ['INV' => 'Invoicing', 'RCV' => 'Penerimaan', 'PAY' => 'Pembayaran', 'EXP' => 'Expense Report', 'PCS' => 'Pencatatan Petty Cash', 'PO' => 'PO'];
 ?>
 <link rel="stylesheet" href="<?= base_url('assets/dist/sweetalert2.min.css') ?>">
 <link rel="stylesheet" href="<?= base_url('assets/css/jurnal-all.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/jurnal-all.css') ?>">

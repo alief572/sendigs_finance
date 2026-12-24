@@ -1,8 +1,8 @@
 (function (root) {
     'use strict';
-    const tabs = ['INV', 'RCV', 'PAY', 'EXP', 'PCS'];
+    const tabs = ['INV', 'RCV', 'PAY', 'EXP', 'PCS', 'PO'];
     // Tab yang punya filter dan kolom Kategori Transaksi (mis. Invoicing: Invoicing / Penghapusan Piutang).
-    const categoryTabs = ['INV', 'RCV', 'PAY'];
+    const categoryTabs = ['INV', 'RCV', 'PAY', 'PO'];
     const defaults = () => ({ year: String(new Date().getFullYear()), month: '', company: '', category: '', bank: '', q: '', start: 0, length: 10 });
     const escape = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const money = value => {

@@ -156,7 +156,7 @@ class Po_post
         return sprintf('%05d', (int)substr((string)$row->maxno, 0, 5) + 1) . '-AJV-' . $akhir;
     }
 
-    /** $lines dari Po_journal; $jenis = 'Receive Invoice' atau 'Incoming'. */
+    /** $lines dari Po_journal; $jenis = 'Receive Invoice PO' atau 'Incoming PO' (card PO di Jurnal All). */
     public function jurnal(array $po, array $lines, $no_transaksi, $jenis, $tanggal, $user)
     {
         $unit = $this->unit($po);
@@ -165,7 +165,7 @@ class Po_post
         foreach ($lines as $l) {
             $nm = isset($nama[$l['coa']]) ? $nama[$l['coa']] : '';
             $this->must($this->ci->db->insert('tr_jurnal', $unit + array('no_jurnal' => $no, 'tgl_jurnal' => $tanggal, 'coa' => $l['coa'], 'nm_coa' => $nm,
-                'debit' => $l['debit'], 'kredit' => $l['kredit'], 'keterangan' => trim(($nm ?: $l['coa']) . ' - ' . $po['no_surat'] . ' - ' . $no_transaksi),
+                'debit' => $l['debit'], 'kredit' => $l['kredit'], 'keterangan' => trim(($nm ?: $l['coa']) . ' - ' . $po['no_surat'] . ' - ' . explode('#', $no_transaksi)[0]),
                 'no_transaksi' => $no_transaksi, 'jenis_transaksi' => $jenis, 'created_by' => $user, 'created_date' => date('Y-m-d H:i:s'))));
         }
     }
