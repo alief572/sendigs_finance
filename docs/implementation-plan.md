@@ -975,3 +975,100 @@ Di luar cakupan: rekening tujuan di Create PO, undang supplier dan penilaian di 
 ## Selesai jika
 
 - Semua skenario lolos, tampilan sesuai mockup, supplier lama tetap bisa dipakai di PO, dan hasil tercatat di `docs/task-progress.md`.
+
+
+# Rencana Pengerjaan: RFQ lalu Jalur PO
+
+## Context
+
+Folder `specs` (commit `eb4252c2`, 24 Des) berisi spek to-be **RFQ** (`specs/docs/rfq/`) dan **Jalur PO** (`specs/docs/po/`). Master Supplier sebagai prasyarat sudah selesai. Tujuannya: PR metode PO wajib lewat penawaran dan approval pemilihan, lalu jurnal dan urutan alur PO (DP, Incoming, Receive Invoice) menjadi benar.
+
+Mockup acuan: `specs/docs/po/index.html`. Kebutuhan: `fr-nfr-rfq.md`, `fr-nfr-po.md`. Skenario uji: `test-case-rfq.md`, `test-case-po.md`, `prosedur-po.xlsx` (case E1-E5).
+
+## Keputusan yang sudah diambil
+
+1. **Metode Pembelian tidak dibuat modul baru** karena dipakai meneruskan data PR. `pr`, `add_rfq`, `save_rfq` tidak diubah (sudah sesuai FR-RFQ-01..04).
+2. RFQ, Perbandingan, dan Approval Pemilihan ditaruh **di dalam modul `metode_pembelian`** sebagai controller baru dengan tabel baru (tafsiran dari jawaban nomor 1).
+3. **RFQ dirilis dulu**, baru PO.
+4. **PO lama selesai dengan alur dan jurnal lama** (`alur_versi = 1`); aturan baru hanya untuk PO baru (`2`).
+5. COA debit Incoming lewat **halaman setting COA** per jenis PR.
+
+## Temuan dari kode yang mengubah spek
+
+| Temuan | Dampak |
+|---|---|
+| Jalur PO aktif memakai `tr_purchase_order` / `dt_trans_po`, bukan `tran_po_header` seperti di tabel "perubahan data" spek | Kolom `id_rfq`, alasan penunjukan langsung, dll. ditambah ke `tr_purchase_order` |
+| Create PO juga menerima PR **project consultant** (kasbon) dan `pr material` (stok) | Project consultant dikecualikan dari wajib RFQ dan tidak diubah |
+| Jurnal hanya ada di `incoming_stok`; `incoming_departemen` / `incoming_asset` tidak menjurnal | Incoming PO baru harus membuat jurnal untuk ketiga jenis |
+| `jenis_transaksi` PO (`Receive Invoice`, `Incoming`) tidak ada di `Jurnal_all_model::SOURCES` | Perlu card/tab PO baru |
+| Request Payment menghitung PPN = ceil(DPP x 11%) | Untuk PO, PPN diambil dari Receive Invoice dan dikunci |
+| Company jurnal hanya dipetakan untuk departemen COM003/006/012 | Company lain menghasilkan company kosong; pemetaan dibuat satu helper dan dikonfirmasi ke Accounting |
+
+## Bagian A: RFQ
+
+Lokasi: `application/modules/metode_pembelian/`. Nama controller baru tidak boleh bentrok dengan method lama (`rfq`, `perbandingan`, `approval`): `Rfq_penawaran.php`, `Rfq_banding.php`, `Rfq_approval.php`, plus `models/Rfq_model.php` dan `libraries/Rfq_rules.php`.
+
+| Fase | Isi | Selesai bila |
+|---|---|---|
+| A0 | Salin rencana ini ke `docs/implementation-plan.md`; buat checkpoint. Cek host DB lokal. Grep pemakai `tran_rfq_*` dan `metode_pembelian/*` | Dependensi tercatat |
+| A1 | Migrasi + rollback: `tr_rfq`, `tr_rfq_item`, `tr_rfq_supplier`, `tr_rfq_harga`, `tr_rfq_approval_log`; daftar menu + permission (pola `request_payment/migrations/011_register_menu_rp.sql`) | Migrasi dan rollback jalan di DB dev |
+| A2 | `Rfq_rules` + tes unit: nomor RFQ-YYMM-NNN, 1 jenis PR, status, TOP 100%, pemenang per item, total + PPN + ongkir | Tes lulus |
+| A3 | Menu RFQ: pop-up pilih item PR (hanya `metode_pembelian = 1`, sudah disetujui, belum di RFQ/PO), supplier sekali pilih (aktif, urut penilaian), Print/Email RFQ | Case RFQ-2, RFQ-3 |
+| A4 | Catat harga (TOP terstruktur, lead time, file), tidak menawar, e-commerce, tutup / buka kembali | Case RFQ-4, RFQ-5 |
+| A5 | Perbandingan, pemenang per item, ajukan approval; Approval Pemilihan (Approve / Pilih supplier lain / Reject). Pengaju tidak bisa approve sendiri | Case RFQ-7 |
+| A6 | Create PO (`purchase_order`): isi otomatis per supplier pemenang; penunjukan langsung dengan alasan wajib; PR yang sedang RFQ terkunci; tampil di Approval PO dan View. RFQ jadi "PO Dibuat" setelah semua pemenang punya PO | PO dari RFQ tersimpan, server menolak pelanggaran |
+| A7 | Regresi Metode Pembelian dan Create PO, uji browser, sembunyikan menu RFQ/Perbandingan lama | Siap rilis |
+
+PR yang RFQ lamanya sedang berjalan saat go-live diselesaikan di menu lama, lalu menunya baru disembunyikan.
+
+## Bagian B: Jalur PO
+
+| Fase | Isi | File utama | Selesai bila |
+|---|---|---|---|
+| B0 | Grounding: tipe PR, `Pr_model`, `Purchase_order::runSaveNew`, stok gudang di `Incoming_stok`, alur `tr_expense.exp_inv_po` ke Payment | baca saja | Peta dampak tercatat |
+| B1 | Migrasi + rollback: `alur_versi`, `id_rfq`, alasan, rekening tujuan, mode Penuh/Partial, ongkir, lampiran PO, riwayat email; tabel Incoming PO; kolom RI (jenis, mode potong DP); setting COA | `purchase_order/migrations/` | Jalan dan bisa di-rollback |
+| B2 | `Po_journal` (PO1, PO3, PO4) dan aturan: DP sebelum Incoming, potong DP proporsional/full, DP 100%, sisa Uang Muka. Tes memakai angka E1-E5 | library baru, pola `unlocated_penerimaan/libraries/Unlocated_journal.php` | Saldo Uang Muka / Unbill / Hutang = 0 di semua case |
+| B3 | Create PO dan Approval PO: TOP hanya DP/Progress total 100%, Penuh/Partial, PPN ikut PKP, rekening, ongkir, lampiran; tanpa Local/Import dan Delivery Date; pembuat tidak approve sendiri | `purchase_order`, `approval_po` | Test case 1.x, 2.x |
+| B4 | Receive Invoice DP: nomor `RI-YYYY-MM-NNNNNN`, faktur wajib bila PKP, masuk Request Payment | `purchase_order_payment` | Jurnal PO1 balance |
+| B5 | Incoming PO baru: multi PO tanpa DP, PO ber-DP 1 Incoming 1 PO, barang qty, jasa qty/%/Rp, jurnal per PO; update stok memakai ulang logika `Incoming_stok_model` | modul baru `incoming_po`; menu incoming lama tetap untuk non-PO, kasbon, dan PO versi 1 | Case 6, 6b; stok sama dengan cara lama |
+| B6 | Receive Invoice Umum: 1 RI = 1 Incoming, jurnal per PO, potong DP | `purchase_order_payment` | Case 6c, E3-E5 |
+| B7 | Request Payment + Payment: PPN terkunci dari RI, PPh 23 dipilih Finance, jurnal PO2/PO5 | `Rp_transfer.php`, `Request_payment_model.php`, `Pembayaran_material_model.php` | Transfer balance; kategori lain tidak berubah |
+| B8 | Jurnal All card PO (1 transaksi per PO untuk Incoming), posting, Report Jurnal All | `jurnal_all/models/Jurnal_all_model.php` | Case 6d; tab lain tidak berubah |
+| B9 | Close PO ditolak bila ada sisa Uang Muka; daftar PO dengan status progress; Print dan Email PO (hanya Approved) | `purchase_order` | Case 11, 20 |
+| B10 | Regresi penuh, uji browser end-to-end E1-E5, matikan jalur lama untuk PO baru | | Siap rilis |
+
+Catatan: modul `incoming_po` di B5 adalah modul baru. Ini tidak menyentuh `metode_pembelian`, tetapi akan saya konfirmasi sebelum B5 bila kamu lebih suka mengubah menu incoming lama.
+
+## Aturan di setiap fase
+
+- Simpan dokumen + jurnal dalam satu transaksi DB, token anti klik ganda, validasi ulang di server dengan lock baris.
+- POST + CSRF, permission per menu, upload divalidasi (pdf/jpg/png) dengan nama acak.
+- Semua endpoint tercatat di Audit Trail (`module_audit_recorder`, pola yang sudah ada).
+- Pakai ulang: `supplier/libraries/Supplier_rules.php`, query penilaian di `Supplier_model`, `Pr_model` untuk daftar PR.
+
+## Verifikasi
+
+- Per fase: `php -l`, tes CLI modul aktif, regresi modul yang disentuh (`metode_pembelian`, `purchase_order`, `purchase_order_payment`, `request_payment`, `jurnal_all`). `metode_pembelian` Batch8 sudah gagal sejak sebelum pekerjaan ini.
+- Akhir bagian: jalankan skenario test case di browser pada data berawalan "UJI", termasuk akun non-admin, klik ganda, dan request langsung tanpa hak akses.
+- Acuan jurnal: `prosedur-po.xlsx` bagian E.
+
+## Tahap akhir: uji browser, UI dibandingkan mockup (wajib)
+
+Dijalankan di akhir Bagian A (bagian dari A7) dan akhir Bagian B (bagian dari B10), ditambah satu kali uji alur penuh Metode Pembelian → RFQ → PO → Payment setelah keduanya selesai.
+
+1. Buka mockup `specs/docs/po/index.html` (dan `request-payment.html`) berdampingan dengan aplikasi di browser, menu demi menu.
+2. Screenshot keduanya untuk tiap daftar, form, pop-up, dan tab: Metode Pembelian, RFQ, Perbandingan, Approval Pemilihan, Create PO, Approval PO, Receive Invoice DP / Umum, Incoming, Request Payment, Jurnal All, Close PO, Print PO / RFQ.
+3. Cocokkan susunan kolom, label, urutan field, badge / status, aksi gear, pesan validasi, dan tampilan di lebar laptop.
+4. Selisih diperbaiki lalu diuji ulang. Selisih yang disengaja (mengikuti tampilan sistem) dicatat beserta alasannya.
+5. Cek console dan request yang gagal di tiap halaman.
+
+Selesai bila semua skenario lolos, tampilan sesuai mockup, dan hasil (screenshot, selisih, data uji "UJI") tercatat di `docs/task-progress.md`. Bila sesi login habis, kamu yang login.
+
+## Perlu disiapkan / risiko
+
+- Master Supplier masih **belum di-commit**; sebaiknya di-commit sebelum A1 agar diff tidak tercampur (menunggu perintahmu).
+- Nomor COA debit Incoming Biaya dan Aset dari Accounting (dibutuhkan saat B5).
+- Daftar user/grup approver pemilihan (Management / Direktur).
+- Pengaturan SMTP untuk Email RFQ / PO belum saya cek; diperiksa di A3, bila belum ada maka Print PDF jalan dulu.
+- Ukuran maksimal lampiran belum ditentukan; default 10 MB.
+- Belum termasuk: deploy ke production dan porting ke `upgrade/php-8.5` (dilakukan per rilis bila kamu minta).

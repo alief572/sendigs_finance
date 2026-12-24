@@ -6686,3 +6686,25 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Tes: Supplier_rules 20, Batch2 supplier 274 PASS (asersi kode & isian wajib disesuaikan); purchase_order/metode_pembelian PASS kecuali `Batch8` metode_pembelian (gagal juga di HEAD).
 - Uji Brave PASS: R3.1-R3.4, R6.1-R6.4, klik ganda, request langsung. Data uji dev: SUP-001 "UJI Supplier Lab" (2 penilaian), SUP-002 "UJI E-COMMERCE".
 - Belum: rekening tujuan di Create PO, undang supplier/penilaian di layar RFQ, uji dengan akun non-admin, migrasi production & porting `upgrade/php-8.5`.
+
+## Checkpoint 2026-12-24 — RFQ (Bagian A), A0–A5 selesai ditulis
+
+- Rencana: `docs/implementation-plan.md` "Rencana Pengerjaan: RFQ lalu Jalur PO" (termasuk uji browser UI vs mockup di akhir).
+- Selesai: A0; A1 migrasi `metode_pembelian/migrations/001_create_tr_rfq.sql` (rollback `002_*`, rollback sudah diuji) terpasang di dev `.106` termasuk menu 504-506 dan permission `Rfq_*`; A2 `libraries/Rfq_rules.php` + `tests/Rfq_rules_test.php`; A3-A5 `models/Rfq_model.php`, `libraries/Rfq_controller.php`, controller `Rfq_penawaran` / `Rfq_banding` / `Rfq_approval`, view `views/rfq/`.
+- Keputusan: tabel baru `tr_rfq*` (tabel RFQ lama tidak diubah); semua penulisan RFQ diserialkan dengan `GET_LOCK` + transaksi; POST AJAX + permission (CSRF global mati, pola Pembatalan Invoice); ongkir ikut dasar PPN (PO-R-81; beda dengan tabel perbandingan mockup yang tidak mem-PPN-kan ongkir).
+- Sumber item: PR Stok (`material_planning_*`), Departemen (`rutin_non_planning_*`), Asset (`tran_pr_*`), hanya `metode_pembelian = 1`, sisa qty belum di-PO, belum ada di RFQ.
+- Tes: Rfq_rules 26 PASS; `php -l` bersih; metode_pembelian Batch7-15 PASS kecuali Batch8 (sudah gagal sebelumnya).
+- Belum: Email RFQ (aplikasi belum punya konfigurasi SMTP); A6 sambungan ke Create PO (termasuk kunci PR yang sedang RFQ, penunjukan langsung, status PO Dibuat); A7 regresi + uji browser vs mockup; Bagian B.
+- Temuan untuk A6: form Create PO mengambil item PR Asset dari `asset_planning`, sedangkan daftar PR Asset dari `tran_pr_header` — perlu diverifikasi sebelum disambungkan.
+- Langkah berikutnya: user login di browser, uji alur Buat RFQ → catat harga → tutup → perbandingan → approval (approver harus user lain), lalu A6.
+
+## Checkpoint 2026-12-24 — RFQ A6 selesai dan uji browser
+
+- Menggantikan status "belum diuji" pada checkpoint sebelumnya.
+- A6: Create PO membaca RFQ disetujui (`?rfq=&sup=`), isi otomatis supplier/harga/spesifikasi/qty/PPN/ongkir/TOP; server menolak item yang sedang di RFQ, supplier bukan pemenang, item beda, penunjukan langsung tanpa alasan, dan ganti supplier saat edit PO dari RFQ. Sumber PO tampil di View PO dan Approval PO. Migrasi `metode_pembelian/migrations/003_po_sumber_rfq.sql` (rollback `004_*`) terpasang di dev `.106`.
+- Uji browser (admin, 1366x800): Buat RFQ → catat harga vendor + e-commerce → tutup → perbandingan → ajukan → tolak → ajukan lagi → pilih supplier lain → Create PO → status PO Dibuat; tolak self-approve, Print RFQ, unduh lampiran, 3 penolakan SaveNew. Tampilan RFQ dibandingkan dengan mockup (label langkah, format tanggal/angka, tanggal "Harga dicatat" disamakan).
+- Data uji dev: RFQ-2612-001, PO-001/MP/12/2026 (`P2600001`, keterangan "UJI"), memakai item PR PRN26100001. `diajukan_by` RFQ uji diubah manual ke "UJI-LAIN" untuk menguji approval dengan satu akun.
+- Diperbaiki karena menghalangi: `approval_po/views/approval_po.php` (baris berkomentar HTML menjalankan `implode` null, fatal di PHP 8.5).
+- Temuan belum diperbaiki: master `list_help` group `top` di dev hanya `76 Full Payment` (DP 75 tidak ada); `purchase_order/view_po` menampilkan Sub Total dan Description tidak sesuai data tersimpan; error console global `FixedHeader`.
+- Tes: purchase_order, approval_po, supplier, metode_pembelian PASS kecuali Batch8 metode_pembelian (sudah gagal sebelumnya). `Batch10` purchase_order ditambah stub gerbang RFQ + 1 kasus tolak.
+- Belum: Email RFQ (SMTP), A7 sisa (akun non-admin, menu RFQ lama tidak ada di tabel menus sehingga tidak ada yang disembunyikan, uji PR Stok/Asset), Bagian B.

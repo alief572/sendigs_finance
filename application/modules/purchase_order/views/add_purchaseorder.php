@@ -530,6 +530,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Request.Delete');
 							</div>
 						</div>
 					</div>
+					<?php $this->load->view('purchase_order/_sumber_rfq', array('rfq_ctx' => isset($results['rfq_ctx']) ? $results['rfq_ctx'] : null)); ?>
 					<center>
 						<button type="submit" class="btn btn-success btn-sm" name="save" id="simpan-com"><i class="fa fa-save"></i>Simpan</button>
 					</center>

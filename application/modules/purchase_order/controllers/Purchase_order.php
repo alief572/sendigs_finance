@@ -1929,6 +1929,22 @@ class Purchase_order extends Admin_Controller
 			return $this->failSave($code, $code, 'begin_failed');
 		}
 
+		// Wajib RFQ (FR-RFQ-12): PO dari RFQ yang disetujui, atau penunjukan langsung dengan alasan.
+		$this->load->model('metode_pembelian/Rfq_model', 'rfq_src');
+		$id_rfq = (int)($post['id_rfq'] ?? 0);
+		$id_rfq_sup = (int)($post['id_rfq_sup'] ?? 0);
+		$alasan_tanpa_rfq = is_string($post['alasan_tanpa_rfq'] ?? null) ? trim($post['alasan_tanpa_rfq']) : '';
+		try {
+			$rfq_error = $this->rfq_src->po_check((array)$post['dt'], $post['supplier'] ?? '', $id_rfq, $id_rfq_sup, $alasan_tanpa_rfq);
+		} catch (InvalidArgumentException $e) {
+			$rfq_error = $e->getMessage();
+		}
+		if ($rfq_error !== null) {
+			$this->db->trans_rollback();
+			echo json_encode(array('status' => 0, 'pesan' => $rfq_error));
+			return array('reason' => 'invalid_input', 'no_doc' => $code);
+		}
+
 		$po_pr_depart = 0;
 		$po_pr_asset = 0;
 		$po_project_consultant = 0;
@@ -2065,8 +2081,13 @@ class Purchase_order extends Admin_Controller
 				'created_by'		=> $this->auth->user_id()
 			];
 		}
+		$data['id_rfq'] = $id_rfq ?: null;
+		$data['alasan_tanpa_rfq'] = !$id_rfq && $alasan_tanpa_rfq !== '' ? $alasan_tanpa_rfq : null;
 		//Add Data
 		$insert_tr_purchase_order = $this->db->insert('tr_purchase_order', $data);
+		if ($id_rfq && $insert_tr_purchase_order) {
+			$this->rfq_src->po_link($id_rfq, $id_rfq_sup, $code, (string)$this->auth->user_id());
+		}
 		// if(!$insert_tr_purchase_order){
 		// 	print_r($this->db->error($insert_tr_purchase_order));
 		// 	exit;
@@ -2230,8 +2251,14 @@ class Purchase_order extends Admin_Controller
 			|| !is_string($post['no_po'] ?? null) || $post['no_po'] === '') {
 			return $this->failSave(null, null, 'invalid_input');
 		}
-		if (!$this->db->get_where('tr_purchase_order', ['no_po' => $post['no_po']])->row()) {
+		$po_lama = $this->db->get_where('tr_purchase_order', ['no_po' => $post['no_po']])->row();
+		if (!$po_lama) {
 			return $this->failSave(null, $post['no_po'], 'not_found');
+		}
+		// PO dari RFQ tidak boleh pindah ke supplier selain pemenang.
+		if (!empty($po_lama->id_rfq) && (string)($post['supplier'] ?? '') !== (string)$po_lama->id_suplier) {
+			echo json_encode(array('status' => 0, 'pesan' => 'Supplier PO dari RFQ tidak bisa diganti.'));
+			return array('reason' => 'invalid_input', 'no_doc' => $post['no_po']);
 		}
 
 		$tgl  = $post['tanggal'];
@@ -3612,6 +3639,21 @@ class Purchase_order extends Admin_Controller
 		// print_r($getitemso);
 		// exit;
 
+		// Create PO dari RFQ: hanya item yang dimenangkan supplier tersebut.
+		$rfq_ctx = null;
+		if (!empty($_GET['rfq'])) {
+			$this->load->model('metode_pembelian/Rfq_model', 'rfq_src');
+			try {
+				$rfq_ctx = $this->rfq_src->po_context((int)$_GET['rfq'], (int)($_GET['sup'] ?? 0));
+			} catch (InvalidArgumentException $e) {
+				return array('reason' => 'invalid_input');
+			}
+			$tipe_rfq = array('stok' => '', 'departemen' => 'pr depart', 'asset' => 'pr asset');
+			$getitemso = array_values(array_filter($getitemso, function ($item) use ($rfq_ctx, $tipe_rfq) {
+				return $item->tipe_pr === $tipe_rfq[$rfq_ctx['jenis']] && isset($rfq_ctx['items'][$item->id]);
+			}));
+		}
+
 		$aktif = 'active';
 		$deleted = '0';
 		// $supplier = $data = $this->db->query("SELECT a.* FROM new_supplier as a INNER JOIN dt_trans_pr as b on b.suplier = a.id_suplier INNER JOIN tr_purchase_request as c on b.no_pr = c.no_pr WHERE c.status = '2' GROUP BY b.suplier ")->result();
@@ -3641,6 +3683,7 @@ class Purchase_order extends Admin_Controller
 			'param' => $getparam,
 			// 'headerso' => $getso,
 			'getitemso' => $getitemso,
+			'rfq_ctx' => $rfq_ctx,
 			'list_supplier' => $list_supplier,
 			'list_department' => $list_department
 		];

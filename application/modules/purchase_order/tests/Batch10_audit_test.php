@@ -69,7 +69,17 @@ class P8Db
 }
 class P8Auth { function restrict($p) { $GLOBALS['restricted'][] = $p; if (!has_permission($p)) throw new P8Denied('Denied'); } function user_id() { return 7; } }
 class P8Session { function userdata($key) { return array('username' => 'tester'); } }
-class P8Load { function library($name, $config = null) {} }
+class P8Load
+{
+    function library($name, $config = null) {}
+    function model($name, $alias = '') { $GLOBALS['ci']->$alias = new P8RfqGate; }
+}
+// Gerbang RFQ (diuji terpisah): di sini hanya lolos atau menolak sesuai skenario.
+class P8RfqGate
+{
+    function po_check() { return $GLOBALS['scenario']['rfq_error'] ?? null; }
+    function po_link() {}
+}
 class P8Output { public $status = null; function set_status_header($c) { $this->status = $c; } }
 class P8Input
 {
@@ -141,6 +151,10 @@ foreach ($methods as $method => $id) {
     foreach (array('begin' => 'begin_failed', 'status' => 'write_failed', 'commit' => 'commit_failed') as $fail => $reason) {
         list($event, $out, $error, $ci) = runP8($method, array('fail' => $fail));
         check($error === null && $event['status'] === 0 && data($event)['reason'] === $reason && json_decode($out, true)['status'] === 0 && $ci->db->committed === array(), $method . ' ' . $fail . ': ' . $out);
+    }
+    if ($method === 'SaveNew') {
+        list($event, $out, $error, $ci) = runP8($method, array('rfq_error' => 'Isi alasan.'));
+        check($error === null && $event['status'] === 0 && data($event)['reason'] === 'invalid_input' && json_decode($out, true)['status'] === 0 && $ci->db->committed === array(), 'SaveNew ditolak gerbang RFQ ' . $out);
     }
     list($event, $out, $error, $ci) = runP8($method, array('fail' => 'throw'));
     check($event['status'] === 0 && data($event)['reason'] === 'exception' && $error !== null && in_array('rollback', $ci->db->log, true) && $ci->db->committed === array(), $method . ' exception rolled back');
