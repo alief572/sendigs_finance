@@ -900,3 +900,7 @@ Izin tidak diubah (keputusan user). Penutupan: `docs/audits/phase-18-completion.
 
 13 endpoint tiga modul yang sudah ditutup: percobaan akses dicatat di konstruktor, lalu tetap 404. Di `upgrade/php-8.5` modul masih hidup: audit saja.
 Penutupan: `docs/audits/phase-19-completion.md`.
+
+## Jurnal DPM dari PR Stok per barang (2026-12-24)
+
+Cabang `pr stok` di `Pembayaran_material_model::set_jurnal`: satu debet per barang, COA `accessories.no_coa`, porsi `propose_purchase x price_ref` atas `payment_approve.jumlah` (`libraries/Stock_dpm_journal.php`). COA kosong/tidak terdaftar menolak preview. Cabang PR Departemen dan PR Asset tidak diubah.

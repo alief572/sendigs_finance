@@ -2008,6 +2008,21 @@ class Pembayaran_material_model extends BF_Model
 						}
 						$keterangan = implode(', ', array_filter(array_column($asset_items, 'nm_barang'))) ?: $nm_coa;
 						$hasil_jurnal .= $generate_tr($no_jurnal++, $item_ref_id, $tgl_bayar_display, $tgl_bayar_value, $id_company, $nm_company, $id_divisi, $nm_divisi, $no_coa, $nm_coa, $keterangan, $item_payment->jumlah, 0);
+					} elseif (strtolower(trim((string) $get_non_po->jenis_pr)) === 'pr stok') {
+						// Barang PR Stok tidak ada di rutin_non_planning_detail; COA diambil dari master barang.
+						require_once __DIR__ . '/../libraries/Stock_dpm_journal.php';
+						$this->db->select('d.id_material, d.propose_purchase, d.price_ref, a.stock_name, a.no_coa');
+						$this->db->from('material_planning_base_on_produksi h');
+						$this->db->join('material_planning_base_on_produksi_detail d', 'd.so_number = h.so_number');
+						$this->db->join('accessories a', 'a.id = d.id_material', 'left');
+						$this->db->where('h.id', $get_non_po->id_pr);
+						$this->db->order_by('d.id');
+						$stock_items = $this->auditTrackQuery($this->db->get(), $this->db)->result();
+						$load_coas(array_map('trim', array_column($stock_items, 'no_coa')));
+
+						foreach (Stock_dpm_journal::lines($item_payment->no_doc, $stock_items, $coa_cache, $item_payment->jumlah) as $line) {
+							$hasil_jurnal .= $generate_tr($no_jurnal++, $item_ref_id, $tgl_bayar_display, $tgl_bayar_value, $id_company, $nm_company, $id_divisi, $nm_divisi, $line['coa'], $line['nm_coa'], $line['keterangan'], $line['debit'], 0);
+						}
 					} elseif (!empty($get_pr_details) && $total_pr_amount > 0) {
 						$coas_to_load = [];
 						foreach ($get_pr_details as $item_detail) {

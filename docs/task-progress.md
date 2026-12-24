@@ -6647,3 +6647,11 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Tes: `request_payment/tests/Cash_company_test.php` baru (13 skenario). 10 tes yang memuat model (Batch3/4/5, Company_case, Kasbon_company, Kpph, Periodik_keperluan, Request_by, Security) PASS; `php -l` bersih.
 - Jalur jurnal: `Payment_voucher_collector` sudah memakai `rutin_non_planning_header.id_dept` (PR) untuk Cash; cabang non_po di `Pembayaran_material_model` (~1968) memakai `tr_pr_non_po.created_by` hanya untuk divisi preview dan company-nya kosong; `resolve_document_company` (daftar Payment) untuk Cash jatuh ke fallback `payment_approve`. Tidak diubah di batch ini.
 - Belum: uji browser; verifikasi company Cash di daftar Payment/jurnal setelah diajukan.
+
+## Checkpoint 2026-12-24 — Jurnal DPM dari PR Stok
+
+- Masalah: `DPM-2026-00139` terjurnal ke `1103-01-04` karena PR Stok jatuh ke fallback PR Departemen.
+- Kode: `Stock_dpm_journal.php` (baru), cabang `pr stok` di `Pembayaran_material_model.php`, `tests/Stock_dpm_journal_test.php` (baru).
+- Tes: Stock_dpm_journal 10, Batch2 635, Kpph 45, Payment_rounding_integration 91 PASS; `php -l` bersih. Web tidak dites.
+- Data production (.107): `tr_jurnal` 12982 dan `db_sendigs_ss_stm.jurnal` 3750 -> `6201-01-03` (SQL fix + rollback di `migrations/*pr_stok_bk_1226_0027.sql`).
+- Sudah di `development` dan `upgrade/php-8.5`. Belum: `DPM-2026-00080`: barang Materai Fisik ber-COA `4101-01-08` (pendapatan), perbaiki master sebelum dibayar.
