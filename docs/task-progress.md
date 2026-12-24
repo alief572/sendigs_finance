@@ -6708,3 +6708,29 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Temuan belum diperbaiki: master `list_help` group `top` di dev hanya `76 Full Payment` (DP 75 tidak ada); `purchase_order/view_po` menampilkan Sub Total dan Description tidak sesuai data tersimpan; error console global `FixedHeader`.
 - Tes: purchase_order, approval_po, supplier, metode_pembelian PASS kecuali Batch8 metode_pembelian (sudah gagal sebelumnya). `Batch10` purchase_order ditambah stub gerbang RFQ + 1 kasus tolak.
 - Belum: Email RFQ (SMTP), A7 sisa (akun non-admin, menu RFQ lama tidak ada di tabel menus sehingga tidak ada yang disembunyikan, uji PR Stok/Asset), Bagian B.
+
+## Checkpoint 2026-12-24 — Jalur PO (Bagian B): B0–B3 selesai
+
+- Sakelar `application/config/po.php` `po_alur_v2 = false`. Jangan diaktifkan sebelum Incoming dan Receive Invoice versi 2 selesai.
+- B1: `purchase_order/migrations/002_po_alur_v2.sql` (rollback `003_*`, sudah diuji) terpasang di dev `.106`: kolom `alur_versi` dkk, tabel `tr_po_*`, `list_help` 75 DP, menu + permission Setting COA PO. Halaman `purchase_order/po_setting`.
+- B2: `purchase_order/libraries/Po_journal.php`, tes `Po_journal_test.php` 20 PASS (E1–E5).
+- B3: `libraries/Po_v2.php`, `views/_po_v2.php`, sisipan di `Purchase_order.php` (validasi, ongkir jadi item, TOP DP/Progress, lampiran, rekening) dan `Approval_po.php` (pembuat tidak boleh approve). Daftar lampiran belum tampil di View PO.
+- Uji browser (sakelar aktif sementara): setting COA, form versi 2, penolakan TOP/mode/lampiran palsu, simpan PO versi 2 (PO fiktif sudah dihapus lagi). Approve oleh pembuat belum diuji di browser.
+- Tes purchase_order dan approval_po PASS.
+- Blocker: akun 1070-10-8, 1050-30-1, 1050-40-6, 2010-10-0, 2010-10-2 tidak ada di `coa_master` mana pun di dev (perlu Accounting).
+- Temuan B0: logika stok/costbook/price book tertanam di controller `Incoming_stok`; B5 harus mengekstraknya.
+- Berikutnya: B4 (Receive Invoice DP), lalu B5 menunggu konfirmasi bentuk menu Incoming.
+
+## Checkpoint 2026-12-24 — Jalur PO B4–B5 selesai (sakelar tetap mati)
+
+- Menggantikan "Berikutnya" pada checkpoint B0–B3. Disetujui user: menu Incoming PO baru, logika stok dipindah ke pustaka bersama.
+- B4: `purchase_order_payment/po_invoice` (Invoice DP belum/sudah ditagih), nomor RI-YYYY-MM-NNNNNN, masuk `tr_expense`, jurnal PO1 lewat `purchase_order/libraries/Po_post.php`.
+- B5: modul `incoming_po` (multi PO tanpa DP, PO ber-DP sendiri, qty/%/Rp, jurnal PO3 per PO, stok via `incoming_stok/libraries/Stok_masuk.php` yang dipindah dari `Incoming_stok`).
+- Menu lama (Incoming Stok, Incoming Departemen, Receive Invoice) menyembunyikan dan menolak PO `alur_versi = 2`.
+- PO PR Asset dan project consultant tetap `alur_versi = 1` (registrasi aset belum dipindah).
+- Migrasi `purchase_order/migrations/004_menu_ri_incoming_v2.sql` (rollback `005_*`) terpasang di dev `.106`; rollback 005 belum diuji.
+- Uji browser (sakelar aktif sementara): tolak approve sendiri, tolak Incoming sebelum RI DP, RI DP 3.330.000, tolak RI ganda, Incoming partial 50% (jurnal 5.000.000). Data uji sudah dihapus.
+- Belum diuji: barang stok nyata (costbook/warehouse_stock lewat Incoming PO), PR Departemen dengan COA terisi, gabung beberapa PO, DP 100%, akun non-admin.
+- Tes: incoming_stok Batch, incoming_departemen, purchase_order_payment, purchase_order, approval_po PASS; metode_pembelian PASS kecuali Batch8 (lama); `cash_receipt_test` butuh DB (gagal juga di HEAD).
+- Blocker tetap: akun PO tidak ada di `coa_master` dev; company jurnal hanya untuk COM003/006/012.
+- Berikutnya: B6 Receive Invoice Umum, B7 Payment, B8 Jurnal All, B9 Close/Print PO, B10 uji penuh.

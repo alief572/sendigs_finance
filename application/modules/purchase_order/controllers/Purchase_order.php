@@ -1945,6 +1945,14 @@ class Purchase_order extends Admin_Controller
 			return array('reason' => 'invalid_input', 'no_doc' => $code);
 		}
 
+		require_once dirname(__DIR__) . '/libraries/Po_v2.php';
+		$po_v2 = Po_v2::active() ? new Po_v2() : null;
+		if ($po_v2 && ($v2_error = $po_v2->validate($post)) !== null) {
+			$this->db->trans_rollback();
+			echo json_encode(array('status' => 0, 'pesan' => $v2_error));
+			return array('reason' => 'invalid_input', 'no_doc' => $code);
+		}
+
 		$po_pr_depart = 0;
 		$po_pr_asset = 0;
 		$po_project_consultant = 0;
@@ -2230,6 +2238,15 @@ class Purchase_order extends Admin_Controller
 			}
 		}
 		// exit;
+
+		if ($po_v2) {
+			try {
+				$po_v2->after_insert($code, $post, (string)$this->auth->user_id());
+			} catch (RuntimeException $e) {
+				$this->db->trans_rollback();
+				return $this->failSave($code, $code, 'write_failed');
+			}
+		}
 
 		$reason = $this->endSave($valid_qty == '0');
 		if ($reason) {
@@ -4128,6 +4145,14 @@ class Purchase_order extends Admin_Controller
 	private function renderAdd_top_po()
 	{
 		$get_top_group = $this->db->get_where('list_help', ['group_by' => 'top', 'sts' => 'Y'])->result();
+
+		require_once dirname(__DIR__) . '/libraries/Po_v2.php';
+		if (Po_v2::active()) {
+			$get_top_group = array_filter($get_top_group, function ($item) {
+				return in_array((int)$item->id, array(Po_journal::GRUP_DP, Po_journal::GRUP_PROGRESS), true);
+			});
+			foreach ($get_top_group as $item) $item->name = (int)$item->id === Po_journal::GRUP_DP ? 'DP' : 'Progress';
+		}
 
 		$list_top_group = '';
 		foreach ($get_top_group as $item) {

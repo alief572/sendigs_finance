@@ -15,6 +15,8 @@ require_once 'vendor/autoload.php';
 
 use Mpdf\Mpdf;
 
+require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
+
 class Purchase_order_payment extends Admin_Controller
 {
 	//Permission
@@ -174,6 +176,7 @@ class Purchase_order_payment extends Admin_Controller
 		$this->db->from('tr_purchase_order a');
 		$this->db->join('users b', 'b.id_user = a.created_by', 'left');
 		$this->db->where('a.status', '2');
+		$this->db->where('a.alur_versi !=', 2);
 		$get_list_po = $this->db->get()->result_array();
 
 		$this->template->set('list_po', $get_list_po);
@@ -200,6 +203,7 @@ class Purchase_order_payment extends Admin_Controller
 			$this->db->join('tr_invoice_po d', 'd.no_po = a.no_surat AND d.id_top = e.id', 'left');
 			$this->db->where('e.group_top', 75);
 			$this->db->where('a.status', '2');
+			$this->db->where('a.alur_versi !=', 2);
 			$this->db->group_by('e.id');
 			$this->db->order_by('a.created_on', 'desc');
 			$get_list_po = $this->db->get()->result_array();
@@ -220,6 +224,7 @@ class Purchase_order_payment extends Admin_Controller
 			$this->db->join('tr_invoice_po d', 'd.no_po = a.no_surat AND d.id_top = e.id', 'left');
 			$this->db->where('e.group_top', 76);
 			$this->db->where('a.status', '2');
+			$this->db->where('a.alur_versi !=', 2);
 			$this->db->group_by('e.id');
 			$this->db->order_by('a.created_on', 'desc');
 			$get_list_po = $this->db->get()->result_array();
@@ -238,6 +243,7 @@ class Purchase_order_payment extends Admin_Controller
 			$this->db->join('tr_invoice_po d', 'd.no_po = a.no_surat AND d.id_top = e.id', 'left');
 			$this->db->where('e.group_top', 98);
 			$this->db->where('a.status', '2');
+			$this->db->where('a.alur_versi !=', 2);
 			$this->db->group_by('e.id');
 			$this->db->order_by('a.created_on', 'desc');
 			$get_list_po = $this->db->get()->result_array();
@@ -1041,6 +1047,7 @@ class Purchase_order_payment extends Admin_Controller
 		$post = $this->input->post();
 		$reason = $this->checkInvoiceInput($post);
 		if ($reason !== null) return $this->rejectWrite($reason);
+		if (Po_post::ada_v2($this->db, array_map('trim', explode(',', $post['nomor_po'])))) return $this->rejectWrite('invalid_input');
 
 		$config['upload_path'] = './uploads/invoice'; //path folder
 		// Folder ini ada di dalam web root: jangan izinkan jenis yang bisa dieksekusi server.
@@ -1657,6 +1664,7 @@ class Purchase_order_payment extends Admin_Controller
 		$this->db->join('tr_invoice_po d', 'd.no_po = a.no_surat AND d.id_top = e.id', 'left');
 		$this->db->where('e.group_top', 76);
 		$this->db->where('a.status', '2');
+		$this->db->where('a.alur_versi !=', 2);
 		$this->db->order_by('a.created_on', 'desc');
 		if ($kode_supplier !== '') {
 			$this->db->where('a.id_suplier', $kode_supplier);
@@ -1832,6 +1840,7 @@ class Purchase_order_payment extends Admin_Controller
 		$this->db->join('tr_invoice_po d', 'd.no_po = a.no_surat AND d.id_top = e.id', 'left');
 		$this->db->where('e.group_top', 77);
 		$this->db->where('a.status', '2');
+		$this->db->where('a.alur_versi !=', 2);
 		$this->db->order_by('a.created_on', 'desc');
 		if ($kode_supplier !== '') {
 			$this->db->where('a.id_suplier', $kode_supplier);
@@ -2006,6 +2015,7 @@ class Purchase_order_payment extends Admin_Controller
 		$this->db->join('tr_invoice_po d', 'd.no_po = a.no_surat AND d.id_top = e.id', 'left');
 		$this->db->where('e.group_top', 78);
 		$this->db->where('a.status', '2');
+		$this->db->where('a.alur_versi !=', 2);
 		$this->db->order_by('a.created_on', 'desc');
 		if ($kode_supplier !== '') {
 			$this->db->where('a.id_suplier', $kode_supplier);

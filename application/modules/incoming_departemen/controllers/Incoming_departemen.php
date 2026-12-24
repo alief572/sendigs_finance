@@ -5,6 +5,8 @@ require_once 'vendor/autoload.php';
 
 use Mpdf\Mpdf;
 
+require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
+
 class Incoming_departemen extends Admin_Controller
 {
 	protected $viewPermission 	= 'Incoming_Departemen.View';
@@ -251,7 +253,7 @@ class Incoming_departemen extends Admin_Controller
 				tr_purchase_order a
 				LEFT JOIN new_supplier b ON b.kode_supplier = a.id_suplier
 			WHERE
-				a.tipe = "pr depart"
+				a.tipe = "pr depart" AND a.alur_versi <> 2
 
 		')->result_array();
 		$list_po	= $this->db->group_by('no_ipp')->get_where('warehouse_adjustment', array('category' => 'incoming non rutin'))->result_array();
@@ -497,6 +499,9 @@ class Incoming_departemen extends Admin_Controller
 			&& $this->validReceiptRows($data['addInMat'], 'qty_in', array('id', 'qty_rev', 'qty_in', 'nm_barang', 'keterangan', 'spec', 'tipe_po')) && $this->allowedUpload('upload_doc');
 		if (!$valid) {
 			return $this->rejectJson('Data tidak valid.', 'invalid_input');
+		}
+		if (Po_post::ada_v2($this->db, array($data['no_po']))) {
+			return $this->rejectJson('PO alur baru diterima lewat menu Incoming PO.', 'invalid_input');
 		}
 		$this->auditData['action'] = 'create';
 		$no_po			= $data['no_po'];
@@ -1182,7 +1187,7 @@ class Incoming_departemen extends Admin_Controller
 					tr_purchase_order a
 					LEFT JOIN new_supplier b ON b.kode_supplier = a.id_suplier
 				WHERE
-					a.tipe = "pr depart" AND
+					a.tipe = "pr depart" AND a.alur_versi <> 2 AND
 					a.id_suplier = ' . $this->db->escape($id_supplier) . '
 			')->result_array();
 		} else {
@@ -1190,6 +1195,7 @@ class Incoming_departemen extends Admin_Controller
 			$this->db->from('tr_purchase_order a');
 			$this->db->join('new_supplier b', 'b.kode_supplier = a.id_suplier', 'left');
 			$this->db->where('a.tipe', 'pr depart');
+			$this->db->where('a.alur_versi !=', 2);
 			$this->db->where('a.id_suplier', $id_supplier);
 			$query1 = $this->db->get_compiled_select();
 

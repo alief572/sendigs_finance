@@ -3,6 +3,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 use Mpdf\Mpdf;
 
+require_once dirname(__DIR__) . '/libraries/Stok_masuk.php';
+require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
+
 class Incoming_stok extends Admin_Controller
 {
   //Permission
@@ -216,6 +219,9 @@ class Incoming_stok extends Admin_Controller
       if (!$hasQty) {
         return $this->rejectJson('Isi minimal satu jumlah penerimaan.', 'invalid_input');
       }
+      if (Po_post::ada_v2($this->db, $documents)) {
+        return $this->rejectJson('PO alur baru diterima lewat menu Incoming PO.', 'invalid_input');
+      }
       $session        = $this->session->userdata('app_session');
       $no_po          = $data['no_po'];
       $no_po = implode(',', $no_po);
@@ -289,8 +295,6 @@ class Incoming_stok extends Admin_Controller
               $value_neraca = $get_value_neraca->value_neraca;
             }
 
-            $id_costbook = generate_no_costbook();
-
             $konversi = 1;
             $get_konversi = $this->db->get_where('accessories', ['id' => $valx['id_barang']])->row();
             if (!empty($get_konversi) && $get_konversi->konversi > 0) {
@@ -301,12 +305,6 @@ class Incoming_stok extends Admin_Controller
             $get_nm_gudang = $this->db->get_where('warehouse', ['id' => $id_gudang])->row();
             if (!empty($get_nm_gudang)) {
               $nm_gudang = $get_nm_gudang->nm_gudang;
-            }
-
-            $stock_terakhir = 0;
-            $get_stock_terakhir = $this->db->get_where('warehouse_stock', ['id_material' => $valx['id_barang'], 'id_gudang' => $id_gudang])->row();
-            if (!empty($get_stock_terakhir)) {
-              $stock_terakhir = $get_stock_terakhir->qty_stock;
             }
 
             $nilai_beli = 0;
@@ -329,107 +327,10 @@ class Incoming_stok extends Admin_Controller
               }
             }
 
-            $value_neraca = 0;
-            $this->db->select('a.value_neraca');
-            $this->db->from('tr_cost_book a');
-            $this->db->where('a.id_material', $valx['id_barang']);
-            $this->db->where('a.id_gudang_ke', $id_gudang);
-            $this->db->order_by('a.created_on', 'desc');
-            $get_value_neraca = $this->db->get()->row();
-            if (!empty($get_value_neraca)) {
-              $value_neraca = $get_value_neraca->value_neraca;
-            }
-
-            $nm_stock = '';
-            $kode_stock = '';
-            $get_stock = $this->db->select('a.id_stock as kode_stock, a.stock_name as nm_stock')
-              ->from('accessories a')
-              ->where('a.id', $valx['id_barang'])
-              ->get()
-              ->row();
-
-            if (!empty($get_stock)) {
-              $nm_stock = $get_stock->nm_stock;
-              $kode_stock = $get_stock->kode_stock;
-            }
-
-            $nilai_costbook = (($value_neraca + ($nilai_beli * $qty_incoming)) / (($stock_terakhir / $konversi) + $qty_incoming));
-
-            $insert_costbook = $this->db->insert('tr_cost_book', [
-              'id' => $id_costbook,
-              'id_material' => $valx['id_barang'],
-              'nm_material' => $nm_stock,
-              'kode_produk' => $kode_stock,
-              'tipe_material' => 'stok',
-              'id_gudang_ke' => $id_gudang,
-              'nm_gudang_ke' => $nm_gudang,
-              'tgl' => date('Y-m-d'),
-              'no_transaksi' => $kode_trans,
-              'jenis_transaksi' => 'In pembelian',
-              'qty_transaksi' => $qty_incoming,
-              'qty' => (($stock_terakhir / $konversi) + $qty_incoming),
-              'nilai_beli' => $nilai_beli,
-              'costbook' => $nilai_costbook,
-              'value_transaksi' => ($nilai_beli * $qty_incoming),
-              'value_neraca' => ($value_neraca + ($nilai_beli * $qty_incoming)),
-              'created_by' => $this->auth->user_id(),
-              'created_on' => date('Y-m-d H:i:s')
-            ]);
-            if (!$insert_costbook) {
+            // Costbook dan price book dicatat lewat pustaka bersama (dipakai juga Incoming PO).
+            $stok_masuk = new Stok_masuk($this->db, $this->auth->user_id());
+            if (!$stok_masuk->catat($valx['id_barang'], $id_gudang, $nm_gudang, $qty_incoming, $nilai_beli, $konversi, $kode_trans)) {
               $this->auditReason = 'write_failed';
-            }
-
-            $arr_warehouse_sub = [];
-            $arr_warehouse_prod = [];
-            $wgere = ['subgudang', 'stok', 'produksi'];
-
-            $get_sub_prod_warehouse = $this->db->query("SELECT id, `desc` FROM warehouse WHERE `desc` IN ('subgudang', 'stok', 'produksi')")->result();
-            foreach ($get_sub_prod_warehouse as $item_ware) {
-              if ($item_ware->desc == 'subgudang' || $item_ware->desc == 'stok') {
-                $arr_warehouse_sub[] = $item_ware->id;
-              } else {
-                $arr_warehouse_prod[] = $item_ware->id;
-              }
-            }
-
-            $ttl_qty_sub = 0;
-            $ttl_qty_prod = 0;
-            $ttl_qty_pusat = 0;
-
-            $get_ttl_qty_sub = $this->db->select_sum('qty_stock', 'ttl_qty_sub')->where('id_material', $valx['id_barang'])->where_in('id_gudang', $arr_warehouse_sub ?: array(''))->get('warehouse_stock')->row();
-            if (!empty($get_ttl_qty_sub)) {
-              $ttl_qty_sub = $get_ttl_qty_sub->ttl_qty_sub;
-            }
-
-            $get_ttl_qty_prod = $this->db->select_sum('qty_stock', 'ttl_qty_prod')->where('id_material', $valx['id_barang'])->where_in('id_gudang', $arr_warehouse_prod ?: array(''))->get('warehouse_stock')->row();
-            if (!empty($get_ttl_qty_prod)) {
-              $ttl_qty_prod = $get_ttl_qty_prod->ttl_qty_prod;
-            }
-
-            $get_ttl_qty_pusat = $this->db->select_sum('qty_stock', 'ttl_qty_pusat')->where('id_material', $valx['id_barang'])->where('id_gudang', '1')->get('warehouse_stock')->row();
-            if (!empty($get_ttl_qty_pusat)) {
-              $ttl_qty_pusat = $get_ttl_qty_pusat->ttl_qty_pusat;
-            }
-
-            $insert_price_book = $this->db->insert('price_book', [
-              'id_material' => $valx['id_barang'],
-              'pusat' => ($ttl_qty_pusat + $qty_incoming),
-              'subgudang' => $ttl_qty_sub,
-              'produksi' => $ttl_qty_prod,
-              'price_book' => $nilai_costbook,
-              'status' => 'Y',
-              'kode_trans' => $kode_trans,
-              'updated_by' => $this->auth->user_id(),
-              'updated_date' => date('Y-m-d H:i:s')
-            ]);
-            if (!$insert_price_book) {
-              $this->auditReason = 'write_failed';
-            }
-
-            $get_stock_barang = $this->db->get_where('warehouse_stock', ['id_material' => $valx['id_barang'], 'id_gudang' => $id_gudang])->row();
-            $stock_barang = 0;
-            if (!empty($get_stock_barang)) {
-              $stock_barang = ($get_stock_barang->qty_stock);
             }
           }
         }
@@ -536,6 +437,7 @@ class Incoming_stok extends Admin_Controller
           'dt_trans_po a',
           array(
             'b.status' => '2',
+            'b.alur_versi !=' => 2,
             'a.idmaterial !=' => '',
             'SUBSTRING(a.idmaterial, 1, 1) !=' => 'M'
           )
@@ -552,6 +454,7 @@ class Incoming_stok extends Admin_Controller
             'dt_trans_po a',
             array(
               'b.status' => '2',
+              'b.alur_versi !=' => 2,
               'a.idmaterial !=' => '',
               'SUBSTRING(a.idmaterial, 1, 1) !=' => 'M'
             )
@@ -950,6 +853,7 @@ class Incoming_stok extends Admin_Controller
           'dt_trans_po a',
           array(
             'b.status' => '2',
+            'b.alur_versi !=' => 2,
             'a.idmaterial !=' => '',
             'SUBSTRING(a.idmaterial, 1, 1) !=' => 'M',
             'b.id_suplier' => $kode_supplier,
@@ -968,6 +872,7 @@ class Incoming_stok extends Admin_Controller
             'dt_trans_po a',
             array(
               'b.status' => '2',
+              'b.alur_versi !=' => 2,
               'a.idmaterial !=' => '',
               'SUBSTRING(a.idmaterial, 1, 1) !=' => 'M',
               'b.id_suplier' => $kode_supplier,

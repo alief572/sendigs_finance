@@ -667,7 +667,13 @@ class Approval_po extends Admin_Controller
     $no_po = $this->input->post('no_po');
     $tanggal = $this->input->post('tanggal');
     if (!$this->validId($no_po) || !$this->validId($tanggal)) return $this->rejectWrite('invalid_input');
-    if (!$this->db->get_where('tr_purchase_order', array('no_po' => $no_po))->row()) return $this->rejectWrite('not_found');
+    $po = $this->db->get_where('tr_purchase_order', array('no_po' => $no_po))->row();
+    if (!$po) return $this->rejectWrite('not_found');
+    // PO alur baru: pembuat tidak boleh memutuskan PO-nya sendiri (NFR-PO-05).
+    if ((int)($po->alur_versi ?? 1) === 2 && (string)($po->created_by ?? '') === (string)$this->auth->user_id()) {
+      echo json_encode(array('status' => 0, 'pesan' => 'PO tidak bisa disetujui / ditolak oleh pembuatnya sendiri.'));
+      return array('reason' => 'invalid_input');
+    }
 
     $code = $this->Pr_model->generate_code($tanggal);
     $reason = $this->transact(function () use ($no_po, $data) {
