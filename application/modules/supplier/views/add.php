@@ -1,382 +1,136 @@
 <?php
-
-$id          	= (!empty($header[0]->id)) ? $header[0]->id : '';
-$kode_supplier  = (!empty($header[0]->kode_supplier)) ? $header[0]->kode_supplier : '';
-$nama   		= (!empty($header[0]->nama)) ? $header[0]->nama : '';
-$id_country   	= (!empty($header[0]->id_country)) ? $header[0]->id_country : 'IDN';
-$id_provinsi   	= (!empty($header[0]->id_provinsi)) ? $header[0]->id_provinsi : '';
-$id_currency   	= (!empty($header[0]->id_currency)) ? $header[0]->id_currency : 'IDR';
-$telp   		= (!empty($header[0]->telp)) ? $header[0]->telp : '';
-$telp2   		= (!empty($header[0]->telp2)) ? $header[0]->telp2 : '';
-$fax   			= (!empty($header[0]->fax)) ? $header[0]->fax : '';
-$email   		= (!empty($header[0]->email)) ? $header[0]->email : '';
-$email2   		= (!empty($header[0]->email2)) ? $header[0]->email2 : '';
-$email3   		= (!empty($header[0]->email3)) ? $header[0]->email3 : '';
-$contact   		= (!empty($header[0]->contact)) ? $header[0]->contact : '';
-$contact_person	= (!empty($header[0]->contact_person)) ? $header[0]->contact_person : '';
-$tax_number   	= (!empty($header[0]->tax_number)) ? $header[0]->tax_number : '';
-$address   		= (!empty($header[0]->address)) ? $header[0]->address : '';
-$tax_address   	= (!empty($header[0]->tax_address)) ? $header[0]->tax_address : '';
-$note   		= (!empty($header[0]->note)) ? $header[0]->note : '';
-$bank_account   = (!empty($header[0]->bank_account)) ? $header[0]->bank_account : '';
-
-// print_r($header);
+$h = !empty($header[0]) ? $header[0] : null;
+$v = function ($k, $default = '') use ($h) { return $h && isset($h->$k) && $h->$k !== null ? (string) $h->$k : $default; };
+$jenis = $v('jenis', 'vendor');
+$pkp = $h ? $v('pkp') : '1';
+$rows = $rekening ?: array(array('bank' => '', 'nomor' => $v('bank_account'), 'atas_nama' => '', 'utama' => 1));
+$input = function ($name, $label, $class = '', $required = false, $max = 100) use ($v) {
+	return '<div class="pf-f ' . $class . '"><label for="f_' . $name . '">' . $label . ($required ? ' <b class="text-red">*</b>' : '') . '</label><input class="form-control input-sm" id="f_' . $name . '" name="' . $name . '" maxlength="' . $max . '" value="' . html_escape($v($name)) . '"></div>';
+};
+$n = 0;
 ?>
-
-<form id="data-form" method="post">
-	<div class="row">
-		<div class="col-sm-12">
-			<div class="col-sm-6">
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Supplier Name <span class='text-red'>*</span></label>
-					</div>
-					<div class="col-md-8">
-						<input type="hidden" name="id" id="id" value="<?= html_escape($id); ?>">
-						<input type="hidden" name="kode_supplier" id="kode_supplier" value="<?= html_escape($kode_supplier); ?>">
-						<input type="text" name="nama" id="nama" class='form-control input-md' placeholder='Supplier Name' value="<?= html_escape($nama); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Country</label>
-					</div>
-					<div class="col-md-8">
-						<select id="id_country" name="id_country" class="form-control select">
-							<?php foreach ($country as $val => $value) {
-								$sel = ($value['iso3'] == $id_country) ? 'selected' : '';
-							?>
-								<option value="<?= $value['iso3']; ?>" <?= $sel; ?>><?= strtoupper($value['name']) ?></option>
-							<?php } ?>
-						</select>
-					</div>
-				</div>
-			</div>
-			<div class="col-sm-6">
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Provinsi</label>
-					</div>
-					<div class="col-md-8">
-						<select id="id_provinsi" name="id_provinsi" class="form-control select">
-							<option value="0">Select Provinsi</option>
-							<?php foreach ($provinsi as $val => $value) {
-								$sel = ($value['id_prov'] == $id_provinsi) ? 'selected' : '';
-							?>
-								<option value="<?= $value['id_prov']; ?>" <?= $sel; ?>><?= strtoupper($value['nama']) ?></option>
-							<?php } ?>
-						</select>
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<div class="col-sm-12">
-			<div class="col-sm-6">
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Telephone</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="telp" id="telp" class='form-control input-md' placeholder='Telephone' value="<?= html_escape($telp); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Telephone 2</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="telp2" id="telp2" class='form-control input-md' placeholder='Telephone 2' value="<?= html_escape($telp2); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Fax</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="fax" id="fax" class='form-control input-md' placeholder='Fax' value="<?= html_escape($fax); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Address</label>
-					</div>
-					<div class="col-md-8">
-						<textarea name='address' id='address' class='form-control input-md' placeholder='Address' rows='2'><?= html_escape($address); ?></textarea>
-					</div>
-				</div>
-			</div>
-			<div class="col-sm-6">
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Email</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="email" id="email" class='form-control input-md' placeholder='Email' value="<?= html_escape($email); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Email 2</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="email2" id="email2" class='form-control input-md' placeholder='Email 2' value="<?= html_escape($email2); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Email 3</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="email3" id="email3" class='form-control input-md' placeholder='Email 3' value="<?= html_escape($email3); ?>">
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<div class="col-sm-12">
-			<div class="col-sm-6">
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Contact</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="contact" id="contact" class='form-control input-md' placeholder='Contact' value="<?= html_escape($contact); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Tax Number</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="tax_number" id="tax_number" class='form-control input-md' placeholder='Tax Number' value="<?= html_escape($tax_number); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Currency</label>
-					</div>
-					<div class="col-md-8">
-						<select id="id_currency" name="id_currency" class="form-control input-md chosen-select">
-							<!-- <option value="0">Select Currency</option> -->
-							<?php foreach ($currency as $val => $value) {
-								$sel = ($value['kode'] == $id_currency) ? 'selected' : '';
-							?>
-								<option value="<?= $value['kode']; ?>" <?= $sel; ?>><?= strtoupper($value['kode'] . ' - ' . $value['mata_uang']) ?></option>
-							<?php } ?>
-						</select>
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Note</label>
-					</div>
-					<div class="col-md-8">
-						<textarea name='note' id='note' class='form-control input-md' placeholder='Note' rows='2'><?= html_escape($note); ?></textarea>
-					</div>
-				</div>
-			</div>
-			<div class="col-sm-6">
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Contact Person</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="contact_person" id="contact_person" class='form-control input-md' placeholder='Contact Person' value="<?= html_escape($contact_person); ?>">
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Tax Address</label>
-					</div>
-					<div class="col-md-8">
-						<textarea name='tax_address' id='tax_address' class='form-control input-md' placeholder='Tax Address' rows='2'><?= html_escape($tax_address); ?></textarea>
-					</div>
-				</div>
-				<div class="form-group row">
-					<div class="col-md-4">
-						<label for="customer">Bank Account</label>
-					</div>
-					<div class="col-md-8">
-						<input type="text" name="bank_account" id="bank_account" class='form-control input-md' placeholder='Bank Account' value="<?= html_escape($bank_account); ?>">
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<center>
-			<button type="submit" class="btn btn-success" ame="save" id="save"><i class="fa fa-save"></i> Save</button>
-		</center>
+<link rel="stylesheet" href="<?= base_url('assets/css/master-supplier.css?v=' . filemtime(FCPATH . 'assets/css/master-supplier.css')) ?>">
+<div class="box box-primary">
+	<div class="box-header">
+		<span class="box-title"><?= $h ? 'Edit supplier ' . html_escape($v('kode_supplier')) : 'Tambah supplier' ?></span>
+		<a class="btn btn-default btn-sm pull-right" href="<?= site_url('supplier') ?>"><i class="fa fa-arrow-left"></i> Kembali ke daftar</a>
 	</div>
-</form>
+	<div class="box-body">
+		<form id="data-form" method="post" novalidate>
+			<input type="hidden" name="id" value="<?= html_escape($v('id')) ?>">
 
+			<div class="pf-sec">
+				<div class="pf-h"><span class="pf-n">1</span><b>Identitas</b></div>
+				<div class="pf-grid">
+					<?= $input('nama', 'Nama Supplier', 'span2', true, 255) ?>
+					<div class="pf-f"><label>Kode</label><input class="form-control input-sm" value="<?= html_escape($v('kode_supplier', '(otomatis)')) ?>" readonly></div>
+					<div class="pf-f"><label for="f_jenis">Jenis supplier <b class="text-red">*</b></label><select class="form-control input-sm" id="f_jenis" name="jenis">
+						<?php foreach (Supplier_rules::JENIS as $k => $label) : ?><option value="<?= $k ?>" <?= $jenis === $k ? 'selected' : '' ?>><?= $label ?></option><?php endforeach ?></select></div>
+					<div class="pf-f span4" id="ecomInfo" style="display:none"><div class="tamp-note">E-commerce cukup <b>1 supplier</b>. Harga tayang, link produk, dan screenshot dicatat saat input harga marketplace di RFQ.</div></div>
+					<div class="pf-f"><label for="f_aktif">Status</label><select class="form-control input-sm" id="f_aktif" name="aktif"><option value="1">Aktif</option><option value="0" <?= $v('aktif', '1') === '0' ? 'selected' : '' ?>>Nonaktif</option></select></div>
+					<?= $input('address', 'Alamat', 'span2', false, 5000) ?>
+					<?= $input('telp', 'Telepon', '', false, 20) ?>
+					<?= $input('contact_person', 'Contact person') ?>
+				</div>
+			</div>
 
-<script src="<?= base_url('assets/js/autoNumeric.js') ?>"></script>
-<style media="screen">
-	.datepicker {
-		cursor: pointer;
-		padding-left: 12px;
-	}
-</style>
-<script type="text/javascript">
-	//$('#input-kendaraan').hide();
-	var base_url = '<?php echo base_url(); ?>';
-	var active_controller = '<?php echo ($this->uri->segment(1)); ?>';
+			<div class="pf-sec">
+				<div class="pf-h"><span class="pf-n">2</span><b>Pajak</b></div>
+				<div class="pf-grid">
+					<div class="pf-f"><label for="f_pkp">Status PKP <b class="text-red">*</b></label><select class="form-control input-sm" id="f_pkp" name="pkp">
+						<option value="" <?= $pkp === '' ? 'selected' : '' ?>>- pilih -</option><option value="1" <?= $pkp === '1' ? 'selected' : '' ?>>PKP (PPN 11%)</option><option value="0" <?= $pkp === '0' ? 'selected' : '' ?>>Non-PKP (tanpa PPN)</option></select></div>
+					<div class="pf-f"><label for="f_tax_number">NPWP <b class="text-red" id="npwpWajib">*</b></label><input class="form-control input-sm" id="f_tax_number" name="tax_number" maxlength="100" value="<?= html_escape($v('tax_number')) ?>"></div>
+				</div>
+			</div>
 
-	$(document).ready(function() {
-		$('.chosen-select').select2();
-		$(".datepicker").datepicker();
-		$(".autoNumeric4").autoNumeric('init', {
-			mDec: '4',
-			aPad: false
+			<div class="pf-sec">
+				<div class="pf-h"><span class="pf-n">3</span><b>Email</b><small>email 1 dipakai untuk kirim RFQ / PO, email 2&ndash;3 sebagai CC</small></div>
+				<div class="pf-grid">
+					<?= $input('email', 'Email 1', '', true) ?>
+					<?= $input('email2', 'Email 2') ?>
+					<?= $input('email3', 'Email 3', 'span2') ?>
+					<?= $input('note', 'Catatan', 'span4', false, 5000) ?>
+				</div>
+			</div>
+
+			<div class="pf-sec">
+				<div class="pf-h"><span class="pf-n">4</span><b>Rekening bank</b><small>bisa lebih dari 1; pilih 1 rekening <b>utama</b> (default saat Create PO / Receive Invoice)</small></div>
+				<div class="table-responsive"><table class="table table-bordered" id="rekTable">
+					<thead><tr><th style="width:22%">Bank</th><th style="width:26%">No. Rekening</th><th>Atas Nama <small class="text-muted">(default: nama supplier)</small></th><th class="text-center" style="width:70px">Utama</th><th style="width:40px"></th></tr></thead>
+					<tbody>
+						<?php foreach ($rows as $i => $r) : ?>
+							<tr><td><input class="form-control input-sm" name="rek[<?= $i ?>][bank]" maxlength="50" value="<?= html_escape($r['bank']) ?>" placeholder="mis. BCA" aria-label="Bank"></td>
+								<td><input class="form-control input-sm" name="rek[<?= $i ?>][nomor]" maxlength="50" value="<?= html_escape($r['nomor']) ?>" aria-label="No. Rekening"></td>
+								<td><input class="form-control input-sm" name="rek[<?= $i ?>][atas_nama]" maxlength="255" value="<?= html_escape($r['atas_nama']) ?>" aria-label="Atas Nama"></td>
+								<td class="text-center"><input type="radio" name="rek_utama" value="<?= $i ?>" <?= $r['utama'] ? 'checked' : '' ?> aria-label="Rekening utama"></td>
+								<td class="text-center"><button type="button" class="btn btn-default btn-xs rek-hapus" title="Hapus rekening">&times;</button></td></tr>
+						<?php endforeach ?>
+					</tbody>
+				</table></div>
+				<button type="button" class="btn btn-default btn-xs" id="rekTambah"><i class="fa fa-plus"></i> Tambah rekening</button>
+			</div>
+
+			<?php if ($h && $jenis !== 'ecom') : ?>
+				<div class="pf-sec">
+					<div class="pf-h"><span class="pf-n">5</span><b>Penilaian</b> <?php $this->load->view('supplier/_rata', array('penilaian' => $penilaian)) ?> <small>tambah penilaian lewat tombol Nilai di daftar supplier</small></div>
+					<?php $this->load->view('supplier/_riwayat', array('penilaian' => $penilaian)) ?>
+				</div>
+			<?php endif ?>
+
+			<details class="pf-sec">
+				<summary><b>Data tambahan</b> <small class="text-muted">negara, provinsi, mata uang, telepon 2, fax, contact, alamat pajak</small></summary>
+				<div class="pf-grid" style="margin-top:10px">
+					<div class="pf-f"><label for="f_id_country">Negara</label><select class="form-control input-sm" id="f_id_country" name="id_country">
+						<?php foreach ($country as $c) : ?><option value="<?= $c['iso3'] ?>" <?= $c['iso3'] == $v('id_country', 'IDN') ? 'selected' : '' ?>><?= html_escape(strtoupper($c['name'])) ?></option><?php endforeach ?></select></div>
+					<div class="pf-f"><label for="f_id_provinsi">Provinsi</label><select class="form-control input-sm" id="f_id_provinsi" name="id_provinsi"><option value="0">-</option>
+						<?php foreach ($provinsi as $p) : ?><option value="<?= $p['id_prov'] ?>" <?= $p['id_prov'] == $v('id_provinsi') ? 'selected' : '' ?>><?= html_escape(strtoupper($p['nama'])) ?></option><?php endforeach ?></select></div>
+					<div class="pf-f span2"><label for="f_id_currency">Mata uang</label><select class="form-control input-sm" id="f_id_currency" name="id_currency">
+						<?php foreach ($currency as $m) : ?><option value="<?= $m['kode'] ?>" <?= $m['kode'] == $v('id_currency', 'IDR') ? 'selected' : '' ?>><?= html_escape(strtoupper($m['kode'] . ' - ' . $m['mata_uang'])) ?></option><?php endforeach ?></select></div>
+					<?= $input('telp2', 'Telepon 2', '', false, 20) ?>
+					<?= $input('fax', 'Fax', '', false, 20) ?>
+					<?= $input('contact', 'Contact', 'span2') ?>
+					<?= $input('tax_address', 'Alamat pajak', 'span4', false, 5000) ?>
+				</div>
+			</details>
+
+			<button type="submit" class="btn btn-primary btn-sm" id="save"><i class="fa fa-save"></i> Simpan Supplier</button>
+		</form>
+	</div>
+</div>
+
+<script>
+	$(function() {
+		var urut = $('#rekTable tbody tr').length, sibuk = false;
+		function baris(i) {
+			return '<tr><td><input class="form-control input-sm" name="rek[' + i + '][bank]" maxlength="50" placeholder="mis. BCA" aria-label="Bank"></td><td><input class="form-control input-sm" name="rek[' + i + '][nomor]" maxlength="50" aria-label="No. Rekening"></td>' +
+				'<td><input class="form-control input-sm" name="rek[' + i + '][atas_nama]" maxlength="255" aria-label="Atas Nama"></td><td class="text-center"><input type="radio" name="rek_utama" value="' + i + '" aria-label="Rekening utama"></td>' +
+				'<td class="text-center"><button type="button" class="btn btn-default btn-xs rek-hapus" title="Hapus rekening">&times;</button></td></tr>';
+		}
+		function utamaAda() { if (!$('[name=rek_utama]:checked').length) $('[name=rek_utama]').first().prop('checked', true); }
+		$('#rekTambah').on('click', function() { $('#rekTable tbody').append(baris(urut++)); utamaAda(); });
+		$('#rekTable').on('click', '.rek-hapus', function() {
+			$(this).closest('tr').remove();
+			if (!$('#rekTable tbody tr').length) $('#rekTable tbody').append(baris(urut++));
+			utamaAda();
 		});
+		function pajak() {
+			$('#npwpWajib').toggle($('#f_pkp').val() === '1');
+			$('#ecomInfo').toggle($('#f_jenis').val() === 'ecom');
+		}
+		$('#f_pkp').on('change', pajak);
+		$('#f_jenis').on('change', function() { if ($(this).val() === 'ecom') $('#f_pkp').val('0'); pajak(); });
+		pajak();
 
-		//add part
-		$(document).on('click', '.addPart', function() {
-			// loading_spinner();
-			var get_id = $(this).parent().parent().attr('id');
-			// console.log(get_id);
-			var split_id = get_id.split('_');
-			var id = parseInt(split_id[1]) + 1;
-			var id_bef = split_id[1];
-
-			$.ajax({
-				url: base_url + active_controller + '/get_add/' + id,
-				cache: false,
-				type: "POST",
-				dataType: "json",
-				success: function(data) {
-					$("#add_" + id_bef).before(data.header);
-					$("#add_" + id_bef).remove();
-					$('.chosen_select').select2({
-						width: '100%'
-					});
-					$('.autoNumeric4').autoNumeric('init', {
-						mDec: '4',
-						aPad: false
-					});
-					swal.close();
-				},
-				error: function() {
-					swal({
-						title: "Error Message !",
-						text: 'Connection Time Out. Please try again..',
-						type: "warning",
-						timer: 3000,
-						showCancelButton: false,
-						showConfirmButton: false,
-						allowOutsideClick: false
-					});
-				}
-			});
-		});
-
-		//delete part
-		$(document).on('click', '.delPart', function() {
-			var get_id = $(this).parent().parent().attr('class');
-			$("." + get_id).remove();
-		});
-
-		//add part
-		$(document).on('click', '#back', function() {
-			window.location.href = base_url + active_controller;
-		});
-
-		$('#save').click(function(e) {
+		$('#data-form').on('submit', function(e) {
 			e.preventDefault();
-			var nama = $('#nama').val();
-
-			if (nama == '') {
-				swal({
-					title: "Error Message!",
-					text: 'Supplier name empty, select first ...',
-					type: "warning"
-				});
-
-				$('#save').prop('disabled', false);
-				return false;
-			}
-
-			swal({
-					title: "Are you sure?",
-					text: "You will not be able to process again this data!",
-					type: "warning",
-					showCancelButton: true,
-					confirmButtonClass: "btn-danger",
-					confirmButtonText: "Yes, Process it!",
-					cancelButtonText: "No, cancel process!",
-					closeOnConfirm: true,
-					closeOnCancel: false
-				},
-				function(isConfirm) {
-					if (isConfirm) {
-						var formData = new FormData($('#data-form')[0]);
-						var baseurl = base_url + active_controller + '/add'
-						$.ajax({
-							url: baseurl,
-							type: "POST",
-							data: formData,
-							cache: false,
-							dataType: 'json',
-							processData: false,
-							contentType: false,
-							success: function(data) {
-								if (data.status == 1) {
-									swal({
-										title: "Save Success!",
-										text: data.pesan,
-										type: "success",
-										timer: 3000,
-										showCancelButton: false,
-										showConfirmButton: false,
-										allowOutsideClick: false
-									});
-									window.location.href = base_url + active_controller;
-								} else {
-
-									if (data.status == 2) {
-										swal({
-											title: "Save Failed!",
-											text: data.pesan,
-											type: "warning",
-											timer: 3000,
-											showCancelButton: false,
-											showConfirmButton: false,
-											allowOutsideClick: false
-										});
-									} else {
-										swal({
-											title: "Save Failed!",
-											text: data.pesan,
-											type: "warning",
-											timer: 3000,
-											showCancelButton: false,
-											showConfirmButton: false,
-											allowOutsideClick: false
-										});
-									}
-
-								}
-							},
-							error: function() {
-
-								swal({
-									title: "Error Message !",
-									text: 'An Error Occured During Process. Please try again..',
-									type: "warning",
-									timer: 7000,
-									showCancelButton: false,
-									showConfirmButton: false,
-									allowOutsideClick: false
-								});
-							}
-						});
-					} else {
-						swal("Cancelled", "Data can be process again :)", "error");
-						return false;
-					}
-				});
+			if (sibuk) return;
+			sibuk = true;
+			$('#save').prop('disabled', true);
+			var gagal = function(msg) { sibuk = false; $('#save').prop('disabled', false); swal('Gagal', msg, 'error'); };
+			$.ajax({url: siteurl + 'supplier/add', type: 'post', data: $(this).serialize(), dataType: 'json'}).done(function(r) {
+				if (r.status != 1) return gagal(r.pesan);
+				swal({title: 'Sukses', text: r.pesan, type: 'success'}, function() { location.href = siteurl + 'supplier'; });
+			}).fail(function() { gagal('Proses gagal; muat ulang halaman.'); });
 		});
-
 	});
 </script>

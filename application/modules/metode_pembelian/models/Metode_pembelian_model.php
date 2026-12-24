@@ -720,7 +720,8 @@ class Metode_pembelian_model extends BF_Model
 	{
 
 		$data_Group			= $this->master_model->getArray('groups', array(), 'id', 'name');
-		$query = "SELECT kode_supplier AS id_supplier, nama AS nm_supplier FROM new_supplier ORDER BY nm_supplier ASC ";
+		require_once dirname(__DIR__, 2) . '/supplier/libraries/Supplier_rules.php';
+		$query = "SELECT kode_supplier AS id_supplier, nama AS nm_supplier FROM new_supplier" . (Supplier_rules::where_aktif($this->db) ? ' WHERE aktif = 1' : '') . " ORDER BY nm_supplier ASC ";
 		$restQuery = $this->db->query($query)->result_array();
 		$data = array(
 			'title'			=> 'Add Group PR',

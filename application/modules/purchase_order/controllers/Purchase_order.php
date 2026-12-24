@@ -3620,7 +3620,9 @@ class Purchase_order extends Admin_Controller
 		$customers = $this->db->get_where('customer', ['deleted_by' => null])->result();
 		$karyawan = $this->db->get_where('ms_karyawan', ['deleted_by' => null])->result();
 		$mata_uang = $this->db->get_where('mata_uang', ['deleted' => null])->result();
-		$list_supplier = $this->db->get_where('new_supplier', ['deleted_by' => null])->result();
+		// Supplier nonaktif tidak bisa dipilih untuk PO baru (FR-RFQ-08).
+		require_once dirname(__DIR__, 2) . '/supplier/libraries/Supplier_rules.php';
+		$list_supplier = $this->db->get_where('new_supplier', ['deleted_by' => null] + Supplier_rules::where_aktif($this->db))->result();
 		// $list_department = $this->db->select('id, nama')->get_where('ms_department', ['deleted_by' => null])->result();
 
 		$this->hris->select('a.id, a.name as nm_dept, b.name as nm_comp');

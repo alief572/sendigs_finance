@@ -1,228 +1,93 @@
 <?php
-$ENABLE_ADD     = has_permission('Master_Supplier.Add');
-$ENABLE_MANAGE  = has_permission('Master_Supplier.Manage');
-$ENABLE_VIEW    = has_permission('Master_Supplier.View');
-$ENABLE_DELETE  = has_permission('Master_Supplier.Delete');
+$ENABLE_ADD = has_permission('Master_Supplier.Add');
 ?>
-<style type="text/css">
-	thead input {
-		width: 100%;
-	}
-</style>
-<div id='alert_edit' class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
 <link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
+<link rel="stylesheet" href="<?= base_url('assets/css/master-supplier.css?v=' . filemtime(FCPATH . 'assets/css/master-supplier.css')) ?>">
 
 <div class="box">
-	<div class="box-header">
-		<span class="pull-left">
-			<?php if ($ENABLE_ADD) : ?>
-				<!-- <a class="btn btn-success btn-sm" href="<?= base_url('supplier/add') ?>" title="Add"> <i class="fa fa-plus">&nbsp;</i>Add</a> -->
-				<a class="btn btn-success btn-sm add_supplier" href="javascript:void(0)" title="Add"><i class="fa fa-plus">&nbsp;</i>Tambah Data</a>
-			<?php endif; ?>
-			<a class="btn btn-warning btn-sm" href="<?= base_url('supplier/excel_report_all') ?>" target='_blank' title="Download Excel"> <i class="fa fa-file-excel-o">&nbsp;</i>&nbsp;Download Excel</a>
-
-		</span>
-	</div>
-	<!-- /.box-header -->
-	<div class="box-body">
-		<table id="example1" class="table table-bordered table-striped">
-			<thead>
-				<tr>
-					<th>#</th>
-					<th>Supplier Name</th>
-					<th>Country</th>
-					<th>Telp</th>
-					<th>Fax</th>
-					<th>Email</th>
-					<th>Last By</th>
-					<th class='text-center'>Last Date</th>
-					<th>Action</th>
-				</tr>
-			</thead>
-
-			<tbody></tbody>
-		</table>
-	</div>
-	<!-- /.box-body -->
-</div>
-
-
-<div class="modal modal-default fade" id="dialog-popup" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
-	<div class="modal-dialog modal-lg" style='width:70%;'>
-		<div class="modal-content">
-			<div class="modal-header">
-				<button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
-				<h4 class="modal-title" id="myModalLabel"><span class="fa fa-users"></span>&nbsp;Detail Data</h4>
-			</div>
-			<div class="modal-body" id="ModalView">
-				...
-			</div>
+	<div class="box-header sup-head">
+		<div class="text-muted" style="font-size:12.5px">Daftar supplier untuk <b>RFQ</b> dan <b>Create PO</b> (hanya yang aktif). Ditambah / diubah oleh <b>Purchasing</b>, tanpa pengecekan Finance.</div>
+		<div>
+			<a class="btn btn-warning btn-sm" href="<?= base_url('supplier/excel_report_all') ?>" target="_blank"><i class="fa fa-file-excel-o"></i>&nbsp;Download Excel</a>
+			<?php if ($ENABLE_ADD) : ?><a class="btn btn-success btn-sm" href="<?= site_url('supplier/add') ?>"><i class="fa fa-plus"></i>&nbsp;Tambah supplier</a><?php endif ?>
 		</div>
 	</div>
+	<div class="box-body">
+		<div class="sup-filter">
+			<div class="form-group"><label for="supStatus">Status</label>
+				<select class="form-control input-sm" id="supStatus"><option value="aktif">Aktif</option><option value="non">Nonaktif</option><option value="">Semua</option></select></div>
+			<div class="form-group"><label for="supCari">Cari</label>
+				<input type="search" class="form-control input-sm" id="supCari" placeholder="nama, kode, email, NPWP, rekening"></div>
+		</div>
+		<div class="table-responsive">
+			<table id="supTable" class="table table-bordered table-striped" style="width:100%">
+				<thead><tr><th>Kode</th><th>Supplier</th><th>Penilaian</th><th>PKP / NPWP</th><th>Email</th><th>Contact</th><th>Rekening</th><th>Status</th><th class="text-center">Aksi</th></tr></thead>
+				<tbody></tbody>
+			</table>
+		</div>
+	</div>
+</div>
 
-	<!-- DataTables -->
-	<script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
-	<script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
+<div class="modal fade" id="modalNilai" tabindex="-1" role="dialog" aria-labelledby="judulNilai">
+	<div class="modal-dialog modal-lg" role="document"><div class="modal-content">
+		<div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup">&times;</button>
+			<h4 class="modal-title" id="judulNilai"><i class="fa fa-star text-yellow"></i> Penilaian supplier <span id="namaNilai"></span></h4></div>
+		<div class="modal-body"></div>
+		<div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+			<button type="button" class="btn btn-primary" id="simpanNilai"><i class="fa fa-save"></i> Simpan penilaian</button></div>
+	</div></div>
+</div>
 
-	<!-- page script -->
-	<script type="text/javascript">
-		$(document).on('click', '.detail', function() {
-			var no_bom = $(this).data('no_bom');
-			// alert(id);
-			$("#head_title").html("<i class='fa fa-list-alt'></i><b>Detail Bill Of Material</b>");
-			$.ajax({
-				type: 'POST',
-				url: base_url + active_controller + 'detail/' + no_bom,
-				data: {
-					'no_bom': no_bom
-				},
-				success: function(data) {
-					$("#dialog-popup").modal();
-					$("#ModalView").html(data);
-
-				}
-			})
+<script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
+<script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
+<script>
+	$(function() {
+		var tabel = $('#supTable').DataTable({
+			serverSide: true, processing: true, destroy: true, autoWidth: false, dom: 'rt<"sup-kaki"ip>', pageLength: 20,
+			order: [[1, 'asc']], columnDefs: [{orderable: false, targets: [6, 8]}],
+			ajax: {url: siteurl + 'supplier/get_json_supplier', type: 'post', data: function(d) { d.status = $('#supStatus').val(); d.search.value = $('#supCari').val(); }}
 		});
-		$(document).on('click', '.add', function() {
-			$("#head_title").html("<i class='fa fa-list-alt'></i><b>Tambah Inventory</b>");
-			$.ajax({
-				type: 'POST',
-				url: siteurl + 'inventory_1/addInventory',
-				success: function(data) {
-					$("#dialog-popup").modal();
-					$("#ModalView").html(data);
+		$('#modalNilai').appendTo('body');
+		$('#supStatus').on('change', function() { tabel.ajax.reload(); });
+		var tunda; $('#supCari').on('input', function() { clearTimeout(tunda); tunda = setTimeout(function() { tabel.ajax.reload(); }, 400); });
 
-				}
-			})
-		});
-
-		// FORM MODAL ADD SUPPLIER
-		$(document).on('click', '.add_supplier', function() {
-			$("#head_title").html("<i class='fa fa-list-alt'></i><b>Tambah Data</b>");
-			$.ajax({
-				type: 'POST',
-				url: siteurl + 'supplier/add',
-				success: function(data) {
-					$("#dialog-popup").modal();
-					$("#ModalView").html(data);
-				}
-			})
-		});
-
-		//FORM MODAL EDIT SUPPLIER
-		$(document).on('click', '.edit_supplier', function() {
-			const id = $(this).data('id');
-
-			$("#head_title").html("<i class='fa fa-edit'></i><b>Edit Data</b>");
-			$.ajax({
-				type: 'POST',
-				url: siteurl + 'supplier/edit',
-				data: {
-					id: id
-				}, // Kirim sebagai POST
-				success: function(data) {
-					$("#dialog-popup").modal();
-					$("#ModalView").html(data);
-				}
-			});
-		});
-
-		// DELETE DATA
-		$(document).on('click', '.delete', function(e) {
-			e.preventDefault()
-			var id = $(this).data('id');
-			// alert(id);
-			swal({
-					title: "Anda Yakin?",
-					text: "Data BOM akan di hapus !",
-					type: "warning",
-					showCancelButton: true,
-					confirmButtonClass: "btn-info",
-					confirmButtonText: "Ya, Hapus!",
-					cancelButtonText: "Batal",
-					closeOnConfirm: false
-				},
-				function() {
-					$.ajax({
-						type: 'POST',
-						url: base_url + active_controller + '/hapus',
-						dataType: "json",
-						data: {
-							'id': id
-						},
-						success: function(result) {
-							if (result.status == '1') {
-								swal({
-										title: "Sukses",
-										text: "Data berhasil dihapus.",
-										type: "success"
-									},
-									function() {
-										window.location.reload(true);
-									})
-							} else {
-								swal({
-									title: "Error",
-									text: "Data error. Gagal hapus data",
-									type: "error"
-								})
-
-							}
-						},
-						error: function() {
-							swal({
-								title: "Error",
-								text: "Data error. Gagal request Ajax",
-								type: "error"
-							})
-						}
-					})
-				});
-
-		});
-
-		$(function() {
-			DataTables();
-		});
-
-
-		function DataTables() {
-			var dataTable = $('#example1').DataTable({
-				// "scrollX": true,
-				"scrollY": "500",
-				"scrollCollapse": true,
-				"processing": true,
-				"serverSide": true,
-				"stateSave": true,
-				"bAutoWidth": true,
-				"destroy": true,
-				"responsive": true,
-				"aaSorting": [
-					[1, "asc"]
-				],
-				"columnDefs": [{
-					"targets": 'no-sort',
-					"orderable": false,
-				}],
-				"sPaginationType": "simple_numbers",
-				"iDisplayLength": 10,
-				"aLengthMenu": [
-					[10, 20, 50, 100, 150],
-					[10, 20, 50, 100, 150]
-				],
-				"ajax": {
-					url: base_url + active_controller + '/get_json_supplier',
-					type: "post",
-					data: function(d) {
-						// d.kode_partner = $('#kode_partner').val()
-					},
-					cache: false,
-					error: function() {
-						$(".my-grid-error").html("");
-						$("#my-grid").append('<tbody class="my-grid-error"><tr><th colspan="3">No data found in the server</th></tr></tbody>');
-						$("#my-grid_processing").css("display", "none");
-					}
-				}
-			});
+		function kirim(url, data, selesai, gagal) {
+			$.ajax({url: siteurl + url, type: 'post', data: data, dataType: 'json'}).done(function(r) {
+				if (r.status != 1) return gagal(r.pesan);
+				selesai(r);
+			}).fail(function() { gagal('Proses gagal; muat ulang halaman.'); });
 		}
-	</script>
+		function galat(msg) { swal('Gagal', msg, 'error'); }
+		function sukses(msg) { swal('Sukses', msg, 'success'); tabel.ajax.reload(null, false); }
+
+		$('#supTable').on('click', '.btn-status', function() {
+			var b = $(this), aktif = b.data('aktif');
+			swal({title: (aktif == 1 ? 'Aktifkan ' : 'Nonaktifkan ') + b.data('nama') + '?', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya', cancelButtonText: 'Batal'}, function(ok) {
+				if (ok) kirim('supplier/status', {id: b.data('id'), aktif: aktif}, function(r) { setTimeout(function() { sukses(r.pesan); }, 200); }, galat);
+			});
+		}).on('click', '.delete', function() {
+			var id = $(this).data('id');
+			swal({title: 'Anda Yakin?', text: 'Data supplier akan dihapus!', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, Hapus!', cancelButtonText: 'Batal'}, function(ok) {
+				if (ok) kirim('supplier/hapus', {id: id}, function() { setTimeout(function() { sukses('Data berhasil dihapus.'); }, 200); }, galat);
+			});
+		}).on('click', '.btn-nilai', function() {
+			var $isi = $('#modalNilai .modal-body').html('<div class="text-center text-muted">Memuat...</div>');
+			$('#simpanNilai').prop('disabled', true);
+			var nama = $(this).closest('tr').find('td:eq(1) b').text();
+			$('#namaNilai').text(nama ? '· ' + nama : '');
+			$('#modalNilai').modal('show');
+			$isi.load(siteurl + 'supplier/nilai/' + $(this).data('id'), function(_, status) {
+				if (status === 'error') return $isi.html('<div class="alert alert-danger">Penilaian tidak dapat dimuat.</div>');
+				$('#simpanNilai').prop('disabled', false);
+			});
+		});
+
+		$('#simpanNilai').on('click', function() {
+			var btn = $(this), data = {id: $('#snId').val(), skor: $('#snSkor').val(), catatan: $.trim($('#snCat').val()), no_po: $('#snRef').val()};
+			if (!data.skor) return galat('Pilih skor 1-5.');
+			if (!data.catatan) return galat('Catatan penilaian wajib diisi.');
+			btn.prop('disabled', true);
+			kirim('supplier/simpan_nilai', data, function(r) { $('#modalNilai').modal('hide'); sukses(r.pesan); }, function(msg) { btn.prop('disabled', false); galat(msg); });
+		});
+	});
+</script>

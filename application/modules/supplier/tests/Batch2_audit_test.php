@@ -17,7 +17,7 @@ function run($method, $scenario, $post = array(), $args = array())
     $_REQUEST = $scenario['request'] ?? array('search' => array('value' => 'a'), 'order' => array(array('column' => '1', 'dir' => 'asc')), 'start' => '0', 'length' => '10', 'draw' => '1');
     $row = array('id' => 5, 'kode_supplier' => 'SUP2600001', 'nama' => 'PRIVATE <b>pt', 'nm_country' => 'id', 'telp' => '<s>', 'fax' => '', 'email' => '<img>', 'updated_by' => null, 'created_by' => 2, 'updated_date' => null, 'created_date' => '2026-12-01',
         'address' => 'PRIVATE', 'tax_number' => 'PRIVATE', 'tax_address' => '', 'bank_account' => 'PRIVATE', 'contact_person' => '', 'contact' => '', 'email2' => '', 'email3' => '', 'telp2' => '');
-    $scenario += array('tables' => array('new_supplier' => array($row)), 'queries' => array('MAX(kode_supplier)' => array(array('maxP' => 'SUP' . date('y') . '00004')), 'FROM' => array($row)));
+    $scenario += array('tables' => array('new_supplier' => array($row)), 'queries' => array("LIKE 'SUP-%'" => array(array('kode_supplier' => 'SUP-004')), 'FROM' => array($row)));
     return run_endpoint('Supplier', 'supplier', $method, $scenario, $post, $args, function ($c) {
         $model = (new ReflectionClass('Supplier_model'))->newInstanceWithoutConstructor();
         $model->db = $c->db; $model->uri = $c->uri; $model->ENABLE_MANAGE = true; $model->ENABLE_DELETE = true;
@@ -26,7 +26,7 @@ function run($method, $scenario, $post = array(), $args = array())
 }
 $V = 'Master_Supplier.View'; $A = 'Master_Supplier.Add'; $M = 'Master_Supplier.Manage'; $D = 'Master_Supplier.Delete';
 $all = array($V, $A, $M, $D);
-$new = array('id' => '', 'nama' => 'PRIVATE pt', 'email' => 'PRIVATE', 'bank_account' => 'PRIVATE', 'kode_supplier' => 'SUP-PALSU');
+$new = array('id' => '', 'nama' => 'PRIVATE pt', 'email' => 'private@private.test', 'jenis' => 'vendor', 'pkp' => '1', 'tax_number' => 'PRIVATE', 'bank_account' => 'PRIVATE', 'kode_supplier' => 'SUP-PALSU');
 $edit = array('id' => '5') + $new;
 ob_start();
 permission_matrix('run', array(
@@ -44,7 +44,7 @@ permission_matrix('run', array(
 
 $r = run('add', array('perms' => $all), $new);
 check($r['status'] === 1 && $r['data']['action'] === 'insert' && json_decode($r['out'], true)['status'] === 1, 'simpan: ' . $r['out']);
-check($trace === array('begin', 'insert:new_supplier', 'commit', 'history', 'audit') && $written[0][2]['kode_supplier'] === 'SUP' . date('y') . '00005' && $written[0][2]['created_by'] === 7 && !isset($written[0][2]['id']), 'data baru: ' . json_encode($written[0][2]));
+check($trace === array('begin', 'insert:new_supplier', 'commit', 'history', 'audit') && $written[0][2]['kode_supplier'] === 'SUP-005' && $written[0][2]['created_by'] === 7 && !isset($written[0][2]['id']), 'data baru: ' . json_encode($written[0][2]));
 $r = run('add', array('perms' => $all), $edit);
 check($r['data']['action'] === 'update' && $r['data']['id'] === '5' && !isset($written[0][2]['kode_supplier']) && !isset($written[0][2]['id']) && $written[0][3] === array(array('id', 5)), 'data edit: ' . json_encode($written[0]));
 $r = run('add', array('perms' => array($A)), $edit);

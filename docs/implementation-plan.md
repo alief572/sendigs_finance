@@ -939,3 +939,39 @@ Pola yang ditiru: modul `penghapusan_piutang`. Branch `development`, DB dev `.10
 
 - Alur ajukan, tolak, ajukan ulang, dan approve lolos di Brave, jurnal balance, dan hasil tes dicatat di `docs/task-progress.md`.
 - Di luar cakupan: porting ke `upgrade/php-8.5` dan migrasi production.
+
+
+# Rencana: Master Supplier dan Penilaian
+
+Acuan: `specs/docs/rfq/` (FR-RFQ-05..11, test case RFQ-3 dan RFQ-6), mockup `specs/docs/po/index.html` menu Master Supplier.
+DB dev `.106`, branch `development`, tanpa commit sampai kamu minta.
+
+## Perlu kamu putuskan (ada usulan default)
+
+- **Modul:** kembangkan `supplier` (tabel `new_supplier`). Ada 2 menu "Master Supplier" (`supplier` dan `master_supplier`); usulan: `master_supplier` dibiarkan.
+- **Kode:** supplier baru `SUP-001`, dst. Tiga kode lama (`SUP2300001..3`) tidak diubah karena sudah dirujuk transaksi.
+- **Data lama:** status PKP, email, dan NPWP kosong dibiarkan; wajib dilengkapi saat diedit berikutnya.
+- **Penilaian:** siapa pun yang punya permission Manage Supplier (Purchasing) boleh menilai; tidak bisa diedit atau dihapus.
+
+## Tahapan
+
+1. Cek pemakai `new_supplier` (PO, Receive Invoice, Incoming, Payment, RFQ lama) dan field form sekarang.
+2. Migrasi + rollback: kolom jenis, PKP, aktif; tabel `supplier_rekening` dan `supplier_penilaian`; salin `bank_account` lama.
+3. Aturan dan tes unit: nama unik, NPWP wajib bila PKP, email, rekening lengkap, satu utama, maksimal 1 E-commerce.
+4. Daftar: filter status, cari (termasuk no rekening), kolom penilaian dan PKP, Aktifkan / Nonaktifkan.
+5. Form 5 bagian seperti mockup (Identitas, Pajak, Email, Rekening, Penilaian), tanpa field bidang.
+6. Modal Nilai: skor 1-5 dan catatan wajib, referensi PO opsional, riwayat.
+7. Supplier nonaktif tidak muncul di Create PO dan RFQ; rekening utama tetap ditulis ke `bank_account` agar modul lama jalan.
+8. Audit trail, `php -l`, tes modul ini dan regresi modul yang disentuh.
+
+Di luar cakupan: rekening tujuan di Create PO, undang supplier dan penilaian di layar RFQ (ikut fase PO / RFQ).
+
+## Uji browser (Brave) di akhir
+
+- Jalankan R3.1-R3.4 dan R6.1-R6.4, plus klik ganda dan request langsung tanpa hak akses.
+- Screenshot daftar, form, dan modal Nilai dibandingkan dengan mockup; selisih diperbaiki lalu diuji ulang.
+- Kamu login sendiri bila sesi sudah habis. Data uji di dev diberi awalan "UJI" dan nomornya saya laporkan.
+
+## Selesai jika
+
+- Semua skenario lolos, tampilan sesuai mockup, supplier lama tetap bisa dipakai di PO, dan hasil tercatat di `docs/task-progress.md`.

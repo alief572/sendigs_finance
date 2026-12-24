@@ -6677,3 +6677,12 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Data uji di dev: PB-2612-001 (064/SSC/2026), PB-2612-002 (247/STM/2026); penawaran P-NON-KONS-008-09-26 sempat di-Close untuk uji lalu dibuka lagi oleh Approve.
 - Belum: posting jurnal retur (`post_pembatalan`) tidak diuji; Alokasi Penerimaan & Bukti Potong PPh tidak diuji di layar; migrasi production & porting `upgrade/php-8.5`.
 - Lanjutan (permintaan user): pratinjau lampiran (modal PDF/gambar + Unduh) dan "Lihat Jurnal Retur" sebagai modal (daftar & riwayat approval). Endpoint baru `pembatalan_invoice/jurnal/{id}`, `file/{id}?pratinjau=1`. File: `views/_modal.php`, `views/_jurnal_retur.php`. Uji Brave PASS; chip lampiran di form Ajukan Ulang belum diuji di layar (tidak ada pengajuan Ditolak). Menu di grup Finance dan tanpa badge: disetujui user.
+
+## Checkpoint 2026-12-24 — Master Supplier dan Penilaian (selesai, belum commit)
+
+- Rencana: `docs/implementation-plan.md` "Rencana: Master Supplier dan Penilaian". Migrasi `supplier/migrations/001_master_supplier.sql` sudah dijalankan di dev `.106` (rollback `002_*`).
+- Modul `supplier`: kode baru `SUP-NNN`, jenis/PKP/aktif, rekening > 1 (utama disinkron ke `bank_account`), penilaian 1-5, daftar + form 5 bagian mengikuti mockup. Field lama ada di "Data tambahan".
+- Supplier nonaktif disembunyikan di form PO baru (`renderProses`) dan query `add_rfq` (kotak supplier di view RFQ lama sudah dikomentari, tidak tampil).
+- Tes: Supplier_rules 20, Batch2 supplier 274 PASS (asersi kode & isian wajib disesuaikan); purchase_order/metode_pembelian PASS kecuali `Batch8` metode_pembelian (gagal juga di HEAD).
+- Uji Brave PASS: R3.1-R3.4, R6.1-R6.4, klik ganda, request langsung. Data uji dev: SUP-001 "UJI Supplier Lab" (2 penilaian), SUP-002 "UJI E-COMMERCE".
+- Belum: rekening tujuan di Create PO, undang supplier/penilaian di layar RFQ, uji dengan akun non-admin, migrasi production & porting `upgrade/php-8.5`.

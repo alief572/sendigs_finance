@@ -48,111 +48,100 @@ class Supplier_model extends BF_Model
 
 	public function get_json_supplier()
 	{
-		$controller			= ucfirst(strtolower($this->uri->segment(1)));
-		// $Arr_Akses			= getAcccesmenu($controller);
-		$requestData		= $_REQUEST;
-		$fetch					= $this->get_query_json_supplier(
+		$requestData = $_REQUEST;
+		$start = max(0, (int) ($requestData['start'] ?? 0));
+		$fetch = $this->get_query_json_supplier(
 			is_string($requestData['search']['value'] ?? null) ? $requestData['search']['value'] : '',
 			(int) ($requestData['order'][0]['column'] ?? 1),
 			($requestData['order'][0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc',
-			max(0, (int) ($requestData['start'] ?? 0)),
-			(int) ($requestData['length'] ?? 10) > 0 ? (int) $requestData['length'] : 10
+			$start,
+			(int) ($requestData['length'] ?? 10) > 0 ? (int) $requestData['length'] : 10,
+			is_string($requestData['status'] ?? null) ? $requestData['status'] : ''
 		);
-		$totalData			= $fetch['totalData'];
-		$totalFiltered	= $fetch['totalFiltered'];
-		$query					= $fetch['query'];
-
-		$data	= array();
-		$urut1  = 1;
-		$urut2  = 0;
-		foreach ($query->result_array() as $row) {
-			$total_data     = $totalData;
-			$start_dari     = max(0, (int) ($requestData['start'] ?? 0));
-			$asc_desc       = ($requestData['order'][0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
-			if ($asc_desc == 'asc') {
-				$nomor = $urut1 + $start_dari;
+		$data = array();
+		foreach ($fetch['query']->result_array() as $row) {
+			$id = (int) $row['id'];
+			$aktif = (int) ($row['aktif'] ?? 1) === 1;
+			$ecom = ($row['jenis'] ?? '') === 'ecom';
+			$sub = $ecom ? 'harga tayang &amp; link dicatat per RFQ' : html_escape((string) ($row['address'] ?? '') ?: '-');
+			$jml = (int) ($row['nilai_jml'] ?? 0);
+			$nilai = '<span class="text-muted">-</span>';
+			if (!$ecom) {
+				$nilai = $jml
+					? self::bintang((float) $row['nilai_rata']) . '<span class="t-sub">terakhir ' . date('d-m-Y', strtotime($row['nilai_akhir'])) . '</span>'
+					: '<span class="rate-0">Belum dinilai</span>';
+				$nilai = $jml ? str_replace('</small></span>', '(' . $jml . ')</small></span>', $nilai) : $nilai;
 			}
-			if ($asc_desc == 'desc') {
-				$nomor = ($total_data - $start_dari) - $urut2;
+			$pkp = !isset($row['pkp']) || $row['pkp'] === null || $row['pkp'] === ''
+				? '<span class="label label-default">Belum diisi</span>'
+				: ((int) $row['pkp'] === 1 ? '<span class="label label-info">PKP</span>' : '<span class="label label-default">Non-PKP</span>');
+			$pkp .= '<span class="t-sub">' . html_escape((string) ($row['tax_number'] ?? '') ?: '-') . '</span>';
+			$kontak = html_escape((string) ($row['contact_person'] ?? '') ?: '-') . '<span class="t-sub">' . html_escape((string) ($row['telp'] ?? '')) . '</span>';
+			$rek = array_filter(explode("\n", (string) ($row['rekening'] ?? '')), 'strlen');
+			$rekHtml = $rek ? '' : '-';
+			foreach (array_values($rek) as $i => $baris) {
+				list($nomor, $an) = explode("\t", $baris . "\t");
+				$rekHtml .= '<div class="sup-rek">' . html_escape($nomor) . ($i === 0 && count($rek) > 1 ? ' <span class="label label-primary">utama</span>' : '')
+					. ($an !== '' ? '<span class="t-sub">a.n. ' . html_escape($an) . '</span>' : '') . '</div>';
 			}
 
-			$nestedData 	= array();
-			$nestedData[]	= "<div align='center'>" . $nomor . "</div>";
-			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['nama']))) . "</div>";
-			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['nm_country']))) . "</div>";
-			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['telp']))) . "</div>";
-			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper(strtolower((string) $row['fax']))) . "</div>";
-			$nestedData[]	= "<div align='left'>" . html_escape(strtolower((string) $row['email'])) . "</div>";
-
-			$last_create = (!empty($row['updated_by'])) ? $row['updated_by'] : $row['created_by'];
-			$nestedData[]	= "<div align='left'>" . html_escape(strtoupper((string) get_name('users', 'nm_lengkap', 'id_user', $last_create))) . "</div>";
-
-			$last_date = (!empty($row['updated_date'])) ? $row['updated_date'] : $row['created_date'];
-			$nestedData[]	= "<div align='center'>" . date('d-M-Y H:i', strtotime($last_date)) . "</div>";
-			$edit	= "";
-			$delete	= "";
+			$aksi = '';
 			if ($this->ENABLE_MANAGE) {
-				$edit	= "<a href='javascript:void(0)' data-id='" . (int) $row['id'] . "' class='btn btn-sm btn-primary edit_supplier' title='Edit Data' data-role='qtip'><i class='fa fa-edit'></i></a>";
-				// $edit	= "<a href='" . site_url($this->uri->segment(1)) . '/add/' . $row['id'] . "' class='btn btn-sm btn-primary' title='Edit Data' data-role='qtip'><i class='fa fa-edit'></i></a>";
+				$aksi .= '<a class="btn btn-xs btn-primary" href="' . site_url('supplier/add/' . $id) . '"><i class="fa fa-edit"></i> Edit</a> ';
+				if (!$ecom) $aksi .= '<button type="button" class="btn btn-xs btn-warning btn-nilai" data-id="' . $id . '"><i class="fa fa-star"></i> Nilai</button> ';
+				$aksi .= '<button type="button" class="btn btn-xs btn-default btn-status" data-id="' . $id . '" data-aktif="' . ($aktif ? 0 : 1) . '" data-nama="' . html_escape((string) $row['nama']) . '">' . ($aktif ? 'Nonaktifkan' : 'Aktifkan') . '</button>';
 			}
 			if ($this->ENABLE_DELETE) {
-				$delete	= "&nbsp;<button type='button' class='btn btn-sm btn-danger delete' title='Delete work data' data-id='" . (int) $row['id'] . "'><i class='fa fa-trash'></i></button>";
+				$aksi .= ' <button type="button" class="btn btn-xs btn-danger delete" title="Hapus" data-id="' . $id . '"><i class="fa fa-trash"></i></button>';
 			}
-			$nestedData[]	= "	<div align='left'>
-								" . $edit . "
-								" . $delete . "
-								</div>";
-			$data[] = $nestedData;
-			$urut1++;
-			$urut2++;
+			$data[] = array(
+				html_escape((string) $row['kode_supplier']),
+				'<b>' . html_escape((string) $row['nama']) . '</b>' . ($ecom ? ' <span class="label label-warning">E-commerce</span>' : '') . '<span class="t-sub">' . $sub . '</span>',
+				$nilai,
+				$pkp,
+				html_escape((string) ($row['email'] ?? '') ?: '-'),
+				$kontak,
+				$rekHtml,
+				$aktif ? '<span class="label label-success">Aktif</span>' : '<span class="label label-default">Nonaktif</span>',
+				'<div class="sup-aksi">' . $aksi . '</div>'
+			);
 		}
 
-		$json_data = array(
-			"draw"            	=> intval($requestData['draw']),
-			"recordsTotal"    	=> intval($totalData),
-			"recordsFiltered" 	=> intval($totalFiltered),
-			"data"            	=> $data
-		);
-
-		echo json_encode($json_data);
+		echo json_encode(array(
+			'draw'            => (int) ($requestData['draw'] ?? 0),
+			'recordsTotal'    => (int) $fetch['totalData'],
+			'recordsFiltered' => (int) $fetch['totalFiltered'],
+			'data'            => $data
+		));
 	}
 
-	public function get_query_json_supplier($like_value = NULL, $column_order = NULL, $column_dir = NULL, $limit_start = NULL, $limit_length = NULL)
+	/** Bintang + rata-rata; jumlah penilaian disisipkan pemanggil di dalam <small>. */
+	public static function bintang($rata)
 	{
+		$bulat = (int) round($rata);
+		return '<span class="rate"><span class="rate-s">' . str_repeat('&#9733;', $bulat) . str_repeat('&#9734;', 5 - $bulat) . '</span> <b>' . number_format($rata, 1) . '</b> <small></small></span>';
+	}
 
-		$sql = "SELECT
-					(@row:=@row+1) AS nomor,
-					a.*,
-					b.name AS nm_country
-				FROM
-					new_supplier a
-					LEFT JOIN country_all b ON a.id_country=b.iso3,
-					(SELECT @row:=0) r
-				WHERE 1=1 AND a.deleted_date IS NULL AND 
-					(
-						a.nama LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-						OR a.telp LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-						OR a.email LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-						OR b.name LIKE '%" . $this->db->escape_like_str($like_value) . "%'
-					)
-		";
-		// echo $sql; exit;
+	public function get_query_json_supplier($like_value = '', $column_order = 1, $column_dir = 'asc', $limit_start = 0, $limit_length = 10, $status = '')
+	{
+		$like = "'%" . $this->db->escape_like_str($like_value) . "%'";
+		$where = 'a.deleted_date IS NULL';
+		if ($status === 'aktif') $where .= ' AND a.aktif = 1';
+		if ($status === 'non') $where .= ' AND a.aktif = 0';
+		$cari = "(a.nama LIKE $like OR a.kode_supplier LIKE $like OR a.email LIKE $like OR a.tax_number LIKE $like
+			OR EXISTS (SELECT 1 FROM supplier_rekening r WHERE r.id_supplier = a.id AND CONCAT(r.bank, ' ', r.nomor) LIKE $like))";
 
-		$data['totalData'] = $this->db->query($sql)->num_rows();
-		$data['totalFiltered'] = $this->db->query($sql)->num_rows();
-		$columns_order_by = array(
-			0 => 'nomor',
-			1 => 'nama',
-			2 => 'b.name',
-			3 => 'telp',
-			4 => 'fax',
-			5 => 'email',
-		);
+		$total = $this->db->query("SELECT a.id FROM new_supplier a WHERE $where")->num_rows();
+		$filtered = $this->db->query("SELECT a.id FROM new_supplier a WHERE $where AND $cari")->num_rows();
+		$urut = array(0 => 'kode_supplier', 1 => 'nama', 2 => 'nilai_rata', 3 => 'pkp', 4 => 'email', 5 => 'contact_person', 7 => 'aktif');
+		$sql = "SELECT a.*,
+				(SELECT AVG(n.skor) FROM supplier_penilaian n WHERE n.id_supplier = a.id) AS nilai_rata,
+				(SELECT COUNT(*) FROM supplier_penilaian n WHERE n.id_supplier = a.id) AS nilai_jml,
+				(SELECT MAX(n.created_at) FROM supplier_penilaian n WHERE n.id_supplier = a.id) AS nilai_akhir,
+				(SELECT GROUP_CONCAT(CONCAT(TRIM(CONCAT(r.bank, ' ', r.nomor)), '\t', r.atas_nama) ORDER BY r.utama DESC, r.id SEPARATOR '\n') FROM supplier_rekening r WHERE r.id_supplier = a.id) AS rekening
+			FROM new_supplier a WHERE $where AND $cari
+			ORDER BY  " . ($urut[(int) $column_order] ?? 'nama') . ' ' . ($column_dir === 'desc' ? 'desc' : 'asc') . '  LIMIT ' . (int) $limit_start . ' ,' . (int) $limit_length;
 
-		$sql .= " ORDER BY  " . ($columns_order_by[(int) $column_order] ?? 'nama') . " " . ($column_dir === 'desc' ? 'desc' : 'asc') . " ";
-		$sql .= " LIMIT " . (int) $limit_start . " ," . (int) $limit_length . " ";
-
-		$data['query'] = $this->db->query($sql);
-		return $data;
+		return array('totalData' => $total, 'totalFiltered' => $filtered, 'query' => $this->db->query($sql));
 	}
 }
