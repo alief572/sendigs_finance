@@ -7,6 +7,8 @@ $tgl = function ($d) { return $d ? date('d-M-Y', strtotime($d)) : '-'; };
         <ul class="nav nav-tabs">
             <li class="active"><a href="#riBelum" data-toggle="tab">Invoice DP · Belum ditagih <span class="badge"><?= count($belum) ?></span></a></li>
             <li><a href="#riSudah" data-toggle="tab">Invoice DP · Sudah ditagih <span class="badge"><?= count($sudah) ?></span></a></li>
+            <li><a href="#riUmum" data-toggle="tab">Invoice Umum · Belum ditagih <span class="badge"><?= count($umum_belum) ?></span></a></li>
+            <li><a href="#riUmumSudah" data-toggle="tab">Invoice Umum · Sudah ditagih <span class="badge"><?= count($umum_sudah) ?></span></a></li>
         </ul>
         <div class="tab-content" style="padding-top:10px">
             <div class="tab-pane active table-responsive" id="riBelum">
@@ -36,6 +38,32 @@ $tgl = function ($d) { return $d ? date('d-M-Y', strtotime($d)) : '-'; };
                             <td class="text-center"><?php if ($s['link_doc']): ?><a href="<?= site_url('purchase_order_payment/po_invoice/file/' . $s['id']) ?>" target="_blank"><i class="fa fa-paperclip"></i></a><?php else: ?>-<?php endif ?></td></tr>
                     <?php endforeach ?>
                     <?php if (!$sudah): ?><tr><td colspan="8" class="text-center text-muted">Belum ada Receive Invoice DP.</td></tr><?php endif ?>
+                    </tbody>
+                </table>
+            </div>
+            <div class="tab-pane table-responsive" id="riUmum">
+                <p class="text-muted">1 baris = 1 Incoming. Terima Invoice menagih <b>semua PO</b> di dalamnya sekaligus. PO DP 100% tidak muncul (sudah habis dipotong saat Incoming).</p>
+                <table class="table table-bordered table-striped">
+                    <thead class="bg-blue"><tr><th>No Incoming</th><th>Tanggal</th><th>Supplier</th><th>PO</th><th class="text-right">Nilai diterima (tanpa PPN)</th><th class="text-center">Aksi</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($umum_belum as $u): ?>
+                        <tr><td><b><?= html_escape($u['no_incoming']) ?></b></td><td><?= $tgl($u['tanggal']) ?></td><td><?= html_escape($u['supplier']) ?></td><td><?= html_escape($u['po']) ?></td><td class="text-right"><?= $rp($u['nilai']) ?></td>
+                            <td class="text-center"><?php if ($can_manage): ?><a class="btn btn-sm btn-primary" href="<?= site_url('purchase_order_payment/po_invoice/umum/' . $u['id']) ?>"><i class="fa fa-check"></i> Terima Invoice</a><?php endif ?></td></tr>
+                    <?php endforeach ?>
+                    <?php if (!$umum_belum): ?><tr><td colspan="6" class="text-center text-muted">Tidak ada Incoming yang menunggu invoice.</td></tr><?php endif ?>
+                    </tbody>
+                </table>
+            </div>
+            <div class="tab-pane table-responsive" id="riUmumSudah">
+                <table class="table table-bordered table-striped">
+                    <thead class="bg-blue"><tr><th>No Receive Invoice</th><th>No Incoming</th><th>PO</th><th>Supplier</th><th>No Invoice</th><th>Tanggal</th><th class="text-right">Total</th><th>Status</th><th class="text-center">File</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($umum_sudah as $s): ?>
+                        <tr><td><b><?= html_escape($s['id']) ?></b></td><td><?= html_escape($s['no_incoming']) ?></td><td><?= html_escape($s['po']) ?></td><td><?= html_escape($s['nm_supplier']) ?></td><td><?= html_escape($s['invoice_no']) ?></td><td><?= $tgl($s['invoice_date']) ?></td>
+                            <td class="text-right"><?= $rp($s['total_invoice']) ?></td><td><?= (float)$s['total_invoice'] <= 0 || (string)$s['status_bayar'] === '2' ? '<span class="label label-success">Lunas</span>' : '<span class="label label-warning">Belum Lunas</span>' ?></td>
+                            <td class="text-center"><?php if ($s['link_doc']): ?><a href="<?= site_url('purchase_order_payment/po_invoice/file/' . $s['id']) ?>" target="_blank"><i class="fa fa-paperclip"></i></a><?php else: ?>-<?php endif ?></td></tr>
+                    <?php endforeach ?>
+                    <?php if (!$umum_sudah): ?><tr><td colspan="9" class="text-center text-muted">Belum ada Receive Invoice Umum.</td></tr><?php endif ?>
                     </tbody>
                 </table>
             </div>

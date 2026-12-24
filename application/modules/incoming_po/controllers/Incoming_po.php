@@ -220,7 +220,10 @@ class Incoming_po extends Admin_Controller
                 $nm_gudang = $g['nm_gudang'];
             }
 
-            $no = generateNoTransaksiLainnya();
+            // Nomor sendiri (TRS): Incoming jasa tidak menulis warehouse_adjustment, jadi penghitung TRA tidak bisa dipakai.
+            $prefix = 'TRS' . date('ym');
+            $akhir = $this->db->query('SELECT MAX(no_incoming) AS no FROM tr_po_incoming WHERE no_incoming LIKE ?', array($prefix . '%'))->row()->no;
+            $no = $prefix . sprintf('%04d', (int)substr((string)$akhir, strlen($prefix)) + 1);
             $kode_supplier = null;
             $blok = array();
             foreach ($input as $no_po => $data) {

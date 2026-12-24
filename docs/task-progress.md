@@ -6734,3 +6734,12 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Tes: incoming_stok Batch, incoming_departemen, purchase_order_payment, purchase_order, approval_po PASS; metode_pembelian PASS kecuali Batch8 (lama); `cash_receipt_test` butuh DB (gagal juga di HEAD).
 - Blocker tetap: akun PO tidak ada di `coa_master` dev; company jurnal hanya untuk COM003/006/012.
 - Berikutnya: B6 Receive Invoice Umum, B7 Payment, B8 Jurnal All, B9 Close/Print PO, B10 uji penuh.
+
+## Checkpoint 2026-12-24 — Jalur PO B6 Receive Invoice Umum selesai (sakelar mati)
+
+- `purchase_order_payment/po_invoice`: tab Invoice Umum belum/sudah ditagih, form `po_invoice/umum/{id}`; 1 RI = 1 Incoming, semua PO, jurnal PO4 per PO, potong DP proporsional/full (tagihan terakhir otomatis full), total 0 tidak membuat dokumen Request Payment.
+- Keputusan: `tr_invoice_po.no_po` dan `tr_expense.id_po` (varchar 100) berisi PO pertama; daftar lengkap di `tr_po_invoice_detail`.
+- Bug diperbaiki: nomor Incoming PO memakai `generateNoTransaksiLainnya` (hanya melihat stok) sehingga Incoming jasa kedua gagal (duplikat). Sekarang `TRS` + yymm + 4 digit dari `tr_po_incoming`.
+- Uji browser E3 (DP 20%, 2 Incoming 50%): DP 2.220.000, RI 4.440.000 (proporsional) dan 4.440.000 (full), Uang Muka dan Unbill habis, Hutang 11.100.000; tolak tagih ulang. Data uji dihapus.
+- Belum diuji: beberapa PO dalam 1 Incoming, supplier non-PKP, DP 100%.
+- Untuk B7: jurnal Payment lama (`Pembayaran_material_model`) membaca `tr_invoice_po.id_top` dan satu PO; RI Umum (`id_top` NULL, multi PO) harus dijurnal dari `tr_po_invoice_detail`, PPN dikunci dari RI.

@@ -4,7 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
 require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
 
-/** Purchase > Receive Invoice PO (alur versi 2). Saat ini: Invoice DP (FR-PO-13). */
+/** Purchase > Receive Invoice PO (alur versi 2): Invoice DP (FR-PO-13) dan Invoice Umum per Incoming (FR-PO-16). */
 class Po_invoice extends Admin_Controller
 {
     use Audit_endpoint;
@@ -46,8 +46,72 @@ class Po_invoice extends Admin_Controller
                    e.status AS status_bayar
               FROM tr_invoice_po i LEFT JOIN tr_expense e ON e.no_doc = i.id
              WHERE i.jenis = 'dp' ORDER BY i.id DESC LIMIT 500")->result_array();
-        $this->template->set(array('belum' => $belum, 'sudah' => $sudah, 'can_manage' => has_permission($this->managePermission), 'token' => bin2hex(random_bytes(16))));
+        // Umum: 1 baris per Incoming yang masih punya Unbill (PO DP 100% sudah habis di Incoming).
+        $umum_belum = $this->db->query("
+            SELECT h.id, h.no_incoming, h.tanggal, s.nama AS supplier, SUM(d.nilai - d.potong_dp) AS nilai,
+                   GROUP_CONCAT(p.no_surat ORDER BY d.id SEPARATOR ', ') AS po
+              FROM tr_po_incoming h
+              JOIN tr_po_incoming_po d ON d.id_incoming = h.id
+              JOIN tr_purchase_order p ON p.no_po = d.no_po
+              LEFT JOIN new_supplier s ON s.kode_supplier = h.kode_supplier
+             WHERE NOT EXISTS (SELECT 1 FROM tr_invoice_po i WHERE i.id_incoming = h.id)
+             GROUP BY h.id HAVING SUM(d.nilai - d.potong_dp) > 0 ORDER BY h.id")->result_array();
+        $umum_sudah = $this->db->query("
+            SELECT i.id, i.invoice_no, i.invoice_date, i.total_invoice, i.nm_supplier, i.link_doc, h.no_incoming, e.status AS status_bayar,
+                   (SELECT GROUP_CONCAT(p.no_surat ORDER BY x.id SEPARATOR ', ') FROM tr_po_invoice_detail x JOIN tr_purchase_order p ON p.no_po = x.no_po WHERE x.id_invoice = i.id) AS po
+              FROM tr_invoice_po i JOIN tr_po_incoming h ON h.id = i.id_incoming LEFT JOIN tr_expense e ON e.no_doc = i.id
+             WHERE i.jenis = 'umum' ORDER BY i.id DESC LIMIT 500")->result_array();
+        $this->template->set(array('umum_belum' => $umum_belum, 'umum_sudah' => $umum_sudah, 'belum' => $belum, 'sudah' => $sudah, 'can_manage' => has_permission($this->managePermission), 'token' => bin2hex(random_bytes(16))));
         $this->template->render('po_invoice');
+    }
+
+    /** Data satu Incoming yang akan ditagih: per PO nilai Unbill, pilihan potong DP, dan status tagihan terakhir. */
+    private function tagihan($id_incoming, $lock = false)
+    {
+        $h = $this->db->query('SELECT * FROM tr_po_incoming WHERE id = ?' . ($lock ? ' FOR UPDATE' : ''), array((int)$id_incoming))->row_array();
+        if (!$h) throw new InvalidArgumentException('Incoming tidak ditemukan.');
+        if ($this->db->get_where('tr_invoice_po', array('id_incoming' => $h['id']))->num_rows()) {
+            throw new InvalidArgumentException('Incoming ini sudah di-Receive Invoice.');
+        }
+        $rows = array();
+        foreach ($this->db->order_by('id')->get_where('tr_po_incoming_po', array('id_incoming' => $h['id']))->result_array() as $d) {
+            $po = $lock ? $this->po_post->po($d['no_po']) : $this->db->get_where('tr_purchase_order', array('no_po' => $d['no_po']))->row_array();
+            // Tagihan terakhir: PO sudah diterima penuh dan tidak ada Incoming lain yang belum ditagih.
+            $sisa_terima = (float)$this->db->query('SELECT COALESCE(SUM(qty - COALESCE(qty_in,0)),0) AS n FROM dt_trans_po WHERE no_po = ?', array($d['no_po']))->row()->n;
+            $lain = (int)$this->db->query('SELECT COUNT(*) AS n FROM tr_po_incoming_po x WHERE x.no_po = ? AND x.id_incoming <> ? AND x.nilai > x.potong_dp
+                    AND NOT EXISTS (SELECT 1 FROM tr_invoice_po i WHERE i.id_incoming = x.id_incoming)', array($d['no_po'], $h['id']))->row()->n;
+            $rows[] = array('po' => $po, 'nilai' => (float)$d['nilai'] - (float)$d['potong_dp'], 'dp_persen' => Po_journal::dp_persen($this->po_post->top($po)),
+                'sisa_dp' => max(0, $this->po_post->sisa_dp($po)), 'terakhir' => $sisa_terima <= 0.00001 && $lain === 0, 'pkp' => (float)$po['total_ppn'] > 0);
+        }
+        return array('incoming' => $h, 'rows' => $rows, 'supplier' => $this->po_post->supplier($h['kode_supplier']));
+    }
+
+    public function umum($id = 0)
+    {
+        return $this->endpointAudit('purchase_order_payment', 'po_invoice_umum', 'Membuka form Invoice Umum PO', 'runUmum', array($id));
+    }
+
+    protected function runUmum($id)
+    {
+        $this->endpointRestrict($this->managePermission);
+        try {
+            $data = $this->tagihan($id);
+        } catch (InvalidArgumentException $e) {
+            $this->endpointReject('not_found');
+            show_error($e->getMessage(), 404);
+        }
+        $this->template->set($data);
+        $this->template->render('po_invoice_umum');
+    }
+
+    public function save_umum()
+    {
+        return $this->endpointAudit('purchase_order_payment', 'po_invoice_umum_save', 'Menerima invoice umum PO', 'runSaveUmum', array(), 'write');
+    }
+
+    protected function runSaveUmum()
+    {
+        return $this->terima('simpan_umum');
     }
 
     public function file($id = '')
@@ -84,20 +148,25 @@ class Po_invoice extends Admin_Controller
 
     protected function runSaveDp()
     {
+        return $this->terima('simpan_dp');
+    }
+
+    private function terima($simpan)
+    {
         if ($this->input->method() !== 'post' || !$this->input->is_ajax_request() || !has_permission($this->managePermission)) {
             return $this->json(array('status' => 0, 'msg' => 'Anda tidak memiliki akses untuk aksi ini.'), 403);
         }
         $file = null;
         try {
             $file = $this->upload();
-            $no = $this->simpan_dp($file);
-            return $this->json(array('status' => 1, 'msg' => $no . ' tersimpan dan masuk Request Payment.'));
+            $no = $this->$simpan($file);
+            return $this->json(array('status' => 1, 'msg' => $no . ' tersimpan.', 'url' => site_url('purchase_order_payment/po_invoice')));
         } catch (InvalidArgumentException $e) {
             if ($file) @unlink(APPPATH . $file);
             return $this->json(array('status' => 0, 'msg' => $e->getMessage()), 422);
         } catch (Throwable $e) {
             if ($file) @unlink(APPPATH . $file);
-            log_message('error', 'Receive Invoice DP: ' . $e->getMessage());
+            log_message('error', 'Receive Invoice PO: ' . $e->getMessage());
             return $this->json(array('status' => 0, 'msg' => 'Proses gagal; tidak ada data yang berubah.'), 500);
         }
     }
@@ -137,43 +206,104 @@ class Po_invoice extends Admin_Controller
                 throw new InvalidArgumentException('Termin DP ini sudah di-Receive Invoice.');
             }
             $pkp = (float)$po['total_ppn'] > 0;
-            $nomor = $this->teks('nomor_invoice');
-            $tgl = $this->tanggal('invoice_date');
-            $faktur = $this->teks('nomor_faktur');
-            if ($nomor === '' || !$tgl) throw new InvalidArgumentException('Isi nomor dan tanggal invoice.');
-            if ($pkp && ($faktur === '' || !$this->tanggal('tanggal_faktur'))) throw new InvalidArgumentException('Supplier PKP: nomor dan tanggal Faktur Pajak wajib diisi.');
+            $form = $this->form_invoice($pkp);
 
             $hitung = Po_journal::ri_dp($lib->dpp($po), (float)$top['progress'], $pkp);
             $supplier = $lib->supplier($po['id_suplier']);
-            $prefix = 'RI-' . date('Y-m-');
-            $last = $this->db->query('SELECT MAX(id) AS id FROM tr_invoice_po WHERE id LIKE ?', array($prefix . '%'))->row()->id;
-            $no = $prefix . sprintf('%06d', (int)substr((string)$last, strlen($prefix)) + 1);
+            $no = $this->nomor_ri();
             $now = date('Y-m-d H:i:s');
-            $bank = $this->teks('bank', 50);
-            $rek = $this->teks('no_bank', 50);
-            $an = $this->teks('nm_acc_bank', 150);
-            if ($bank === '' || $rek === '' || $an === '') throw new InvalidArgumentException('Lengkapi rekening tujuan (bank, nomor, atas nama).');
-
             $lib->must($this->db->insert('tr_invoice_po', array('id' => $no, 'jenis' => 'dp', 'no_po' => $po['no_surat'], 'curr' => (string)$po['matauang'],
-                'invoice_date' => $tgl, 'invoice_date_real' => $tgl, 'invoice_no' => $nomor, 'value_dp' => $hitung['dpp'], 'persen_dp' => $top['progress'],
+                'invoice_date' => $form['tgl'], 'invoice_date_real' => $form['tgl'], 'invoice_no' => $form['nomor'], 'value_dp' => $hitung['dpp'], 'persen_dp' => $top['progress'],
                 'total_pembelian' => $hitung['dpp'], 'nilai_ppn' => $hitung['ppn'], 'nilai_disc' => 0, 'total_invoice' => $hitung['total'], 'req_payment_po' => $hitung['total'],
-                'no_faktur_pajak' => $pkp ? $faktur : '', 'tanggal_faktur_pajak' => $pkp ? $this->tanggal('tanggal_faktur') : null, 'link_doc' => (string)$file,
-                'id_supplier' => $po['id_suplier'], 'nm_supplier' => $supplier['nama'], 'id_top' => $top['id'], 'bank' => $bank, 'no_bank' => $rek,
-                'nm_acc_bank' => $an, 'kurs' => 1, 'created_by' => $user, 'created_date' => $now)));
+                'no_faktur_pajak' => $form['faktur'], 'tanggal_faktur_pajak' => $form['tgl_faktur'], 'link_doc' => (string)$file,
+                'id_supplier' => $po['id_suplier'], 'nm_supplier' => $supplier['nama'], 'id_top' => $top['id'], 'bank' => $form['bank'], 'no_bank' => $form['rek'],
+                'nm_acc_bank' => $form['an'], 'kurs' => 1, 'created_by' => $user, 'created_date' => $now)));
             $lib->must($this->db->insert('tr_po_invoice_detail', array('id_invoice' => $no, 'no_po' => $po['no_po'], 'nilai' => $hitung['dpp'],
                 'ppn' => $hitung['ppn'], 'total' => $hitung['total'])));
 
-            $u = $this->db->get_where('users', array('id_user' => $user))->row_array();
-            $nama = $u ? $u['nm_lengkap'] : $user;
-            $info = 'Pembayaran DP : ' . $po['no_surat'] . ' (' . $supplier['nama'] . ')';
-            $lib->must($this->db->insert('tr_expense', array('no_doc' => $no, 'tgl_doc' => $tgl, 'nama' => $nama, 'approval' => $nama, 'status' => 1,
-                'created_by' => $nama, 'created_on' => $now, 'approved_by' => $nama, 'approved_on' => $now, 'jumlah' => $hitung['total'], 'nilai_ppn' => $hitung['ppn'],
-                'informasi' => $info, 'bank_id' => $bank, 'accnumber' => $rek, 'accname' => $an, 'id_po' => $po['no_po'], 'exp_inv_po' => 1)));
-            $lib->must($this->db->insert('tr_expense_detail', array('tanggal' => $tgl, 'no_doc' => $no, 'deskripsi' => $info, 'qty' => 1,
-                'harga' => $hitung['total'], 'total_harga' => $hitung['total'], 'status' => 0, 'keterangan' => $info, 'expense' => $hitung['total'],
-                'created_by' => $nama, 'created_on' => $now)));
-            $lib->jurnal($po, $hitung['jurnal'], $no, 'Receive Invoice', $tgl, $user);
+            $this->buat_tagihan($no, $form, $hitung['total'], $hitung['ppn'], 'Pembayaran DP : ' . $po['no_surat'] . ' (' . $supplier['nama'] . ')', $po['no_po'], $user);
+            $lib->jurnal($po, $hitung['jurnal'], $no, 'Receive Invoice', $form['tgl'], $user);
             $lib->must($this->db->update('tr_purchase_order', array('po_inv_create' => 1), array('no_po' => $po['no_po'])));
+            return $no;
+        });
+    }
+
+    /** Field invoice yang sama untuk DP dan Umum. */
+    private function form_invoice($pkp)
+    {
+        $form = array('nomor' => $this->teks('nomor_invoice'), 'tgl' => $this->tanggal('invoice_date'), 'faktur' => $pkp ? $this->teks('nomor_faktur') : '',
+            'tgl_faktur' => $pkp ? $this->tanggal('tanggal_faktur') : null, 'bank' => $this->teks('bank', 50), 'rek' => $this->teks('no_bank', 50), 'an' => $this->teks('nm_acc_bank', 150));
+        if ($form['nomor'] === '' || !$form['tgl']) throw new InvalidArgumentException('Isi nomor dan tanggal invoice.');
+        if ($pkp && ($form['faktur'] === '' || !$form['tgl_faktur'])) throw new InvalidArgumentException('Supplier PKP: nomor dan tanggal Faktur Pajak wajib diisi.');
+        if ($form['bank'] === '' || $form['rek'] === '' || $form['an'] === '') throw new InvalidArgumentException('Lengkapi rekening tujuan (bank, nomor, atas nama).');
+        return $form;
+    }
+
+    private function nomor_ri()
+    {
+        $prefix = 'RI-' . date('Y-m-');
+        $last = $this->db->query('SELECT MAX(id) AS id FROM tr_invoice_po WHERE id LIKE ?', array($prefix . '%'))->row()->id;
+        return $prefix . sprintf('%06d', (int)substr((string)$last, strlen($prefix)) + 1);
+    }
+
+    /** Dokumen tagihan yang dibaca Request Payment (tr_expense, exp_inv_po = 1). */
+    private function buat_tagihan($no, array $form, $total, $ppn, $info, $no_po, $user)
+    {
+        $lib = $this->po_post;
+        $u = $this->db->get_where('users', array('id_user' => $user))->row_array();
+        $nama = $u ? $u['nm_lengkap'] : $user;
+        $now = date('Y-m-d H:i:s');
+        $info = mb_substr($info, 0, 250);
+        $lib->must($this->db->insert('tr_expense', array('no_doc' => $no, 'tgl_doc' => $form['tgl'], 'nama' => $nama, 'approval' => $nama, 'status' => 1,
+            'created_by' => $nama, 'created_on' => $now, 'approved_by' => $nama, 'approved_on' => $now, 'jumlah' => $total, 'nilai_ppn' => $ppn,
+            'informasi' => $info, 'bank_id' => $form['bank'], 'accnumber' => $form['rek'], 'accname' => $form['an'], 'id_po' => $no_po, 'exp_inv_po' => 1)));
+        $lib->must($this->db->insert('tr_expense_detail', array('tanggal' => $form['tgl'], 'no_doc' => $no, 'deskripsi' => $info, 'qty' => 1,
+            'harga' => $total, 'total_harga' => $total, 'status' => 0, 'keterangan' => $info, 'expense' => $total, 'created_by' => $nama, 'created_on' => $now)));
+    }
+
+    /** 1 Receive Invoice = tepat 1 Incoming; semua PO di dalamnya ditagih, jurnal per PO. */
+    private function simpan_umum($file)
+    {
+        $user = (string)$this->auth->user_id();
+        $lib = $this->po_post;
+        return $lib->write(function () use ($lib, $file, $user) {
+            $data = $this->tagihan((int)$this->input->post('id_incoming'), true);
+            $mode = $this->input->post('mode');
+            $pkp = (bool)array_filter(array_column($data['rows'], 'pkp'));
+            $form = $this->form_invoice($pkp);
+
+            $baris = array();
+            foreach ($data['rows'] as $r) {
+                if ($r['nilai'] <= 0) continue;
+                $no_po = $r['po']['no_po'];
+                $cara = isset($mode[$no_po]) ? $mode[$no_po] : 'proporsional';
+                $potong = Po_journal::potong_dp($r['nilai'], $r['dp_persen'], $r['sisa_dp'], $cara, $r['terakhir']);
+                $baris[] = array('po' => $r['po'], 'nilai' => $r['nilai'], 'mode' => $r['terakhir'] ? 'full' : $cara, 'potong' => $potong,
+                    'hitung' => Po_journal::ri_umum($r['nilai'], $potong, $r['pkp']));
+            }
+            if (!$baris) throw new InvalidArgumentException('Incoming ini tidak punya nilai yang perlu ditagih.');
+
+            $no = $this->nomor_ri();
+            $total = array_sum(array_map(function ($b) { return $b['hitung']['total']; }, $baris));
+            $ppn = array_sum(array_map(function ($b) { return $b['hitung']['ppn']; }, $baris));
+            $dpp = array_sum(array_map(function ($b) { return $b['hitung']['dpp']; }, $baris));
+            $surat = implode(', ', array_map(function ($b) { return $b['po']['no_surat']; }, $baris));
+            // no_po = PO pertama (join lama tetap jalan); daftar lengkap ada di tr_po_invoice_detail.
+            $lib->must($this->db->insert('tr_invoice_po', array('id' => $no, 'jenis' => 'umum', 'id_incoming' => $data['incoming']['id'], 'no_po' => $baris[0]['po']['no_surat'],
+                'curr' => (string)$baris[0]['po']['matauang'], 'invoice_date' => $form['tgl'], 'invoice_date_real' => $form['tgl'], 'invoice_no' => $form['nomor'],
+                'value_dp' => array_sum(array_column($baris, 'potong')), 'total_pembelian' => $dpp, 'nilai_ppn' => $ppn, 'nilai_disc' => 0, 'total_invoice' => $total,
+                'req_payment_po' => $total, 'no_faktur_pajak' => $form['faktur'], 'tanggal_faktur_pajak' => $form['tgl_faktur'], 'link_doc' => (string)$file,
+                'id_supplier' => $data['incoming']['kode_supplier'], 'nm_supplier' => $data['supplier']['nama'], 'bank' => $form['bank'], 'no_bank' => $form['rek'],
+                'nm_acc_bank' => $form['an'], 'kurs' => 1, 'created_by' => $user, 'created_date' => date('Y-m-d H:i:s'))));
+            foreach ($baris as $b) {
+                $lib->must($this->db->insert('tr_po_invoice_detail', array('id_invoice' => $no, 'no_po' => $b['po']['no_po'], 'nilai' => $b['nilai'],
+                    'mode_potong' => $b['mode'], 'potong_dp' => $b['potong'], 'ppn' => $b['hitung']['ppn'], 'total' => $b['hitung']['total'])));
+                $lib->jurnal($b['po'], $b['hitung']['jurnal'], $no, 'Receive Invoice', $form['tgl'], $user);
+            }
+            // Bila DP menutup seluruh tagihan, tidak ada yang perlu dibayar.
+            if ($total > 0) {
+                $this->buat_tagihan($no, $form, $total, $ppn, 'Pembayaran PO : ' . $surat . ' (' . $data['supplier']['nama'] . ')', $baris[0]['po']['no_po'], $user);
+            }
             return $no;
         });
     }
