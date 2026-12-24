@@ -51,11 +51,11 @@ foreach($sections as $index=>$section):
     $reference=$line['no_transaksi']; $description=$line['keterangan'];
     if($debt)$reference=$section['no_referensi'];
     // Penghapusan Piutang: referensi baris = nomor invoice yang dihapus (sama dengan header), bukan nomor dokumen penghapusan.
-    if(($h['jenis_transaksi'] ?? '')==='Penghapusan Piutang')$reference=$h['no_referensi'];
+    if(in_array($h['jenis_transaksi'] ?? '',['Penghapusan Piutang','Pembatalan Invoice'],true))$reference=$h['no_referensi'];
     if(!$posted&&$h['jenis_transaksi']==='Payment'){
         $description=trim(preg_replace('/\{REF:.*?\}/','',(string)$description));
     } elseif(in_array($h['source'],['PAY','EXP'],true)&&preg_match('/\{REF:(.*?)\}/',(string)$description,$matches)){$reference=$matches[1];$description=trim(str_replace($matches[0],'',$description));}
-    if(!$posted&&$h['source']==='INV'&&($h['jenis_transaksi'] ?? '')!=='Penghapusan Piutang'){$reference=$h['invoice_number'];$description=explode(' - ',(string)$description)[0].' - '.$reference;}
+    if(!$posted&&$h['source']==='INV'&&!in_array($h['jenis_transaksi'] ?? '',['Penghapusan Piutang','Pembatalan Invoice'],true)){$reference=$h['invoice_number'];$description=explode(' - ',(string)$description)[0].' - '.$reference;}
 ?>
 <tr><td><?= $e($line['tgl_jurnal']) ?></td><td><?= $e($line['jenis_transaksi']) ?></td><?php if($h['source']==='PCS'): ?><td><?= $e($line['nm_company']) ?></td><?php endif; ?><td><?= $e($line['coa']) ?></td><td><?= $e($line['nm_coa']) ?></td>
 <td><?php if($pendingPayment): ?><textarea class="form-control" name="jurnal[<?= (int)$line['id'] ?>][keterangan]" rows="2"><?= $e($description) ?></textarea><?php else: ?><?= nl2br($e($description)) ?><?php endif; ?></td>

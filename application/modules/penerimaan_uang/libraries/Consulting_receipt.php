@@ -1,5 +1,7 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
+
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
 require_once dirname(__DIR__, 2) . '/invoicing/libraries/Invoice_consulting_service.php';
 require_once __DIR__ . '/Penerimaan_calculation.php';
 require_once dirname(__DIR__, 2) . '/unlocated_penerimaan/libraries/Unlocated_journal.php';
@@ -179,8 +181,9 @@ class Consulting_receipt
             if ($invoice && !Invoice_consulting::is_snapshot_invoice($invoice)) throw new InvalidArgumentException('Proses invoice lama dan invoice konsultasi baru secara terpisah.');
             if (!$invoice || Penerimaan_calculation::cents($invoice['saldo_piutang']) <= 0) throw new RuntimeException('Invoice tidak ditemukan atau sudah lunas.');
             require_once dirname(__DIR__, 2) . '/penghapusan_piutang/libraries/Penghapusan_piutang_rules.php';
-            $terikat = Penghapusan_piutang_rules::invoice_terikat($s->db, Penghapusan_piutang_rules::TERBUKA);
-            if (isset($terikat[$id])) throw new RuntimeException('Invoice ' . $invoice['no_invoice'] . ' sedang diajukan penghapusan (' . $terikat[$id] . ').');
+            $terikat = Penghapusan_piutang_rules::invoice_terikat($s->db, Penghapusan_piutang_rules::TERBUKA)
+                + Pembatalan_invoice_rules::invoice_terikat($s->db);
+            if (isset($terikat[$id])) throw new RuntimeException('Invoice ' . $invoice['no_invoice'] . ' sedang diajukan penghapusan / pembatalan (' . $terikat[$id] . ').');
             if ($customer !== null && $customer !== (string)$invoice['id_customer']) throw new RuntimeException('Invoice harus berasal dari customer yang sama.');
             $customer = (string)$invoice['id_customer'];
             $context = $this->invoice_context($invoice, $choice);

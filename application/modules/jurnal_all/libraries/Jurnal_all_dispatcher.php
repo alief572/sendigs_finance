@@ -25,7 +25,7 @@ class Jurnal_all_dispatcher
         $detail=$model->detail($id,false); $header=$detail['header'];
         $source=$header['source'];
         if ($source!==$expectedSource || !isset(self::ROUTES[$source][$action])) throw new InvalidArgumentException('Aksi atau sumber jurnal tidak valid.');
-        if ($action==='revise'&&($header['jenis_transaksi'] ?? '')==='Penghapusan Piutang') throw new InvalidArgumentException('Jurnal penghapusan piutang sudah disetujui dan tidak bisa direvisi.');
+        if ($action==='revise'&&in_array($header['jenis_transaksi'] ?? '',['Penghapusan Piutang','Pembatalan Invoice'],true)) throw new InvalidArgumentException('Jurnal penghapusan piutang sudah disetujui dan tidak bisa direvisi.');
         if(!empty($header['debt_group'])){
             if($action!=='post')throw new InvalidArgumentException('Aksi kelompok hutang tidak tersedia.');
             require_once __DIR__.'/Jurnal_debt_posting.php';

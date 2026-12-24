@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
@@ -550,7 +551,8 @@ class Penerimaan_uang extends Admin_Controller
 
         // Invoice yang sedang diajukan penghapusan tidak bisa dipilih (PH-R FR-07).
         require_once dirname(__DIR__, 2) . '/penghapusan_piutang/libraries/Penghapusan_piutang_rules.php';
-        $terikat = Penghapusan_piutang_rules::invoice_terikat($this->db, Penghapusan_piutang_rules::TERBUKA);
+        $terikat = Penghapusan_piutang_rules::invoice_terikat($this->db, Penghapusan_piutang_rules::TERBUKA)
+            + Pembatalan_invoice_rules::invoice_terikat($this->db);
 
 
 
@@ -673,7 +675,7 @@ class Penerimaan_uang extends Admin_Controller
                     $hasil .= '<td class="c">';
                     $lockDoc = $terikat[$item['no_inv']] ?? null;
                     $hasil .= '<input type="checkbox" name="choose_inv[]" value="' . htmlspecialchars($item['no_inv'], ENT_QUOTES, 'UTF-8') . '"' . $groupAttr . ($receiptBlocked || $lockDoc ? ' disabled' : '') . '>';
-                    if ($lockDoc) $hasil .= '<small class="text-danger" style="display:block"><i class="fa fa-lock"></i> Invoice ' . htmlspecialchars($item['no_invoice'], ENT_QUOTES, 'UTF-8') . ' sedang diajukan penghapusan (' . htmlspecialchars($lockDoc, ENT_QUOTES, 'UTF-8') . ').</small>';
+                    if ($lockDoc) $hasil .= '<small class="text-danger" style="display:block"><i class="fa fa-lock"></i> Invoice ' . htmlspecialchars($item['no_invoice'], ENT_QUOTES, 'UTF-8') . ' sedang diajukan penghapusan / pembatalan (' . htmlspecialchars($lockDoc, ENT_QUOTES, 'UTF-8') . ').</small>';
                     if ($receiptBlocked) $hasil .= '<small class="text-danger">Riwayat PPh perlu rekonsiliasi.</small>';
                     $hasil .= '</td>';
                     $hasil .= '</tr>';
@@ -1474,8 +1476,9 @@ class Penerimaan_uang extends Admin_Controller
             catch(RuntimeException $error){echo json_encode(array('status'=>0,'msg'=>$error->getMessage(),'message'=>$error->getMessage()));$this->completeAudit('Simpan penerimaan piutang ditolak (guard alokasi)',0,array('reason'=>'allocation_guard','outcome'=>'rejected'));return;}
 
             require_once dirname(__DIR__, 2) . '/penghapusan_piutang/libraries/Penghapusan_piutang_rules.php';
-            $terikat = array_intersect_key(Penghapusan_piutang_rules::invoice_terikat($this->db, Penghapusan_piutang_rules::TERBUKA), array_flip(array_filter($ids, 'is_scalar')));
-            if ($terikat) { $this->legacy_fail('Ada invoice yang sedang diajukan penghapusan (' . implode(', ', array_unique($terikat)) . ').', 'writeoff_locked'); return; }
+            $terikat = array_intersect_key(Penghapusan_piutang_rules::invoice_terikat($this->db, Penghapusan_piutang_rules::TERBUKA)
+                + Pembatalan_invoice_rules::invoice_terikat($this->db), array_flip(array_filter($ids, 'is_scalar')));
+            if ($terikat) { $this->legacy_fail('Ada invoice yang sedang diajukan penghapusan / pembatalan (' . implode(', ', array_unique($terikat)) . ').', 'writeoff_locked'); return; }
 
             $this->save_legacy_penerimaan_piutang();
 

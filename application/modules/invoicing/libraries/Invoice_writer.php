@@ -1,5 +1,7 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
+
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
 require_once __DIR__ . '/Invoice_calculation.php';
 
 /** Shared transaction boundary for all six financial save/update endpoints. */
@@ -110,7 +112,7 @@ class Invoice_writer
                 $plan=$this->one('SELECT '.($vuca?'id, nominal_payment':'id').' FROM kons_tr_plan_tagih_detail WHERE id = ? FOR UPDATE',array($actual['id_detail_plan_tagih']));
                 if (!$plan) { throw new RuntimeException('Detail plan tagih tidak ditemukan.'); }
                 if (!$edit) {
-                    $issued=$this->db->query('SELECT id FROM tr_invoicing WHERE id_actual_plan_tagih = ? FOR UPDATE',array($actualId))->result_array();
+                    $issued=$this->db->query('SELECT id FROM tr_invoicing WHERE id_actual_plan_tagih = ?' . Pembatalan_invoice_rules::sql_aktif($this->db) . ' FOR UPDATE',array($actualId))->result_array();
                     if ($issued || (string)$actual['sts_invoice']==='1') { throw new RuntimeException('Plan tagih sudah dibuatkan invoice.'); }
                 }
                 $spk=$this->one('SELECT * FROM '.$this->schema.'kons_tr_spk_penawaran WHERE id_spk_penawaran = ?',array($actual['id_spk_penawaran']));

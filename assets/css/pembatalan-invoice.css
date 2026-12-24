@@ -1,0 +1,35 @@
+/* Pembatalan Invoice: tambahan di atas penghapusan-piutang.css, mengikuti specs/docs/pembatalan-invoice/index.html */
+.bdg-REJECTED{background:#dd4b39}
+.jbdg{display:inline-block;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
+.jbdg-K{background:#3c8dbc}.jbdg-N{background:#605ca8}
+.lock-tag{display:inline-block;font-size:11px;color:#a94442;margin-top:3px}
+.sec{border:1px solid #e2e8f0;border-radius:8px;margin-bottom:14px;background:#fff}
+.sec-h{padding:11px 15px;border-bottom:1px solid #edf2f7;background:#f8fafc;border-radius:8px 8px 0 0;font-weight:700}
+.sec-h small{font-weight:400;color:#64748b;margin-left:6px}
+.sec-h .n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#3c8dbc;color:#fff;font-size:12px;margin-right:6px}
+.sec-h .n.ok{background:#00a65a}
+.sec-b{padding:15px}
+.jchips{display:flex;gap:6px;flex-wrap:wrap}.jchips button{border:1px solid #d2d6de;background:#fff;border-radius:20px;padding:5px 14px;font-size:12.5px;font-weight:600;color:#555}
+.jchips button.on{background:#3c8dbc;border-color:#3c8dbc;color:#fff}
+.inv-pick tbody tr[data-inv]{cursor:pointer}.inv-pick tbody tr[data-inv]:hover>td{background:#f4f9fd}
+.inv-pick .rd{width:16px;height:16px;border-radius:50%;border:2px solid #94a3b8;display:inline-block;vertical-align:middle}
+.inv-pick tr.row-sel .rd{border-color:#3c8dbc;background:radial-gradient(#3c8dbc 45%,#fff 50%)}
+.inv-card{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 18px;padding:12px 14px;border:1px solid #cfe3f1;border-radius:6px;background:#f4f9fd;margin:10px 0 0}
+.inv-card dt{font-size:11.5px;color:#526176;margin-bottom:2px;font-weight:500}.inv-card dd{margin:0;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.up-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.up{border:2px dashed #cbd5e1;border-radius:8px;padding:14px;text-align:center;background:#f8fafc}
+.up.done{border-color:#b7e1c6;background:#ecfdf3}.up.err{border-color:#dd4b39;background:#fdf1f0}
+.up .ui-ic{font-size:24px;color:#3c8dbc;display:block;margin-bottom:6px}.up small{display:block;color:#64748b;margin-bottom:6px}
+.form-control.err{border-color:#dd4b39}
+.ro-box{border:1px dashed #cbd5e1;border-radius:6px;padding:9px 12px;background:#f8fafc;font-size:12.5px;color:#526176}
+.jgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.jgrid h5{font-weight:700;margin:0 0 6px}
+.coa-na{color:#a94442;font-style:italic}
+.impact{list-style:none;padding:0;margin:0;font-size:13px}.impact li{display:flex;gap:8px;margin-bottom:5px}.impact .fa{width:18px;color:#3c8dbc;margin-top:3px}
+.miss{margin-top:4px}.miss span{display:inline-block;background:#fdecea;color:#a94442;border-radius:10px;padding:2px 9px;margin:0 4px 4px 0;font-size:11.5px}
+.miss span.siap{background:#e8fadf;color:#2d7a3e}
+.att-list a{display:inline-flex;align-items:center;gap:6px;margin:0 8px 6px 0;padding:4px 10px;border:1px solid #c9d8f7;border-radius:14px;background:#eef4ff;font-size:12.5px}
+@media (max-width:991px){.jgrid,.up-grid{grid-template-columns:1fr}.inv-card{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pp-card .thead-blue>thead>tr>th{text-align:center}
+.pb-pratinjau{text-align:center}.pb-pratinjau iframe{width:100%;height:65vh;border:1px solid #e2e8f0}.pb-pratinjau img{max-width:100%;max-height:65vh}
+#pbPratinjau .modal-title{overflow-wrap:anywhere}

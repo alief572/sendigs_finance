@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
+
 /**
  * Report Piutang Per Invoice Model
  *
@@ -81,6 +83,8 @@ class Report_piutang_per_invoice_model extends BF_Model
                 LEFT JOIN tr_invoicing inv
                     ON inv.id_detail_plan_tagih = ptd.id
                     AND inv.tanggal_invoice <= ?
+" . ($this->db->table_exists('tr_pembatalan_invoice')
+                    ? " AND NOT EXISTS (SELECT 1 FROM tr_pembatalan_invoice pb WHERE pb.id_invoice = inv.id AND pb.status = 'APPROVED' AND pb.tgl_jurnal_retur <= " . $this->db->escape($filter_date) . ")" : '') . "
                 LEFT JOIN tr_penerimaan_piutang_detail ppd
                     ON ppd.id_inv = inv.id
                 LEFT JOIN tr_penerimaan_piutang pph

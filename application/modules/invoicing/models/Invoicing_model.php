@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
 require_once __DIR__ . '/../libraries/Invoice_consulting.php';
 
 class Invoicing_model extends BF_Model
@@ -120,7 +121,7 @@ class Invoicing_model extends BF_Model
         $this->db->join(DBCNL . '.kons_master_konsultasi_header d', 'd.id_konsultasi_h = c.id_project', 'left');
         $this->db->join(DBCNL . '.kons_tr_company e', 'e.id = b.company', 'left');
         $this->db->join(DBCNL . '.kons_tr_company g', 'g.id = c.id_company', 'left');
-        $this->db->join('tr_invoicing f', 'f.id_detail_plan_tagih = a.id', 'left');
+        $this->db->join('tr_invoicing f', 'f.id_detail_plan_tagih = a.id' . Pembatalan_invoice_rules::sql_aktif($this->db, 'f'), 'left');
         $this->db->where('a.status_terakhir', '1');
         $this->db->where('a.sts_invoice', '1');
         $this->invoiced_period('f.tanggal_invoice', $f);
@@ -136,6 +137,7 @@ class Invoicing_model extends BF_Model
     public function invoiced_non_kons_rows(array $f)
     {
         $this->db->select('a.id, a.id_penawaran AS id_spk_penawaran, a.no_invoice, a.tanggal_invoice, a.tanggal_invoice AS tgl_invoice_final, a.nm_customer, a.address AS invoice_address, b.address AS spk_address, a.no_po, a.no_faktur, a.tax_treatment, a.consulting_version, a.total_nominal_jurnal, a.dpp_nilai_lain, a.ppn_jurnal, a.tagihan_ppn_jurnal, a.saldo_piutang, a.sts_close, b.keterangan_penawaran AS nm_project, b.pic AS nm_sales, c.id AS id_company, c.nm_company AS company_name');
+        if ($this->db->field_exists('sts_batal', 'tr_invoicing')) $this->db->select('a.sts_batal');
         $this->db->from('tr_invoicing a');
         $this->db->join(DBCNL . '.kons_tr_penawaran_non_konsultasi b', 'b.id_penawaran = a.id_penawaran', 'left');
         $this->db->join(DBCNL . '.kons_tr_company c', 'c.id = CASE WHEN a.consulting_version=3 THEN a.consulting_company_id ELSE b.id_company END', 'left', false);
@@ -219,7 +221,7 @@ class Invoicing_model extends BF_Model
         $this->db->join(DBCNL . '.kons_master_konsultasi_header d', 'd.id_konsultasi_h = c.id_project', 'left');
         $this->db->join(DBCNL . '.kons_tr_company e', 'e.id = b.company', 'left');
         $this->db->join(DBCNL . '.kons_tr_company g', 'g.id = c.id_company', 'left');
-        $this->db->join('tr_invoicing f', 'f.id_detail_plan_tagih = a.id', 'left');
+        $this->db->join('tr_invoicing f', 'f.id_detail_plan_tagih = a.id' . Pembatalan_invoice_rules::sql_aktif($this->db, 'f'), 'left');
         $this->db->where('a.status_terakhir', '1');
         $this->db->where("(IF(a.sts_invoice = '1', YEAR(f.tanggal_invoice), YEAR(a.tgl_aktual_plan_tagih)) = " . (int)$filter_tahun . ")");
 
@@ -292,7 +294,8 @@ class Invoicing_model extends BF_Model
 
 
             } else {
-                $get_invoicing = $this->db->get_where('tr_invoicing', ['id_detail_plan_tagih' => $item->id])->row();
+                $get_invoicing = $this->db->get_where('tr_invoicing', ['id_detail_plan_tagih' => $item->id]
+                    + ($this->db->field_exists('sts_batal', 'tr_invoicing') ? ['sts_batal' => 0] : []))->row();
 
                 if (!empty($get_invoicing)) {
 
@@ -432,7 +435,8 @@ class Invoicing_model extends BF_Model
             'project_leader' => '',
             'sales' => '',
             'pic' => $item->nm_sales,
-            'status' => '<span class="badge bg-green">Invoiced</span>' . ($closed ? ' <span class="badge bg-gray">Close</span>' : ''),
+            'status' => !empty($item->sts_batal) ? '<span class="badge bg-red">Dibatalkan</span>'
+                : '<span class="badge bg-green">Invoiced</span>' . ($closed ? ' <span class="badge bg-gray">Close</span>' : ''),
             'option' => $option,
             'fu_url' => '',
             'tax_label' => self::tax_label_for($item->tax_treatment ?? ''),
@@ -667,6 +671,8 @@ class Invoicing_model extends BF_Model
         $this->db->select('COALESCE(SUM(a.total_nominal), 0) as total');
         $this->db->from('tr_invoicing a');
         $this->db->where('a.id_penawaran', $id_penawaran);
+        // Invoice yang dibatalkan tidak dihitung sudah diinvoice (PB-R-05).
+        if ($this->db->field_exists('sts_batal', 'tr_invoicing')) $this->db->where('a.sts_batal', 0);
         $get_data = $this->db->get()->row();
 
         return $get_data->total;

@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
+
 require_once __DIR__ . '/../libraries/Piutang_aging.php';
 
 /**
@@ -72,7 +74,8 @@ class Monitoring_piutang_model extends BF_Model
     public function get_rows($closed = false)
     {
         // Kwitansi Deposit (KD-…, tax_treatment DEP) bukan piutang tagih: dikeluarkan dari semua modul piutang.
-        $sql = $this->base_sql() . " WHERE COALESCE(i.tax_treatment, '') <> 'DEP' AND i.id NOT LIKE 'KD-%'";
+        // Invoice yang dibatalkan bukan piutang lagi (PB-R-01).
+        $sql = $this->base_sql() . " WHERE COALESCE(i.tax_treatment, '') <> 'DEP' AND i.id NOT LIKE 'KD-%'" . Pembatalan_invoice_rules::sql_aktif($this->db, 'i');
         $bind = [];
         if ($closed === false) {
             $sql .= " AND COALESCE(i.sts_close, '0') <> '1'";

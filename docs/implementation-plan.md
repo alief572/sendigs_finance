@@ -904,3 +904,38 @@ Penutupan: `docs/audits/phase-19-completion.md`.
 ## Jurnal DPM dari PR Stok per barang (2026-12-24)
 
 Cabang `pr stok` di `Pembayaran_material_model::set_jurnal`: satu debet per barang, COA `accessories.no_coa`, porsi `propose_purchase x price_ref` atas `payment_approve.jumlah` (`libraries/Stock_dpm_journal.php`). COA kosong/tidak terdaftar menolak preview. Cabang PR Departemen dan PR Asset tidak diubah.
+
+
+# Rencana: Modul Pembatalan Invoice
+
+Acuan: `specs/docs/pembatalan-invoice/` (mockup `index.html`, FR-01..14, NFR-01..08, TC-01..23, TI-01..10).
+Pola yang ditiru: modul `penghapusan_piutang`. Branch `development`, DB dev `.106`, tanpa commit dan push.
+
+## Perlu kamu putuskan (ada usulan default)
+
+- **COA Retur Penjualan belum ada.** Usulan: disimpan di config, Approve ditolak selama kosong. Untuk uji di dev saya perlu satu nomor akun sementara dari kamu.
+- **Approver = Direktur.** Usulan: diatur lewat permission `Approval_Pembatalan_Invoice.Manage`; pengaju tidak bisa approve sendiri (kecuali `admin`).
+- **Ditolak:** hanya bisa Ajukan Ulang, nomor tetap, invoice tidak bisa dibuatkan pengajuan baru.
+- **Migrasi di dev `.106`:** 3 tabel baru, 1 kolom penanda batal di `tr_invoicing`, menu dan permission. Disertai file rollback.
+
+## Tahapan
+
+1. Salin rencana ke `docs/implementation-plan.md`, cek struktur dan data invoice di dev (baca saja).
+2. Migrasi dan library aturan: invoice yang boleh dibatalkan, nomor `PB-YYMM-NNN`, jurnal retur dibalik dari baris `tr_jurnal` asli. Tes unit.
+3. Pengajuan: daftar, filter, gear, form 4 langkah (customer dulu, lampiran banyak), detail, Ajukan Ulang.
+4. Approval: Tolak (alasan wajib) dan Approve dalam satu transaksi: jurnal, saldo 0, plan tagih pindah bulan atau penawaran dibuka lagi.
+5. Kunci dua arah: Penerimaan Piutang, Alokasi Penerimaan, Bukti Potong PPh, Penghapusan Piutang.
+6. Dampak ke modul lain: Jurnal All (tab Invoicing), hitungan "sudah diinvoice", Daftar Tagihan, Monitoring dan Report Piutang.
+7. Audit trail di setiap endpoint, `php -l`, tes modul ini dan regresi modul yang disentuh.
+
+## Uji browser di Brave (tahap akhir)
+
+- Brave dijalankan lewat Playwright (`brave.exe` sudah ada), aplikasi lokal XAMPP. Kamu login sendiri di jendela itu (Finance, lalu approver).
+- Jalankan TC-01..23 yang relevan dengan data dev, plus klik ganda dan file tidak valid.
+- Tampilan dibandingkan dengan mockup lewat screenshot berdampingan per halaman; selisih diperbaiki lalu diuji ulang.
+- Data uji tertulis di dev `.106` dan tidak saya hapus tanpa izin; nomornya saya laporkan.
+
+## Selesai jika
+
+- Alur ajukan, tolak, ajukan ulang, dan approve lolos di Brave, jurnal balance, dan hasil tes dicatat di `docs/task-progress.md`.
+- Di luar cakupan: porting ke `upgrade/php-8.5` dan migrasi production.

@@ -1,5 +1,7 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
+
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
 require_once __DIR__ . '/Invoice_consulting.php';
 
 class Invoice_consulting_service
@@ -214,7 +216,7 @@ class Invoice_consulting_service
         if (!$quote || (string)($quote['sts_close']??'0')==='1' || !empty($quote['deleted_by'])) throw new RuntimeException('Penawaran tidak tersedia atau sudah ditutup.');
         $this->required($quote,'id_customer',100);
         $details=$this->rows('SELECT id,id_header,nm_item,qty,harga,total FROM '.DBCNL.'.kons_tr_detail_penawaran_non_konsultasi WHERE id_header=? ORDER BY id'.($lock?' FOR UPDATE':''),array($id));
-        $issued=$this->one('SELECT COALESCE(SUM(total_nominal),0) AS total FROM tr_invoicing WHERE id_penawaran=?',array($id));
+        $issued=$this->one('SELECT COALESCE(SUM(total_nominal),0) AS total FROM tr_invoicing WHERE id_penawaran=?'.Pembatalan_invoice_rules::sql_aktif($this->db),array($id));
         return array('quote'=>$quote,'details'=>$details,'source_company_id'=>$quote['id_company'],'invoiced'=>$issued['total']);
     }
 
@@ -283,7 +285,7 @@ class Invoice_consulting_service
             foreach ($post['item'] as $item) if (!is_array($item) || !isset($item['nama'],$item['qty'],$item['harga']) || !is_string($item['nama'])
                 || !is_scalar($item['qty']) || !is_scalar($item['harga']) || strlen($item['nama'])>1000) throw new InvalidArgumentException('Item invoice tidak valid.');
             $items=Invoice_calculation::items($post['item']??null,$shipping);
-            $issued=$this->one('SELECT COALESCE(SUM(total_nominal),0) AS total FROM tr_invoicing WHERE id_penawaran=? AND id<>?',array($quoteId,$edit?$id:''));
+            $issued=$this->one('SELECT COALESCE(SUM(total_nominal),0) AS total FROM tr_invoicing WHERE id_penawaran=? AND id<>?'.Pembatalan_invoice_rules::sql_aktif($this->db),array($quoteId,$edit?$id:''));
             // TEMP: cek outstanding penawaran dinonaktifkan sementara; aktifkan lagi dengan menghapus komentar ini.
             // if ($items['dpp']>Invoice_calculation::cents($quote['grand_total'])-Invoice_calculation::cents($issued['total'])) throw new RuntimeException('Total penjualan melebihi outstanding invoice.');
             $type=$this->required($post,'tax_treatment',8); $role=$this->required($post,'sales_role',40);
@@ -349,7 +351,7 @@ class Invoice_consulting_service
                 $source=$this->source($this->required($post,'id_detail_plan_tagih',50),true);
                 $plan=$source['plan']; $actual=$source['actual'];
                 if ((string)$plan['sts_invoice']==='1' || (string)$actual['sts_invoice']==='1'
-                    || $this->one('SELECT id FROM tr_invoicing WHERE id_detail_plan_tagih=? OR id_actual_plan_tagih=? FOR UPDATE',array($plan['id'],$actual['id']))) throw new RuntimeException('TOP sudah dibuatkan invoice.');
+                    || $this->one('SELECT id FROM tr_invoicing WHERE (id_detail_plan_tagih=? OR id_actual_plan_tagih=?)'.Pembatalan_invoice_rules::sql_aktif($this->db).' FOR UPDATE',array($plan['id'],$actual['id']))) throw new RuntimeException('TOP sudah dibuatkan invoice.');
                 $snapshot=$this->mapping($source['source_company_id'],true);
                 if (!hash_equals(Invoice_calculation::fingerprint(array('source'=>$source,'mapping'=>$snapshot)),$this->required($post,'source_fingerprint',64))) throw new RuntimeException('TOP atau mapping berubah; buka ulang form.');
                 $amount=$actual['nominal_payment'];

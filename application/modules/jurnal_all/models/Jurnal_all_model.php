@@ -9,7 +9,7 @@ require_once dirname(__DIR__, 2).'/invoicing/libraries/Invoice_consulting_servic
 class Jurnal_all_model extends BF_Model
 {
     const SOURCES = [
-        'INV'=>['Invoicing','Penghapusan Piutang'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang','Unlocated Penerimaan'],
+        'INV'=>['Invoicing','Penghapusan Piutang','Pembatalan Invoice'], 'KWD'=>['Kwitansi Deposit'], 'RCV'=>['Penerimaan Piutang','Unlocated Penerimaan'],
         'PAY'=>['Payment','Transport','Transportasi','Kasbon','Expense'],
         'EXP'=>['Expense Report','Expense Report Consultant','Pengembalian Kasbon','Pengembalian Expense Project'],
         'PCS'=>['Petty Cash','Refill Pettycash','Payment Hutang Petty Cash']
@@ -1055,14 +1055,14 @@ class Jurnal_all_model extends BF_Model
                 $kw=$kwitansiMap[$kwitansiInvoiceIds[$row['no_transaksi']] ?? ''] ?? null;
                 if ($kw && !empty($kw['division_code'])) $row['nm_divisi']=$kw['division_code'];
             }
-            if ($row['jenis_transaksi']==='Penghapusan Piutang') {
-                // Dokumen sumbernya pengajuan penghapusan, bukan satu invoice.
+            if (in_array($row['jenis_transaksi'],['Penghapusan Piutang','Pembatalan Invoice'],true)) {
+                // Dokumen sumbernya pengajuan (penghapusan / pembatalan), bukan id invoice.
                 $doc=$hapusMap[$row['no_transaksi']] ?? null;
                 if ($doc) {
                     $row['invoice_available']=true; $row['invoice_number']='';
                     $row['display_no_transaksi']=$row['no_transaksi'];
                     $row['no_referensi']=$doc['invoices'];
-                    $row['keterangan']='Penghapusan piutang - '.$doc['nm_customer'];
+                    $row['keterangan']=($row['jenis_transaksi']==='Pembatalan Invoice'?'Pembatalan invoice - ':'Penghapusan piutang - ').$doc['nm_customer'];
                     $row['extra_search']=$doc['nm_customer'].' '.$doc['invoices'];
                 }
             } elseif (in_array($row['source'],['INV','RCV'],true)) {
@@ -1586,14 +1586,21 @@ class Jurnal_all_model extends BF_Model
     {
         $numbers=[];
         foreach ($rows as $row) if ($row['jenis_transaksi']==='Penghapusan Piutang') $numbers[]=$row['no_transaksi'];
-        if (!$numbers) return [];
+        $batal=[];
+        foreach ($rows as $row) if ($row['jenis_transaksi']==='Pembatalan Invoice') $batal[]=$row['no_transaksi'];
         $map=[];
+        if ($batal) {
+            foreach ($this->read($this->db->select('no_doc, nm_customer, no_invoice')->from('tr_pembatalan_invoice')->where_in('no_doc',array_unique($batal))->get())->result_array() as $r) {
+                $map[$r['no_doc']]=['nm_customer'=>$r['nm_customer'],'invoices'=>$r['no_invoice']];
+            }
+        }
+        if (!$numbers) return $map;
         foreach ($this->read($this->db->select('h.no_doc, h.nm_customer, d.no_invoice')->from('tr_penghapusan_piutang h')
             ->join('tr_penghapusan_piutang_detail d','d.id_header = h.id')->where_in('h.no_doc',array_unique($numbers))->order_by('d.no_invoice')->get())->result_array() as $r) {
             $map[$r['no_doc']]['nm_customer']=$r['nm_customer'];
             $map[$r['no_doc']]['list'][]=$r['no_invoice'];
         }
-        foreach ($map as &$doc) $doc['invoices']=implode(', ',$doc['list']);
+        foreach ($map as &$doc) if (isset($doc['list'])) $doc['invoices']=implode(', ',$doc['list']);
         unset($doc);
         return $map;
     }

@@ -6655,3 +6655,25 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Tes: Stock_dpm_journal 10, Batch2 635, Kpph 45, Payment_rounding_integration 91 PASS; `php -l` bersih. Web tidak dites.
 - Data production (.107): `tr_jurnal` 12982 dan `db_sendigs_ss_stm.jurnal` 3750 -> `6201-01-03` (SQL fix + rollback di `migrations/*pr_stok_bk_1226_0027.sql`).
 - Sudah di `development` dan `upgrade/php-8.5`. Belum: `DPM-2026-00080`: barang Materai Fisik ber-COA `4101-01-08` (pendapatan), perbaiki master sebelum dibayar.
+
+## Checkpoint 2026-12-24 — Pembatalan Invoice (dimulai)
+
+- Rencana: `docs/implementation-plan.md` bagian "Rencana: Modul Pembatalan Invoice". DB dev `.106`. Tanpa commit/push.
+- Selesai: Fase 1 (baca struktur/data dev, read-only). Berikutnya: Fase 2 (migrasi, rules, tes).
+- Keputusan: `tr_invoicing` + `sts_batal`, `id_pembatalan`. Approve: saldo 0, `sts_close='1'` (pengaman), `consulting_top_key=NULL` (unik, agar bisa ditagih ulang). Query penagihan ulang mengecualikan invoice batal (guard bila kolom belum ada).
+- Jurnal retur = baris `tr_jurnal` jenis Invoicing dibalik; akun penjualan (4xxx) diganti COA retur dari `config/pembatalan_invoice.php` (kosong = Approve ditolak).
+- Konsultasi: `kons_tr_plan_tagih_detail` & `kons_tr_actual_plan_tagih` di DB ERP; penawaran non konsultasi di `DBCNL`.
+- Uji Brave lewat Playwright di tahap akhir.
+- Fase 2-6 selesai di kode (modul `pembatalan_invoice`, kunci Penerimaan/Penghapusan, pengecualian invoice batal, Jurnal All + posting `post_pembatalan`). Fase 7 (audit trail lewat Audit_endpoint, lint) selesai.
+- Tes modul terkait: 82/93 PASS; 11 gagal identik di HEAD bersih (MySQL lokal/env/harness usang). Fixture `penerimaan_uang/tests/legacy_fixture.php` ditambah tabel baru.
+- Migrasi `001_pembatalan_invoice.sql` sudah dijalankan di dev `.106` (bukan production).
+- Berikutnya: uji browser Brave (login oleh user), COA retur sementara untuk uji Approve.
+
+## Checkpoint 2026-12-24 — Pembatalan Invoice selesai diuji di Brave (belum commit)
+
+- Uji Brave (dev `.106`, user admin): validasi form & file, klik ganda (1 POST), Tolak, Ajukan Ulang, Approve Konsultasi WAPU dan Non Konsultasi, kunci Penerimaan & Penghapusan, penolakan request langsung, Jurnal All + detail, tab Invoiced, tagih ulang (form terbuka), Monitoring & Report Piutang.
+- Diperbaiki dari uji: kolom Tanggal/Keterangan dan total di tabel jurnal; label "Dibatalkan" tab Invoiced non konsultasi.
+- COA retur sementara `4101-01-01` sudah dikosongkan lagi (Approve ditolak sampai diisi). Jurnal uji `00017-AJV-XII-26` dan `00018-AJV-XII-26` JANGAN diposting.
+- Data uji di dev: PB-2612-001 (064/SSC/2026), PB-2612-002 (247/STM/2026); penawaran P-NON-KONS-008-09-26 sempat di-Close untuk uji lalu dibuka lagi oleh Approve.
+- Belum: posting jurnal retur (`post_pembatalan`) tidak diuji; Alokasi Penerimaan & Bukti Potong PPh tidak diuji di layar; migrasi production & porting `upgrade/php-8.5`.
+- Lanjutan (permintaan user): pratinjau lampiran (modal PDF/gambar + Unduh) dan "Lihat Jurnal Retur" sebagai modal (daftar & riwayat approval). Endpoint baru `pembatalan_invoice/jurnal/{id}`, `file/{id}?pratinjau=1`. File: `views/_modal.php`, `views/_jurnal_retur.php`. Uji Brave PASS; chip lampiran di form Ajukan Ulang belum diuji di layar (tidak ada pengajuan Ditolak). Menu di grup Finance dan tanpa badge: disetujui user.

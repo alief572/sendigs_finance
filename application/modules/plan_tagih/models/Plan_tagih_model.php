@@ -1,4 +1,5 @@
-<?php if (!defined('BASEPATH')) exit('No direct script access allowed');
+<?php
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
 
 /*
  * @author Yunas Handra
@@ -69,6 +70,7 @@ class Plan_tagih_model extends BF_Model
         $this->db->from('tr_invoicing a');
         if ($id_detail_plan_tagih !== null) {
             $this->db->where('a.id_detail_plan_tagih', $id_detail_plan_tagih);
+            if ($this->db->field_exists('sts_batal', 'tr_invoicing')) $this->db->where('a.sts_batal', 0);
             $get_data = $this->db->get()->row();
         }
 

@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
 
 class Invoicing extends Admin_Controller
 {
@@ -201,7 +202,7 @@ class Invoicing extends Admin_Controller
             $outstanding=null;
             if ($mode==='add' || $mode==='edit') {
                 $quote=$source ? $source['quote'] : $s->non_consulting_source($invoice['id_penawaran'])['quote'];
-                $issued=$s->one('SELECT COALESCE(SUM(total_nominal),0) AS total FROM tr_invoicing WHERE id_penawaran=? AND id<>?',array($invoice['id_penawaran'],$invoice['id']??''));
+                $issued=$s->one('SELECT COALESCE(SUM(total_nominal),0) AS total FROM tr_invoicing WHERE id_penawaran=? AND id<>?'.Pembatalan_invoice_rules::sql_aktif($this->db),array($invoice['id_penawaran'],$invoice['id']??''));
                 $outstanding=Invoice_calculation::decimal(Invoice_calculation::cents($quote['grand_total'])-Invoice_calculation::cents($issued['total']));
                 // TEMP: cek outstanding penawaran dinonaktifkan sementara; aktifkan lagi dengan menghapus komentar ini.
                 // if (Invoice_calculation::cents($quote['grand_total'])<=Invoice_calculation::cents($issued['total']) && $mode==='add') throw new RuntimeException('Outstanding penawaran sudah habis.');
@@ -1095,6 +1096,14 @@ class Invoicing extends Admin_Controller
 
         $this->db->trans_begin();
 
+        $batal = $this->db->get_where('tr_invoicing', ['id' => $id])->row_array();
+        if (!empty($batal['sts_batal'])) {
+            $this->db->trans_rollback();
+            echo json_encode(['status' => 0, 'msg' => 'Invoice sudah dibatalkan dan tidak dapat diubah.']);
+            $this->completeAudit('Update invoice ditolak: invoice dibatalkan', 0, array('id_invoicing' => $id, 'reason' => 'invoice_cancelled'));
+            return;
+        }
+
         $check_jurnal = $this->db->get_where('tr_jurnal', ['no_transaksi' => $id, 'jenis_transaksi' => 'Invoicing', 'sts' => '1'])->num_rows();
         if ($check_jurnal > 0) {
             $this->db->trans_rollback();
@@ -1513,7 +1522,7 @@ class Invoicing extends Admin_Controller
                 'sales_name' => (string)$item->nm_sales, 'company' => (string)$item->company_name, 'top' => (string)$item->term_payment, 'persen_top' => (string)$item->persen_payment,
                 'tax_label' => $this->Invoicing_model->tax_label_for($item->tax_treatment ?? ''), 'sales' => $m['sales'] ?? null, 'dpp' => $m === null ? null : Invoice_calculation::cents(number_format((float)$item->dpp_nilai_lain, 2, '.', '')),
                 'ppn' => $m['ppn'] ?? null, 'gross' => $m['gross'] ?? null, 'saldo' => $m['saldo'] ?? null,
-                'status' => (($item->jenis ?? '') === 'non_kons' && (string)($item->sts_close ?? '') === '1') ? 'Close' : 'Invoiced'];
+                'status' => !empty($item->sts_batal) ? 'Dibatalkan' : ((($item->jenis ?? '') === 'non_kons' && (string)($item->sts_close ?? '') === '1') ? 'Close' : 'Invoiced')];
         }
         $label = function ($v, $all) { return $v === '' ? $all : $v; };
         $bulanNama = Xlsx_export::MONTHS_ID;
@@ -1546,7 +1555,7 @@ class Invoicing extends Admin_Controller
         $this->db->join(DBCNL . '.kons_master_konsultasi_header d', 'd.id_konsultasi_h = c.id_project');
         $this->db->join(DBCNL . '.kons_tr_company e', 'e.id = b.company', 'left');
         $this->db->join(DBCNL . '.kons_tr_company g', 'g.id = c.id_company', 'left');
-        $this->db->join('tr_invoicing f', 'f.id_detail_plan_tagih = a.id', 'left');
+        $this->db->join('tr_invoicing f', 'f.id_detail_plan_tagih = a.id' . Pembatalan_invoice_rules::sql_aktif($this->db, 'f'), 'left');
         $this->db->where('a.status_terakhir', '1');
 
         if ($filter_status == 'uninvoiced') {
@@ -2214,6 +2223,12 @@ class Invoicing extends Admin_Controller
                     'created_by' => $this->auth->user_id(),
                     'created_date' => date('Y-m-d H:i:s')
                 ];
+            }
+
+            $batal = $this->db->get_where('tr_invoicing', ['id' => $id])->row_array();
+            if (!empty($batal['sts_batal'])) {
+                $auditReason = 'invoice_cancelled';
+                throw new Exception('Invoice sudah dibatalkan dan tidak dapat diubah.');
             }
 
             $check_jurnal = $this->db->get_where('tr_jurnal', ['no_transaksi' => $id, 'jenis_transaksi' => 'Invoicing', 'sts' => '1'])->num_rows();

@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__) . '/libraries/Penghapusan_piutang_rules.php';
+require_once dirname(__DIR__, 2) . '/pembatalan_invoice/libraries/Pembatalan_invoice_rules.php';
 
 /** Semua method tulis dipanggil di dalam Invoice_consulting_service::serialized() (lock bersama Penerimaan Piutang). */
 class Penghapusan_piutang_model extends CI_Model
@@ -107,6 +108,9 @@ class Penghapusan_piutang_model extends CI_Model
         foreach ($this->rows("SELECT d.id_invoice, h.no_doc, h.status FROM tr_penghapusan_piutang_detail d JOIN tr_penghapusan_piutang h ON h.id = d.id_header
             WHERE h.status IN ('PENDING','REVISI') AND h.id <> ?", [(int) $exceptHeader]) as $r) {
             $map[$r['id_invoice']] = $r['no_doc'] . ' (' . Penghapusan_piutang_rules::STATUS[$r['status']] . ')';
+        }
+        foreach (Pembatalan_invoice_rules::invoice_terikat($this->db) as $id => $no) {
+            $map[$id] = $no . ' (pembatalan invoice)';
         }
         return $map;
     }
