@@ -13,6 +13,8 @@ class Record_request_payment extends Admin_Controller
 	// Permission (reuse Request_Payment.*)
 	protected $viewPermission   = "Record_Request_Payment.View";
 
+	private $auditMethod;
+
 	public function __construct()
 	{
 		parent::__construct();
@@ -863,6 +865,7 @@ class Record_request_payment extends Admin_Controller
 
 	private function beginAudit($method, $data = array(), $keys = array())
 	{
+		$this->auditMethod = $method;
 		$this->load->library('Module_audit_recorder');
 		return $this->module_audit_recorder->begin(
 			'record_request_payment',
@@ -877,7 +880,17 @@ class Record_request_payment extends Admin_Controller
 		return $this->module_audit_recorder->complete($message, $status, array(
 			'data' => $this->auditSafeData($data),
 			'sql'  => null,
-		));
+		) + $this->activityContext($status, $data));
+	}
+
+	/** Activity Log: modul ini tidak mengubah dokumen. Baca tidak dicatat (FR-07); ekspor dan cetak dicatat. */
+	private function activityContext($status, $data)
+	{
+		$method = (string) $this->auditMethod;
+		if (strpos($method, 'print_') === 0 || $method === 'document_package') { return array('action' => 'Cetak'); }
+		// record_payment juga melayani unduhan; unduhan ditandai 'format' pada metadata.
+		if (strpos($method, 'export_') === 0 || !empty($data['format'])) { return array('action' => 'Export'); }
+		return (string) $status === '1' ? array('read' => true) : array();
 	}
 
 	private function auditReadStatus()

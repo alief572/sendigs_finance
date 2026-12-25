@@ -48,6 +48,11 @@ class Rp_activity
         try {
             $this->specs = $this->specs($method, $data, $post);
             if ($this->specs) { $this->before = $this->documents->snapshot($this->specs); }
+            // tr_rp_pengajuan_d.decision sudah 'approved' sebelum diputuskan (default migrasi 010);
+            // tanpa ini dokumen yang disetujui tidak tampil, dan yang ditolak terlihat dari Disetujui.
+            if ($method === 'save_decision') {
+                foreach ($this->before[1] ?? array() as $i => $row) { $this->before[1][$i]['decision'] = ''; }
+            }
         } catch (RuntimeException $error) {
             $this->blind = true;
         }

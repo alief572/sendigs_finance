@@ -96,6 +96,11 @@ class Module_audit_recorder
             $event['data']['legacy_event_count'] = $this->legacyCount;
             $this->check_size($event['data']);
             if (array_key_exists('sql', $final)) { $event['sql'] = $final['sql']; }
+            // FR-07: penolakan izin selalu berlabel sama, juga untuk halaman dan endpoint baca.
+            if (($final['data']['reason'] ?? null) === 'permission_denied') {
+                $activity['action'] = 'Akses ditolak';
+                unset($activity['changes'], $activity['read']);
+            }
             $event = $activity + $event;
         } catch (Throwable $error) {
             log_message('error', 'Audit Trail: invalid recorder completion.');
@@ -117,6 +122,8 @@ class Module_audit_recorder
         if (!$this->is_active()) { return; }
         $event = $this->context;
         $event['data']['outcome'] = 'interrupted';
+        // Berlabel supaya muncul di "Aksi gagal", bukan tersaring sebagai log lama.
+        $event['action'] = 'Gagal';
         $event['data']['legacy_event_count'] = $this->legacyCount;
         // An aborted flow has no confirmed SQL outcome; omit buffered SQL.
         unset($event['sql']);

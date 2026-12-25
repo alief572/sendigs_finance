@@ -55,6 +55,17 @@ check($recorder->complete('Setujui', 1, array('data' => array('no_doc' => 'ER-1'
 $row = end($logger->rows);
 check($row['action'] === 'Setujui' && $row['ref_no'] === 'ER-1' && count($row['_refs']) === 1 && strpos($row['data'], 'lain') === false, 'Recorder tidak meneruskan aksi atau allowlist bocor');
 
+// Penolakan izin selalu 'Akses ditolak' tanpa rincian; aksi yang terhenti berlabel 'Gagal'.
+$recorder = new Module_audit_recorder();
+$recorder->begin('expense', 'index', array(), array('reason'));
+$recorder->complete('Ditolak', 0, array('data' => array('reason' => 'permission_denied'), 'changes' => array('new' => array('a' => '1'))));
+$row = end($logger->rows);
+check($row['action'] === 'Akses ditolak' && !isset($row['changes']), 'Penolakan izin tidak berlabel');
+$recorder = new Module_audit_recorder();
+$recorder->begin('expense', 'save');
+$recorder->finish_interrupted();
+check(end($logger->rows)['action'] === 'Gagal', 'Aksi terhenti tidak berlabel');
+
 $logger->fail = true;
 check(audit_log('Gagal tulis', 1, array('action' => 'Edit')) === false, 'Penulis gagal harus mengembalikan false tanpa melempar');
 echo "PASS: konteks Activity Log, kompatibilitas pemanggil lama, validasi, recorder, penulis gagal\n";

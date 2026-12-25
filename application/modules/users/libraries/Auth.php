@@ -235,6 +235,12 @@ class Auth
             }
         }
 
+        // Activity Log: redirect mengakhiri request, jadi penolakan dicatat lebih dulu (FR-07).
+        $recorder = $this->ci->module_audit_recorder ?? null;
+        if ($recorder && $recorder->is_active()) {
+            $recorder->complete('Akses ditolak', 0, array('action' => 'Akses ditolak'));
+        }
+
         // Inform the user of the lack of permission and redirect.
         $this->ci->template->set_message(lang('users_no_permission'), 'error');
         redirect($uri);

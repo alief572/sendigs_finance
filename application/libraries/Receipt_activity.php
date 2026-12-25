@@ -125,7 +125,9 @@ class Receipt_activity
                 $specs[2]['values'] = array_column($rows[0], 'no_surat');
                 $specs[1]['column'] = 'id_header';
                 $specs[1]['values'] = array_column($rows[0], 'no_surat');
-                $details = $this->documents->snapshot(array($specs[1]));
+                $raw = $specs[1];
+                unset($raw['row']); // pencarian invoice butuh id asli
+                $details = $this->documents->snapshot(array($raw));
                 $specs[] = $this->invoices(array_column($details[0], 'id_inv'));
                 return $specs;
             case 'alokasi/upload_rekening_koran':
@@ -136,8 +138,11 @@ class Receipt_activity
             case 'alokasi/save_alokasi':
                 return $created ? array() : array($this->allocation($post['id'] ?? ''), $this->lines('id_header', $post['id'] ?? ''));
             case 'alokasi/save_split_alokasi':
-                return $created ? array() : array($this->allocationOf($post['id'] ?? ''), $this->lines('id', $post['id'] ?? ''),
-                    $this->splits('id_alokasi_detail', $post['id'] ?? ''));
+                if ($created) { return array(); }
+                $line = $this->lines('id', $post['id'] ?? '');
+                // Split menulis sts='8' ke enum '0'..'7', sehingga tersimpan '7'. Jenisnya ada di baris Split.
+                $line['fields']['sts']['map'] = array('0' => 'Open', '7' => 'Dialokasikan', '8' => 'Dialokasikan');
+                return array($this->allocationOf($post['id'] ?? ''), $line, $this->splits('id_alokasi_detail', $post['id'] ?? ''));
             case 'alokasi/approve_data':
             case 'alokasi/delete_pending_data':
                 return $created ? array() : array($this->allocation($post['id_header'] ?? ''), $this->lines('id', $post['ids'] ?? array()));
@@ -163,6 +168,12 @@ class Receipt_activity
                 'fields' => array('no_surat' => $f('No. Penerimaan'), 'nm_customer' => $f('Customer'), 'jenis_penerimaan' => $f('Jenis'),
                     'nominal_penerimaan_bank' => $f('Nominal Bank', 'number'))),
             array('table' => 'tr_penerimaan_piutang_detail', 'column' => 'id_header', 'values' => array($value), 'name' => 'Alokasi Invoice', 'title' => 'id_inv', 'ref' => null,
+                // id_inv adalah id internal; nomor yang dikenal user ada di snapshot konsultasi.
+                'row' => function ($row) {
+                    $number = json_decode((string) ($row['consulting_snapshot'] ?? ''), true)['invoice_no'] ?? '';
+                    if ($number !== '') { $row['id_inv'] = $number; }
+                    return $row;
+                },
                 'fields' => array('id_inv' => $f('Invoice'), 'penerimaan' => $f('Penerimaan', 'number'), 'pph23' => $f('PPh 23', 'number'),
                     'biaya_admin' => $f('Biaya Admin', 'number'), 'sisa_piutang' => $f('Sisa Piutang', 'number'))),
             $this->journal($value),
@@ -238,6 +249,7 @@ class Receipt_activity
         return array('table' => 'tr_unlocated_penerimaan', 'column' => $column, 'values' => is_array($values) ? $values : array($values),
             'name' => 'Unlocated', 'title' => 'no_unlocated', 'ref' => 'no_unlocated',
             'fields' => array('no_unlocated' => $f('No. Unlocated'), 'nm_company' => $f('Company'), 'tgl_jurnal' => $f('Tanggal Jurnal'),
-                'nominal' => $f('Nominal', 'number'), 'status' => $f('Status'), 'moved_to_jenis' => $f('Dipindah ke', 'text', self::JENIS)));
+                'nominal' => $f('Nominal', 'number'),
+                'status' => $f('Status', 'text', array('processed' => 'Sudah Diproses', 'moved' => 'Dipindahkan')), 'moved_to_jenis' => $f('Dipindah ke', 'text', self::JENIS)));
     }
 }

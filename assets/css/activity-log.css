@@ -1,0 +1,30 @@
+/* Scoped to Activity Log: keep the surrounding SENDIGS template. */
+.activity-log [hidden], .activity-log-detail [hidden] { display: none !important; }
+.activity-log .al-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.activity-log .al-filters label { display: block; min-width: 0; margin: 0; font-size: 12px; }
+.activity-log .al-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 12px; }
+.activity-log .al-search { flex: 1 1 260px; width: auto; }
+.activity-log .al-check { margin: 0; font-weight: 400; }
+.activity-log .al-ref { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid #cfe3f1; background: #f4f9fd; }
+.activity-log .al-table { overflow-x: auto; min-height: 220px; }
+.activity-log td small { display: block; color: #64748b; margin-top: 2px; }
+.activity-log .al-time { white-space: nowrap; }
+.activity-log .al-change { display: block; font-size: 12px; overflow-wrap: anywhere; }
+.activity-log .al-act { display: inline-block; padding: 3px 9px; border-radius: 4px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: #e8eef4; color: #334155; }
+.activity-log .al-add { background: #dff3e6; color: #1c6b3c; }
+.activity-log .al-del { background: #fbe3e0; color: #a5321f; }
+.activity-log .al-edit { background: #fff1d6; color: #7d5200; }
+.activity-log .al-ok { background: #dcedf8; color: #1f5f86; }
+.activity-log .al-fail { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; color: #a5321f; }
+.activity-log-detail .al-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 12px; }
+.activity-log-detail .al-meta dt { font-size: 12px; font-weight: 500; color: #526176; }
+.activity-log-detail .al-meta dd { font-weight: 600; overflow-wrap: anywhere; }
+.activity-log-detail .al-diff td { overflow-wrap: anywhere; }
+.activity-log-detail .al-before { background: #fdf0ee; color: #8f2b1b; }
+.activity-log-detail .al-after { background: #edf9f1; color: #1c6b3c; }
+.activity-log-detail .al-group td { background: #f8fafc; font-weight: 700; }
+.activity-log-detail #al-docs { margin-bottom: 12px; }
+.activity-log-detail #al-docs button { margin: 4px 6px 0 0; }
+.activity-log-detail pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.activity-log-detail summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+@media (max-width: 900px) { .activity-log .al-filters, .activity-log-detail .al-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

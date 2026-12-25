@@ -14,7 +14,7 @@ $db->query('CREATE TABLE request_payment (id INTEGER PRIMARY KEY, no_doc TEXT, j
 $db->query('CREATE TABLE payment_approve (id TEXT PRIMARY KEY, no_doc TEXT, jumlah TEXT, status TEXT)');
 $db->query('CREATE TABLE tr_added_req_payment (id INTEGER PRIMARY KEY, no_doc TEXT)');
 $db->query('CREATE TABLE tr_rp_pengajuan_h (id INTEGER PRIMARY KEY, no_pengajuan TEXT, total_dibayarkan TEXT, status TEXT)');
-$db->query('CREATE TABLE tr_rp_pengajuan_d (id INTEGER PRIMARY KEY, id_pengajuan INTEGER, no_dokumen TEXT, dibayarkan TEXT, decision TEXT)');
+$db->query('CREATE TABLE tr_rp_pengajuan_d (id INTEGER PRIMARY KEY, id_pengajuan INTEGER, no_dokumen TEXT, dibayarkan TEXT, decision TEXT DEFAULT \'approved\')');
 $db->query('CREATE TABLE tr_rp_transfer (id INTEGER PRIMARY KEY, id_pengajuan INTEGER, urutan INTEGER, no_rek TEXT, status TEXT)');
 $activity = new Rp_activity($db);
 $run = function ($method, $data = array(), $post = array(), $change = null, $status = 1, $done = null) use ($activity) {
@@ -42,8 +42,11 @@ $r = $run('save_decision', array('id_pengajuan' => 1), array(), function () use 
 }, 1, array('approved_count' => 1, 'rejected_count' => 1));
 check($r['action'] === 'Setujui' && $r['ref_no'] === 'PGJ-1', 'Keputusan: aksi salah');
 check($lines($r) === array('Pengajuan PGJ-1|Status|Menunggu Approval>Selesai', 'Dokumen ER-1|Keputusan|>Disetujui', 'Dokumen PI-2|Keputusan|>Ditolak', 'Transfer 1|No. Rekening|******4521>******8890'), 'Keputusan: ' . implode('; ', $lines($r)));
-$r = $run('save_decision', array('id_pengajuan' => 1), array(), null, 1, array('approved_count' => 0, 'rejected_count' => 2));
-check($r['action'] === 'Tolak' && !isset($r['changes']), 'Semua ditolak harus Tolak');
+$db->update('tr_rp_pengajuan_d', array('decision' => 'approved'), array('id_pengajuan' => 1));
+$r = $run('save_decision', array('id_pengajuan' => 1), array(), function () use ($db) {
+    $db->update('tr_rp_pengajuan_d', array('decision' => 'rejected'), array('id_pengajuan' => 1));
+}, 1, array('approved_count' => 0, 'rejected_count' => 2));
+check($r['action'] === 'Tolak' && $lines($r) === array('Dokumen ER-1|Keputusan|>Ditolak', 'Dokumen PI-2|Keputusan|>Ditolak'), 'Semua ditolak: ' . implode('; ', $lines($r)));
 $r = $run('save_decision', array('id_pengajuan' => 1), array(), null, 0, array('reason' => 'permission_denied'));
 check($r['action'] === 'Akses ditolak' && $r['ref_no'] === 'PGJ-1' && !isset($r['changes']), 'Akses ditolak salah');
 

@@ -43,6 +43,17 @@ $r = $activity->finish(1, array());
 check($r['action'] === 'Rollback' && $numbers($r) === array('INV-1', 'PP-1') && in_array('Invoice INV-1|Saldo Piutang|0>100', $lines($r), true)
     && in_array('Penerimaan PP-1|Nominal Bank|100>', $lines($r), true), 'Rollback: ' . implode('; ', $lines($r)));
 
+// Nomor kwitansi/invoice tampil, bukan id internal; rollback tetap menemukan invoice lewat id asli.
+$db->query('ALTER TABLE tr_penerimaan_piutang_detail ADD COLUMN consulting_snapshot TEXT');
+$db->insert('tr_invoicing', array('id' => 'KD-abc', 'no_invoice' => 'KD/1', 'saldo_piutang' => '0'));
+$db->insert('tr_penerimaan_piutang', array('id' => 6, 'no_surat' => 'PP-2', 'nm_customer' => 'PT B', 'nominal_penerimaan_bank' => '10'));
+$db->insert('tr_penerimaan_piutang_detail', array('id' => 2, 'id_header' => 'PP-2', 'id_inv' => 'KD-abc', 'penerimaan' => '10', 'consulting_snapshot' => '{"invoice_no":"KD/1"}'));
+$activity->begin('penerimaan_uang', 'rollback_penerimaan', array('id_penerimaan' => '6'));
+$db->delete('tr_penerimaan_piutang_detail', array('id_header' => 'PP-2'));
+$db->update('tr_invoicing', array('saldo_piutang' => '10'), array('id' => 'KD-abc'));
+$r = $activity->finish(1, array());
+check(in_array('Alokasi Invoice KD/1|Invoice|KD/1>', $lines($r), true) && in_array('Invoice KD/1|Saldo Piutang|0>10', $lines($r), true), 'Nomor kwitansi: ' . implode('; ', $lines($r)));
+
 // Upload: hanya ringkasan header. Preview: tidak dicatat.
 $activity->begin('alokasi', 'upload_rekening_koran', array());
 $db->insert('tr_alokasi', array('id' => 'AL-1', 'total_credit' => '500', 'status_alokasi' => '0'));
@@ -71,7 +82,7 @@ $activity->begin('unlocated_penerimaan', 'pindahkan', array('ids' => array('3'))
 $db->update('tr_unlocated_penerimaan', array('status' => 'moved'), array('id' => 1));
 $db->update('tr_alokasi_split', array('jenis_alokasi' => '1'), array('id' => 3));
 $r = $activity->finish(1, array());
-check($r['action'] === 'Edit' && $r['ref_no'] === 'UNL-1' && in_array('Unlocated UNL-1|Status|processed>moved', $lines($r), true), 'Pindah: ' . implode('; ', $lines($r)));
+check($r['action'] === 'Edit' && $r['ref_no'] === 'UNL-1' && in_array('Unlocated UNL-1|Status|Sudah Diproses>Dipindahkan', $lines($r), true), 'Pindah: ' . implode('; ', $lines($r)));
 $r = $activity->finish(0, array('reason' => 'permission_denied'));
 check($r['action'] === 'Akses ditolak' && !isset($r['changes']), 'Ditolak salah');
 
@@ -85,7 +96,7 @@ $db->update('tr_alokasi_detail', array('sts' => '7'), array('id' => 20));
 $db->update('tr_alokasi', array('status_alokasi' => '2'), array('id' => 'AL-2'));
 $r = $activity->finish(1, array());
 check(($r['ref_no'] ?? null) === 'AL-2', 'Split tanpa nomor dokumen');
-check(in_array('Mutasi R2|Status Alokasi|Open>Alokasi Kalibrasi', $lines($r), true) && in_array('Split Alokasi Kalibrasi|Jenis Alokasi|>Alokasi Kalibrasi', $lines($r), true)
+check(in_array('Mutasi R2|Status Alokasi|Open>Dialokasikan', $lines($r), true) && in_array('Split Alokasi Kalibrasi|Jenis Alokasi|>Alokasi Kalibrasi', $lines($r), true)
     && in_array('Alokasi AL-2|Status|Belum Selesai>Selesai Dialokasikan', $lines($r), true), 'Split: ' . implode('; ', $lines($r)));
 $activity->begin('alokasi', 'update_pending_data', array('id' => '20'));
 $db->update('tr_alokasi_detail', array('nominal_kredit' => '80'), array('id' => 20));

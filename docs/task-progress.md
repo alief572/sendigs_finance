@@ -32,6 +32,15 @@
 - Tes PASS: activity_log, audit_trail, Activity_test lima modul. Tidak bisa jalan di lokal: `Mysql_test`, `Integration_test` (butuh flag), `Company_mysql_test` (server MySQL tes mati), `Upload_requests_test` (cek izin Linux; hanya kasus pertama yang sempat jalan). Lima tes Expense lama tetap gagal seperti HEAD.
 - Uji browser ulang PASS. Data uji tambahan: alokasi 060/RKN-KRG/XII/26; ER-2026-00072 dibuat lalu dihapus.
 
+## Uji akhir Tahap 1 (2026-12-25, lokal)
+
+- Lulus di sistem: TC-01..03, 05, 06, 08, 09, 11, 12; TI-01..06, 08..12. TC-04/07 tercakup lewat edit expense (nilai mengikuti data lokal); TC-10 lewat endpoint (tombol tidak diklik).
+- Alur diuji: Expense (buat/edit/approve/reject/hapus), kasbon, transport (simpan), Request Payment (3 dokumen, approve+reject), Pembayaran, Invoicing (konsultasi/VUCA/non-konsultasi), alokasi (manual/upload/revisi/approve/hapus/split), Unlocated (proses/pindah), penerimaan (piutang/deposit/rollback).
+- Diperbaiki: akses ditolak tanpa label; aksi terhenti tanpa label (`Gagal`); Record Request Payment mencatat baca; keputusan approval dari default `approved`; status split/Unlocated kode mentah; id internal kwitansi; pesan pencarian kosong; reads di `record_request_payment`.
+- **Belum di-commit.** `assets/js/activity-log.js` dan `assets/css/activity-log.css` TIDAK ikut commit e40f68ea (sudah di-push), wajib di-commit susulan.
+- Bug lama di luar Activity Log: edit expense, baris baru dikirim dengan id_detail = nomor urut lalu `UPDATE ... WHERE id` (hilang/menimpa dokumen lain); hapus baris saat edit tidak menghapus di DB; nilai form edit tidak di-escape; split alokasi menulis sts 8 ke enum 0..7; `payment_list`/`list_expense_approval` tanpa cek izin; `pembayaran_material/index` fatal; folder `approval_request_payment/` di root.
+- Tidak diuji: approve/transport request, save_pengembalian_dana, rollback Unlocated yang sukses (ditolak aturan), server/branch php-8.5.
+
 ---
 
 # Activity Log Tahap 1e: Penerimaan selesai di lokal (25 Desember 2026)

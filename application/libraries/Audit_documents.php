@@ -64,6 +64,8 @@ class Audit_documents
             if (!$values) { continue; }
             $db = $this->db();
             $result[$i] = (array) self::result($db->where_in($spec['column'], $values)->get($spec['table']))->result_array();
+            // Spec boleh punya 'row' untuk mengganti nilai internal sebelum dibandingkan.
+            if (isset($spec['row'])) { $result[$i] = array_map($spec['row'], $result[$i]); }
         }
         return $result;
     }
