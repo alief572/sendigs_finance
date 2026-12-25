@@ -16,7 +16,8 @@ foreach ($results['kwitansiList'] as $row) {
         'tglBayar' => (!empty($row['tanggal_bayar']) && $row['tanggal_bayar'] !== '0000-00-00') ? substr((string)$row['tanggal_bayar'], 0, 10) : '',
         'draft' => !empty($row['draft_split_id']) ? (int)$row['draft_split_id'] : 0,
         'companyId' => (string)($row['id_company'] ?? ''),
-        'ket' => (string)(!empty($row['print_keterangan']) ? $row['print_keterangan'] : ($row['keterangan'] ?? ''))
+        'ket' => (string)(!empty($row['print_keterangan']) ? $row['print_keterangan'] : ($row['keterangan'] ?? '')),
+        'history' => function_exists('activity_history_link') ? activity_history_link($row['no_kwitansi'], 'btn btn-default btn-xs') : ''
     );
 }
 $custJson = array();
@@ -71,7 +72,7 @@ foreach ($results['customers'] as $c) $custJson[] = array('id' => (string)$c['id
             (slice.length ? slice.map(function (x, i) {
                 return '<tr><td>' + (from + i + 1) + '</td><td class="nowrap">' + fdate(x.tgl) + '</td><td class="nowrap">' + esc(x.no) + '</td><td style="min-width:160px">' + esc(x.cust) + '</td><td class="nowrap">' + esc(x.spk) + '</td><td>' + esc(x.company) + '</td><td class="r">' + en(x.nominal) + '</td><td>' + lbl(x) + '</td>' +
                     '<td class="nowrap">' + (x.ref ? refLink(x.ref) + (x.tglBayar ? ' <span class="muted">· ' + fdate(x.tglBayar) + '</span>' : '') : '<span class="muted">-</span>') + '</td>' +
-                    '<td class="c nowrap">' + (!x.lunas && x.draft ? '<a class="btn btn-primary btn-xs" href="' + URL_PROSES + x.draft + '">Proses Penerimaan</a> ' : '') + '<button class="btn btn-info btn-xs" data-jr="' + x.id + '">Jurnal</button> <button class="btn btn-success btn-xs" data-print="' + x.id + '">Print</button> <a class="btn btn-default btn-xs" href="' + URL_DETAIL + x.id + '">Detail</a></td></tr>';
+                    '<td class="c nowrap">' + (!x.lunas && x.draft ? '<a class="btn btn-primary btn-xs" href="' + URL_PROSES + x.draft + '">Proses Penerimaan</a> ' : '') + '<button class="btn btn-info btn-xs" data-jr="' + x.id + '">Jurnal</button> <button class="btn btn-success btn-xs" data-print="' + x.id + '">Print</button> <a class="btn btn-default btn-xs" href="' + URL_DETAIL + x.id + '">Detail</a>' + x.history + '</td></tr>';
             }).join('') : '<tr><td colspan="10" class="empty">Tidak ada kwitansi deposit yang cocok.</td></tr>') +
             '</tbody></table></div>' +
             '<div class="tbl-bar"><div class="muted">Showing ' + (list.length ? from + 1 : 0) + ' to ' + (from + slice.length) + ' of ' + list.length + ' entries</div><div class="pager">' + U.pager(TF.page, pages) + '</div></div>';

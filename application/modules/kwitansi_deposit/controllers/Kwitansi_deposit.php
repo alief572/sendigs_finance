@@ -2,14 +2,25 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
 class Kwitansi_deposit extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
+
+    // Id kwitansi baru untuk Activity Log; terisi hanya setelah commit berhasil.
+    private $createdKwitansi = array();
 
     protected $viewPermission = 'Kwitansi_Deposit.View';
     protected $addPermission = 'Kwitansi_Deposit.Add';
     protected $exportPermission = 'Kwitansi_Deposit.Export';
+
+    /** Menggantikan versi trait: hasil penutup endpoint tidak memuat id dokumen baru. */
+    private function endpointContext($status, array $data)
+    {
+        return $this->activityContext($status, $data + $this->createdKwitansi);
+    }
 
     public function __construct()
     {
@@ -115,6 +126,7 @@ class Kwitansi_deposit extends Admin_Controller
     private function runSave()
     {
         if (function_exists('has_permission') && !has_permission($this->addPermission)) {
+            $this->endpointReject('permission_denied', 'denied');
             $this->output
                 ->set_content_type('application/json')
                 ->set_output(json_encode(array('status' => 0, 'msg' => 'Tidak memiliki hak akses pembuatan kwitansi deposit.')));
@@ -151,6 +163,7 @@ class Kwitansi_deposit extends Admin_Controller
 
             require_once dirname(__DIR__) . '/libraries/Kwitansi_deposit_service.php';
             $result = (new Kwitansi_deposit_service($this))->create($data, $this->Kwitansi_deposit_model);
+            if (!empty($result['status'])) $this->createdKwitansi = array('id' => $result['id'] ?? '');
             $this->output
                 ->set_content_type('application/json')
                 ->set_output(json_encode($result));
@@ -352,6 +365,10 @@ class Kwitansi_deposit extends Admin_Controller
     private function runPostJournal()
     {
         require_once dirname(__DIR__, 2).'/invoicing/libraries/Consulting_posting.php';
+        // Penolakan ditandai sebelum service menolaknya, supaya tercatat sebagai Akses ditolak.
+        if (function_exists('has_permission') && !has_permission('Jurnal_Invoicing.Manage') && !has_permission('Jurnal_All.Manage')) {
+            $this->endpointReject('permission_denied', 'denied');
+        }
         $id=$this->input->post('id');
         echo json_encode((new Consulting_posting($this))->kwitansi(is_scalar($id)?$id:''));
     }
