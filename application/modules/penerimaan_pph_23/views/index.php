@@ -1,6 +1,13 @@
 <?php
 // Bukti Potong PPh: data dikirim sekali, tab / filter / paging dikerjakan di browser.
 $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
+// Tombol Lihat Riwayat per baris (kosong tanpa izin Activity Log).
+// Izin diperiksa sekali: has_permission() membaca database, daftar tidak berhalaman di server.
+if (function_exists('activity_history_link') && function_exists('has_permission') && has_permission('Activity_Log.View')) {
+    foreach ($rows as $i => $r) {
+        $rows[$i]['riwayat'] = activity_history_link(($r['no_invoice'] ?? '') ?: ($r['penerimaan'] ?? ''), 'btn btn-default btn-xs');
+    }
+}
 ?>
 <style>
     .bp-cards { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
@@ -267,7 +274,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     // Format mockup tabel: 13-Nov-2026.
     function dMy(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m && BULAN[m[2] - 1] ? m[3] + '-' + BULAN[m[2] - 1] + '-' + m[1] : '-'; }
     function invoiceCell(x) {
-        return esc(x.no_invoice) + '<br><small>' + dMy(x.tgl_invoice) + '</small>'
+        return esc(x.no_invoice) + (x.riwayat || '') + '<br><small>' + dMy(x.tgl_invoice) + '</small>'
             + (x.jenis === 'final' ? ' <span class="label label-info">' + jenis(x) + '</span>' : '');
     }
 
@@ -276,7 +283,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
             ['Penerimaan', function (x) { return esc(x.penerimaan) + '<br><small>' + dMy(x.tanggal) + '</small>'; }], ['Nominal PPh', function (x) { return money(x.nilai); }],
             ['Status', statusCell], ['Bukti Potong', function (x) { return x.bupot ? esc(x.bupot.nomor) : '-'; }], ['Aksi', aksi]],
         diterima: [['No. Bukti Potong', function (x) { return esc(x.bupot.nomor) + '<br><small>' + esc(x.bupot.no_record) + '</small>'; }], ['Tanggal', function (x) { return dmy(x.bupot.tanggal); }],
-            ['Pemotong', function (x) { return esc(x.customer); }], ['NPWP / NITKU', function (x) { return esc(x.bupot.npwp || '-'); }], ['No. Invoice', function (x) { return esc(x.no_invoice); }],
+            ['Pemotong', function (x) { return esc(x.customer); }], ['NPWP / NITKU', function (x) { return esc(x.bupot.npwp || '-'); }], ['No. Invoice', function (x) { return esc(x.no_invoice) + (x.riwayat || ''); }],
             ['Company', function (x) { return esc(x.company); }], ['Jenis', jenis], ['Nilai PPh', function (x) { return money(x.bupot.nilai); }], ['Aksi', aksi]],
         history: [['No. Invoice', function (x) { return esc(x.no_invoice); }], ['Customer', function (x) { return esc(x.customer); }], ['Company', function (x) { return esc(x.company); }],
             ['Project', function (x) { return esc(x.project); }], ['Keterangan', function (x) { return esc(x.keterangan); }], ['Nilai PPh', function (x) { return money(x.nilai_pph); }],
