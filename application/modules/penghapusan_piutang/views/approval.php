@@ -24,13 +24,14 @@
                         <td><?= html_escape($r['created_by']) ?></td>
                         <td class="text-center"><span class="bdg bdg-<?= $r['status'] ?>"><?= $R::STATUS[$r['status']] ?></span></td>
                         <td class="text-center">
-                            <div class="dropdown pp-gear">
+                            <div class="dropdown pp-gear" style="display:inline-block">
                                 <button type="button" class="btn btn-default btn-sm" data-toggle="dropdown" title="Aksi" aria-label="Aksi <?= html_escape($r['no_doc']) ?>"><i class="fa fa-cog"></i> <i class="fa fa-caret-down"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-right">
                                     <?php if ($r['status'] === 'PENDING'): ?><li><a href="<?= $url ?>"><i class="fa fa-gavel"></i> Review (Approve / Kembalikan)</a></li><?php endif ?>
                                     <li><a href="<?= $url . '&amp;mode=view' ?>"><i class="fa fa-eye"></i> View</a></li>
                                 </ul>
                             </div>
+                            <?= function_exists('activity_history_link') ? activity_history_link($r['no_doc']) : '' ?>
                         </td>
                     </tr>
                 <?php endforeach ?>
