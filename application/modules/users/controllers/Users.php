@@ -273,13 +273,13 @@ class Users extends Front_Controller
         $secret = isset($user->ga_secret) ? $user->ga_secret : null;
 
         if (!$secret) {
-            audit_log('Verifikasi 2FA gagal: belum diaktifkan', 0, array('module' => 'auth', 'methode' => 'VERIFY_2FA'));
+            audit_log('Verifikasi 2FA gagal: belum diaktifkan', 0, array('module' => 'auth', 'methode' => 'VERIFY_2FA', 'action' => 'Login gagal'));
             $this->session->set_flashdata('error', '2FA belum diaktifkan. Silakan aktifkan terlebih dahulu.');
             redirect('users/setup_2fa');
         }
 
         if (!$otp) {
-            audit_log('Verifikasi 2FA gagal: kode kosong', 0, array('module' => 'auth', 'methode' => 'VERIFY_2FA'));
+            audit_log('Verifikasi 2FA gagal: kode kosong', 0, array('module' => 'auth', 'methode' => 'VERIFY_2FA', 'action' => 'Login gagal'));
             $this->session->set_flashdata('error', 'Kode OTP tidak boleh kosong.');
             redirect('users/verify_2fa');
         }
@@ -289,12 +289,12 @@ class Users extends Front_Controller
 
         if ($checkResult) {
             $this->session->set_userdata('2fa_verified', true);
-            audit_log('Login berhasil setelah verifikasi 2FA', 1, array('module' => 'auth', 'methode' => 'LOGIN'));
+            audit_log('Login berhasil setelah verifikasi 2FA', 1, array('module' => 'auth', 'methode' => 'LOGIN', 'action' => 'Login'));
             redirect('dashboard');
         } else {
             // Jika verifikasi gagal, tampilkan pesan error
             $this->session->set_userdata('2fa_verified', false);
-            audit_log('Verifikasi 2FA gagal', 0, array('module' => 'auth', 'methode' => 'VERIFY_2FA'));
+            audit_log('Verifikasi 2FA gagal', 0, array('module' => 'auth', 'methode' => 'VERIFY_2FA', 'action' => 'Login gagal'));
             $this->session->set_flashdata('error', 'Kode OTP salah. Pastikan waktu pada perangkat sesuai.');
             redirect('users/verify_2fa');
         }

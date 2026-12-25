@@ -87,12 +87,16 @@ class Module_audit_recorder
                 || strlen($message) > 65535 || !in_array($status, array(null, 0, 1, '0', '1'), true)) {
                 throw new InvalidArgumentException('Invalid completion');
             }
-            $final = $this->filter_context($context, $this->dataKeys);
+            // Konteks Activity Log diteruskan apa adanya; Audit_logger yang memvalidasi dan menyamarkan.
+            if (!is_array($context)) { throw new InvalidArgumentException('Invalid context'); }
+            $activity = array_intersect_key($context, array_flip(array('action', 'ref_no', 'changes', 'refs', 'read')));
+            $final = $this->filter_context(array_diff_key($context, $activity), $this->dataKeys);
             $event = $this->context;
             $event['data'] = array_merge($event['data'], $final['data']);
             $event['data']['legacy_event_count'] = $this->legacyCount;
             $this->check_size($event['data']);
             if (array_key_exists('sql', $final)) { $event['sql'] = $final['sql']; }
+            $event = $activity + $event;
         } catch (Throwable $error) {
             log_message('error', 'Audit Trail: invalid recorder completion.');
             return false;

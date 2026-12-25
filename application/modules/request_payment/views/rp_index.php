@@ -783,6 +783,8 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 				{
 					data: 'no_dokumen',
 					render: function(data, type, row) {
+						var historyBase = <?= json_encode(function_exists('has_permission') && has_permission('Activity_Log.View') ? site_url('activity_log') : '') ?>;
+						var historyLink = historyBase ? ' <a href="' + historyBase + '?ref=' + encodeURIComponent($('<div>').html(row.no_dokumen).text().trim()) + '" class="rp-btn-print" title="Lihat Riwayat" aria-label="Lihat Riwayat"><i class="fa fa-history"></i></a>' : '';
 						var printBtn = '';
 						if (row.print_url && row.print_url !== '') {
 							printBtn = '<a href="' + row.print_url + '" target="_blank" class="rp-btn-print" title="Cetak"><i class="fa fa-print"></i></a>';
@@ -791,7 +793,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 						}
 						return '<span class="rp-kategori-badge">' + (row.kategori === 'pengembalian_pph' ? 'Pengembalian PPh' : (row.kategori || '-')) + '</span>' +
 							'<div class="rp-docnum-wrap">' +
-							printBtn +
+							printBtn + historyLink +
 							'<span class="rp-docnum">' + row.no_dokumen + '</span>' +
 							'</div>';
 					}

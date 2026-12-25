@@ -140,8 +140,10 @@ $ENABLE_VIEW = has_permission('Approval_Request_Payment.View');
 					data: 'aksi',
 					orderable: false,
 					className: 'text-center',
-					render: function(id) {
-						return '<a href="<?= site_url("approval_request_payment/detail"); ?>/' + id + '" class="btn btn-primary btn-sm">Approve</a>';
+					render: function(id, type, row) {
+						var historyBase = <?= json_encode(function_exists('has_permission') && has_permission('Activity_Log.View') ? site_url('activity_log') : '') ?>;
+						var historyLink = historyBase ? ' <a href="' + historyBase + '?ref=' + encodeURIComponent($('<div>').html(row.no_pengajuan).text().trim()) + '" class="btn btn-default btn-sm" title="Lihat Riwayat" aria-label="Lihat Riwayat"><i class="fa fa-history"></i></a>' : '';
+						return '<a href="<?= site_url("approval_request_payment/detail"); ?>/' + id + '" class="btn btn-primary btn-sm">Approve</a>' + historyLink;
 					}
 				}
 			],

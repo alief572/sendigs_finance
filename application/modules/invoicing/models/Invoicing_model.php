@@ -343,6 +343,10 @@ class Invoicing_model extends BF_Model
 
 
 
+                if (!empty($get_invoicing)) {
+                    $option .= (function_exists('activity_history_link') ? activity_history_link($get_invoicing->no_invoice, 'btn btn-sm btn-default') : '');
+                }
+
                 if ($invoiced && !empty($get_invoicing)) {
                     $option .= $this->receipt_buttons($get_invoicing->id, $item);
                 }
@@ -421,6 +425,7 @@ class Invoicing_model extends BF_Model
         }
         $option .= ' <a href="javascript:void(0);" class="btn btn-sm btn-primary pilih_print_inv_non_kons" title="Print Invoice Non Konsultasi" data-toggle="modal" data-target="#modal_print_non_kons" data-id_inv="' . $id . '"><i class="fa fa-print"></i></a>';
         $option .= ' <a href="javascript:void(0);" class="btn btn-sm btn-default pilih_print_kwitansi" title="Print Kwitansi" data-toggle="modal" data-target="#modal_print_kwitansi" data-id_inv="' . $id . '"><i class="fa fa-file-pdf-o"></i></a>';
+        $option .= (function_exists('activity_history_link') ? activity_history_link($item->no_invoice, 'btn btn-sm btn-default') : '');
         $option .= $this->receipt_buttons($item->id, $item);
 
         return [

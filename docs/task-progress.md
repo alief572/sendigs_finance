@@ -1,3 +1,124 @@
+# Activity Log Tahap 1 SELESAI di lokal: menu diganti (25 Desember 2026)
+
+- **Selesai**: menu Settings > Activity Log (migrasi `003`, sudah dijalankan dua kali di DB lokal); `/audit_trail` diarahkan ke `/activity_log`; teks halaman diperbarui. Belum di-commit atau di-deploy.
+- **File**: baru `activity_log/migrations/003_activity_log_menu.sql` dan rollback-nya; diubah `Audit_trail.php` (hanya `index`), `audit_trail/tests/Controller_test.php`, `activity_log/views/index.php`, README konsep, `requests.md`.
+- **Keputusan**: baris menu Audit Trail diubah di tempat; izin lama tidak dihapus dan tidak disalin (FR-11: awal rilis hanya Administrator); endpoint dan file Audit Trail lama belum dihapus.
+- **Validasi**: tes `audit_trail` dan `activity_log` PASS (`Integration_test` dan `Mysql_test` butuh flag/DB buangan); migrasi diuji di database buangan untuk cabang "menu sudah ada", diulang, dan rollback.
+- **Deploy**: 001, 002, 003 lalu kode.
+- **Uji browser**: lihat bagian di bawah.
+- **Langkah berikutnya**: user mencoba di browser; commit, port ke `upgrade/php-8.5`; Tahap 2.
+
+## Uji browser Activity Log (2026-12-25, lokal)
+
+- Lulus: menu, redirect /audit_trail, log Login, Detail, riwayat ?ref=, cari, filter modul, Aksi gagal, export_csv (200 text/csv).
+- Lulus: Expense Edit+Cetak, Request Payment Cetak, Invoicing Edit+Cetak, Alokasi manual Tambah+ditolak.
+- Belum: Pembayaran (butuh transaksi bayar), Penerimaan Piutang, Unlocated.
+- Temuan: Alokasi menampilkan kode mentah (Bank=7, Status=1); Expense memberi label Keperluan untuk field yang di form bernama Keterangan.
+- Data lokal berubah: ER-2026-00064 (keterangan), invoice 00447-INV-XI-26 (print_keterangan), alokasi dummy 058/RKN-KRG/XII/26.
+
+## Uji alur penuh di browser (2026-12-25, lokal)
+
+- Backup 7 database sebelum uji: `C:\Users\Febry\db_backups\sendigs_20261225_sebelum_uji`.
+- Tercatat benar: Expense Tambah + Setujui (finance, management); Request Payment Ajukan `PGJ-0087`; Approval Setujui; Pembayaran `BK--1226-0002`; Invoice `264/STM/2026`; Alokasi split; Penerimaan `00003/RKN-KRG/XII/26` (riwayat tersambung ke invoice).
+- Bug Activity Log: (1) `Expense::saveExpenseWithFiles` punya 7 jalur keluar tanpa completeAudit (baris 2592, 2603, 2613, 2652, 2661, 3019, 3271), penolakan tidak tercatat; (2) `save_split_alokasi` tanpa ref_no/refs (juga periksa update_pending_data); (3) kode mentah (Bank, Status, Departemen, Jenis PPh); (4) label Keperluan vs Keterangan.
+- Di luar Activity Log (lokal): folder untracked `approval_request_payment/` di root membuat redirect setelah approval jatuh ke daftar folder; user admin berdepartemen `1` sehingga company expense tidak bisa ditentukan; COA Expense lokal hanya `1000-00-00`.
+- Belum diuji: reject, hapus, kasbon, transport, Unlocated, rollback, kwitansi deposit, upload rekening, VUCA/non konsultasi, logout, login gagal, akses non-admin.
+- Data uji lokal: ER-2026-00070, ER-2026-00071 (departement diubah ke DEP006), DPM-2026-00091 dibayar, invoice 264/STM/2026 lunas, alokasi 058 dan 059.
+
+## Perbaikan hasil uji alur (2026-12-25, lokal)
+
+- Selesai: 3 penolakan simpan Expense kini tercatat (koreksi: bukan 7, empat lainnya sudah mencatat); split/revisi alokasi menyertakan header sehingga ber-nomor; kode Bank/Status/Jenis Alokasi/Departemen/PPh tampil sebagai nama; label Expense `Keterangan`. Catatan lama tidak diubah.
+- File: `Expense.php`, `Expense_activity.php`, `Receipt_activity.php`, `Audit_documents.php`, dua `Activity_test.php`.
+- Tes PASS: activity_log, audit_trail, Activity_test lima modul. Tidak bisa jalan di lokal: `Mysql_test`, `Integration_test` (butuh flag), `Company_mysql_test` (server MySQL tes mati), `Upload_requests_test` (cek izin Linux; hanya kasus pertama yang sempat jalan). Lima tes Expense lama tetap gagal seperti HEAD.
+- Uji browser ulang PASS. Data uji tambahan: alokasi 060/RKN-KRG/XII/26; ER-2026-00072 dibuat lalu dihapus.
+
+---
+
+# Activity Log Tahap 1e: Penerimaan selesai di lokal (25 Desember 2026)
+
+- **Selesai**: `penerimaan_uang` (terima, kwitansi deposit, rollback), `alokasi` (upload, manual, alokasi, split, approve, edit, hapus), `unlocated_penerimaan` (proses, pindahkan, rollback); Lihat Riwayat di tiga daftar. Belum di-commit atau di-deploy.
+- **File**: baru `libraries/Receipt_activity.php`, `libraries/Receipt_activity_hook.php`, `penerimaan_uang/tests/Activity_test.php`; diubah tiga controller, model alokasi dan unlocated, `Audit_endpoint.php` (kait opsional `endpointContext`), `activity_log/tests/Wiring_test.php`.
+- **Keputusan**: satu pustaka untuk tiga modul; saldo piutang invoice ikut dicatat sehingga penerimaan muncul di riwayat invoice; upload rekening hanya ringkasan header; preview diperlakukan sebagai baca.
+- **Validasi**: tes skenario dan kait PASS; kolom dicek terhadap skema lokal. Gagal sama dengan `HEAD`: `Lookup_bootstrap`, `Report_penerimaan_serverside`, `penerimaan_uang/integration_test`, `Consulting_integration`, `Challenger_stress`, `Debt_posting`. Tiga tes JS `penerimaan_uang` gagal di view yang tidak diubah (`company_context` tidak bisa dibandingkan di salinan `HEAD`).
+- **Belum diuji**: browser; transaksi sungguhan di MySQL.
+- **Di luar cakupan**: `alokasi_kalibrasi`, `kwitansi_deposit`, modul `penerimaan` lama, `penerimaan_pph_23`.
+- **Langkah berikutnya**: user mencoba kelima modul di browser; lalu penggantian menu Audit Trail (penutup Tahap 1).
+
+---
+
+# Activity Log Tahap 1d: Invoicing selesai di lokal (25 Desember 2026)
+
+- **Selesai**: Tambah, Edit, Tutup, Cetak, Export, Akses ditolak Vuca; nilai sebelum/sesudah header, item non konsultasi, jurnal, mapping COA; Lihat Riwayat di daftar invoice. Belum di-commit atau di-deploy.
+- **File**: baru `invoicing/libraries/Invoice_activity.php`, `invoicing/tests/Activity_test.php`; diubah controller, model, `Invoice_writer.php` (`savedId`), `activity_log/tests/Wiring_test.php`.
+- **Keputusan**: riwayat memakai nomor invoice; jalur Vuca dikait di `write_vuca`; keterangan jurnal tidak direkam.
+- **Validasi**: tes skenario dan kait PASS; suite invoicing terkait PASS kecuali yang sama dengan `HEAD`: `Consulting_integration_test` (MySQL tidak terhubung), `integration_test`, `Wapu_repair_test`, `jurnal_all/Challenger_stress_test`.
+- **Belum diuji**: browser; simpan invoice sungguhan di MySQL.
+- **Temuan (tidak diubah)**: `close_penawaran_non_kons` menulis `close_by`/`close_date` yang tidak ada di `kons_tr_penawaran_non_konsultasi` lokal. Simpan alamat amplop saat cetak tidak direkam nilainya.
+- **Di luar cakupan**: posting di Jurnal All, penerimaan dan kwitansi deposit (1e).
+- **Langkah berikutnya**: user mencoba di browser; lalu Tahap 1e Penerimaan.
+
+---
+
+# Activity Log Tahap 1c: Pembayaran selesai di lokal (25 Desember 2026)
+
+- **Selesai**: aksi Bayar dengan nilai sebelum/sesudah (dokumen payment, voucher, BBK, jurnal staging) untuk `save_payment` dan `save_transfer_payment`; baca sukses tidak disimpan; Lihat Riwayat di Payment List (antrean dan record). Belum di-commit atau di-deploy.
+- **File**: baru `pembayaran_material/libraries/Payment_activity.php`, `pembayaran_material/tests/Activity_test.php`; diubah controller dan model Pembayaran, `audit_trail_helper.php`, `activity_log/tests/Wiring_test.php`.
+- **Keputusan**: alur PO lama (`request_payment_save`, `save_payment_new*`) hanya dicatat aksi dan nomor, tabelnya tidak ada di DB lokal; keterangan jurnal tidak direkam (teks bebas); foto tidak diambil bila koneksi baca sama dengan koneksi bisnis; tombol riwayat kosong bila cek izin/URL gagal.
+- **Validasi**: tes skenario dan kait controller PASS; kolom terpetakan ada di skema lokal. Gagal tersisa sama dengan `HEAD`: `request_payment/Batch2`, `petty_cash_vuca_sustain/paid_status_test`, dan gagal Expense/Record yang sudah tercatat di 1a/1b.
+- **Belum diuji**: pembayaran sungguhan lewat browser; tes `*mysql*`/`remote_dev` dilewati.
+- **Langkah berikutnya**: user mencoba di browser; lalu Tahap 1d Invoicing.
+
+---
+
+# Activity Log Tahap 1b: Request Payment selesai di lokal (25 Desember 2026)
+
+- **Selesai**: aksi, nilai sebelum/sesudah, dan semua dokumen terkait untuk `Request_payment` (15 method tulis) dan `Approval_request_payment::save_decision`; baca sukses tidak disimpan; Cetak dan Export dicatat; Lihat Riwayat di daftar Request Payment, Approval, dan Record. Belum di-commit atau di-deploy.
+- **File**: baru `libraries/Audit_documents.php`, `request_payment/libraries/Rp_activity.php`, `request_payment/tests/Activity_test.php`, `activity_log/tests/Wiring_test.php`; diubah dua controller, tiga view daftar, `Expense.php`, `Expense_activity.php`.
+- **Keputusan**: foto dokumen memakai koneksi baca terpisah (`load->database('default', true)`, `db_debug` mati), dibuka hanya saat dibutuhkan; gagal baca = aksi tercatat tanpa rincian. Sebelumnya query foto berbagi koneksi bisnis dan merusak 4 tes (`Audit_test` approval, Batch3-5); sudah hijau.
+- **Klasifikasi**: `copy_to_payment` menulis lewat model, jadi masuk daftar tulis. Centang pilihan sementara (`added_pilih_data`, `reset_choosed_req_payment`) diperlakukan sebagai baca.
+- **Validasi**: tes skenario dan kait controller PASS; kolom terpetakan ada di skema lokal. Gagal tersisa sama dengan `HEAD`: 5 tes `Expense`, `record_request_payment/Tabs_view`, `request_payment/Batch2` (dan `Upload_requests` di Windows).
+- **Belum diuji**: aksi sungguhan lewat browser.
+- **Langkah berikutnya**: user mencoba di browser; lalu Tahap 1c Pembayaran (`pembayaran_material`).
+
+---
+
+# Activity Log Tahap 1a: modul Expense selesai di lokal (25 Desember 2026)
+
+- **Selesai**: nilai sebelum/sesudah dan nama aksi untuk kasbon, expense report, petty cash, transport, pengembalian; baca sukses tidak disimpan; "Akses ditolak"; tombol Lihat Riwayat di daftar server. Belum di-commit atau di-deploy.
+- **File**: baru `expense/libraries/Expense_activity.php`, `expense/tests/Activity_test.php`; diubah `Expense.php`, `Expense_model.php`, `audit_trail_helper.php`, `Audit_changes.php`, `Audit_logger.php`, `Module_audit_recorder.php`, `activity_log/tests/Writer_test.php`.
+- **Keputusan**: pencatatan dipasang di `beginAudit`/`completeAudit`; baris detail dicocokkan isi → id → judul; baca ditandai `read` dan diabaikan penulis, jadi tes lama tidak berubah.
+- **Validasi**: 51 kolom terpetakan ada di skema lokal; tes skenario SQLite PASS. Gagal yang sama dengan `HEAD`: `Company_flow`, `Query_state`, `Subtabs_expense`, `Upload_permission_failure`, `Upload_requests`, `Visibility` (132/141 PASS, `Auth_test` lulus saat diulang); lama: `metode_pembelian` Batch8, `pengajuan_rutin` Batch1.
+- **Belum diuji**: simpan sungguhan lewat browser dengan framework penuh.
+- **Temuan**: method tulis `Expense` tidak memanggil `restrict` (izin hanya menyembunyikan tombol). Tidak diubah.
+- **Langkah berikutnya**: user mencoba Expense di browser; lalu Tahap 1b Request Payment.
+
+---
+
+# Activity Log Tahap 0 SELESAI di development lokal (25 Desember 2026)
+
+- **Selesai**: Fase 0-4 rencana (dokumen, skema, `Audit_changes`, penulis log, halaman). Belum di-commit atau di-deploy. **Sisa**: Tahap 1 (5 modul).
+- **File baru**: `application/modules/activity_log/` (controller, model, view, 2 migrasi, 5 tes), `application/libraries/Audit_changes.php`, `assets/{js,css}/activity-log.*`.
+- **File diubah**: `Audit_logger.php`, `Module_audit_recorder.php`, `users/libraries/Auth.php`, `users/controllers/Users.php`; `implementation-plan.md` dan `specs/docs/` (AL-R-04).
+- **Keputusan**: kolom baru hanya ikut INSERT bila diisi; `logs` + `log_refs` satu transaksi; tanda tangan `persist($row)` tetap (di-override tes lama); menu diganti akhir Tahap 1.
+- **DB lokal**: migrasi 001 dan 002 sudah dijalankan (dua kali), 3.993 log lama tidak berubah. Server tidak disentuh.
+- **Validasi**: 115/117 suite audit PASS, ditambah `Mysql_test` di database buangan. Gagal lama: `metode_pembelian` Batch8, `pengajuan_rutin` Batch1.
+- **Belum diuji**: halaman di browser dengan framework penuh (JS, template).
+- **Deploy**: migrasi dulu, baru kode. Kalau terbalik, log login tidak tersimpan.
+- **Langkah berikutnya**: user membuka `/activity_log` sebagai Administrator; lalu rencana Tahap 1 (nilai sebelum/sesudah, Lihat Riwayat, "Akses ditolak", matikan log baca, ganti menu).
+
+---
+
+# Activity Log pengganti Audit Trail: konsep selesai (25 Desember 2026)
+
+- **Status**: konsep di `specs/docs/activity-log/` selesai, belum di-commit. Belum ada kode aplikasi, migrasi, atau data yang diubah.
+- **File**: README, FR/NFR, mockup, smoke test, test case, ERD, flow, `build_diagrams.py`; `specs/docs/requests.md` AL-R-01..03.
+- **Keputusan user**: ada di `requests.md` AL-R-02. Usulan teknis: tabel `logs` ditambah `action`, `ref_no`, `changes`; tabel baru `log_refs` agar satu aksi bisa merujuk banyak dokumen.
+- **Validasi**: smoke test 39 cek lulus; kedua diagram dirender dan diperiksa.
+- **Ditunda user**: group yang termasuk Manajemen; awal rilis hanya Administrator. Log tetap disimpan tanpa penghapusan otomatis (AL-R-03).
+- **Langkah berikutnya**: user meninjau mockup, lalu rencana implementasi Tahap 0.
+
+---
+
 # Kasbon Expense Report mengikuti pembuat PR: selesai (23 Desember 2026)
 
 - **Status**: selesai, belum di-commit dan belum di-deploy. Tidak ada fase tersisa.

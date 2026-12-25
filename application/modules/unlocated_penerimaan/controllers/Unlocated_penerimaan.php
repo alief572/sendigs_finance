@@ -3,8 +3,12 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
 
+require_once dirname(__DIR__, 3) . '/libraries/Receipt_activity_hook.php';
+
 class Unlocated_penerimaan extends Admin_Controller
 {
+    use Receipt_activity_hook;
+
     use Audit_endpoint;
 
     protected $viewPermission = 'Unlocated Penerimaan.View';
@@ -16,8 +20,11 @@ class Unlocated_penerimaan extends Admin_Controller
     {
         if (isset($this->load) && method_exists($this->load,'library')) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder,'begin')) {
-            return $this->module_audit_recorder->begin('unlocated_penerimaan',$method,array('data'=>array()),
+            $started = $this->module_audit_recorder->begin('unlocated_penerimaan',$method,array('data'=>array()),
                 array('id','id_detail_penerimaan','id_alokasi_detail','selected_count','row_count','receipt_committed','journal_committed','reason','outcome'));
+            $this->activity = null;
+            if ($started) { $this->startActivity('unlocated_penerimaan', $method); }
+            return $started;
         }
         return false;
     }
@@ -25,7 +32,7 @@ class Unlocated_penerimaan extends Admin_Controller
     private function completeAudit($message,$status,$data=array())
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder,'complete')) {
-            return $this->module_audit_recorder->complete($message,$status,array('data'=>$data,'sql'=>null));
+            return $this->module_audit_recorder->complete($message,$status,array('data'=>$data,'sql'=>null) + $this->activityContext($status, $data));
         }
         return false;
     }
@@ -125,6 +132,7 @@ class Unlocated_penerimaan extends Admin_Controller
     /** Data pop-up Proses Unlocated (AP-R-43): Detail Transaksi Bank, Data Unlocated, Jurnal. */
     public function proses_get()
     {
+        $this->startActivity('unlocated_penerimaan', 'proses_get');
         return $this->endpointAudit('unlocated_penerimaan', 'proses_get', 'Membuka proses unlocated', 'runProsesGet', array(), 'read');
     }
 
@@ -153,13 +161,23 @@ class Unlocated_penerimaan extends Admin_Controller
 
     public function proses_save()
     {
+        $this->startActivity('unlocated_penerimaan', 'proses_save');
         return $this->endpointAudit('unlocated_penerimaan', 'proses_save', 'Memproses unlocated', 'runProsesSave', array(), 'write');
+    }
+
+    private $activityResult = array();
+
+    /** Dipanggil Audit_endpoint saat menutup event. */
+    private function endpointContext($status, array $data)
+    {
+        return $this->activityContext($status, $data + $this->activityResult);
     }
 
     private function runProsesSave()
     {
         $this->endpointRestrict($this->managePermission);
         $result=$this->journal()->process($this->input->post());
+        $this->activityResult=(array)$result;
         if ((int)$result['status']===1) {
             $no=$this->db->select('MIN(no_jurnal) AS no_jurnal',false)->where('no_transaksi',$result['no_unlocated'])->where('jenis_transaksi','Unlocated Penerimaan')->get('tr_jurnal')->row_array();
             $result['msg']='Unlocated '.$result['no_unlocated'].' dibuat, jurnal '.($no['no_jurnal'] ?? '-').' (belum posting, lihat Jurnal All tab Penerimaan).';
@@ -169,6 +187,7 @@ class Unlocated_penerimaan extends Admin_Controller
 
     public function pindahkan()
     {
+        $this->startActivity('unlocated_penerimaan', 'pindahkan');
         return $this->endpointAudit('unlocated_penerimaan', 'pindahkan', 'Memindahkan unlocated', 'runPindahkan', array(), 'write');
     }
 
@@ -182,6 +201,7 @@ class Unlocated_penerimaan extends Admin_Controller
 
     public function get_open_kwitansi_deposit()
     {
+        $this->startActivity('unlocated_penerimaan', 'get_open_kwitansi_deposit');
         return $this->endpointAudit('unlocated_penerimaan', 'get_open_kwitansi_deposit', 'Memuat kwitansi deposit terbuka', 'runGetOpenKwitansiDeposit', array(), 'read');
     }
 
@@ -202,6 +222,7 @@ class Unlocated_penerimaan extends Admin_Controller
     /** Link "Lihat jurnal" di tab Sudah Diproses dan Daftar UNL. */
     public function lihat_jurnal()
     {
+        $this->startActivity('unlocated_penerimaan', 'lihat_jurnal');
         return $this->endpointAudit('unlocated_penerimaan', 'lihat_jurnal', 'Melihat jurnal unlocated', 'runLihatJurnal', array(), 'read');
     }
 

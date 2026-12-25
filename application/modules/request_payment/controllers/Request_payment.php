@@ -6164,16 +6164,47 @@ class Request_payment extends Admin_Controller
 		echo json_encode($response);
 	}
 
+	private $activity;
+
 	private function beginAudit($method, $data = array(), $keys = array())
 	{
 		$this->load->library('Module_audit_recorder');
-		return $this->module_audit_recorder->begin('request_payment', $method,
+		$started = $this->module_audit_recorder->begin('request_payment', $method,
 			array('data' => $this->auditSafeData($data)), array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+		$this->activity = null;
+		if ($started) { $this->startActivity($method, $data); }
+		return $started;
 	}
 
 	private function completeAudit($message, $status, $data = array())
 	{
-		return $this->module_audit_recorder->complete($message, $status, array('data' => $this->auditSafeData($data), 'sql' => null));
+		return $this->module_audit_recorder->complete($message, $status, array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
+	}
+
+	/** Activity Log: kegagalan di sini tidak boleh mengganggu proses bisnis. */
+	private function startActivity($method, $data)
+	{
+		try {
+			require_once dirname(__DIR__) . '/libraries/Rp_activity.php';
+			$activity = new Rp_activity(function () {
+				if (!isset($this->load) || !method_exists($this->load, 'database')) { throw new RuntimeException('Audit reader unavailable'); }
+				return $this->load->database('default', true);
+			});
+			$activity->begin($method, $data, $_POST);
+			$this->activity = $activity;
+		} catch (Throwable $error) {
+			log_message('error', 'Request Payment: activity log tidak tersedia.');
+		}
+	}
+
+	private function activityContext($status, $data)
+	{
+		try {
+			return $this->activity ? $this->activity->finish($status, $data) : array();
+		} catch (Throwable $error) {
+			log_message('error', 'Request Payment: activity log tidak tersedia.');
+			return array();
+		}
 	}
 
 	private function auditReadStatus()

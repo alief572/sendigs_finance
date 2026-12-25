@@ -9,9 +9,13 @@ require_once dirname(__DIR__, 2) . '/invoicing/libraries/Invoice_consulting.php'
 
 
 
+require_once dirname(__DIR__, 3) . '/libraries/Receipt_activity_hook.php';
+
 class Penerimaan_uang extends Admin_Controller
 
 {
+    use Receipt_activity_hook;
+
 
     protected $viewPermission = 'Penerimaan_Uang.View';
 
@@ -51,9 +55,12 @@ class Penerimaan_uang extends Admin_Controller
             $this->load->library('Module_audit_recorder');
         }
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-            return $this->module_audit_recorder->begin('penerimaan_uang', $method,
+            $started = $this->module_audit_recorder->begin('penerimaan_uang', $method,
                 array('data' => $this->auditSafeData($data)),
                 array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+            $this->activity = null;
+            if ($started) { $this->startActivity('penerimaan_uang', $method); }
+            return $started;
         }
         return false;
     }
@@ -62,7 +69,8 @@ class Penerimaan_uang extends Admin_Controller
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
             return $this->module_audit_recorder->complete($message, $status,
-                array('data' => $this->auditSafeData(array_merge($this->auditCtx, $data)), 'sql' => null));
+                array('data' => $this->auditSafeData(array_merge($this->auditCtx, $data)), 'sql' => null)
+                + $this->activityContext($status, array_merge($this->auditCtx, $data)));
         }
         return false;
     }
@@ -207,7 +215,8 @@ class Penerimaan_uang extends Admin_Controller
                 'tax_pph' => $taxCells ? implode('', $taxCells) : '-',
                 'penerimaan_bank' => mk_en($r['nominal_penerimaan_bank']),
                 'action' => '<span style="display:inline-flex;gap:4px;white-space:nowrap"><a class="btn btn-info btn-xs" title="Lihat" data-toggle="tooltip" href="' . base_url('penerimaan_uang/view/' . (int)$r['id']) . '"><i class="fa fa-eye"></i></a>'
-                    . (!$r['is_posted'] ? ' <button type="button" class="btn btn-danger btn-xs rollback" title="Rollback" data-toggle="tooltip" data-id="' . (int)$r['id'] . '"><i class="fa fa-undo"></i></button>' : '') . '</span>'
+                    . (!$r['is_posted'] ? ' <button type="button" class="btn btn-danger btn-xs rollback" title="Rollback" data-toggle="tooltip" data-id="' . (int)$r['id'] . '"><i class="fa fa-undo"></i></button>' : '')
+                    . (function_exists('activity_history_link') ? activity_history_link($r['no_surat'] ?? '', 'btn btn-default btn-xs') : '') . '</span>'
             );
         }
         if (!headers_sent()) header('Content-Type: application/json');

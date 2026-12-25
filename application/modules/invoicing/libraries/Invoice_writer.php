@@ -61,6 +61,9 @@ class Invoice_writer
         if ($debitTotal!==$creditTotal) { throw new RuntimeException('Jurnal invoice tidak seimbang.'); }
         return $rows;
     }
+    /** Id invoice yang baru saja tersimpan, untuk Activity Log. */
+    public $savedId;
+
     public function save($kind, $edit, $post)
     {
         $locks=array(); $started=false; $oldDebug=$this->db->db_debug; $this->db->db_debug=false;
@@ -195,6 +198,7 @@ class Invoice_writer
             }
             $this->checked($this->db->insert_batch('tr_jurnal',$journals));
             $this->checked($this->db->trans_commit()); $started=false;
+            $this->savedId=$id;
             return array('status'=>1,'msg'=>$edit?'Data has been updated !':'Data has been saved !');
         } catch (Throwable $error) {
             if ($started) { $this->db->trans_rollback(); }

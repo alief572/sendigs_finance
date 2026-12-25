@@ -111,7 +111,8 @@ class Unlocated_penerimaan_model extends BF_Model
             if ($tab === 'sudah') {
                 $proses = '<span class="badge bg-green">' . self::esc($item['no_unlocated']) . '</span>'
                     . '<div class="small text-muted">jurnal ' . self::esc($item['no_jurnal']) . '</div>'
-                    . '<a href="javascript:void(0)" class="lihat_jurnal" data-no="' . self::esc($item['no_unlocated']) . '" data-jenis="Unlocated Penerimaan"><i class="fa fa-book"></i> Lihat jurnal</a>';
+                    . '<a href="javascript:void(0)" class="lihat_jurnal" data-no="' . self::esc($item['no_unlocated']) . '" data-jenis="Unlocated Penerimaan"><i class="fa fa-book"></i> Lihat jurnal</a>'
+                    . (function_exists('activity_history_link') ? activity_history_link($item['no_unlocated'], 'btn btn-default btn-xs') : '');
             } else {
                 $proses = $this->ENABLE_MANAGE
                     ? '<button type="button" class="btn btn-xs btn-primary btn_proses" data-id="' . $id . '"><i class="fa fa-cogs"></i> Proses</button>'
@@ -234,7 +235,8 @@ class Unlocated_penerimaan_model extends BF_Model
             $hasil[] = [
                 'no' => $no,
                 'no_unlocated' => '<b>' . self::esc($row['no_unlocated']) . '</b><div class="small text-muted">' . self::esc($row['no_jurnal']) . '</div>'
-                    . '<a href="javascript:void(0)" class="lihat_jurnal" data-no="' . self::esc($row['no_unlocated']) . '" data-jenis="Unlocated Penerimaan">Jurnal UNL</a>',
+                    . '<a href="javascript:void(0)" class="lihat_jurnal" data-no="' . self::esc($row['no_unlocated']) . '" data-jenis="Unlocated Penerimaan">Jurnal UNL</a>'
+                    . (function_exists('activity_history_link') ? activity_history_link($row['no_unlocated'], 'btn btn-default btn-xs') : ''),
                 'tanggal' => self::tanggal($row['tgl_jurnal']),
                 'company' => self::esc($row['nm_company']),
                 'bank' => self::esc($row['nama_bank'] . ' - ' . $row['rekening']),

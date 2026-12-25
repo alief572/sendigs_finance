@@ -412,10 +412,12 @@ if (!is_string($record_tab) || !in_array($record_tab, ['batch', 'items', 'legacy
 					data: 'aksi',
 					orderable: false,
 					className: 'text-center',
-					render: function(id) {
+					render: function(id, type, row) {
+						var historyBase = <?= json_encode(function_exists('has_permission') && has_permission('Activity_Log.View') ? site_url('activity_log') : '') ?>;
+						var historyLink = historyBase ? ' <a href="' + historyBase + '?ref=' + encodeURIComponent($('<div>').html(row.no_pengajuan).text().trim()) + '" class="mini-btn view" title="Lihat Riwayat" aria-label="Lihat Riwayat"><i class="fa fa-history"></i></a>' : '';
 						return '<a href="<?= site_url("record_request_payment/detail"); ?>/' + id + '" class="mini-btn view">View</a> ' +
 							'<a href="<?= site_url("record_request_payment/export_excel"); ?>/' + id + '" class="mini-btn print"><i class="fa fa-print"></i> Print</a>'<?php if (!empty($rp_transfer_available)): ?> +
-							' <button type="button" class="mini-btn print rec-batch-pdf" data-id="' + Number(id) + '"><i class="fa fa-file-pdf-o"></i> PDF Dokumen</button>'<?php endif; ?>;
+							' <button type="button" class="mini-btn print rec-batch-pdf" data-id="' + Number(id) + '"><i class="fa fa-file-pdf-o"></i> PDF Dokumen</button>'<?php endif; ?> + historyLink;
 					}
 				}
 			],

@@ -31,15 +31,20 @@ class Invoicing extends Admin_Controller
 
     private $auditKeys = array('id', 'id_invoicing', 'id_penawaran', 'invoice_type', 'row_count', 'filter_status', 'reason', 'outcome');
 
+    private $activity;
+
     private function beginAudit($method, $data = array())
     {
+        $this->activity = null;
         if (isset($this->load) && method_exists($this->load, 'library')) {
             $this->load->library('Module_audit_recorder');
         }
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-            return $this->module_audit_recorder->begin('invoicing', $method,
+            $started = $this->module_audit_recorder->begin('invoicing', $method,
                 array('data' => $this->auditSafeData($data)),
                 array_unique(array_merge(array_keys($data), $this->auditKeys)));
+            if ($started) { $this->startActivity($method, $data); }
+            return $started;
         }
         return false;
     }
@@ -48,9 +53,38 @@ class Invoicing extends Admin_Controller
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
             return $this->module_audit_recorder->complete($message, $status,
-                array('data' => $this->auditSafeData($data), 'sql' => null));
+                array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
         }
         return false;
+    }
+
+    /** Activity Log: kegagalan di sini tidak boleh mengganggu proses bisnis. */
+    private function startActivity($method, $data)
+    {
+        try {
+            require_once dirname(__DIR__) . '/libraries/Invoice_activity.php';
+            $activity = new Invoice_activity(function () {
+                $reader = $this->load->database('default', true);
+                // Foto tidak boleh memakai koneksi transaksi bisnis.
+                if ($reader === ($this->db ?? null)) { throw new RuntimeException('Audit reader unavailable'); }
+                return $reader;
+            }, (defined('DBCNL') ? DBCNL . '.' : '') . 'kons_tr_penawaran_non_konsultasi');
+            $activity->begin($method, $data, (array) $_POST);
+            $this->activity = array($activity, $data);
+        } catch (Throwable $error) {
+            log_message('error', 'Invoicing: activity log tidak tersedia.');
+        }
+    }
+
+    private function activityContext($status, $data)
+    {
+        try {
+            // Id dokumen cetak diketahui sejak awal, tidak selalu ikut saat selesai.
+            return $this->activity ? $this->activity[0]->finish($status, $data + $this->activity[1]) : array();
+        } catch (Throwable $error) {
+            log_message('error', 'Invoicing: activity log tidak tersedia.');
+            return array();
+        }
     }
 
     // Hanya scalar; ID dan filter dibuang bila bentuknya tidak wajar. ID asli berformat 00001-INV-XI-26.
@@ -820,7 +854,7 @@ class Invoicing extends Admin_Controller
 
     public function print_invoicing($id_invoicing, $id_company = 1)
     {
-        $this->beginAudit(__FUNCTION__);
+        $this->beginAudit(__FUNCTION__, array('id_invoicing' => $id_invoicing));
         require_once __DIR__ . '/../libraries/Invoice_consulting_service.php';
         require_once __DIR__ . '/../libraries/Invoice_calculation.php';
         $consultingInvoice = $this->db->get_where('tr_invoicing', array('id'=>$id_invoicing))->row_array();
@@ -858,7 +892,7 @@ class Invoicing extends Admin_Controller
 
     public function print_invoice_non_kons($id_invoicing, $id_company = 1)
     {
-        $this->beginAudit(__FUNCTION__);
+        $this->beginAudit(__FUNCTION__, array('id_invoicing' => $id_invoicing));
         require_once __DIR__.'/../libraries/Invoice_consulting_service.php';
         $modern=$this->db->get_where('tr_invoicing',array('id'=>$id_invoicing))->row_array();
         if (Invoice_consulting::is_non_consulting($modern)) return $this->non_consulting_form($modern,null,'print',$id_company);
@@ -898,7 +932,7 @@ class Invoicing extends Admin_Controller
 
     public function print_invoicing_vuca($id_invoicing, $id_company = 1)
     {
-        $this->beginAudit(__FUNCTION__);
+        $this->beginAudit(__FUNCTION__, array('id_invoicing' => $id_invoicing));
         require_once __DIR__ . '/../libraries/Invoice_calculation.php';
         $this->db->select('a.*');
         $this->db->from('tr_invoicing a');
@@ -926,7 +960,7 @@ class Invoicing extends Admin_Controller
 
     public function print_kwitansi($id, $id_company = 1)
     {
-        $this->beginAudit(__FUNCTION__);
+        $this->beginAudit(__FUNCTION__, array('id_invoicing' => $id));
         $this->auditRestrict($this->viewPermission);
 
         $this->db->select('a.*');
@@ -945,7 +979,7 @@ class Invoicing extends Admin_Controller
 
     public function print_kwitansi_vuca($id, $id_company = 4)
     {
-        $this->beginAudit(__FUNCTION__);
+        $this->beginAudit(__FUNCTION__, array('id_invoicing' => $id));
         $this->auditRestrict($this->viewPermission);
 
         $this->db->select('a.*');
@@ -988,10 +1022,13 @@ class Invoicing extends Admin_Controller
             $ci =& get_instance();
             $recorder=$ci->module_audit_recorder;
             $owns=$recorder->begin('invoicing',$action,array('data'=>array('invoice_type'=>'vuca')),array('invoice_type','reason','outcome'));
+            $this->activity = null;
+            if ($owns) { $this->startActivity($action, array()); }
         } catch (Throwable $error) { log_message('error','Vuca audit unavailable.'); }
         // Penolakan akses dicatat sebelum restrict() mengalihkan/menghentikan request.
         if ($owns && !has_permission($edit?$this->managePermission:$this->addPermission)) {
-            $recorder->complete('Akses invoice Vuca ditolak',0,array('data'=>array('invoice_type'=>'vuca','reason'=>'permission_denied','outcome'=>'denied'),'sql'=>null));
+            $denied=array('invoice_type'=>'vuca','reason'=>'permission_denied','outcome'=>'denied');
+            $recorder->complete('Akses invoice Vuca ditolak',0,array('data'=>$denied,'sql'=>null) + $this->activityContext(0,$denied));
         }
         $this->auth->restrict($edit?$this->managePermission:$this->addPermission);
         try {
@@ -1002,7 +1039,8 @@ class Invoicing extends Admin_Controller
         }
         try {
             if ($owns) $recorder->complete('Invoice Vuca: '.$action,$result['status'],
-                array('data'=>array('outcome'=>$result['status']?'committed':'rejected','reason'=>$result['status']?null:'rejected'),'sql'=>null));
+                array('data'=>array('outcome'=>$result['status']?'committed':'rejected','reason'=>$result['status']?null:'rejected'),'sql'=>null)
+                + $this->activityContext($result['status'], array('id_invoicing'=>isset($writer)?($writer->savedId??null):null)));
         } catch (Throwable $error) { log_message('error','Vuca audit completion unavailable.'); }
         echo json_encode($result);
     }
@@ -1640,7 +1678,8 @@ class Invoicing extends Admin_Controller
 
 
 
-        $buttons = $btn_view . ' ' . $btn_revisi . ' ' . $btn_print . ' ' . $btn_print_kwitansi;
+        $buttons = $btn_view . ' ' . $btn_revisi . ' ' . $btn_print . ' ' . $btn_print_kwitansi
+            . (function_exists('activity_history_link') ? activity_history_link($data_invoice->no_invoice ?? '', 'btn btn-sm btn-default') : '');
         return $buttons;
     }
 

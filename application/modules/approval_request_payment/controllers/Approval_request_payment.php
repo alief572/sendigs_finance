@@ -463,15 +463,20 @@ class Approval_request_payment extends Admin_Controller
 		echo json_encode(['status' => 1, 'msg' => 'Keputusan berhasil disimpan.']);
 	}
 
+	private $activity;
+
 	private function beginAudit($method, $data = array(), $keys = array())
 	{
 		$this->load->library('Module_audit_recorder');
-		return $this->module_audit_recorder->begin(
+		$started = $this->module_audit_recorder->begin(
 			'approval_request_payment',
 			$method,
 			array('data' => $this->auditSafeData($data)),
 			array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome')))
 		);
+		$this->activity = null;
+		if ($started) { $this->startActivity($method, $data); }
+		return $started;
 	}
 
 	private function completeAudit($message, $status, $data = array())
@@ -479,7 +484,33 @@ class Approval_request_payment extends Admin_Controller
 		return $this->module_audit_recorder->complete($message, $status, array(
 			'data' => $this->auditSafeData($data),
 			'sql'  => null,
-		));
+		) + $this->activityContext($status, $data));
+	}
+
+	/** Activity Log: kegagalan di sini tidak boleh mengganggu proses bisnis. */
+	private function startActivity($method, $data)
+	{
+		try {
+			require_once dirname(__DIR__, 2) . '/request_payment/libraries/Rp_activity.php';
+			$activity = new Rp_activity(function () {
+				if (!isset($this->load) || !method_exists($this->load, 'database')) { throw new RuntimeException('Audit reader unavailable'); }
+				return $this->load->database('default', true);
+			});
+			$activity->begin($method, $data, $_POST);
+			$this->activity = $activity;
+		} catch (Throwable $error) {
+			log_message('error', 'Approval Request Payment: activity log tidak tersedia.');
+		}
+	}
+
+	private function activityContext($status, $data)
+	{
+		try {
+			return $this->activity ? $this->activity->finish($status, $data) : array();
+		} catch (Throwable $error) {
+			log_message('error', 'Approval Request Payment: activity log tidak tersedia.');
+			return array();
+		}
 	}
 
 	private function auditReadStatus()

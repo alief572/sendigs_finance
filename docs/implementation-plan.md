@@ -1,3 +1,62 @@
+## Activity Log Tahap 1: ganti menu (25 Desember 2026)
+
+1. `activity_log/migrations/003_activity_log_menu.sql` dan rollback.
+2. `Audit_trail::index` mengarahkan ke `activity_log`.
+3. Verifikasi: tes, migrasi di DB lokal dan database buangan. Tanpa uji web, commit, atau deploy.
+
+## Activity Log Tahap 1e: Penerimaan (25 Desember 2026)
+
+1. `libraries/Receipt_activity.php` dan trait `Receipt_activity_hook.php` untuk `penerimaan_uang`, `alokasi`, `unlocated_penerimaan`.
+2. `Audit_endpoint`: kait opsional `endpointContext`.
+3. Lihat Riwayat di daftar ketiga modul.
+4. Verifikasi: tes skenario, tes kait, suite terdampak dibandingkan `HEAD`. Tanpa uji web, commit, atau deploy.
+
+## Activity Log Tahap 1d: Invoicing (25 Desember 2026)
+
+1. `invoicing/libraries/Invoice_activity.php` di atas `Audit_documents`.
+2. Kait di `beginAudit`/`completeAudit` dan `write_vuca`; `Invoice_writer::$savedId` untuk invoice Vuca baru.
+3. Lihat Riwayat di daftar invoice.
+4. Verifikasi: tes skenario, tes kait, suite terdampak dibandingkan `HEAD`. Tanpa uji web, commit, atau deploy.
+
+## Activity Log Tahap 1c: Pembayaran (25 Desember 2026)
+
+1. `pembayaran_material/libraries/Payment_activity.php` di atas `Audit_documents`; kait di `beginAudit`/`completeAudit`.
+2. Aksi Bayar untuk jalur transfer dan jalur lama; alur PO lama hanya aksi dan nomor.
+3. Lihat Riwayat di antrean transfer dan record Payment List.
+4. Verifikasi: tes skenario, tes kait, suite terdampak dibandingkan `HEAD`. Tanpa uji web, commit, atau deploy.
+
+## Activity Log Tahap 1b: Request Payment (25 Desember 2026)
+
+1. `libraries/Audit_documents.php` (foto banyak dokumen, dipakai juga tahap berikutnya) dan `request_payment/libraries/Rp_activity.php`.
+2. Kait di `beginAudit`/`completeAudit` kedua controller; foto lewat koneksi baca terpisah (juga diterapkan ke Expense).
+3. Tombol Lihat Riwayat di daftar Request Payment, Approval, dan Record.
+4. Verifikasi: tes skenario, tes kait, suite audit. Tanpa uji web, commit, atau deploy.
+
+## Activity Log Tahap 1a: modul Expense (25 Desember 2026)
+
+Cakupan: seluruh `expense/controllers/Expense.php` (kasbon, expense report, petty cash, transport, pengembalian): 23 method tulis, 69 method baca.
+
+1. `expense/libraries/Expense_activity.php`: foto dokumen di `beginAudit`, pembanding di `completeAudit`; nama aksi, nilai sebelum/sesudah, dokumen terkait.
+2. Baca yang sukses dan cetak: baca tidak disimpan (`read`), cetak dicatat sebagai `Cetak`.
+3. "Akses ditolak" untuk self-approval, kasbon tidak dapat diakses, dan tanpa hak verifikasi.
+4. Tombol Lihat Riwayat di daftar modul (hanya bila punya `Activity_Log.View`).
+5. Verifikasi: tes baru, seluruh suite audit dibandingkan dengan hasil sebelumnya (115/117). Tanpa uji web, commit, atau deploy.
+
+Tidak diubah: aturan izin dan alur simpan yang ada. Menu Audit Trail tetap sampai kelima modul selesai.
+
+## Activity Log Tahap 0: fondasi (25 Desember 2026)
+
+Konsep: `specs/docs/activity-log/` (AL-R-01..04). Modul bisnis belum diubah (Tahap 1). Menu Audit Trail diganti di akhir Tahap 1; Tahap 0 dibuka lewat URL `/activity_log`.
+
+1. Fase 0: dokumentasi. Selesai bila keputusan menu tercatat.
+2. Fase 1: skema di `activity_log/migrations/` (`logs` + `action`, `ref_no`, `changes`; tabel `log_refs`; permission `Activity_Log.View` tanpa menu). Selesai bila migrasi bisa diulang dan log lama tidak berubah.
+3. Fase 2: `libraries/Audit_changes.php` (field terdaftar, nominal dinormalisasi, rekening disamarkan, baris detail, batas ukuran). Bergantung: tidak ada.
+4. Fase 3: `Audit_logger` dan `Module_audit_recorder` menerima `action`, `ref_no`, `changes`, `refs`; kolom baru hanya ikut INSERT bila diisi; login/logout diberi aksi. Bergantung: Fase 1, 2.
+5. Fase 4: modul `activity_log` (daftar, filter, Detail, Lihat Riwayat, Export CSV; `Activity_Log.View` di setiap endpoint). Bergantung: Fase 1, 3.
+6. Verifikasi: tes baru, 7 tes `audit_trail`, migrasi di DB lokal. Tanpa uji web, commit, atau deploy.
+
+Urutan deploy: migrasi dulu, baru kode.
+
 ## Kasbon Expense Report mengikuti pembuat PR (23 Desember 2026)
 
 1. `Expense::kasbonOwnerSql`: kasbon ber-PR milik pembuat PR (`rutin_non_planning_header`, `material_planning_base_on_produksi`, `tran_pr_header` sesuai `tipe_pr`); tanpa PR milik pembuat kasbon.

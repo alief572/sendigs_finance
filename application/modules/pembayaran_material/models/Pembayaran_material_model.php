@@ -2439,7 +2439,8 @@ class Pembayaran_material_model extends BF_Model
 
 		$hasil = [];
 		foreach ($query_data as $item) {
-			$opt = '<a href="' . base_url('pembayaran_material/view_payment_new/' . $item->id_payment) . '" target="_blank" class="btn btn-sm btn-info view" title="View Request Payment"><i class="fa fa-eye"></i></a>';
+			$opt = '<a href="' . base_url('pembayaran_material/view_payment_new/' . $item->id_payment) . '" target="_blank" class="btn btn-sm btn-info view" title="View Request Payment"><i class="fa fa-eye"></i></a>'
+				. (function_exists('activity_history_link') ? activity_history_link($item->id_payment, 'btn btn-sm btn-default') : '');
 			if (!empty($item->link_doc)) {
 				$docs = [];
 				$decoded = json_decode($item->link_doc, true);
@@ -2561,7 +2562,8 @@ class Pembayaran_material_model extends BF_Model
 			$keterangan  = !empty($item->keterangan) ? $item->keterangan : ($item->keterangan_pembayaran ?? '');
 			$link_docs   = !empty($item->link_docs) ? $item->link_docs : ($item->link_doc ?? '');
 
-			$opt = '<a href="' . base_url('pembayaran_material/view_payment_new/' . $no_payment) . '" target="_blank" class="btn btn-sm btn-info view" title="View Request Payment"><i class="fa fa-eye"></i></a>';
+			$opt = '<a href="' . base_url('pembayaran_material/view_payment_new/' . $no_payment) . '" target="_blank" class="btn btn-sm btn-info view" title="View Request Payment"><i class="fa fa-eye"></i></a>'
+				. (function_exists('activity_history_link') ? activity_history_link($no_payment, 'btn btn-sm btn-default') : '');
 			if (!empty($link_docs)) {
 				$docs = [];
 				$exploded = explode(',', $link_docs);

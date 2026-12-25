@@ -44,7 +44,7 @@ class TestController extends Audit_trail {
         $this->template = new ControllerTemplate(); $this->Audit_trail_model = new ControllerModel(); $this->db = new ControllerDb();
     }
 }
-foreach (array('index', 'data', 'detail', 'export_csv') as $endpoint) {
+foreach (array('data', 'detail', 'export_csv') as $endpoint) {
     $controller = new TestController(); $controller->$endpoint();
     check($controller->output->status === 403 && $controller->Audit_trail_model->calls === 0, 'Denied endpoint read protected logs: ' . $endpoint);
 }
@@ -62,7 +62,8 @@ check($controller->db->committed && $controller->db->save_queries === true, 'Exp
 $stream = fopen('php://memory', 'r+'); fwrite($stream, substr($csv, 3)); rewind($stream);
 $header = fgetcsv($stream, 0, ',', '"', ''); $first = fgetcsv($stream, 0, ',', '"', ''); $second = fgetcsv($stream, 0, ',', '"', ''); fclose($stream);
 check(count($header) === 13 && $first[7] === "'=FORMULA\nsecond line" && $second[6] === 'Tidak diketahui', 'CSV roundtrip or full detail fields wrong');
-$controller->index(); extract($controller->template->rendered[1]);
-ob_start(); require dirname(__DIR__) . '/views/index.php'; $html = ob_get_clean();
-check(strpos($html, '<script>alert(1)</script>') === false && strpos($html, '&lt;script&gt;alert(1)&lt;/script&gt;') !== false, 'Module names must be escaped in the rendered template');
-echo "PASS: permissions on every endpoint, validation, missing detail, CSV roundtrip and template escaping\n";
+$redirected = null;
+function redirect($target) { $GLOBALS['redirected'] = $target; }
+$controller->index();
+check($redirected === 'activity_log' && $controller->template->rendered === null, 'Old address must redirect to Activity Log');
+echo "PASS: permissions on every endpoint, validation, missing detail, CSV roundtrip and redirect\n";

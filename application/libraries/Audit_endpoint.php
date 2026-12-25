@@ -68,8 +68,10 @@ trait Audit_endpoint
     {
         if ($this->endpointOwned) {
             $this->endpointOwned = false;
+            // Controller boleh menambah konteks Activity Log lewat endpointContext().
+            $extra = method_exists($this, 'endpointContext') ? $this->endpointContext($status, $data) : array();
             $this->module_audit_recorder->complete($this->endpointLabel . $suffix, $status,
-                array('data' => $data + $this->endpointData, 'sql' => null));
+                array('data' => $data + $this->endpointData, 'sql' => null) + $extra);
         }
     }
 

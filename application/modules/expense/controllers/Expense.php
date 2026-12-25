@@ -292,25 +292,62 @@ class Expense extends Admin_Controller
 		return true;
 	}
 
+	private $expenseActivity;
+
 	private function beginAudit($method, $data = array(), $keys = array())
 	{
 		$this->auditQueriesOk = true;
 		if (isset($this->load) && method_exists($this->load, 'library')) {
 			$this->load->library('Module_audit_recorder');
 		}
+		$this->expenseActivity = null;
 		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-			return $this->module_audit_recorder->begin('expense', $method,
+			$started = $this->module_audit_recorder->begin('expense', $method,
 				array('data' => $this->auditSafeData($data)),
 				array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+			if ($started) { $this->startActivity($method, $data); }
+			return $started;
 		}
 		return false;
+	}
+
+	/** Activity Log: kegagalan di sini tidak boleh mengganggu proses bisnis. */
+	private function startActivity($method, $data)
+	{
+		try {
+			require_once dirname(__DIR__) . '/libraries/Expense_activity.php';
+			$activity = new Expense_activity(function () {
+				if (!isset($this->load) || !method_exists($this->load, 'database')) { throw new RuntimeException('Audit reader unavailable'); }
+				return $this->load->database('default', true);
+			}, function () {
+				$hris = $this->load->database('hris', true);
+				$hris->db_debug = false;
+				$query = $hris->select('id, name')->get('departments');
+				return $query ? array_column($query->result_array(), 'name', 'id') : array();
+			});
+			$post = $_POST;
+			$activity->begin($method, $data, $post);
+			$this->expenseActivity = $activity;
+		} catch (Throwable $error) {
+			log_message('error', 'Expense: activity log tidak tersedia.');
+		}
+	}
+
+	private function activityContext($status, $data)
+	{
+		try {
+			return $this->expenseActivity ? $this->expenseActivity->finish($status, $data) : array();
+		} catch (Throwable $error) {
+			log_message('error', 'Expense: activity log tidak tersedia.');
+			return array();
+		}
 	}
 
 	private function completeAudit($message, $status, $data = array())
 	{
 		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
 			return $this->module_audit_recorder->complete($message, $status,
-				array('data' => $this->auditSafeData($data), 'sql' => null));
+				array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
 		}
 		return false;
 	}
@@ -2352,6 +2389,7 @@ class Expense extends Admin_Controller
 						'save' => false,
 						'message' => 'Anda tidak dapat menyetujui laporan expense yang Anda buat sendiri (Segregation of Duties)!'
 					);
+					$this->completeAudit('Setujui expense ditolak: laporan sendiri', 0, array('id' => $id, 'outcome' => 'forbidden'));
 					echo json_encode($param);
 					return;
 				}
@@ -2566,6 +2604,9 @@ class Expense extends Admin_Controller
 				'save' => false,
 				'message' => 'Keterangan laporan expense wajib diisi!'
 			);
+			$this->completeAudit('Gagal menyimpan expense (validasi)', 0, array(
+				'id' => $id, 'no_doc' => $no_doc, 'outcome' => 'validation_failed', 'reason' => 'keterangan_required'
+			));
 			echo json_encode($param);
 			return;
 		}
@@ -2576,6 +2617,9 @@ class Expense extends Admin_Controller
 				'save' => false,
 				'message' => 'Total realisasi pengeluaran harus lebih dari 0!'
 			);
+			$this->completeAudit('Gagal menyimpan expense (validasi)', 0, array(
+				'id' => $id, 'no_doc' => $no_doc, 'outcome' => 'validation_failed', 'reason' => 'total_not_positive'
+			));
 			echo json_encode($param);
 			return;
 		}
@@ -2624,6 +2668,9 @@ class Expense extends Admin_Controller
 		try {
 			$tax = Expense_tax::read(empty($pettycash) ? $post : array());
 		} catch (DomainException $error) {
+			$this->completeAudit('Gagal menyimpan expense (validasi)', 0, array(
+				'id' => $id, 'no_doc' => $no_doc, 'outcome' => 'validation_failed', 'reason' => 'tax_invalid'
+			));
 			echo json_encode(array('save' => false, 'message' => $error->getMessage()));
 			return;
 		}
@@ -5736,6 +5783,11 @@ class Expense extends Admin_Controller
 		return '<span class="badge bg-gray" style="font-size:11px; padding:4px 8px;">-</span>';
 	}
 
+	private function historyLink($no_doc)
+	{
+		return function_exists('activity_history_link') ? activity_history_link($no_doc) : '';
+	}
+
 	// --- Helper Tombol Action ---
 	private function _render_action_buttons($item)
 	{
@@ -5763,7 +5815,7 @@ class Expense extends Admin_Controller
 			}
 		}
 
-		return $action;
+		return $action . $this->historyLink($item['no_doc'] ?? '');
 	}
 
 	public function get_dat_kasbon_list()
@@ -5971,7 +6023,7 @@ class Expense extends Admin_Controller
 				'keperluan' => $item['keperluan'],
 				'keterangan' => $item['keterangan'],
 				'status' => $sts,
-				'action' => $action,
+				'action' => $action . $this->historyLink($item['no_doc'] ?? ''),
 			];
 		endforeach;
 
@@ -6129,7 +6181,7 @@ class Expense extends Admin_Controller
 				'keperluan' => $item['keperluan'],
 				'keterangan' => $item['keterangan'],
 				'status' => $sts,
-				'action' => $action,
+				'action' => $action . $this->historyLink($item['no_doc'] ?? ''),
 			];
 		endforeach;
 
@@ -6291,7 +6343,7 @@ class Expense extends Admin_Controller
 				'approval_date' => (!empty($item['approved_on']) && $item['approved_on'] != '0000-00-00 00:00:00') ? $item['approved_on'] : '-',
 				'keterangan' => $item['informasi'],
 				'status' => $status,
-				'action' => $action
+				'action' => $action . $this->historyLink($item['no_doc'] ?? '')
 			];
 		endforeach;
 
@@ -6403,7 +6455,7 @@ class Expense extends Admin_Controller
 				'keterangan' => $item['informasi'],
 				'nominal' => number_format($item['jumlah']),
 				'status' => $status,
-				'action' => $action
+				'action' => $action . $this->historyLink($item['no_doc'] ?? '')
 			];
 		endforeach;
 
@@ -6647,7 +6699,7 @@ class Expense extends Admin_Controller
 				'informasi' => $row->informasi,
 				'nominal'   => number_format($row->nominal),
 				'status'    => $this->_render_expense_status_badge($row),
-				'action'    => $action,
+				'action'    => $action . $this->historyLink($row->no_doc ?? ''),
 			);
 		}
 
@@ -6758,7 +6810,7 @@ class Expense extends Admin_Controller
 				'informasi' => $row->informasi,
 				'nominal'   => number_format($row->nominal),
 				'status'    => $this->_render_expense_status_badge($row),
-				'action'    => $action,
+				'action'    => $action . $this->historyLink($row->no_doc ?? ''),
 			);
 		}
 
@@ -7514,7 +7566,7 @@ class Expense extends Admin_Controller
 				'realisasi' => number_format(floatval($item['jumlah'])),
 				'lebih_bayar' => $this->lebihKasbonHtml($item),
 				'status' => $status_badge,
-				'action' => $action
+				'action' => $action . $this->historyLink($item['no_doc'] ?? '')
 			];
 		}
 
@@ -8027,7 +8079,7 @@ class Expense extends Admin_Controller
 				'bank_name' => htmlspecialchars($bank_label),
 				'transfer_tanggal' => !empty($item['transfer_tanggal']) ? $item['transfer_tanggal'] : '-',
 				'status' => $status_badge,
-				'action' => $action
+				'action' => $action . $this->historyLink($item['no_doc'] ?? '')
 			];
 		}
 
@@ -8095,9 +8147,13 @@ class Expense extends Admin_Controller
 		$this->beginAudit(__FUNCTION__, [], ['id','outcome']);
 		$id = $this->input->post('id');
 		$response = ['save'=>false, 'message'=>'Gagal memverifikasi pengembalian kasbon.'];
+		$denied = false;
 		try {
 			if (!is_scalar($id) || !preg_match('/^[1-9]\d*$/D', (string)$id)) throw new DomainException('ID Expense tidak valid.');
-			if (!has_permission($this->managePermission)) throw new DomainException('Anda tidak memiliki hak verifikasi expense.');
+			if (!has_permission($this->managePermission)) {
+				$denied = true;
+				throw new DomainException('Anda tidak memiliki hak verifikasi expense.');
+			}
 			foreach (['chk_bukti','chk_mutasi','chk_nominal'] as $check) {
 				if ((string)$this->input->post($check) !== '1') throw new DomainException('Ketiga butir checklist verifikasi wajib dicentang sebelum menyetujui!');
 			}
@@ -8124,7 +8180,7 @@ class Expense extends Admin_Controller
 		}
 		try {
 			$this->completeAudit($response['save'] ? 'Berhasil memverifikasi pengembalian kasbon' : 'Gagal memverifikasi pengembalian kasbon', $response['save'] ? 1 : 0,
-				['id'=>$id, 'outcome'=>$response['save'] ? 'verified' : 'verification_failed']);
+				['id'=>$id, 'outcome'=>$response['save'] ? 'verified' : ($denied ? 'forbidden' : 'verification_failed')]);
 		} catch (Throwable $ignored) { log_message('error', 'Expense: audit verifikasi pengembalian tidak tersedia.'); }
 		echo json_encode($response);
 	}

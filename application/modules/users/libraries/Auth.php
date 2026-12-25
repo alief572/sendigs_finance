@@ -138,7 +138,8 @@ class Auth
 
     private function recordAuth($message, $status, $method, $username, $id)
     {
-        audit_log($message, $status, array('module' => 'auth', 'methode' => $method,
+        $actions = array('LOGIN' => 'Login', 'PASSWORD_ACCEPTED' => 'Login', 'LOGOUT' => 'Logout', 'PASSWORD_REJECTED' => 'Login gagal');
+        audit_log($message, $status, array('module' => 'auth', 'methode' => $method, 'action' => $actions[$method],
             'username' => $username, 'created_by' => $id));
     }
 

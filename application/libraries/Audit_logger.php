@@ -3,6 +3,9 @@
 /** Writes to the existing logs table using an independent mysqli connection. */
 class Audit_logger
 {
+    /** logs.changes adalah mediumtext; data dan sql tetap dibatasi 65.535 byte. */
+    const MAX_CHANGES = 262144;
+
     protected $ci;
     private $connection;
     private $connectionAttempted = false;
@@ -16,7 +19,8 @@ class Audit_logger
     {
         try {
             $row = $this->normalize($message, $status, $context);
-            if (strtolower((string) $row['module']) === 'audit_trail') {
+            if (strtolower((string) $row['module']) === 'audit_trail'
+                || (!empty($context['read']) && (string) $status === '1')) {
                 return true;
             }
             if (!$this->persist($row)) {
@@ -46,7 +50,11 @@ class Audit_logger
             'methode' => $router->fetch_method(),
             'username' => isset($session['username']) ? $session['username'] : null,
             'created_by' => isset($session['id_user']) ? $session['id_user'] : null,
-            'data' => null, 'sql' => null
+            'data' => null, 'sql' => null,
+            // Activity Log (opsional): nama aksi, dokumen utama, hasil Audit_changes, semua dokumen terkait.
+            'action' => null, 'ref_no' => null, 'changes' => null, 'refs' => null,
+            // true = aktivitas baca; bila sukses tidak disimpan (FR-07).
+            'read' => null
         );
         if (array_diff(array_keys($context), array_keys($defaults))) {
             throw new InvalidArgumentException('Invalid context');
@@ -85,7 +93,7 @@ class Audit_logger
             if (preg_match('/' . $pattern . '/i', $agent)) { $platform = $label; break; }
         }
         $date = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
-        return array(
+        $row = array(
             'id' => bin2hex(random_bytes(16)),
             'module' => $this->text($values['module']), 'methode' => $this->text($values['methode']),
             'username' => $values['username'], 'created_by' => $values['created_by'] === null ? null : (int) $values['created_by'],
@@ -94,12 +102,56 @@ class Audit_logger
             'status' => $status === null ? null : (string) $status,
             'message' => $this->text($this->mask_text($message)), 'created_at' => $date->format('Y-m-d H:i:s')
         );
+        return $this->activity($row, $values);
     }
 
-    private function text($value)
+    /** Kolom baru hanya ikut bila diisi, supaya pemanggil lama tetap tersimpan sebelum migrasi dijalankan. */
+    private function activity($row, $values)
+    {
+        $refs = $this->refs($values['refs']);
+        $action = $this->short($values['action'], 30);
+        $refNo = $this->short($values['ref_no'], 100);
+        if ($refNo === null && $refs) { $refNo = $refs[0]['ref_no']; }
+        if ($action !== null) { $row['action'] = $action; }
+        if ($refNo !== null) { $row['ref_no'] = $refNo; }
+        if ($values['changes'] !== null && $values['changes'] !== array()) {
+            if (!is_array($values['changes'])) { throw new InvalidArgumentException('Invalid changes'); }
+            $changes = json_encode($this->mask($values['changes']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $row['changes'] = $this->text($changes, self::MAX_CHANGES);
+        }
+        if ($refs) { $row['_refs'] = $refs; }
+        return $row;
+    }
+
+    private function short($value, $limit)
+    {
+        if ($value === null || $value === '') { return null; }
+        if (!is_string($value) || !preg_match('//u', $value) || mb_strlen($value, 'UTF-8') > $limit) {
+            throw new InvalidArgumentException('Invalid metadata');
+        }
+        return $this->text($value);
+    }
+
+    /** array(array('ref_table' => .., 'ref_id' => .., 'ref_no' => ..)), tanpa duplikat kunci. */
+    private function refs($refs)
+    {
+        if ($refs === null || $refs === array()) { return array(); }
+        if (!is_array($refs) || count($refs) > 500) { throw new InvalidArgumentException('Invalid refs'); }
+        $result = array();
+        foreach ($refs as $ref) {
+            $table = $this->short(isset($ref['ref_table']) ? $ref['ref_table'] : null, 64);
+            $id = $this->short(isset($ref['ref_id']) ? (string) $ref['ref_id'] : null, 100);
+            if ($table === null || $id === null) { throw new InvalidArgumentException('Invalid ref'); }
+            $result[$table . '|' . $id] = array('ref_table' => $table, 'ref_id' => $id,
+                'ref_no' => $this->short(isset($ref['ref_no']) ? (string) $ref['ref_no'] : null, 100));
+        }
+        return array_values($result);
+    }
+
+    private function text($value, $limit = 65535)
     {
         if ($value === null) { return null; }
-        if (!preg_match('//u', $value) || strlen($value) > 65535) {
+        if (!preg_match('//u', $value) || strlen($value) > $limit) {
             throw new InvalidArgumentException('Invalid text');
         }
         // logs uses utf8mb3, which cannot represent supplementary Unicode characters.
@@ -176,6 +228,27 @@ class Audit_logger
         if (!$this->connection) { return false; }
         $table = $this->ci->db->dbprefix . 'logs';
         if (!preg_match('/^[a-z0-9_]+$/i', $table)) { return false; }
+        $refs = isset($row['_refs']) ? $row['_refs'] : array();
+        unset($row['_refs']);
+        if (!$refs) { return $this->insert($table, $row); }
+        // logs dan log_refs tersimpan bersama atau tidak sama sekali.
+        if (!@$this->connection->begin_transaction()) { return false; }
+        $saved = false;
+        try {
+            $saved = $this->insert($table, $row);
+            foreach ($refs as $ref) {
+                if (!$saved) { break; }
+                $saved = $this->insert($this->ci->db->dbprefix . 'log_refs', array('log_id' => $row['id']) + $ref);
+            }
+            $saved = $saved && @$this->connection->commit();
+        } finally {
+            if (!$saved) { @$this->connection->rollback(); }
+        }
+        return $saved;
+    }
+
+    private function insert($table, $row)
+    {
         $fields = array_keys($row);
         $statement = @$this->connection->prepare('INSERT INTO `' . $table . '` (`' . implode('`,`', $fields) . '`) VALUES (' . implode(',', array_fill(0, count($fields), '?')) . ')');
         if (!$statement) { return false; }

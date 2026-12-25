@@ -52,18 +52,52 @@ class Pembayaran_material extends Admin_Controller
 		$this->auditWrite($this->db->insert_batch('tr_jurnal_payment_reference_aliases', $aliases));
 	}
 
+	private $activity;
+
 	private function beginAudit($method, $data = array(), $keys = array())
 	{
 		$this->auditQueriesOk = true;
 		$this->load->library('Module_audit_recorder');
-		return $this->module_audit_recorder->begin('pembayaran_material', $method,
+		$started = $this->module_audit_recorder->begin('pembayaran_material', $method,
 			array('data' => $this->auditSafeData($data)), array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+		$this->activity = null;
+		if ($started) { $this->startActivity($method, $data); }
+		return $started;
 	}
 
 	private function completeAudit($message, $status, $data = array())
 	{
 		return $this->module_audit_recorder->complete($message, $status,
-			array('data' => $this->auditSafeData($data), 'sql' => null));
+			array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
+	}
+
+	/** Activity Log: kegagalan di sini tidak boleh mengganggu proses bisnis. */
+	private function startActivity($method, $data)
+	{
+		try {
+			require_once dirname(__DIR__) . '/libraries/Payment_activity.php';
+			$activity = new Payment_activity(function () {
+				if (!isset($this->load) || !method_exists($this->load, 'database')) { throw new RuntimeException('Audit reader unavailable'); }
+				$reader = $this->load->database('default', true);
+				// Foto tidak boleh memakai koneksi transaksi bisnis.
+				if ($reader === ($this->db ?? null)) { throw new RuntimeException('Audit reader unavailable'); }
+				return $reader;
+			});
+			$activity->begin($method, $data, $_POST);
+			$this->activity = $activity;
+		} catch (Throwable $error) {
+			log_message('error', 'Pembayaran: activity log tidak tersedia.');
+		}
+	}
+
+	private function activityContext($status, $data)
+	{
+		try {
+			return $this->activity ? $this->activity->finish($status, $data) : array();
+		} catch (Throwable $error) {
+			log_message('error', 'Pembayaran: activity log tidak tersedia.');
+			return array();
+		}
 	}
 
 	private function auditFilters()
@@ -1521,7 +1555,8 @@ class Pembayaran_material extends Admin_Controller
 					'jumlah' => '<span class="rp-amount">Rp ' . number_format($total['transfer'] / 100, 2, ',', '.') . '</span>',
 					'option' => '<input type="checkbox" name="transfer" value="' . (int) $row['id'] . '" data-label="' .
 						html_escape($row['no_pengajuan'] . ' · Rp ' . number_format($total['transfer'] / 100, 2, ',', '.')) . '" aria-label="Pilih ' .
-						html_escape($row['no_pengajuan']) . ' Transfer ' . (int) $row['urutan'] . '">',
+						html_escape($row['no_pengajuan']) . ' Transfer ' . (int) $row['urutan'] . '">' .
+						(function_exists('activity_history_link') ? activity_history_link($row['no_pengajuan']) : ''),
 				);
 			}
 			// Setelah baris transfer, halaman yang sama diisi dokumen jalur lama periode baru.
@@ -1569,7 +1604,7 @@ class Pembayaran_material extends Admin_Controller
 				'currency' => html_escape($row['currency']),
 				'admin' => '-',
 				'jumlah' => '<span class="rp-amount">Rp ' . number_format((float) $item->jumlah, 2, ',', '.') . '</span>',
-				'option' => $row['option'],
+				'option' => $row['option'] . (function_exists('activity_history_link') ? activity_history_link($row['no_dokumen']) : ''),
 			);
 		}
 		return $rows;
@@ -1677,7 +1712,7 @@ class Pembayaran_material extends Admin_Controller
 	public function save_transfer_payment($id)
 	{
 		$this->auth->restrict($this->viewPermission);
-		$this->beginAudit(__FUNCTION__, [], ['transfer_id', 'payment_number', 'document_count', 'journal_count']);
+		$this->beginAudit(__FUNCTION__, ['transfer_id' => (int) $id], ['payment_number', 'document_count', 'journal_count']);
 		$locked = false;
 		$debug = $this->db->db_debug;
 		$this->db->db_debug = false;

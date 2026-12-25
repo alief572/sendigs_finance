@@ -414,7 +414,7 @@ class Expense_model extends BF_Model
 				'no_polisi' => $item->nopol,
 				'total' => number_format($item->ttl_transport),
 				'status' => $status,
-				'action' => $action
+				'action' => $action . (function_exists('activity_history_link') ? activity_history_link($item->no_doc ?? '') : '')
 			];
 		}
 
@@ -498,7 +498,7 @@ class Expense_model extends BF_Model
 				'tanggal' => date('d F Y', strtotime($item->tgl_doc)),
 				'nama' => $item->nmuser,
 				'status' => $status,
-				'action' => $action,
+				'action' => $action . (function_exists('activity_history_link') ? activity_history_link($item->no_doc ?? '') : ''),
 			];
 		}
 
@@ -585,7 +585,7 @@ class Expense_model extends BF_Model
 				'nama' => $item->nmuser,
 				'total' => number_format($item->jumlah_expense),
 				'status' => $status,
-				'action' => $action
+				'action' => $action . (function_exists('activity_history_link') ? activity_history_link($item->no_doc ?? '') : '')
 			];
 		}
 
@@ -683,7 +683,7 @@ class Expense_model extends BF_Model
 				'approval_date' => $approval_date,
 				'total_transport' => number_format($item->jumlah_expense),
 				'status' => $status,
-				'action' => $action
+				'action' => $action . (function_exists('activity_history_link') ? activity_history_link($item->no_doc ?? '') : '')
 			];
 		}
 

@@ -26,13 +26,10 @@ class Audit_trail extends Admin_Controller
             ->set_output(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
+    /** Menu diganti Activity Log; alamat lama diarahkan ke sana (izin diperiksa di tujuan). */
     public function index()
     {
-        if (!$this->allowed()) { return; }
-        $options = $this->Audit_trail_model->options(array());
-        $data = array('date_from' => $options['date_from'], 'date_to' => $options['date_to'],
-            'modules' => $this->Audit_trail_model->modules());
-        $this->template->render('index', $data);
+        redirect('activity_log');
     }
 
     public function data()
