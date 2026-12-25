@@ -230,7 +230,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
             '<span class="mp-pill ' + CODE[x.kategori] + '">' + NAMA[x.kategori] + '</span>',
             bm + last + fu,
             '<div class="mp-act"><button type="button" class="mp-btn sm c" data-id="' + esc(x.id) + '">Detail</button>' +
-            (x.can_surat ? '<a class="mp-btn sm o" target="_blank" href="' + BASE + '/surat/' + encodeURIComponent(x.id) + '" title="Print surat konfirmasi tagihan">Surat Konfirmasi</a>' : '') + '</div>'];
+            (x.can_surat ? '<a class="mp-btn sm o" target="_blank" href="' + BASE + '/surat/' + encodeURIComponent(x.id) + '" title="Print surat konfirmasi tagihan">Surat Konfirmasi</a>' : '') + (x.history || '') + '</div>'];
     }
 
     function dtLang(empty) {

@@ -277,10 +277,9 @@ class Monitoring_piutang_model extends BF_Model
             }
             $this->db->insert('tr_invoice_ar_log', ['id_invoice' => $id, 'aksi' => 'simpan', 'data_json' => json_encode($log),
                 'created_by' => $user, 'created_date' => date('Y-m-d H:i:s')]);
-            if ($this->db->trans_status() === false) {
+            if ($this->db->trans_status() === false || !$this->db->trans_commit()) {
                 throw new RuntimeException('Gagal menyimpan data.');
             }
-            $this->db->trans_commit();
             // 'bukti' = path file baru yang benar-benar tersimpan; sisanya (terkunci/tidak terpakai) dihapus controller
             return ['ok' => true, 'errors' => [], 'saved' => ['bukti_terima' => $set['bukti_terima'], 'bukti' => $buktiPakai]];
         } catch (Exception $e) {
@@ -318,7 +317,10 @@ class Monitoring_piutang_model extends BF_Model
             $this->db->query('UPDATE tr_invoice_ar SET status_from = ?, status_changed_date = NOW() WHERE id_invoice = ?', [$A::ar_status($row), $id]);
             $this->db->insert('tr_invoice_ar_log', ['id_invoice' => $id, 'aksi' => 'close', 'data_json' => json_encode(['close_reason' => $reason]),
                 'created_by' => $user, 'created_date' => date('Y-m-d H:i:s')]);
-            $this->db->trans_commit();
+            // Query yang gagal tidak boleh di-commit dan dilaporkan sukses.
+            if ($this->db->trans_status() === false || !$this->db->trans_commit()) {
+                throw new RuntimeException('Gagal menutup invoice.');
+            }
             return ['ok' => true, 'errors' => []];
         } catch (Exception $e) {
             $this->db->trans_rollback();

@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
 require_once __DIR__ . '/../libraries/Piutang_aging.php';
 require_once __DIR__ . '/../libraries/Piutang_export.php';
@@ -11,6 +12,7 @@ require_once __DIR__ . '/../libraries/Surat_konfirmasi.php';
 class Monitoring_piutang extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     protected $viewPermission = 'Monitoring_Piutang.View';
     const FILTER_KEYS = ['company', 'customer', 'cari', 'kategori', 'tahun', 'bulan', 'dari', 'sampai'];
@@ -97,12 +99,13 @@ class Monitoring_piutang extends Admin_Controller
     }
 
     /** Respons DataTables server-side: urut (daftar putih $keys) dan potong halaman dikerjakan di server. */
-    private function dt_json(array $rows, array $keys, array $extra = [])
+    private function dt_json(array $rows, array $keys, array $extra = [], $each = null)
     {
         $dir = $this->input->get('dir', true) === 'desc' ? 'desc' : 'asc';
         $sort = $this->input->get('sort', true);
         $page = Piutang_aging::page_rows($rows, is_scalar($sort) ? (string) $sort : '', $dir, (int) $this->input->get('start'),
             max(1, min((int) $this->input->get('length') ?: 10, 500)), $keys);
+        $page = $each ? array_map($each, $page) : $page;
         return $this->json(['draw' => (int) $this->input->get('draw'), 'recordsTotal' => count($rows), 'recordsFiltered' => count($rows), 'data' => $page] + $extra);
     }
 
@@ -133,7 +136,11 @@ class Monitoring_piutang extends Admin_Controller
                 $t[$k] += (float) $r[$k];
             }
         }
-        return $this->dt_json($rows, Piutang_aging::PAGE_SORT_KEYS, ['totals' => $t]);
+        // Tombol Lihat Riwayat dibuat di server (izin Activity_Log.View), hanya untuk baris halaman yang tampil.
+        return $this->dt_json($rows, Piutang_aging::PAGE_SORT_KEYS, ['totals' => $t], function ($r) {
+            $r['history'] = function_exists('activity_history_link') ? activity_history_link($r['no_invoice'], 'mp-btn sm c') : '';
+            return $r;
+        });
     }
 
     /** Sumber DataTables server-side tab "Rekap per Customer": filter sama dengan data(); nominal dalam sen. */
