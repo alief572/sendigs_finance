@@ -199,6 +199,21 @@ foreach (array('writer_failure', 'writer_exception') as $writer) {
 }
 
 // ==========================================
+// Label aksi Activity Log dari controller
+// ==========================================
+$label = function ($method, $options = array(), $post = array(), $args = array()) {
+    list($event) = b2_run($method, $options, $post, $args);
+    return $event['context']['action'] ?? null;
+};
+$decide = function ($d1, $d2) { return array('id' => '1', 'decision' => array(1 => $d1, 2 => $d2), 'general_note' => 'x'); };
+check($label('save_decision', array('two_items' => true), $decide('A', 'A')) === 'Setujui', 'label: semua disetujui');
+check($label('save_decision', array('two_items' => true), $decide('R', 'R')) === 'Tolak', 'label: semua ditolak');
+check($label('save_decision', array('two_items' => true), $decide('A', 'R')) === 'Approval', 'label: campuran');
+check($label('hapus_data', array('is_admin' => true), array(), array('BP-2611-001')) === 'Hapus', 'label: hapus');
+check($label('hapus_data', array('dept_mismatch' => true), array(), array('BP-2611-001')) === 'Akses ditolak', 'label: hapus departemen lain');
+check($label('view', array('dept_mismatch' => true), array(), array(1)) === 'Akses ditolak', 'label: lihat departemen lain');
+
+// ==========================================
 // 5. Subprocess Shutdown Test
 // ==========================================
 $lines = array();

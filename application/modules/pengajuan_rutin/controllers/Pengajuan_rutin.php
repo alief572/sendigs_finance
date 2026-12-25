@@ -11,10 +11,14 @@ if (!defined('BASEPATH')) {
  * This is controller for Pengajuan Rutin
  */
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 $status = array();
 $waktu = array();
 class Pengajuan_rutin extends Admin_Controller
 {
+	use Document_activity_hook;
+
 	//Permission
 	protected $viewPermission 	= 'Pengajuan_Pembayaran_Rutin.View';
 	protected $addPermission  	= 'Pengajuan_Pembayaran_Rutin.Add';
@@ -44,15 +48,29 @@ class Pengajuan_rutin extends Admin_Controller
 	{
 		$this->auditQueriesOk = true;
 		$this->load->library('Module_audit_recorder');
-		return $this->module_audit_recorder->begin('pengajuan_rutin', $method,
+		$started = $this->module_audit_recorder->begin('pengajuan_rutin', $method,
 			array('data' => $this->auditSafeData($data)),
 			array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+		// Hanya scope terluar; get_user_department() bersarang tidak boleh mengganti foto aksinya.
+		if ($started) {
+			// hapus_data menerima nomor batch lewat URL; endpoint lain memakai POST.
+			$this->startActivity('pengajuan_rutin', $method, $method === 'hapus_data' ? array($data['no_doc'] ?? '') : array());
+		}
+		return $started;
 	}
 
 	private function completeAudit($message, $status, $data = array())
 	{
+		$activity = $this->activityContext($status, $data);
+		// Penolakan departemen lain atau lampiran, termasuk pada halaman baca, selalu berlabel sama.
+		if (($data['outcome'] ?? null) === 'unauthorized') { $activity['action'] = 'Akses ditolak'; }
+		// Keputusan yang seragam diberi nama aksinya; campuran tetap "Approval".
+		if ((string) $status === '1' && isset($data['approved_count'], $data['rejected_count'])) {
+			if (!$data['rejected_count']) { $activity['action'] = 'Setujui'; }
+			elseif (!$data['approved_count']) { $activity['action'] = 'Tolak'; }
+		}
 		return $this->module_audit_recorder->complete($message, $status,
-			array('data' => $this->auditSafeData($data), 'sql' => null));
+			array('data' => $this->auditSafeData($data), 'sql' => null) + $activity);
 	}
 
 	private function auditSafeData($data)
@@ -249,6 +267,11 @@ class Pengajuan_rutin extends Admin_Controller
 		return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 	}
 
+	private function historyLink($no)
+	{
+		return function_exists('activity_history_link') ? activity_history_link($no, 'btn o sm') : '';
+	}
+
 	private function batchRows(array $batches, $view, $start)
 	{
 		$names = $this->deptNames();
@@ -276,7 +299,7 @@ class Pengajuan_rutin extends Admin_Controller
 				number_format((float) array_sum(array_column($b['items'], 'nominal')), 0, ',', '.'),
 				'<span style="white-space:nowrap">' . $this->esc(Periodik_logic::fdate($b['date'])) . '</span>',
 				$status,
-				'<span style="white-space:nowrap">' . $actions . '</span>',
+				'<span style="white-space:nowrap">' . $actions . $this->historyLink($b['no']) . '</span>',
 			);
 		}
 		return $rows;
@@ -317,6 +340,7 @@ class Pengajuan_rutin extends Admin_Controller
 				number_format((float) $i['nominal'], 0, ',', '.'),
 				$this->esc($i['ket']),
 			);
+			$row[0] .= $this->historyLink($i['no_item']);
 			$row[] = Periodik_logic::steps_html($i, isset($rp[$i['no_item']]) ? $rp[$i['no_item']] : null);
 			$rows[] = $row;
 		}
@@ -874,7 +898,8 @@ class Pengajuan_rutin extends Admin_Controller
 				number_format((float) array_sum(array_column($b['items'], 'nominal')), 0, ',', '.'),
 				'<span style="white-space:nowrap">' . $this->esc(substr((string) $b['date'], 0, 10)) . '</span>',
 				'<span style="white-space:nowrap"><button type="button" class="btn c sm" data-view="' . (int) $b['id'] . '">Lihat</button>'
-					. ($canDecide ? ' <a class="btn sm" href="' . base_url('pengajuan_rutin/proses/' . (int) $b['id']) . '" style="text-decoration:none">Proses approval</a>' : '') . '</span>',
+					. ($canDecide ? ' <a class="btn sm" href="' . base_url('pengajuan_rutin/proses/' . (int) $b['id']) . '" style="text-decoration:none">Proses approval</a>' : '')
+					. $this->historyLink($b['no']) . '</span>',
 			);
 		}
 		return $rows;
@@ -890,7 +915,7 @@ class Pengajuan_rutin extends Admin_Controller
 			$rows[] = array(
 				'DT_RowAttr' => array('data-batch' => $b['no']),
 				'<span style="white-space:nowrap">' . $this->esc(substr($i['at'], 0, 16)) . '</span><span class="sub">' . $this->esc($i['by']) . '</span>',
-				$this->esc($i['no_item']),
+				$this->esc($i['no_item']) . $this->historyLink($i['no_item']),
 				'<span style="white-space:nowrap">' . $this->esc($b['no']) . '</span>',
 				$this->esc($i['desc']) . $this->ketSub($i),
 				number_format((float) $i['nominal'], 0, ',', '.'),
