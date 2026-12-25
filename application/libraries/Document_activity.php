@@ -61,7 +61,8 @@ class Document_activity
         $method = $this->ctx['method'];
         $success = (string) $status === '1';
         if (in_array($method, $this->listed('reads'), true) || ($success && ($result['outcome'] ?? null) === 'preview')) {
-            return $success ? array('read' => true) : array();
+            if ($success) { return array('read' => true); }
+            return ($result['outcome'] ?? null) === 'forbidden' ? array('action' => 'Akses ditolak') : array();
         }
         if (in_array($method, $this->listed('exports'), true)) { return array('action' => 'Export'); }
         if (in_array($method, $this->listed('prints'), true)) { return $this->named(array('action' => 'Cetak'), $this->before); }
@@ -113,7 +114,8 @@ class Document_activity
         if ($action !== 'save') { return $action; }
         $key = $this->map['id_key'] ?? 'id';
         $id = $this->ctx['post'][$key] ?? $this->ctx['args'][0] ?? '';
-        return is_scalar($id) && (string) $id !== '' ? 'Edit' : 'Tambah';
+        // Sebagian form baru mengirim id=0.
+        return is_scalar($id) && (string) $id !== '' && (string) $id !== '0' ? 'Edit' : 'Tambah';
     }
 
     private function listed($key)

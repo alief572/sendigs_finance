@@ -75,6 +75,12 @@ check($r['action'] === 'Cetak' && $r['ref_no'] === 'D-1' && !isset($r['changes']
 $activity->begin('lain');
 check($activity->finish(1, array()) === array(), 'Method tak dikenal harus kosong');
 
+// id=0 dari form baru tetap Tambah; halaman baca yang ditolak berlabel.
+$activity->begin('save', array('id' => '0'));
+check($activity->finish(0, array())['action'] === 'Tambah', 'id=0 harus Tambah');
+$activity->begin('index');
+check($activity->finish(0, array('outcome' => 'forbidden')) === array('action' => 'Akses ditolak'), 'Baca ditolak harus berlabel');
+
 // Hapus permanen: isi lama tetap terlihat.
 $activity->begin('delete', array(), array('1'));
 $db->delete('doc', array('id' => 1));

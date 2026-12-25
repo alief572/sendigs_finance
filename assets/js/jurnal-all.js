@@ -111,7 +111,7 @@
         // Tombol Lihat Riwayat; data-history kosong bila user tidak punya izin Activity Log.
         function history(row) {
             const number = String(row.display_no_transaksi ?? row.no_transaksi ?? '').split(',')[0].trim();
-            return el.dataset.history && number ? ' <a class="btn btn-sm btn-default" href="' + escape(el.dataset.history + '?ref=' + encodeURIComponent(number)) + '" title="Lihat Riwayat" aria-label="Lihat Riwayat"><i class="fa fa-history"></i></a>' : '';
+            return el.dataset.history && number && number !== '-' ? ' <a class="btn btn-sm btn-default" href="' + escape(el.dataset.history + '?ref=' + encodeURIComponent(number)) + '" title="Lihat Riwayat" aria-label="Lihat Riwayat"><i class="fa fa-history"></i></a>' : '';
         }
         function render(page, tab) {
             const cols = columns(tab, posted), filter = state[tab];
