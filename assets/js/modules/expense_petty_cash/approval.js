@@ -152,7 +152,8 @@ $(document).ready(function () {
               "view_approval/" +
               row.id +
               '" class="btn btn-success btn-xs" title="Approval">' +
-              '<i class="fa fa-check"></i> Approval</a>'
+              '<i class="fa fa-check"></i> Approval</a>' +
+              (row.history || "")
             );
           },
         },

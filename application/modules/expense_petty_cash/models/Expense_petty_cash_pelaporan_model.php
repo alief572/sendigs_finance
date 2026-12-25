@@ -163,6 +163,7 @@ class Expense_petty_cash_pelaporan_model extends BF_Model
                 'status'            => $row->status,
                 'alasan_reject'     => $row->alasan_reject,
                 'selisih_saldo'     => isset($row->selisih_saldo) ? (int) $row->selisih_saldo : null,
+                'history'           => function_exists('activity_history_link') ? activity_history_link($row->no_pelaporan, 'btn btn-default btn-xs') : '',
             ];
         }
 
