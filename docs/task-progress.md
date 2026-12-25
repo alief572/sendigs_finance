@@ -1,3 +1,18 @@
+# Activity Log Tahap 2, batch 1: Jurnal selesai di lokal (25 Desember 2026)
+
+- **Selesai**: posting dan revisi Jurnal All (invoicing, kwitansi, penerimaan, payment, expense, petty cash, PO) mencatat status per baris dan nomor jurnal accounting; tombol Lihat Riwayat di daftar Jurnal All dan Report. Di-commit ke development.
+- **File**: baru `jurnal_all/libraries/Jurnal_all_activity_map.php`, `activity_log/tests/Jurnal_activity_map_test.php`; diubah `Jurnal_all.php`, `Jurnal_po.php`, `workspace.php`, `assets/js/jurnal-all.js`, `Activity_labels.php` (`row()`), `Map_coverage_test.php`.
+- **Keputusan**: satu peta di Jurnal All; lima controller jurnal lama ikut catatan itu (menu tersembunyi, tidak dipetakan sendiri). Id invoice diganti nomor invoice.
+- **Uji browser lokal**: berhasil posting Penghapusan Piutang, Unlocated, Payment, Expense, Pengembalian Kasbon, Refill; gagal tercatat untuk Invoicing, Kwitansi, Penerimaan (tabel lokal bukan InnoDB), Petty Cash (COA diblokir), Revisi. 11 aksi = 11 catatan. Export tercatat; daftar/preview tidak. Backup: `C:\Users\Febry\db_backups\sendigs_20261225_sebelum_batch1`.
+- **Tes**: peta, klasifikasi, fondasi, `Audit_test`, `Phase17_audit_test` PASS. Kegagalan lain di `jurnal_all` sama pada HEAD bersih (kecuali `Report_payment_history_readonly` yang bergantung data lokal, kode report tidak diubah).
+- **Uji browser lanjutan (klik di halaman)**: sukses Invoicing `265/STM/2026`, Kwitansi `KD/2026/11/0005`, Revisi `047/VSB/2026`, Penerimaan `00003/RKN-KRG/XII/26`, Hutang gabungan `BK--1026-0001`. Untuk itu 26 tabel lokal sementara InnoDB, plus kolom `alasan_revisi` dan migrasi `006`; semuanya sudah dikembalikan.
+- **Diperbaiki saat uji**: nomor voucher hutang/gabungan hanya tersimpan satu di `log_refs` (kunci tabel+id sama) dan nomor di daftar tidak ikut; sekarang semua nomor tersambung.
+- **Belum teruji di browser**: posting PO (tidak ada jurnal PO di data lokal).
+- **Bug lama (tidak diperbaiki)**: `tr_jurnal` lokal tidak punya kolom `alasan_revisi` sehingga Revisi selalu gagal; revisi menulis `sts='9'` ke enum `('0','1')`.
+- **Langkah berikutnya**: push bila disetujui, lalu batch 2 (penerimaan dan piutang).
+
+---
+
 # Activity Log Tahap 2, batch 0: fondasi (25 Desember 2026)
 
 - **Selesai**: mesin berbasis peta `libraries/Document_activity.php`, trait `Document_activity_hook.php`, `Activity_labels.php`; kait opsional `endpointStart` di `Audit_endpoint.php`; tes `Document_activity_test.php` dan `Map_coverage_test.php`. Di-commit sebelum batch 1.

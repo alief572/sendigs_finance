@@ -8,7 +8,7 @@ function check($condition, $message) { if (!$condition) { throw new RuntimeExcep
 function recorded_methods($source)
 {
     $found = array();
-    preg_match_all('/beginAudit\(__FUNCTION__/', $source, $hits, PREG_OFFSET_CAPTURE);
+    preg_match_all('/(?:beginAudit|endpoint)\(__FUNCTION__|writeAction\([^;]*__FUNCTION__|recorder->begin\([^;]*__FUNCTION__/', $source, $hits, PREG_OFFSET_CAPTURE);
     foreach ($hits[0] as $hit) {
         preg_match_all('/function\s+(\w+)\s*\(/', substr($source, 0, $hit[1]), $m);
         if ($m[1]) { $found[] = end($m[1]); }
@@ -19,6 +19,9 @@ function recorded_methods($source)
 
 $sample = "function a() { \$this->beginAudit(__FUNCTION__); } function b() { \$this->endpointAudit('x', 'b', 'B', 'runB'); }";
 check(recorded_methods($sample) === array('a', 'b'), 'Pembaca method salah');
+$sample = 'function c() { $this->endpoint(__FUNCTION__, $x); } function d() { $this->writeAction("post", __FUNCTION__); }'
+    . ' function e() { $this->module_audit_recorder->begin("m", __FUNCTION__, []); }';
+check(recorded_methods($sample) === array('c', 'd', 'e'), 'Pembaca method salah (gaya Jurnal All)');
 
 $maps = glob(APPPATH . 'modules/*/libraries/*_activity_map.php');
 foreach ($maps as $file) {

@@ -3,11 +3,13 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
 require_once dirname(__DIR__) . '/libraries/Po_posting.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
 /** Endpoint posting jurnal PO, dipanggil Jurnal All (Jurnal_all_dispatcher). */
 class Jurnal_po extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     public function save_posting_jurnal()
     {

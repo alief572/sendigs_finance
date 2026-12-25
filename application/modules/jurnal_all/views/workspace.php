@@ -6,7 +6,7 @@ $shortTitles = ['INV' => 'Invoicing', 'RCV' => 'Penerimaan', 'PAY' => 'Pembayara
 ?>
 <link rel="stylesheet" href="<?= base_url('assets/dist/sweetalert2.min.css') ?>">
 <link rel="stylesheet" href="<?= base_url('assets/css/jurnal-all.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/jurnal-all.css') ?>">
-<section id="journal-workspace" data-base="<?= $e(site_url($posted ? 'report_jurnal_all' : 'jurnal_all')) ?>" data-posted="<?= $posted ? '1' : '0' ?>" data-tab="<?= $e($initialTab) ?>" data-manage="<?= $canManage ? '1' : '0' ?>">
+<section id="journal-workspace" data-base="<?= $e(site_url($posted ? 'report_jurnal_all' : 'jurnal_all')) ?>" data-history="<?= has_permission('Activity_Log.View') ? htmlspecialchars(site_url('activity_log'), ENT_QUOTES, 'UTF-8') : '' ?>" data-posted="<?= $posted ? '1' : '0' ?>" data-tab="<?= $e($initialTab) ?>" data-manage="<?= $canManage ? '1' : '0' ?>">
     <p class="ja-intro"><?= $posted ? 'Telusuri jurnal yang sudah diposting dan periksa detail pencatatannya.' : 'Periksa transaksi yang menunggu posting ke accounting.' ?></p>
     <div id="ja-message" class="alert alert-danger" role="alert" hidden></div>
     <?php if (!$posted): ?><div class="ja-cards" aria-label="Ringkasan jurnal pending">

@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Jurnal_all extends Admin_Controller
 {
+    use Document_activity_hook;
+
     protected $posted = false;
 
     public function __construct()
@@ -119,8 +123,9 @@ class Jurnal_all extends Admin_Controller
     {
         $tab = isset(Jurnal_all_model::TITLES[$tab]) ? $tab : 'INV';
         $this->module_audit_recorder->begin($this->posted ? 'report_jurnal_all' : 'jurnal_all', __FUNCTION__, [], ['outcome']);
+        $this->startActivity('jurnal_all', __FUNCTION__);
         try {
-            $this->module_audit_recorder->complete('Halaman jurnal dialihkan', 1, ['data' => ['outcome' => 'redirected'], 'sql' => null]);
+            $this->module_audit_recorder->complete('Halaman jurnal dialihkan', 1, ['data' => ['outcome' => 'redirected'], 'sql' => null] + $this->activityContext(1));
         } catch (Throwable $error) {
             log_message('error', 'Jurnal gabungan: audit redirect tidak tersedia.');
         }
@@ -173,6 +178,7 @@ class Jurnal_all extends Admin_Controller
     {
         $module = $this->posted ? 'report_jurnal_all' : 'jurnal_all';
         $this->module_audit_recorder->begin($module, $method, [], ['row_count', 'reason', 'outcome', 'id', 'source']);
+        $this->startActivity('jurnal_all', $method);
         $ok = false;
         $audit = ['reason' => 'request_failed'];
         $target = [];
@@ -200,7 +206,9 @@ class Jurnal_all extends Admin_Controller
             if ($code === 500) log_message('error', $module . ': operation failed at ' . $method);
         } finally {
             try {
-                $this->module_audit_recorder->complete($ok ? 'Jurnal gabungan berhasil' : 'Jurnal gabungan gagal', $ok ? 1 : 0, ['data' => $audit + $target, 'sql' => null]);
+                $label = ['save_posting_jurnal' => 'Posting jurnal', 'revisi_jurnal' => 'Revisi jurnal', 'export_excel' => 'Export jurnal'][$method] ?? 'Jurnal gabungan';
+                $this->module_audit_recorder->complete($label . ($ok ? ' berhasil' : ' gagal'), $ok ? 1 : 0,
+                    ['data' => $audit + $target, 'sql' => null] + $this->activityContext($ok ? 1 : 0, $audit));
             } catch (Throwable $error) {
                 log_message('error', 'Jurnal gabungan: audit writer tidak tersedia.');
             }

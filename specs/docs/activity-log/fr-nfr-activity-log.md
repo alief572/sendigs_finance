@@ -95,6 +95,15 @@ Cakupan (AL-R-06): modul finance, pembelian, dan master yang ada di menu. Modul 
 | 9 | Master data, users, permissions, menus |
 | 10 | Regresi dan penutupan |
 
+### Batch 1: Jurnal All
+
+| Method | Aksi | Rincian |
+|---|---|---|
+| `save_posting_jurnal`, `po_post` | Posting | Status per baris jurnal, nomor jurnal accounting |
+| `revisi_jurnal` | Revisi | Status per baris, alasan revisi |
+| `export_excel` | Export | - |
+| `index`, `get_data_jurnal`, `get_filters`, `get_summary`, `preview`, `legacy` | Baca | Tidak dicatat bila sukses |
+
 ## Ditunda
 
 Group mana saja yang termasuk Manajemen (FR-11) ditentukan nanti (AL-R-03 (1)). Ini tidak menahan implementasi, karena akses diberikan lewat Settings › Permissions.

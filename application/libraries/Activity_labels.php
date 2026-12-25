@@ -26,6 +26,13 @@ class Activity_labels
         return defined('DBHRIS') ? $this->lookup(DBHRIS . '.departments', 'id', 'name') : array();
     }
 
+    /** Satu baris; kosong bila tidak ada. */
+    public function row($table, $key, $value)
+    {
+        $query = Audit_documents::result($this->documents->db()->where($key, $value)->limit(1)->get($table));
+        return (array) ($query->result_array()[0] ?? array());
+    }
+
     /** Peta bebas: tabel, kolom kode, kolom nama. */
     public function lookup($table, $key, $value)
     {

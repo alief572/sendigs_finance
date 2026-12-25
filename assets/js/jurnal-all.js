@@ -108,6 +108,11 @@
                 find('#ja-table tfoot').replaceChildren(); find('#ja-count').textContent = ''; find('#ja-prev').disabled = true; find('#ja-next').disabled = true;
             } finally { if (token === generation) setLoading(false); }
         }
+        // Tombol Lihat Riwayat; data-history kosong bila user tidak punya izin Activity Log.
+        function history(row) {
+            const number = String(row.display_no_transaksi ?? row.no_transaksi ?? '').split(',')[0].trim();
+            return el.dataset.history && number ? ' <a class="btn btn-sm btn-default" href="' + escape(el.dataset.history + '?ref=' + encodeURIComponent(number)) + '" title="Lihat Riwayat" aria-label="Lihat Riwayat"><i class="fa fa-history"></i></a>' : '';
+        }
         function render(page, tab) {
             const cols = columns(tab, posted), filter = state[tab];
             find('#ja-table thead').innerHTML = '<tr>' + cols.map(([title, field, order]) => {
@@ -120,7 +125,7 @@
                 if (field === 'action') {
                     if (!posted && !canManage && row.source === 'EXP') return '<td>—</td>';
                     const blocked = !posted && row.can_post === false;
-                    return '<td><button type="button" class="btn btn-sm btn-primary" data-id="' + Number(row.id) + '" data-source="' + escape(row.source) + '">' + (posted || !canManage || blocked ? 'Detail' : '+ Post') + '</button>' + (blocked ? '<small class="text-danger">' + escape(row.post_block_reason) + '</small>' : '') + '</td>';
+                    return '<td><button type="button" class="btn btn-sm btn-primary" data-id="' + Number(row.id) + '" data-source="' + escape(row.source) + '">' + (posted || !canManage || blocked ? 'Detail' : '+ Post') + '</button>' + (blocked ? '<small class="text-danger">' + escape(row.post_block_reason) + '</small>' : '') + history(row) + '</td>';
                 }
                 const value = field === 'display_no_transaksi' ? (row.display_no_transaksi ?? row.no_transaksi) : row[field];
                 if (field === 'keterangan' && row.debt_group) return '<td class="ja-description">' + escape(value || '') + '<br><small>' + escape(row.group_status || '') + (row.relation_warning ? ' — ' + escape(row.relation_warning) : '') + '</small></td>';
