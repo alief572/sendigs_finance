@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 require_once dirname(__DIR__, 2).'/monitoring_piutang/libraries/Piutang_aging.php';
 require_once dirname(__DIR__) . '/libraries/Pph_bukti_potong.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
 /**
  * Menu Bukti Potong PPh (pengganti Penerimaan PPH 23; link dan permission lama dipakai ulang).
@@ -9,6 +10,8 @@ require_once dirname(__DIR__) . '/libraries/Pph_bukti_potong.php';
  */
 class Penerimaan_pph_23 extends Admin_Controller
 {
+    use Document_activity_hook;
+
     protected $viewPermission = 'Penerimaan_PPH_23.View';
     protected $managePermission = 'Penerimaan_PPH_23.Manage';
     protected $addPermission = 'Penerimaan_PPH_23.Add';
@@ -18,12 +21,15 @@ class Penerimaan_pph_23 extends Admin_Controller
     const MAX_FILE_BUPOT = 10;
     const BERKAS_MIME = array('pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png');
 
-    private function beginAudit($method)
+    private function beginAudit($method, array $args = array())
     {
         if (isset($this->load) && method_exists($this->load,'library')) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder,'begin')) {
-            return $this->module_audit_recorder->begin('penerimaan_pph_23',$method,array('data'=>array()),
+            $started = $this->module_audit_recorder->begin('penerimaan_pph_23',$method,array('data'=>array()),
                 array('id','id_detail_penerimaan','row_count','reason','outcome'));
+            // Activity Log: foto data sebelum aksi. $args = parameter URL endpoint.
+            if ($started) $this->startActivity('penerimaan_pph_23', $method, $args);
+            return $started;
         }
         return false;
     }
@@ -31,7 +37,7 @@ class Penerimaan_pph_23 extends Admin_Controller
     private function completeAudit($message,$status,$data=array())
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder,'complete')) {
-            return $this->module_audit_recorder->complete($message,$status,array('data'=>$data,'sql'=>null));
+            return $this->module_audit_recorder->complete($message,$status,array('data'=>$data,'sql'=>null) + $this->activityContext($status, $data));
         }
         return false;
     }
@@ -194,7 +200,7 @@ class Penerimaan_pph_23 extends Admin_Controller
     /** Print record bukti potong; file lampiran ikut tercetak (PPH-R-10). */
     public function cetak($id = null)
     {
-        $this->beginAudit(__FUNCTION__);
+        $this->beginAudit(__FUNCTION__, array($id));
         $this->auditRestrict($this->viewPermission);
         $rows = (is_scalar($id) && preg_match('/^[1-9]\d*$/', (string) $id)) ? $this->Penerimaan_pph_23_model->get_rows(date('Y-m-d'), $id) : array();
         if (!$rows || !$rows[0]['bupot']) {
