@@ -15,8 +15,12 @@ if (!defined('BASEPATH')) {
  * @author Sendigs Finance
  * @copyright Copyright (c) 2025
  */
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Expense_petty_cash extends Admin_Controller
 {
+    use Document_activity_hook;
+
     // Permission constants
     protected $viewPermission    = 'Expense_Petty_Cash.View';
     protected $addPermission     = 'Expense_Petty_Cash.Add';
@@ -39,15 +43,19 @@ class Expense_petty_cash extends Admin_Controller
     // AUDIT TRAIL
     // =========================================================================
 
-    private function beginAudit($method, $data = array(), $keys = array())
+    private function beginAudit($method, $data = array(), $keys = array(), $args = null)
     {
         if (isset($this->load) && method_exists($this->load, 'library')) {
             $this->load->library('Module_audit_recorder');
         }
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-            return $this->module_audit_recorder->begin('expense_petty_cash', $method,
+            $started = $this->module_audit_recorder->begin('expense_petty_cash', $method,
                 array('data' => $this->auditSafeData($data)),
                 array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+            if ($started) {
+                $this->startActivity('expense_petty_cash', $method, $args === null ? array_values($data) : $args);
+            }
+            return $started;
         }
         return false;
     }
@@ -56,7 +64,7 @@ class Expense_petty_cash extends Admin_Controller
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
             return $this->module_audit_recorder->complete($message, $status,
-                array('data' => $this->auditSafeData($data), 'sql' => null));
+                array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
         }
         return false;
     }
@@ -859,6 +867,7 @@ class Expense_petty_cash extends Admin_Controller
                 'grand_total'       => number_format($row->grand_total, 0, ',', '.'),
                 'status'            => $row->status,
                 'selisih_saldo'     => isset($row->selisih_saldo) ? (int) $row->selisih_saldo : null,
+                'history'           => function_exists('activity_history_link') ? activity_history_link($row->no_pelaporan, 'btn btn-default btn-xs') : '',
             ];
         }
 
@@ -1796,7 +1805,7 @@ class Expense_petty_cash extends Admin_Controller
      */
     public function delete_evidence($id = null)
     {
-        $this->beginAudit(__FUNCTION__, array(), array('id', 'source', 'file_removed', 'reason', 'outcome'));
+        $this->beginAudit(__FUNCTION__, array(), array('id', 'source', 'file_removed', 'reason', 'outcome'), array($id));
         // Check permission
         if (!has_permission($this->addPermission) && !has_permission($this->managePermission)) {
             echo json_encode([

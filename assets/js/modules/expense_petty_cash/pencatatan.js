@@ -243,7 +243,7 @@ $(document).ready(function () {
               '<i class="fa fa-refresh"></i></button> ';
           }
 
-          return html;
+          return html + (row.history || "");
         },
       },
     ],

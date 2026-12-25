@@ -208,7 +208,7 @@ $(document).ready(function () {
             '" target="_blank" rel="noopener" class="btn btn-default btn-xs" title="Cetak pelaporan (tab baru)">' +
             '<i class="fa fa-print" aria-hidden="true"></i> Cetak</a> ';
 
-          return html + "</div>";
+          return html + (row.history || "") + "</div>";
         },
       },
     ],

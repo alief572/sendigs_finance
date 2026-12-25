@@ -173,6 +173,7 @@ class Expense_petty_cash_model extends BF_Model
                 'status'         => $row->status,
                 'journal_status' => $row->journal_status,
                 'in_pelaporan'   => !empty($row->pelaporan_id),
+                'history'        => function_exists('activity_history_link') ? activity_history_link($row->no_pencatatan, 'btn btn-default btn-xs') : '',
             ];
         }
 
