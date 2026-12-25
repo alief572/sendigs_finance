@@ -62,7 +62,7 @@ $e = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
                             <tr>
                                 <td><?= $no++ ?></td>
                                 <td class="nowrap"><?= $e(mk_fdate($m['tanggal'])) ?></td>
-                                <td class="nowrap"><?= !empty($m['penerimaan_id']) ? '<a href="' . base_url('penerimaan_uang/view/' . (int)$m['penerimaan_id']) . '">' . $e($m['no_transaksi']) . '</a>' : $e($m['no_transaksi']) ?></td>
+                                <td class="nowrap"><?= !empty($m['penerimaan_id']) ? '<a href="' . base_url('penerimaan_uang/view/' . (int)$m['penerimaan_id']) . '">' . $e($m['no_transaksi']) . '</a>' : $e($m['no_transaksi']) ?><?= function_exists('activity_history_link') ? activity_history_link($m['no_transaksi'], 'btn btn-default btn-xs') : '' ?></td>
                                 <td><?= $e(Deposit_customer_model::source_label($m)) ?></td>
                                 <td><?= $e($m['keterangan'] ?? '') ?></td>
                                 <td class="r"><?= $isMasuk ? '<span class="state-ok">' . mk_en($nom) . '</span>' : '<span class="muted">-</span>' ?></td>
