@@ -25,6 +25,10 @@ trait Audit_endpoint
                 'id', 'id_customer', 'company', 'tahun', 'bulan', 'dari', 'sampai', 'tab', 'status', 'kategori',
                 'start_date', 'end_date', 'reason', 'outcome'));
         }
+        // Kait opsional Activity Log: foto data sebelum endpoint dijalankan.
+        if ($this->endpointOwned && method_exists($this, 'endpointStart')) {
+            $this->endpointStart($module, $method, $args);
+        }
         ob_start();
         try {
             $result = call_user_func_array(array($this, $run), $args);

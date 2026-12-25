@@ -1,3 +1,13 @@
+# Activity Log Tahap 2, batch 0: fondasi (25 Desember 2026)
+
+- **Selesai**: mesin berbasis peta `libraries/Document_activity.php`, trait `Document_activity_hook.php`, `Activity_labels.php`; kait opsional `endpointStart` di `Audit_endpoint.php`; tes `Document_activity_test.php` dan `Map_coverage_test.php`. Di-commit sebelum batch 1.
+- **Keputusan**: modul Tahap 2 cukup menulis `modules/<m>/libraries/<M>_activity_map.php`; pustaka Tahap 1 tidak direfaktor; edit tanpa perubahan tidak dicatat di mesin.
+- **Cakupan**: AL-R-06; berhenti tiap batch; development saja.
+- **Belum diuji**: browser (belum ada modul berpeta).
+- **Langkah berikutnya**: setelah disetujui, batch 1 (Jurnal): cek pemakaian modul, petakan method.
+
+---
+
 # Activity Log Tahap 1 SELESAI di lokal: menu diganti (25 Desember 2026)
 
 - **Selesai**: menu Settings > Activity Log (migrasi `003`, sudah dijalankan dua kali di DB lokal); `/audit_trail` diarahkan ke `/activity_log`; teks halaman diperbarui. Belum di-commit atau di-deploy.

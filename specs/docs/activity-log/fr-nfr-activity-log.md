@@ -77,6 +77,24 @@ Method approval lama di `request_payment` (`save_approval*`, `reject_req_payment
 
 Server memakai branch `upgrade/php-8.5`, yang belum punya halaman Audit Trail. Sebagian modul di sana juga belum punya titik pencatatan (`docs/audits/phase-20-verification.md`), jadi selisih itu dicek ulang sebelum deploy.
 
+## Tahap 2 per batch
+
+Cakupan (AL-R-06): modul finance, pembelian, dan master yang ada di menu. Modul ERP lama tidak termasuk. Pemetaan method per modul ditambahkan di sini saat batch-nya dikerjakan.
+
+| Batch | Modul |
+|---|---|
+| 0 | Fondasi: `Document_activity`, peta per modul, tes klasifikasi |
+| 1 | Jurnal All dan jurnal expense, invoicing, payment, payment petty cash, penerimaan |
+| 2 | Penerimaan PPh 23, alokasi kalibrasi, kwitansi deposit, penghapusan piutang, follow up dan monitoring piutang, deposit customer, approval invoice, penerimaan |
+| 3 | Petty cash, pengajuan rutin, pembayaran rutin, mutasi bank |
+| 4 | Plan tagih dan actual plan tagih |
+| 5 | PR departemen, stok, asset, rutin, closed PR |
+| 6 | PO, approval PO, receive invoice, closed PO, purchase request, ROS, metode pembelian |
+| 7 | Incoming, outgoing, adjustment stok, asset, asset planning |
+| 8 | Budget dan perubahan budget |
+| 9 | Master data, users, permissions, menus |
+| 10 | Regresi dan penutupan |
+
 ## Ditunda
 
 Group mana saja yang termasuk Manajemen (FR-11) ditentukan nanti (AL-R-03 (1)). Ini tidak menahan implementasi, karena akses diberikan lewat Settings › Permissions.

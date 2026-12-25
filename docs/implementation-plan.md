@@ -1,3 +1,74 @@
+## Activity Log Tahap 2 (25 Desember 2026)
+
+### Context
+Tahap 0 dan 1 sudah ada di `development` (`e40f68ea`, `69ec042f`): halaman Activity Log, penulis log, dan pencatatan sebelum/sesudah untuk Expense, Request Payment, Pembayaran, Invoicing, dan Penerimaan. Modul lain masih mencatat dengan format lama (pilihan **Log lama**). Tahap 2 memindahkan modul sisanya.
+
+Keputusan user (25-12-2026):
+- Cakupan: modul **finance, pembelian, dan master** yang ada di menu. Modul ERP lama (produksi, BOM, gudang produksi/FG/WIP, sales, QC) tidak disentuh.
+- **Berhenti tiap batch**: kode, tes, uji browser lokal, lapor. Commit dan push setelah disetujui.
+- **Development saja**: tanpa port/deploy ke `upgrade/php-8.5`.
+
+Hasil yang diinginkan: setiap aksi tulis di modul cakupan tercatat dengan pelaku, dokumen, nilai sebelum → sesudah, dan bisa dilihat lewat **Lihat Riwayat**; membuka halaman tidak menambah catatan.
+
+### Temuan yang membentuk rencana
+- Sebagian besar modul sudah punya titik pencatatan, dua gaya: trait `application/libraries/Audit_endpoint.php` (sudah punya kait `endpointContext()`) dan helper `beginAudit/completeAudit` di controller. Jadi pekerjaan utamanya **memberi isi**, bukan memasang kait baru.
+- Belum punya kait (perlu dipasang): `penerimaan` (lama), `request_pr_stok`, `pr_rutin`, `pembayaran_rutin`, sebagian `metode_pembelian` dan `ros`. Hitungan ini perkiraan otomatis; tiap batch memeriksa ulang per method, termasuk tulis lewat model/service.
+- Ukuran tidak rata: `purchase_order` (±6.000 baris), `metode_pembelian` (±3.200), `purchase_order_payment` (±3.000), `penerimaan` (±3.000). Sebagian bisa jadi sudah mati.
+
+### Batch 0: fondasi bersama
+Supaya tiap modul cukup berisi peta, bukan satu pustaka penuh seperti Tahap 1.
+- `application/libraries/Document_activity.php` (baru): mesin generik mengikuti alur `Receipt_activity::finish()`, memakai `Audit_documents` (snapshot, diff, refs) dan `Audit_changes`.
+- `application/libraries/Document_activity_hook.php` (baru): trait mengikuti `Receipt_activity_hook`, tersambung ke `endpointContext()` maupun `beginAudit/completeAudit`; koneksi baca terpisah dan lazy.
+- Peta per modul di `modules/<m>/libraries/<M>_activity_map.php`: `method → aksi`, daftar baca, ekspor, spec tabel (kolom berlabel, peta kode → nama), dokumen utama.
+- Label bersama (bank, departemen, company, COA) di satu tempat.
+- Tes: skenario mesin (SQLite) dan **tes klasifikasi** yang gagal bila ada method berkait yang belum masuk tulis/baca/ekspor.
+- Pustaka Tahap 1 **tidak** direfaktor.
+
+### Batch modul (berurutan)
+| Batch | Isi | Catatan |
+|---|---|---|
+| 1. Jurnal | `jurnal_all` (posting), `jurnal_expense`, `jurnal_invoicing`, `jurnal_payment`, `jurnal_payment_petty_cash`, `jurnal_penerimaan` | Menyambung riwayat dokumen Tahap 1 sampai pembukuan |
+| 2. Penerimaan & piutang | `penerimaan_pph_23`, `alokasi_kalibrasi`, `kwitansi_deposit`, `penghapusan_piutang`, `follow_up_piutang`, `monitoring_piutang`, `deposit_customer`, `approval_invoice_so`, `penerimaan` | `historical_alokasi` hanya baca |
+| 3. Kas & pengeluaran rutin | `expense_petty_cash`, `petty_cash_vuca_sustain`, `petty_cash_master`, `pengajuan_rutin`, `pembayaran_rutin`, `request_mutasi` | |
+| 4. Plan tagih | `plan_tagih`, `actual_plan_tagih` | |
+| 5. PR | `non_rutin`, `request_pr_stok`, `pr_asset`, `app_pr_stock`, `pr_rutin`, `closed_pr` | |
+| 6. PO & invoice beli | `purchase_order`, `approval_po`, `purchase_order_payment`, `closed_po`, `purchase_request`, `ros`, `metode_pembelian` | Dipecah 6a (PO versi 2) dan 6b (jalur lama) |
+| 7. Stok & asset | `incoming_stok`, `incoming_departemen`, `incoming_asset`, `outgoing_stok_atk`, `adjustment_stock`, `asset`, `asset_planning` | |
+| 8. Budget | `budget_coa`, `budget_rutin`, `budget_periodik`, `approval_perubahan_budget` | |
+| 9. Master & settings | `coa_expense`, `master_bank`, `master_customers`, `supplier`, `departements`, `employees`, `unit`, `unit_packing`, `accessories`, `accessories_category`, `users`, `permissions`, `menus` | Password, token, OTP tidak pernah dicatat; perubahan izin dicatat per permission |
+| 10. Penutupan | Regresi semua modul, TI-09 lintas modul, teks banner halaman, dokumen dan test case | |
+
+### Langkah tiap batch
+1. **Cek hidup**: modul ada di menu, ada data/aktivitas terbaru. Yang tampak mati ditanyakan dulu, tidak dikerjakan diam-diam (terutama `penerimaan`, `metode_pembelian`, `ros`, `pr_rutin`, `pembayaran_rutin`).
+2. **Petakan** semua method: tulis, baca, ekspor, cetak; cabang sukses/gagal/commit; tabel yang berubah.
+3. **Implementasi**: peta modul, sambungkan kait, `activity_history_link()` (`helpers/audit_trail_helper.php`) di daftar modul.
+4. **Tes**: skenario dan klasifikasi per modul; suite `activity_log`, `audit_trail`, dan tes modul yang sudah ada (bandingkan kegagalan dengan sebelum perubahan).
+5. **Uji browser lokal**: backup database dulu; tiap aksi tulis dijalankan; buka halaman tidak menambah catatan; periksa isi Detail (tidak ada kode mentah atau id internal).
+6. **Sebelum commit**: semua file yang dipakai sudah masuk git (termasuk `assets/`), tes dari salinan bersih `git archive`.
+7. Perbarui `docs/task-progress.md`, lapor, tunggu persetujuan commit/push.
+
+### Pelajaran Tahap 1 yang wajib diterapkan
+- Periksa default kolom sebelum membandingkan (`decision` sudah `approved` sebelum diputuskan).
+- Kode status harus diberi nama; waspada enum yang tidak cocok dengan nilai di kode.
+- Aksi per baris harus menyertakan header supaya punya nomor dokumen.
+- Id internal diganti nomor yang dikenal user.
+- Penolakan izin dan aksi terhenti sudah ditangani terpusat (`Module_audit_recorder`, `Auth::restrict`).
+
+### Dokumen
+Batch 0 mencatat permintaan sebagai AL-R-06 di `specs/docs/requests.md`, menulis rencana ini ke `docs/implementation-plan.md`, dan menambah pemetaan aksi Tahap 2 di `specs/docs/activity-log/fr-nfr-activity-log.md`.
+
+### Di luar cakupan
+- Modul ERP lama di luar finance/pembelian/master.
+- Port dan deploy ke server.
+- Bug lama di luar pencatatan (termasuk edit Expense yang bisa menimpa baris dokumen lain; sudah ada saran sesi terpisah). Bug baru yang ditemukan saat uji dicatat dan dilaporkan, tidak diperbaiki tanpa izin.
+- `constants.php`, `piutang.php`, dan perubahan lokal lain tetap tidak ikut commit.
+
+### Verifikasi akhir (Batch 10)
+- Semua method tulis modul cakupan terklasifikasi (tes klasifikasi hijau).
+- TI-01, TI-03, TI-08, TI-09 diulang lintas modul; `Mysql_test` di database buangan.
+- Uji browser satu alur penuh pembelian (PR → PO → Receive Invoice → Request Payment → bayar → Jurnal All) dengan riwayat tersambung.
+- Daftar **Log lama** baru hanya berasal dari modul di luar cakupan.
+
 ## Activity Log Tahap 1: ganti menu (25 Desember 2026)
 
 1. `activity_log/migrations/003_activity_log_menu.sql` dan rollback.

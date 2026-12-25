@@ -1,0 +1,36 @@
+<?php
+// Setiap modul berpeta: semua method yang dicatat controller harus terklasifikasi tulis, baca, ekspor, atau cetak.
+define('BASEPATH', dirname(__DIR__, 4) . '/system/');
+define('APPPATH', dirname(__DIR__, 3) . '/');
+function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
+
+/** Nama method yang membuka pencatatan di satu controller. */
+function recorded_methods($source)
+{
+    $found = array();
+    preg_match_all('/beginAudit\(__FUNCTION__/', $source, $hits, PREG_OFFSET_CAPTURE);
+    foreach ($hits[0] as $hit) {
+        preg_match_all('/function\s+(\w+)\s*\(/', substr($source, 0, $hit[1]), $m);
+        if ($m[1]) { $found[] = end($m[1]); }
+    }
+    preg_match_all("/endpointAudit\(\s*'\w+'\s*,\s*'(\w+)'/", $source, $m);
+    return array_unique(array_merge($found, $m[1]));
+}
+
+$sample = "function a() { \$this->beginAudit(__FUNCTION__); } function b() { \$this->endpointAudit('x', 'b', 'B', 'runB'); }";
+check(recorded_methods($sample) === array('a', 'b'), 'Pembaca method salah');
+
+$maps = glob(APPPATH . 'modules/*/libraries/*_activity_map.php');
+foreach ($maps as $file) {
+    $module = basename(dirname($file, 2));
+    $map = require $file;
+    $known = array_merge(array_keys($map['writes'] ?? array()), $map['reads'] ?? array(), $map['exports'] ?? array(), $map['prints'] ?? array());
+    $found = array();
+    foreach (glob(APPPATH . "modules/$module/controllers/*.php") as $controller) {
+        $found = array_merge($found, recorded_methods(file_get_contents($controller)));
+    }
+    $unknown = array_diff($found, $known);
+    check($found && !$unknown, $module . ' belum terklasifikasi: ' . implode(',', $unknown));
+    check(is_callable($map['specs'] ?? null) || empty($map['writes']), $module . ': specs tidak bisa dipanggil');
+}
+echo 'PASS: ' . count($maps) . " peta modul terklasifikasi\n";
