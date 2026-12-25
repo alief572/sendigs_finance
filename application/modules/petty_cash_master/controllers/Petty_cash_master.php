@@ -10,8 +10,12 @@ if (!defined('BASEPATH')) {
  *
  * Controller for Master Petty Cash (header-detail structure)
  */
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Petty_cash_master extends Admin_Controller
 {
+    use Document_activity_hook;
+
     // Permission
     protected $viewPermission   = 'Pettycash.View';
     protected $addPermission    = 'Pettycash.Add';
@@ -33,9 +37,13 @@ class Petty_cash_master extends Admin_Controller
             $this->load->library('Module_audit_recorder');
         }
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-            return $this->module_audit_recorder->begin('petty_cash_master', $method,
+            $started = $this->module_audit_recorder->begin('petty_cash_master', $method,
                 array('data' => $this->auditSafeData($data)),
                 array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+            if ($started) {
+                $this->startActivity('petty_cash_master', $method, array_values($data));
+            }
+            return $started;
         }
         return false;
     }
@@ -44,7 +52,7 @@ class Petty_cash_master extends Admin_Controller
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
             return $this->module_audit_recorder->complete($message, $status,
-                array('data' => $this->auditSafeData($data), 'sql' => null));
+                array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
         }
         return false;
     }
@@ -187,7 +195,8 @@ class Petty_cash_master extends Admin_Controller
                 $btn_delete = '<a class="btn btn-danger btn-sm" href="javascript:void(0)" title="Delete" onclick="data_delete(' . $row['id'] . ')"><i class="fa fa-trash"></i></a>';
             }
 
-            $row['action'] = $btn_view . ' ' . $btn_edit . ' ' . $btn_delete;
+            $row['action'] = $btn_view . ' ' . $btn_edit . ' ' . $btn_delete
+                . (function_exists('activity_history_link') ? activity_history_link($row['nama'] ?? '') : '');
             unset($row['id']);
         }
 
