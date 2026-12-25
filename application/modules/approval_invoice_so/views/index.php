@@ -38,7 +38,7 @@ $ENABLE_DELETE  = has_permission('Approval_Invoice_SO.Delete');
 
 					echo '<tr>';
 					echo '<td class="text-center">' . $no . '</td>';
-					echo '<td class="text-center">' . $item->id_invoice . '</td>';
+					echo '<td class="text-center">' . $item->id_invoice . (function_exists('activity_history_link') ? activity_history_link($item->id_invoice, 'btn btn-default btn-xs') : '') . '</td>';
 					echo '<td class="text-center">' . $item->id_so . '</td>';
 					echo '<td class="text-center">' . $item->id_penawaran . '</td>';
 					echo '<td class="text-left">' . $item->nm_customer . '</td>';

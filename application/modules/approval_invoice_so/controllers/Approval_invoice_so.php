@@ -1,8 +1,11 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Approval_invoice_so extends Admin_Controller
 {
+	use Document_activity_hook;
 
 	//Permission
 
@@ -32,9 +35,11 @@ class Approval_invoice_so extends Admin_Controller
 			$this->load->library('Module_audit_recorder');
 		}
 		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-			return $this->module_audit_recorder->begin('approval_invoice_so', $method,
+			$begun = $this->module_audit_recorder->begin('approval_invoice_so', $method,
 				array('data' => $this->auditSafeData($data)),
 				array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+			if ($begun) { $this->startActivity('approval_invoice_so', $method); }
+			return $begun;
 		}
 		return false;
 	}
@@ -43,7 +48,7 @@ class Approval_invoice_so extends Admin_Controller
 	{
 		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
 			return $this->module_audit_recorder->complete($message, $status,
-				array('data' => $this->auditSafeData($data), 'sql' => null));
+				array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
 		}
 		return false;
 	}
