@@ -231,6 +231,9 @@ include dirname(__DIR__, 2) . '/expense_petty_cash/views/_tutorial.php';
                             'target="_blank" class="btn btn-xs btn-default" title="Print">' +
                             '<i class="fa fa-print"></i></a> ';
 
+                        // Lihat Riwayat — kosong bila tanpa izin Activity Log
+                        html += row.history || '';
+
                         return html;
                     }
                 }

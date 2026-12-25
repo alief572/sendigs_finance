@@ -15,8 +15,12 @@ if (!defined('BASEPATH')) {
  * @author Sendigs Finance
  * @copyright Copyright (c) 2025
  */
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Petty_cash_vuca_sustain extends Admin_Controller
 {
+    use Document_activity_hook;
+
     // Permission constants
     protected $viewPermission   = 'Petty_Cash_Vuca_Sustain.View';
     protected $managePermission = 'Petty_Cash_Vuca_Sustain.Manage';
@@ -39,9 +43,13 @@ class Petty_cash_vuca_sustain extends Admin_Controller
             $this->load->library('Module_audit_recorder');
         }
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-            return $this->module_audit_recorder->begin('petty_cash_vuca_sustain', $method,
+            $started = $this->module_audit_recorder->begin('petty_cash_vuca_sustain', $method,
                 array('data' => $this->auditSafeData($data)),
                 array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+            if ($started) {
+                $this->startActivity('petty_cash_vuca_sustain', $method, array_values($data));
+            }
+            return $started;
         }
         return false;
     }
@@ -50,7 +58,7 @@ class Petty_cash_vuca_sustain extends Admin_Controller
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
             return $this->module_audit_recorder->complete($message, $status,
-                array('data' => $this->auditSafeData($data), 'sql' => null));
+                array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
         }
         return false;
     }
@@ -124,6 +132,12 @@ class Petty_cash_vuca_sustain extends Admin_Controller
             $this->input->post(),
             $filters
         );
+
+        foreach ($result['data'] as &$row) {
+            $row['history'] = function_exists('activity_history_link')
+                ? activity_history_link($row['no_payment_hutang'] ?? '', 'btn btn-xs btn-default') : '';
+        }
+        unset($row);
 
         echo json_encode($result);
         $this->completeAudit('Data payment hutang petty cash berhasil diambil', 1, array('row_count' => isset($result['data']) && is_array($result['data']) ? count($result['data']) : 0, 'outcome' => 'rendered'));
