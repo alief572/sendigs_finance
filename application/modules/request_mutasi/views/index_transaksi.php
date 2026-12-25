@@ -62,6 +62,7 @@ $ENABLE_VIEW    = has_permission('Request_Mutasi.View');
                                 <td align="right"><?= number_format($record->transaksi) ?></td>
                                 <td style="padding-left:20px">
                                     <a href="<?= base_url('request_mutasi/printout_transaksi/' . $record->kd_mutasi) ?>" class='btn btn-sm btn-primary' title='Print' target="_blank"><i class='fa fa-print'></i></a>
+                                    <?= function_exists('activity_history_link') ? activity_history_link($record->kd_mutasi) : '' ?>
                                 </td>
                             </tr>
                     <?php
