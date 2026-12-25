@@ -42,7 +42,7 @@ class Alokasi_kalibrasi_model extends BF_Model
         $endDate = $this->input->post('endDate');
         $bank = $this->input->post('bank');
 
-        $this->db->select('s.id, a.keterangan, a.tanggal_transaksi, a.reference_no, s.nominal, a.saldo, b.nama_bank, c.rekening, c.nama');
+        $this->db->select('s.id, a.id_header, a.keterangan, a.tanggal_transaksi, a.reference_no, s.nominal, a.saldo, b.nama_bank, c.rekening, c.nama');
         $this->db->from('tr_alokasi_split s');
         $this->db->join('tr_alokasi_detail a', 'a.id = s.id_alokasi_detail');
         $this->db->join('list_bank b', 'b.id = a.jenis_bank', 'left');
@@ -95,7 +95,8 @@ class Alokasi_kalibrasi_model extends BF_Model
                 'bank' => $item['nama_bank'] . ' - ' . $item['rekening'] . ' - ' . $item['nama'],
                 'reference_no' => $item['reference_no'],
                 'keterangan' => $item['keterangan'],
-                'nominal' => number_format($nominal)
+                'nominal' => number_format($nominal),
+                'action' => function_exists('activity_history_link') ? activity_history_link($item['id_header'] ?? '') : ''
             ];
         }
 
