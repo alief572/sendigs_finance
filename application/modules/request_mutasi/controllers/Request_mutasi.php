@@ -7,8 +7,11 @@
  * This is controller for Request Payment
  */
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Request_mutasi extends Admin_Controller
 {
+    use Document_activity_hook;
 
     //Permission
     protected $viewPermission   = "Request_mutasi.View";
@@ -21,15 +24,21 @@ class Request_mutasi extends Admin_Controller
     {
         $this->auditQueriesOk = true;
         $this->load->library('Module_audit_recorder');
-        return $this->module_audit_recorder->begin('request_mutasi', $method,
+        $started = $this->module_audit_recorder->begin('request_mutasi', $method,
             array('data' => $this->auditSafeData($data)),
             array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+        // Panggilan bersarang (save_jurnal_*) tidak boleh mengganti catatan aksi utamanya.
+        if ($started) {
+            $this->startActivity('request_mutasi', $method,
+                array_values(array_intersect_key($data, array_flip(array('request_id', 'actual_id')))));
+        }
+        return $started;
     }
 
     private function completeAudit($message, $status, $data = array())
     {
         return $this->module_audit_recorder->complete($message, $status,
-            array('data' => $this->auditSafeData($data), 'sql' => null));
+            array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
     }
 
     private function auditSafeData($data)

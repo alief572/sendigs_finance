@@ -68,6 +68,7 @@ $ENABLE_VIEW    = has_permission('Request_Mutasi.View');
                                         <a href=" <?= base_url('request_mutasi/add_mutasi/' . $record->kd_mutasi) ?>" class='btn btn-sm btn-warning' title='Add Mutasi'><i class='fa fa-plus'></i></a>
                                         <a href="<?= base_url('request_mutasi/printout/' . $record->kd_mutasi) ?>" class='btn btn-sm btn-primary' title='Print' target="_blank"><i class='fa fa-print'></i></a>
                                     <?php } ?>
+                                    <?= function_exists('activity_history_link') ? activity_history_link($record->kd_mutasi) : '' ?>
                                 </td>
 
                             </tr>

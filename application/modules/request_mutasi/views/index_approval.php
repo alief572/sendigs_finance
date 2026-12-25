@@ -53,6 +53,7 @@
                                 <td class="text-center">
                                     <a href="<?= base_url('request_mutasi/approval/' . $record->kd_mutasi) ?>" class='btn btn-sm btn-success' title='Approval'><i class='fa fa-check'></i></a>
                                     <a href="<?= base_url('request_mutasi/printout/' . $record->kd_mutasi) ?>" class='btn btn-sm btn-primary' title='Print' target="_blank"><i class='fa fa-print'></i></a>
+                                    <?= function_exists('activity_history_link') ? activity_history_link($record->kd_mutasi) : '' ?>
                                 </td>
                             </tr>
                     <?php }

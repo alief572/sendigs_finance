@@ -59,6 +59,7 @@
                             <td align="right"><?= number_format($record->nilai_request) ?></td>
                             <td style="padding-left:20px">
                                 <a href="<?= base_url('request_mutasi/printout_mutasi/' . $record->kd_mutasi) ?>" class='btn btn-sm btn-primary' title='Print' target="_blank"><i class='fa fa-print'></i></a>
+                                <?= function_exists('activity_history_link') ? activity_history_link($record->kd_mutasi) : '' ?>
                             </td>
                         </tr>
                 <?php }
