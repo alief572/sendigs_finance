@@ -55,6 +55,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
     .fu-btn.bl { background: var(--blue); } .fu-btn.r { background: var(--red); }
     .fu-btn.g { background: transparent; color: #333a40; border: 1px solid #c8d0d8; }
     .fu-btn.sm { padding: 3px 8px; font-size: 12px; }
+    a.fu-btn { display: inline-block; }
     .fu-btn[disabled] { opacity: .5; cursor: not-allowed; }
     @media (pointer: coarse) { .fu-btn.sm, .fu-page select, .fu-page input { min-height: 44px; } }
     .okmsg { background: rgba(6, 118, 71, .10); border: 1px solid rgba(6, 118, 71, .45); border-radius: 3px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
@@ -390,7 +391,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
         var inv = esc(x.no_invoice), h = '';
         if (f.tab === 'all') { // Monitoring: hanya melihat; kerjakan di tab kerjanya (form langsung terbuka, kecuali invoice bermasalah)
             var tt = tabOf(x), gl = groupOf(tt) === 'perhatian' ? 'Perlu Perhatian & Selesai' : 'Proses';
-            return '<button type="button" class="fu-btn sm g" data-act="buka" data-tab="' + tt + '" data-id="' + esc(x.id) + '" data-bm="' + (x.bermasalah ? 1 : 0) + '" title="Tab ' + esc(TABLBL[tt]) + '" aria-label="Buka invoice ' + inv + ' di ' + esc(gl) + '">Buka di ' + esc(gl) + '</button>';
+            return '<button type="button" class="fu-btn sm g" data-act="buka" data-tab="' + tt + '" data-id="' + esc(x.id) + '" data-bm="' + (x.bermasalah ? 1 : 0) + '" title="Tab ' + esc(TABLBL[tt]) + '" aria-label="Buka invoice ' + inv + ' di ' + esc(gl) + '">Buka di ' + esc(gl) + '</button>' + (x.history || '');
         }
         var look = !x.can_update;
         h += '<button type="button" class="fu-btn sm ' + (look ? 'g' : 'bl') + '" data-act="update" data-id="' + esc(x.id) + '" aria-label="' + (look ? 'Lihat' : 'Update') + ' follow up invoice ' + inv + '">' + (look ? 'Lihat' : 'Update') + '</button> ';
@@ -400,7 +401,7 @@ $bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
                 (x.can_close ? '' : ' disabled title="' + esc(x.close_block || 'Isi plan tanggal bayar dulu') + '"') + '>Close</button>' +
                 (x.can_close ? '' : '<span class="sub">' + esc(x.close_block || 'Isi plan tanggal bayar dulu') + '</span>'); // alasan terlihat di layar sentuh/keyboard
         }
-        return h;
+        return h + (x.history || '');
     }
 
     // Keterangan panjang diringkas; per sel bisa dibuka, dan tombol "Tampilkan semua keterangan" membuka semuanya.

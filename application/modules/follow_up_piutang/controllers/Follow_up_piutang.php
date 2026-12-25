@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
 require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_aging.php';
 require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_export.php';
@@ -10,6 +11,7 @@ require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_export.php'
 class Follow_up_piutang extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     protected $viewPermission = 'Follow_Up_Piutang.View';
     protected $managePermission = 'Follow_Up_Piutang.Manage';
@@ -137,6 +139,7 @@ class Follow_up_piutang extends Admin_Controller
         foreach ($slice as &$r) {
             $r['can_update'] = $manage && !in_array($r['status'], ['plan_bayar', 'close'], true);
             $r['can_close'] = $manage && ($r['status'] === 'plan_bayar' || ($r['dihapus'] > 0 && $r['status'] !== 'close')) && $r['close_block'] === null;
+            $r['history'] = function_exists('activity_history_link') ? activity_history_link($r['no_invoice'], 'fu-btn sm g') : '';
         }
         unset($r);
         return $this->json(['draw' => $draw, 'recordsTotal' => $recordsTotal, 'recordsFiltered' => count($rows), 'data' => array_values($slice),

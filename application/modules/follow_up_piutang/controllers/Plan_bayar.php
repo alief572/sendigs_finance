@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
 require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_aging.php';
 require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_export.php';
@@ -10,6 +11,13 @@ require_once APPPATH . 'modules/monitoring_piutang/libraries/Piutang_export.php'
 class Plan_bayar extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
+
+    /** Dicatat sebagai modul 'plan_bayar', tetapi petanya milik folder follow_up_piutang (ekspor berlabel Export). */
+    private function endpointStart($module, $method, array $args)
+    {
+        $this->startActivity('follow_up_piutang', $method, $args);
+    }
 
     protected $viewPermission = 'Dashboard_Plan_Bayar.View';
 
