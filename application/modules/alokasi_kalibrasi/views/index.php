@@ -171,6 +171,7 @@
                     <th class="text-center" width="90">Bank</th>
                     <th class="text-center" width="90">Keterangan</th>
                     <th class="text-center" width="120">Nominal</th>
+                    <th class="text-center" width="60">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -514,6 +515,11 @@
                 },
                 {
                     data: 'nominal'
+                },
+                {
+                    data: 'action',
+                    orderable: false,
+                    className: 'text-center'
                 }
             ]
         });

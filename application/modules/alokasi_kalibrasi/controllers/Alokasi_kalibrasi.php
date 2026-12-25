@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Alokasi_kalibrasi extends Admin_Controller
 {
+    use Document_activity_hook;
+
     protected $viewPermission = 'Alokasi.View';
     protected $managePermission = 'Alokasi.Manage';
     protected $addPermission = 'Alokasi.Add';
@@ -20,8 +24,10 @@ class Alokasi_kalibrasi extends Admin_Controller
     {
         if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-            return $this->module_audit_recorder->begin('alokasi_kalibrasi', $method, array('data' => array()),
+            $started = $this->module_audit_recorder->begin('alokasi_kalibrasi', $method, array('data' => array()),
                 array('id', 'id_header', 'row_count', 'selected_count', 'reason', 'outcome'));
+            if ($started) { $this->startActivity('alokasi_kalibrasi', $method); }
+            return $started;
         }
         return false;
     }
@@ -29,7 +35,7 @@ class Alokasi_kalibrasi extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
-            return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+            return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null) + $this->activityContext($status, $data));
         }
         return false;
     }
