@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
 require_once dirname(__DIR__) . '/libraries/Penghapusan_piutang_rules.php';
 require_once dirname(__DIR__, 2) . '/invoicing/libraries/Invoice_consulting_service.php';
@@ -10,6 +11,7 @@ require_once dirname(__DIR__, 2) . '/invoicing/libraries/Invoice_consulting_serv
 class Penghapusan_piutang extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     protected $viewPermission = 'Penghapusan_Piutang.View';
     protected $addPermission = 'Penghapusan_Piutang.Add';
@@ -136,10 +138,25 @@ class Penghapusan_piutang extends Admin_Controller
     private function tulis($method, $permission, $callback)
     {
         $this->load->library('Module_audit_recorder');
-        $this->module_audit_recorder->begin('penghapusan_piutang', $method, ['data' => ['id_header' => (int) $this->input->post('id')]], ['id_header', 'outcome', 'no_doc']);
-        $finish = function ($payload, $status) use ($method) {
-            $this->module_audit_recorder->complete('Penghapusan piutang: ' . $method . ($status === 200 ? '' : ' gagal'), $status === 200 ? 1 : 0,
-                ['data' => ['outcome' => $status === 200 ? 'committed' : 'rejected', 'no_doc' => $payload['no_doc'] ?? null], 'sql' => null]);
+        $owned = $this->module_audit_recorder->begin('penghapusan_piutang', $method, ['data' => ['id_header' => (int) $this->input->post('id')]], ['id_header', 'outcome', 'no_doc']);
+        // Foto sebelum diambil setelah lock didapat, supaya perubahan user lain tidak ikut tercatat.
+        $foto = function () use ($owned, $method) {
+            if ($owned) {
+                $this->startActivity('penghapusan_piutang', $method);
+            }
+        };
+        $finish = function ($payload, $status) use ($method, $permission) {
+            $ok = $status === 200; // serialized() sudah selesai, jadi transaksi sudah commit
+            $data = $payload;
+            if ($status === 403 && !has_permission($permission)) {
+                $data['reason'] = 'permission_denied';
+            }
+            $activity = $this->aktivitas($method, $ok ? 1 : 0, $data);
+            if ($ok && !empty($payload['duplikat'])) {
+                $activity = ['read' => true]; // kirim ulang formulir yang sama: tidak ada yang ditulis
+            }
+            $this->module_audit_recorder->complete('Penghapusan piutang: ' . $method . ($ok ? '' : ' gagal'), $ok ? 1 : 0,
+                ['data' => ['outcome' => $ok ? 'committed' : 'rejected', 'no_doc' => $payload['no_doc'] ?? null], 'sql' => null] + $activity);
             return $this->json($payload, $status);
         };
         if ($this->input->method() !== 'post' || !$this->input->is_ajax_request() || !has_permission($permission)) {
@@ -147,7 +164,8 @@ class Penghapusan_piutang extends Admin_Controller
         }
         $result = null;
         $service = new Invoice_consulting_service($this);
-        $service->serialized(function () use (&$result, $callback) {
+        $service->serialized(function () use (&$result, $callback, $foto) {
+            $foto();
             try {
                 $result = [['status' => 1] + $callback(), 200];
             } catch (InvalidArgumentException $e) {
@@ -158,10 +176,21 @@ class Penghapusan_piutang extends Admin_Controller
             }
         });
         if ($result === null) { // lock gagal; serialized() sudah mengirim JSON
-            $this->module_audit_recorder->complete('Penghapusan piutang: lock gagal', 0, ['data' => ['outcome' => 'failed'], 'sql' => null]);
+            $foto();
+            $this->module_audit_recorder->complete('Penghapusan piutang: lock gagal', 0, ['data' => ['outcome' => 'failed'], 'sql' => null] + $this->aktivitas($method, 0));
             return;
         }
         return $finish($result[0], $result[1]);
+    }
+
+    /** Formulir baru mengirim id=0, yang oleh peta generik terbaca sebagai Edit. */
+    private function aktivitas($method, $status, array $data = [])
+    {
+        $activity = $this->activityContext($status, $data);
+        if ($method === 'save' && !(int) $this->input->post('id') && ($activity['action'] ?? '') === 'Edit') {
+            $activity['action'] = 'Tambah';
+        }
+        return $activity;
     }
 
     public function save()
