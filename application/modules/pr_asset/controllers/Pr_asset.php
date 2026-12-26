@@ -2,8 +2,12 @@
 	exit('No direct script access allowed');
 }
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Pr_asset extends Admin_Controller
 {
+	use Document_activity_hook;
+
 
 	protected $viewPermission 	= 'Master_Materials.View';
 	protected $addPermission  	= 'Master_Materials.Add';
@@ -45,7 +49,7 @@ class Pr_asset extends Admin_Controller
 	private function completeAudit($message, $status, $data = array())
 	{
 		if (isset($this->module_audit_recorder)) {
-			$this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+			$this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
 		}
 	}
 
@@ -61,7 +65,9 @@ class Pr_asset extends Admin_Controller
 		$this->auditData = array();
 		if (isset($this->load)) $this->load->library('Module_audit_recorder');
 		if (isset($this->module_audit_recorder)) {
-			$this->module_audit_recorder->begin('pr_asset', $method, array(), array('id', 'level', 'action', 'reason', 'outcome'));
+			if ($this->module_audit_recorder->begin('pr_asset', $method, array(), array('id', 'level', 'action', 'reason', 'outcome'))) {
+				$this->startActivity('pr_asset', $method, function_exists('get_instance') && isset(get_instance()->uri) ? array(get_instance()->uri->segment(3)) : array());
+			}
 		}
 		if ($capture) ob_start();
 		try {
@@ -75,9 +81,12 @@ class Pr_asset extends Admin_Controller
 		echo $output;
 		$json = json_decode($output, true);
 		// Alasan dan metadata yang dicatat model (add_pr, approve_pr, dst.)
-		if ($this->auditReason === null && isset($this->Pr_asset_model->auditReason)) $this->auditReason = $this->Pr_asset_model->auditReason;
-		if (isset($this->Pr_asset_model->auditData) && is_array($this->Pr_asset_model->auditData)) {
-			foreach ($this->Pr_asset_model->auditData as $key => $value) $this->auditData[$key] = $value;
+		// isset() pada model di controller HMVC selalu false (hanya ada __get), jadi diambil dari instance utama.
+		$model = isset($this->Pr_asset_model) ? $this->Pr_asset_model
+			: (function_exists('get_instance') && isset(get_instance()->Pr_asset_model) ? get_instance()->Pr_asset_model : null);
+		if ($this->auditReason === null && isset($model->auditReason)) $this->auditReason = $model->auditReason;
+		if (isset($model->auditData) && is_array($model->auditData)) {
+			foreach ($model->auditData as $key => $value) $this->auditData[$key] = $value;
 		}
 		if ($this->auditReason !== null || (is_array($json) && isset($json['status']) && $json['status'] != 1)) {
 			$this->completeAudit($label . ' ditolak', 0, array('reason' => $this->auditReason ?: 'rejected', 'outcome' => 'rejected'));

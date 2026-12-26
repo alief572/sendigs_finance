@@ -5,8 +5,12 @@ require_once 'vendor/autoload.php';
 
 use Mpdf\Mpdf;
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Non_rutin extends Admin_Controller
 {
+	use Document_activity_hook;
+
 
 	protected $viewPermission 	= 'PR_Departemen.View';
 	protected $addPermission  	= 'PR_Departemen.Add';
@@ -225,7 +229,9 @@ class Non_rutin extends Admin_Controller
 		$this->auditData = array();
 		if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
 		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-			return $this->module_audit_recorder->begin('non_rutin', $method, array('data' => array()), array('id', 'action', 'reason', 'outcome'));
+			$started = $this->module_audit_recorder->begin('non_rutin', $method, array('data' => array()), array('id', 'action', 'reason', 'outcome'));
+			if ($started) $this->startActivity('non_rutin', $method, function_exists('get_instance') && isset(get_instance()->uri) ? array(get_instance()->uri->segment(3)) : array());
+			return $started;
 		}
 		return false;
 	}
@@ -233,7 +239,7 @@ class Non_rutin extends Admin_Controller
 	private function completeAudit($message, $status, $data = array())
 	{
 		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
-			return $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+			return $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
 		}
 		return false;
 	}

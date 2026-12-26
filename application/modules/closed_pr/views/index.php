@@ -57,7 +57,7 @@ $ENABLE_DELETE  = has_permission('Closed_PR.Delete');
 							}
 							$view_barang = '<button type="button" class="btn btn-sm btn-success view_barang_pr" title="View Barang PR" data-id_pr="'.html_escape($item->id_pr).'" data-no_pr="'.html_escape($item->no_pr).'" data-kategori_pr="'.html_escape($item->kategori_pr).'"><i class="fa fa-list"></i></button>';
 
-							echo '<td class="text-center">'.$view_detail.' '.$view_barang.'</td>';
+							echo '<td class="text-center">'.$view_detail.' '.$view_barang.(function_exists('activity_history_link') ? activity_history_link($item->id_pr) : '').'</td>';
 						}
 						echo '</tr>';
 

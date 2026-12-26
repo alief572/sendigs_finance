@@ -431,7 +431,7 @@ $ENABLE_DELETE  = has_permission('PR_Stok.Delete');
 						$close = '<button type="button" class="opt-btn b-del close_pr_modal" data-so_number="' . $row->so_number . '" title="Close PR" style="display:inline-flex;"><i class="fa fa-close"></i></button>';
 					}
 
-					echo '<td><div class="opts" style="justify-content:center;">' . $view . ' ' . $print . ' ' . $close . '</div></td>';
+					echo '<td><div class="opts" style="justify-content:center;">' . $view . ' ' . $print . ' ' . $close . (function_exists('activity_history_link') ? activity_history_link($row->so_number) : '') . '</div></td>';
 					echo '</tr>';
 
 					$no++;

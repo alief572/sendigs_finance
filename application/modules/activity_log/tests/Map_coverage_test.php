@@ -8,10 +8,16 @@ function check($condition, $message) { if (!$condition) { throw new RuntimeExcep
 function recorded_methods($source)
 {
     $found = array();
-    preg_match_all('/(?:beginAudit|endpoint)\(__FUNCTION__|writeAction\([^;]*__FUNCTION__|recorder->begin\([^;]*__FUNCTION__/', $source, $hits, PREG_OFFSET_CAPTURE);
+    preg_match_all('/(?:beginAudit|endpoint|audited)\(__FUNCTION__|writeAction\([^;]*__FUNCTION__|recorder->begin\([^;]*__FUNCTION__/', $source, $hits, PREG_OFFSET_CAPTURE);
     foreach ($hits[0] as $hit) {
         preg_match_all('/function\s+(\w+)\s*\(/', substr($source, 0, $hit[1]), $m);
         if ($m[1]) { $found[] = end($m[1]); }
+    }
+    // Gaya PR Stok: nama method diambil router, jadi setiap method yang menutup log ikut terhitung.
+    preg_match_all('/\$this->recordAudit\(/', $source, $hits, PREG_OFFSET_CAPTURE);
+    foreach ($hits[0] as $hit) {
+        preg_match_all('/function\s+(\w+)\s*\(/', substr($source, 0, $hit[1]), $m);
+        if ($m[1] && !in_array(end($m[1]), array('__construct', 'guard', 'reject', 'missing'), true)) { $found[] = end($m[1]); }
     }
     preg_match_all("/endpointAudit\(\s*'\w+'\s*,\s*'(\w+)'/", $source, $m);
     return array_unique(array_merge($found, $m[1]));
@@ -36,4 +42,7 @@ foreach ($maps as $file) {
     check($found && !$unknown, $module . ' belum terklasifikasi: ' . implode(',', $unknown));
     check(is_callable($map['specs'] ?? null) || empty($map['writes']), $module . ': specs tidak bisa dipanggil');
 }
+$sample = "function f() { \$this->audited(__FUNCTION__, 'F', 'runF'); } function guard() { \$this->recordAudit('x', 0); } function g() { \$this->recordAudit('G', 1); }";
+check(recorded_methods($sample) === array('f', 'g'), 'Pembaca method salah (gaya PR)');
+
 echo 'PASS: ' . count($maps) . " peta modul terklasifikasi\n";

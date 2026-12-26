@@ -5,8 +5,12 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 // use Mpdf\Mpdf;
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Request_pr_stok extends Admin_Controller
 {
+	use Document_activity_hook;
+
   //Permission
   protected $viewPermission   = 'PR_Stok.View';
   protected $addPermission    = 'PR_Stok.Add';
@@ -31,6 +35,7 @@ class Request_pr_stok extends Admin_Controller
     $this->datetime = date('Y-m-d H:i:s');
     $this->auditMethod = $this->router->fetch_method();
     $this->auditContext = $this->auditMetadata();
+    $this->startActivity('request_pr_stok', $this->auditMethod, function_exists('get_instance') && isset(get_instance()->uri) ? array(get_instance()->uri->segment(3)) : array());
     register_shutdown_function(function () {
       if (!$this->auditFinished) { $this->recordAudit('Aktivitas PR Stok terhenti sebelum hasil akhir', 0, array('outcome' => 'interrupted')); }
     });
@@ -238,6 +243,7 @@ class Request_pr_stok extends Admin_Controller
     $urutan2++;
     $urut2      = sprintf('%05s', $urutan2);
     $so_number      = "P" . $Ym . $urut2;
+    $this->auditContext['so_number'] = $so_number;
 
     $id_category     = $data['category'] ?? '';
     if (!is_scalar($id_category) || !in_array((string)($data['tingkat_pr'] ?? ''), array('', '1', '2'), true)) return $this->reject('Data pengajuan tidak valid.');
@@ -1047,6 +1053,9 @@ class Request_pr_stok extends Admin_Controller
     $this->auditFinished = true;
     $context = array('module' => 'request_pr_stok', 'methode' => $this->auditMethod,
       'data' => array_merge($this->auditContext, $data));
+    $activity = $context['data'];
+    if (($activity['outcome'] ?? null) === 'permission_denied') { $activity = array('reason' => 'permission_denied', 'outcome' => 'forbidden') + $activity; }
+    $context += $this->activityContext($status, $activity);
     try {
       if ($legacy && $status === 1) { $context['status'] = $status; history($message, $context); return true; }
       return audit_log($message, $status, $context);

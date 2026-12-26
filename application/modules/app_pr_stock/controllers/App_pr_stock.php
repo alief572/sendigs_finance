@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class App_pr_stock extends Admin_Controller
 {
+	use Document_activity_hook;
+
   //Permission
   protected $viewPermission   = 'Approval_PR_Stock.View';
   protected $addPermission    = 'Approval_PR_Stock.Add';
@@ -46,7 +50,7 @@ class App_pr_stock extends Admin_Controller
   private function completeAudit($message, $status, $data = array())
   {
     if (isset($this->module_audit_recorder)) {
-      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
     }
   }
 
@@ -62,7 +66,9 @@ class App_pr_stock extends Admin_Controller
     $this->auditData = array();
     if (isset($this->load)) $this->load->library('Module_audit_recorder');
     if (isset($this->module_audit_recorder)) {
-      $this->module_audit_recorder->begin('app_pr_stock', $method, array(), array('id', 'item_id', 'level', 'action', 'row_count', 'reason', 'outcome'));
+      if ($this->module_audit_recorder->begin('app_pr_stock', $method, array(), array('id', 'item_id', 'level', 'action', 'row_count', 'reason', 'outcome'))) {
+        $this->startActivity('app_pr_stock', $method, $args);
+      }
     }
     ob_start();
     try {

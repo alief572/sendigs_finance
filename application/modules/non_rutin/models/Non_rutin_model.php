@@ -156,7 +156,7 @@ class Non_rutin_model extends BF_Model
                                     " . $edit . "
 									" . $approve . "
 									" . $cancel . "
-									" . $print . "
+									" . $print . (function_exists('activity_history_link') ? activity_history_link($row['no_pengajuan']) : '') . "
 									</div>";
             $data[] = $nestedData;
             $urut1++;
@@ -298,7 +298,7 @@ class Non_rutin_model extends BF_Model
                                     " . $edit . "
 									" . $approve . "
 									" . $cancel . "
-									" . $print . "
+									" . $print . (function_exists('activity_history_link') ? activity_history_link($row['no_pengajuan']) : '') . "
 									</div>";
             $data[] = $nestedData;
             $urut1++;
@@ -462,7 +462,7 @@ class Non_rutin_model extends BF_Model
                                     " . $edit . "
 									" . $approve . "
 									" . $cancel . "
-									" . $print . "
+									" . $print . (function_exists('activity_history_link') ? activity_history_link($row['no_pengajuan']) : '') . "
 									</div>";
             $data[] = $nestedData;
             $urut1++;
@@ -925,7 +925,7 @@ class Non_rutin_model extends BF_Model
                                     " . $edit . "
 									" . $approve . "
 									" . $cancel . "
-									" . $print . "
+									" . $print . (function_exists('activity_history_link') ? activity_history_link($row['no_pengajuan']) : '') . "
 									</div>";
 
 
@@ -1230,7 +1230,7 @@ class Non_rutin_model extends BF_Model
             $close = '<button type="button" class="opt-btn b-del close_pr_modal" data-no_pengajuan="' . $data->no_pengajuan . '" title="Close PR"><i class="fa fa-times"></i></button>';
         }
 
-        return '<div class="opts">' . $view . $edit . $print . $close . '</div>';
+        return '<div class="opts">' . $view . $edit . $print . $close . (function_exists('activity_history_link') ? activity_history_link($data->no_pengajuan) : '') . '</div>';
     }
 
     public function get_tingkat_pr($data)

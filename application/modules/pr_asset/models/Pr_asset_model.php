@@ -645,7 +645,7 @@ class Pr_asset_model extends BF_model
 				$btn_view = "<a href='" . base_url('pr_asset/view/' . $row['id']) . "' class='opt-btn b-view' title='Detail' style='display:inline-flex;'><i class='fa fa-eye'></i></a>";
 				$btn_print = "<a href='" . base_url('pr_asset/print_pr_asset/' . $row['no_pr']) . "' target='_blank' class='opt-btn b-print' title='Print' style='display:inline-flex;'><i class='fa fa-print'></i></a>";
 
-				$nestedData[]	= "<div align='center'><div class='opts' style='justify-content:center;'>" . $btn_view . " " . $btn_print . "</div></div>";
+				$nestedData[]	= "<div align='center'><div class='opts' style='justify-content:center;'>" . $btn_view . " " . $btn_print . (function_exists('activity_history_link') ? activity_history_link($row['no_pr']) : '') . "</div></div>";
 				$data[] = $nestedData;
 			} else {
 				$nestedData 	= array();
@@ -689,7 +689,7 @@ class Pr_asset_model extends BF_model
 				$edit = '';
 				$view = "<a href='" . base_url('pr_asset/view/' . $row['id']) . "' class='btn btn-sm btn-info'><i class='fa fa-eye'></i></a>";
 
-				$nestedData[]	= "<div align='center'>" . $view . "" . $print . "" . $edit . "</div>";
+				$nestedData[]	= "<div align='center'>" . $view . "" . $print . "" . $edit . (function_exists('activity_history_link') ? activity_history_link($row['no_pr']) : '') . "</div>";
 				$data[] = $nestedData;
 
 				$tipe_approve = '';

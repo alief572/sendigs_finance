@@ -11,6 +11,7 @@ require_once __DIR__ . '/Activity_labels.php';
  *
  * return array(
  *     'writes'  => array('method' => 'Setujui'),       // 'save' = Tambah bila $post[id_key] kosong, selain itu Edit
+ *                                                     // Closure($ctx): aksi dari isi request, null = hanya membuka halaman
  *     'reads'   => array('index'),                     // sukses tidak dicatat
  *     'exports' => array('download_excel'),
  *     'prints'  => array('print_doc'),
@@ -44,7 +45,7 @@ class Document_activity
         $this->ctx = array('method' => $method, 'post' => $post, 'args' => array_values($args), 'result' => array(), 'created' => false);
         $this->specs = $this->before = array();
         $this->blind = false;
-        if (!isset($this->map['writes'][$method]) && !in_array($method, $this->listed('prints'), true)) { return; }
+        if (!in_array($method, $this->listed('prints'), true) && $this->write($method) === null) { return; }
         // Gagal membaca tidak boleh menghilangkan aksinya; hanya rinciannya.
         try {
             $this->specs = $this->specs(array(), false);
@@ -60,15 +61,18 @@ class Document_activity
         if ($this->ctx === null) { return array(); }
         $method = $this->ctx['method'];
         $success = (string) $status === '1';
-        if (in_array($method, $this->listed('reads'), true) || ($success && ($result['outcome'] ?? null) === 'preview')) {
+        $write = $this->write($method);
+        // Method yang aksinya ditentukan request dan request ini tidak menulis diperlakukan sebagai baca.
+        $opened = isset($this->map['writes'][$method]) && $write === null;
+        if ($opened || in_array($method, $this->listed('reads'), true) || ($success && ($result['outcome'] ?? null) === 'preview')) {
             if ($success) { return array('read' => true); }
             return ($result['outcome'] ?? null) === 'forbidden' ? array('action' => 'Akses ditolak') : array();
         }
         if (in_array($method, $this->listed('exports'), true)) { return array('action' => 'Export'); }
         if (in_array($method, $this->listed('prints'), true)) { return $this->named(array('action' => 'Cetak'), $this->before); }
-        if (!isset($this->map['writes'][$method])) { return array(); }
+        if ($write === null) { return array(); }
 
-        $action = $this->action($this->map['writes'][$method]);
+        $action = $this->action($write);
         if (($result['reason'] ?? null) === 'permission_denied' || ($result['outcome'] ?? null) === 'forbidden') {
             $action = 'Akses ditolak';
             $success = false;
@@ -107,6 +111,13 @@ class Document_activity
             $context['ref_no'] = $refs[0]['ref_no'];
         }
         return $context;
+    }
+
+    /** Aksi tulis method ini untuk request sekarang; null bila bukan aksi tulis. */
+    private function write($method)
+    {
+        $action = $this->map['writes'][$method] ?? null;
+        return $action instanceof Closure ? $action($this->ctx) : $action;
     }
 
     private function action($action)

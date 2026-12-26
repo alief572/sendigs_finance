@@ -1,3 +1,15 @@
+# Activity Log Tahap 2, batch 5: PR (26 Desember 2026)
+
+- **Selesai**: peta `non_rutin`, `request_pr_stok`, `app_pr_stock`, `pr_asset`, `closed_pr` (spec bersama `Pr_stock_specs.php`), sambungan controller, tombol Lihat Riwayat di daftar.
+- **Keputusan**: aksi di peta boleh berupa Closure (dibaca dari isi request; null = hanya membuka halaman). `pr_rutin` dan halaman kelola asset di `pr_asset` tidak dikerjakan rinciannya.
+- **Fondasi**: `Document_activity` menerima Closure; tes klasifikasi membaca `audited()` dan `recordAudit`.
+- **Tes**: tes peta baru, klasifikasi, tes lama modul batch ini, dan suite Activity Log lulus (`Mysql_test` butuh database terisolasi).
+- **Uji browser lulus**: PR Departemen (tambah, setujui, tolak, ubah item, cetak, tutup); PR Stok (usulan, ajukan, ubah, tambah/hapus item, approval, cetak, tutup); PR Asset (buat, unggah, setujui, tolak, ubah, batalkan).
+- **Masalah lokal**: daftar PR Asset dan daftar approval PR Departemen tidak tampil karena tabel `ms_department` tidak ada; cetak PR Asset gagal karena ekstensi curl.
+- **Backup**: `db_backups\sendigs_20261226_sebelum_batch5.sql`.
+
+---
+
 # Activity Log Tahap 2, batch 4: Plan Tagih (26 Desember 2026)
 
 - **Selesai (kode)**: peta `plan_tagih` dan `actual_plan_tagih` (spec bersama `Plan_tagih_specs.php`), sambungan controller, tombol Lihat Riwayat di kedua daftar.
@@ -1106,7 +1118,7 @@
 - **Status**: selesai dan terverifikasi (tanpa uji browser). Perubahan: `Jurnal_all_model.php` (`filters()` mengizinkan `category` untuk RCV dan PAY; `groups()` mempersempit `$types` ke jenis terpilih untuk RCV; `options()` RCV mengembalikan dua kategori tetap), `assets/js/jurnal-all.js` (konstanta `categoryTabs`: kolom dan filter Kategori Transaksi tampil di Penerimaan dan Pembayaran; Bank tetap PAY), README `jurnal_all` dan `report_jurnal_all`. Report Jurnal All memakai kode yang sama (subclass `$posted=true`), Excel sudah memuat kolom kategori dan mengikuti `groups()`.
 - **Keputusan**: opsi kategori RCV statis dari `SOURCES['RCV']` (sesuai mockup) agar Unlocated tetap bisa dipilih di periode tanpa jurnal UNL; kategori = `jenis_transaksi` sehingga tidak perlu kolom/DB baru.
 - **Validasi**: `Query_test` 175 assertions (kasus baru: filter per kategori, kategori tak dikenal/injeksi, total, export, opsi tetap, kategori diabaikan di INV/EXP/PCS), `Controller_test` 93, `Metadata_test` 20, `Report_accounting_number_test` 12, `Payment_export_xlsx_test` 207, `Preview_order_test` 14, `Client_test.js` 63 (asersi tab Penerimaan diubah: filter + kolom tampil; Invoicing menyembunyikan). Mutation check: `filters()` lama membuat tes kategori gagal. `Mysql_test` dan `Debt_posting_test` tidak dijalankan (butuh fixture MySQL 3307).
-- **TODO/risiko**: kolom Kategori Transaksi kini muncul di tab Penerimaan (sesuai mockup); belum dilihat di browser. Belum di-commit.
+- **TODO/risiko**: kolom Kategori Transaksi kini muncul di tab Penerimaan (sesuai mockup); belum dilihat di browser.
 
 ---
 
@@ -1150,7 +1162,7 @@
 
 # Geser kolom Follow Up Piutang dan Dashboard Plan Bayar (25 November 2026)
 
-- Rencana: `docs/implementation-plan.md` bagian paling bawah. Satu fase, selesai; tidak ada fase tersisa. Belum di-commit.
+- Rencana: `docs/implementation-plan.md` bagian paling bawah. Satu fase, selesai; tidak ada fase tersisa.
 - Selesai: Follow Up semua tab (No + Invoice terkunci), Dashboard rincian plan dan realisasi (semua kolom bisa dipindah). Header berkelompok (tab Semua, Realisasi) disusun ulang mengikuti urutan baru. Urutan kembali ke bawaan saat ganti tab / muat ulang halaman.
 - File: `follow_up_piutang/views/index.php`, `views/plan_bayar.php`, `assets/js/piutang-kolom.js` (baru), `follow_up_piutang/tests/Kolom_client_test.js` (baru).
 - Keputusan: ColReorder 1.1.3 tanpa header bertingkat, jadi baris grup di thead terpisah (kolom tanpa grup: judul di baris bawah, sel atas kosong, tidak lagi rowspan 2). Kolom `orderable: false` supaya klik judul tidak memicu muat ulang setelah geser.
@@ -5879,13 +5891,13 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Temuan saat dry-run pertama ke DB: query `ORDER BY id` pada `japh` gagal di MySQL (kolom `id` tidak ada), sedangkan SQLite diam-diam menerimanya sehingga tes lolos. Diperbaiki, dan tes kini memeriksa SQL yang dikirim ke `japh`; terbukti menangkap bug lama.
 - Hasil dry-run (read-only, `db_sendigs_ss`): 5 eligible, 0 skipped. tr_jurnal 47, jurnal 34, japh 5, japh.note 5; digest backup cocok; DB tidak berubah (alias baru 0, tr_jurnal kunci lama masih 47). Manifest dan backup ada di container `/tmp/pr/posted-repair-20261111.json` (sementara, perlu disalin ke lokasi tetap di luar webroot sebelum apply).
 - Tes: Payment_posted_repair 118, Payment_normalization 464, Payment_reference 679, Report_accounting_number 8, Report_payment_history 49, Report_payment_mapping 35, Mixed_payment_metadata 23, Payment_mapping 47, Debt_group 26, Metadata 20, Dispatcher 46, Controller 90, Legacy_posting 198, Petty_posting 113 PASS.
-- BELUM dilakukan: apply, verify, rollback. Menunggu persetujuan akuntansi, `mysqldump`, dan konfirmasi DB target. Belum di-commit.
+- BELUM dilakukan: apply, verify, rollback. Menunggu persetujuan akuntansi, `mysqldump`, dan konfirmasi DB target.
 
 ### Hasil APPLY perbaikan jurnal Payment posted (2026-11-11)
 - Dijalankan atas persetujuan user (akuntansi sudah menyetujui; target `db_sendigs_ss` dikonfirmasi). Backup `mysqldump` sebelum apply di `C:/Users/Febry/.claude/payment-posted-repair/20261111/` (`db_sendigs_ss.sql` untuk tr_jurnal + alias, `db_sendigs_ss_stm.sql` dan `db_sendigs_ss_vuca.sql` untuk japh + jurnal), beserta `posted-repair.json` dan `.backup.json` (manifest, before-image).
 - Hasil: 5 kelompok `applied`, 0 skipped. `verify` terhadap backup lulus (groups 5, tr_jurnal 47, japh 5, jurnal 34).
 - Pemeriksaan langsung DB: tr_jurnal kunci lama 0, kunci baru 47 (semua sts=1); alias aktif 47; STM japh 4 / jurnal 32 dan VUCA japh 1 / jurnal 2 memakai voucher; japh.note ikut `Payment <voucher>`; jurnaltras tetap 15; tidak ada header japh yatim. Report PAY: 5 baris tampil voucher baru dan No. Jurnal Accounting tetap terisi.
-- Rollback bila perlu: `repair_posted rollback` dengan manifest yang sama (mengembalikan dari before-image), atau restore dari dump. Dua kelompok ditunda tetap berbentuk id (`BK--0825-0001`, `BK--1026-0040,...`). Belum di-commit.
+- Rollback bila perlu: `repair_posted rollback` dengan manifest yang sama (mengembalikan dari before-image), atau restore dari dump. Dua kelompok ditunda tetap berbentuk id (`BK--0825-0001`, `BK--1026-0040,...`).
 
 ### Perbaikan sisa jurnal Refill berbentuk id: kode dan dry-run (2026-11-11)
 - Cakupan sesuai plan yang disetujui: tahap 1 Refill posted bersih, tahap 2 Refill pending (hanya `tr_jurnal`). Tahap 3 (dua kelompok gabungan `BK--1026-0040,...` dan `BK--0926-0123,...`, serta `BK--0825-0001`) dan tahap 4 (penulis Refill `Pembayaran_material.php:1852`) tidak dikerjakan; menunggu keputusan.
@@ -5894,7 +5906,7 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Koreksi guard saat dry-run: versi awal menolak semua 8 kelompok karena voucher target kebetulan sama dengan `payment_approve.id` approval lain yang bertipe periodik/transport. `Jurnal_all_model::resolvePayments()` memfilter `tipe=refill_pettycash`, jadi tabrakan itu tidak berbahaya; guard dipersempit menjadi hanya approval Refill. Ada tes untuk kedua arah.
 - Hasil dry-run (read-only, `db_sendigs_ss`): `refill_posted` 3 eligible (tr_jurnal 8, jurnal 4, japh 1); `refill_pending` 4 eligible (tr_jurnal 26) dan 1 dilewati (`BK--0826-0046`: voucher `BK--0826-0014` sama dengan id approval Refill lain, RPC-2026-0003, yang sendiri dipakai kelompok `BK--0826-0048,...`). DB tidak berubah (alias baru 0).
 - Tes: Payment_posted_repair 257, Payment_normalization 464, Payment_reference 679, Report_accounting_number 8, Report_payment_history 49, Report_payment_mapping 35, Mixed_payment_metadata 23, Payment_mapping 47, Debt_group 26, Metadata 20, Dispatcher 46, Controller 90, Legacy_posting 198, Petty_posting 113, Refill_division 9 PASS.
-- BELUM dilakukan: apply kedua batch, backup mysqldump batch ini, penulis Refill. Belum di-commit.
+- BELUM dilakukan: apply kedua batch, backup mysqldump batch ini, penulis Refill.
 
 ### Rencana tab Pembayaran: Langkah 1-3 selesai, apply belum (2026-11-11)
 - Cakupan sesuai plan yang disetujui: tab Pembayaran di Report Jurnal (posted) dan Jurnal All (pending). Payment pending (~67 kelompok), Payment Hutang Petty Cash, `BK--0825-0001`, `BK--0926-0123,...` dan `BK--0826-0046` tidak diubah (alasan di plan).
@@ -6380,7 +6392,7 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 
 - **Selesai**: `monitoring_piutang/views/index.php` memuat ColReorder; baris dan kunci urut dibaca per nama kolom (indeks berubah setelah dipindah); tfoot satu sel per kolom; kolom kunci terkunci + sticky kiri; teks tutorial langkah 4. Tes baru `monitoring_piutang/tests/Kolom_client_test.js`. README modul diperbarui.
 - **Validasi**: Kolom_client_test OK (`JSDOM_PATH=C:/web_dev/pos_baru/node_modules/jsdom`), Piutang_aging 339, Piutang_export 20, Surat_konfirmasi 27, Follow_up_targets 76, Tutorial_client dan Bukti_client PASS, `php -l` OK.
-- **Belum**: gerakan mouse dan tampilan sticky belum dicek di browser; ColReorder 1.1.3 tidak mendukung seret lewat sentuhan; Follow Up / Dashboard Plan Bayar belum bisa geser kolom. Belum di-commit.
+- **Belum**: gerakan mouse dan tampilan sticky belum dicek di browser; ColReorder 1.1.3 tidak mendukung seret lewat sentuhan; Follow Up / Dashboard Plan Bayar belum bisa geser kolom.
 
 ## Checkpoint reset data approval pembayaran, 2026-11-26
 

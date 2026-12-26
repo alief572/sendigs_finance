@@ -139,7 +139,7 @@ class App_pr_stock_model extends BF_Model
       if ($this->ENABLE_MANAGE and COUNT($getCheck) > 0) {
         $approve  = "<a href='" . site_url($this->uri->segment(1)) . '/approval_planning/' . $row['so_number'] . "/" . $tingkat_approval . "' class='btn btn-sm btn-success' title='Approval PR' data-role='qtip'><i class='fa fa-check'></i></a>";
       }
-      $nestedData[]  = "<div align='left'>" . $view . " " . $approve . "</div>";
+      $nestedData[]  = "<div align='left'>" . $view . " " . $approve . (function_exists('activity_history_link') ? activity_history_link($row['so_number']) : '') . "</div>";
       $data[] = $nestedData;
       $urut1++;
       $urut2++;

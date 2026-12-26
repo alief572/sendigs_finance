@@ -167,7 +167,7 @@ class Request_pr_stok_model extends BF_Model
 
       $print = '<a href="' . site_url($this->uri->segment(1)) . '/PrintH2/' . $row['so_number'] . '" class="btn btn-sm btn-info" title="Print PR" target="_blank"><i class="fa fa-download"></i></a>';
 
-      $nestedData[]  = "<div align='left'>" . $view . " " . $edit . " " . $approve . " " . $print . "</div>";
+      $nestedData[]  = "<div align='left'>" . $view . " " . $edit . " " . $approve . " " . $print . (function_exists('activity_history_link') ? activity_history_link($row['so_number']) : '') . "</div>";
       $data[] = $nestedData;
       $urut1++;
       $urut2++;
