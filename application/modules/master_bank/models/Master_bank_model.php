@@ -66,7 +66,7 @@ class Master_bank_model extends BF_Model
                 $edit_btn = '<button type="button" class="btn btn-sm btn-warning" title="Edit Bank" onclick="EditBank(' . $item['id'] . ')"><i class="fa fa-pencil"></i></button>';
             }
 
-            $action = $delete_btn . ' ' . $edit_btn;
+            $action = $delete_btn . ' ' . $edit_btn . (function_exists('activity_history_link') ? activity_history_link($item['nama_bank']) : '');
 
             $this->accounting->select('a.nama');
             $this->accounting->from('coa_master a');

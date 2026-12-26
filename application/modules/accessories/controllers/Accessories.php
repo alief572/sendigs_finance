@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Accessories extends Admin_Controller
 {
+    use Document_activity_hook;
+
   //Permission
   protected $viewPermission   = 'Master_Indirect.View';
   protected $addPermission    = 'Master_Indirect.Add';
@@ -41,7 +45,7 @@ class Accessories extends Admin_Controller
   private function completeAudit($message, $status, $data = array())
   {
     if (isset($this->module_audit_recorder)) {
-      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
     }
   }
 
@@ -52,7 +56,9 @@ class Accessories extends Admin_Controller
     $this->auditData = array();
     if (isset($this->load)) $this->load->library('Module_audit_recorder');
     if (isset($this->module_audit_recorder)) {
-      $this->module_audit_recorder->begin('accessories', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+      if ($this->module_audit_recorder->begin('accessories', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'))) {
+          $this->startActivity('accessories', $method, $args ?? array());
+      }
     }
     if ($capture) ob_start();
     try {
@@ -305,6 +311,7 @@ class Accessories extends Admin_Controller
         $written = ($id === '')
           ? $this->db->insert('accessories', $ArrHeader)
           : ($this->db->where('id', (int) $id) && $this->db->update('accessories', $ArrHeader));
+        if ($written && $id === '' && is_numeric($new = $this->db->insert_id())) $this->auditData['id'] = (string) $new;
         $committed = false;
         if ($written && $this->db->trans_status() !== FALSE) {
           $committed = $this->db->trans_commit();

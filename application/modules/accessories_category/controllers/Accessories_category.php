@@ -3,8 +3,12 @@ if (!defined('BASEPATH')) {
     exit('No direct script access allowed');
 }
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Accessories_category extends Admin_Controller
 {
+    use Document_activity_hook;
+
     //Permission
     protected $viewPermission 	= 'Category_Stok.View';
     protected $addPermission  	= 'Category_Stok.Add';
@@ -38,7 +42,7 @@ class Accessories_category extends Admin_Controller
   private function completeAudit($message, $status, $data = array())
   {
     if (isset($this->module_audit_recorder)) {
-      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
     }
   }
 
@@ -49,7 +53,9 @@ class Accessories_category extends Admin_Controller
     $this->auditData = array();
     if (isset($this->load)) $this->load->library('Module_audit_recorder');
     if (isset($this->module_audit_recorder)) {
-      $this->module_audit_recorder->begin('accessories_category', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+      if ($this->module_audit_recorder->begin('accessories_category', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'))) {
+          $this->startActivity('accessories_category', $method, $args ?? array());
+      }
     }
     ob_start();
     try {
@@ -106,6 +112,7 @@ class Accessories_category extends Admin_Controller
     try {
       if ($id === '') {
         $written = $this->db->insert('accessories_category', $data);
+        if ($written && is_numeric($new = $this->db->insert_id())) $this->auditData['id'] = (string) $new;
       } else {
         $this->db->where('id', (int) $id);
         $written = $this->db->update('accessories_category', $data);

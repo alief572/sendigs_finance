@@ -91,7 +91,7 @@ $ENABLE_DELETE  = has_permission('Master_customers.Delete');
 											<?php if ($ENABLE_DELETE) : ?>
 												<a class="btn btn-danger btn-sm delete_local" href="javascript:void(0)" title="Delete" data-id_customer="<?= $customer->id_customer ?>"><i class="fa fa-trash"></i>
 												</a>
-											<?php endif; ?>
+											<?php endif; ?> <?= (function_exists('activity_history_link') ? activity_history_link($customer->name_customer) : '') ?>
 										</td>
 									</tr>
 							<?php }
@@ -159,7 +159,7 @@ $ENABLE_DELETE  = has_permission('Master_customers.Delete');
 											<?php if ($ENABLE_DELETE) : ?>
 												<a class="btn btn-danger btn-sm delete_category" href="javascript:void(0)" title="Delete" data-id_category_customer="<?= $category->id_category_customer ?>"><i class="fa fa-trash"></i>
 												</a>
-											<?php endif; ?>
+											<?php endif; ?> <?= (function_exists('activity_history_link') ? activity_history_link($category->name_category_customer) : '') ?>
 										</td>
 									</tr>
 

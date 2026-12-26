@@ -85,7 +85,7 @@
                                         <i class="fa fa-trash" aria-hidden="true"></i>
                                         <span class="sr-only">Hapus</span>
                                     </button>
-                                <?php endif; ?>
+                                <?php endif; ?> <?= (function_exists('activity_history_link') ? activity_history_link($record->nama) : '') ?>
                             </td>
                         </tr>
                     <?php endforeach; endif; ?>

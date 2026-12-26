@@ -1,3 +1,15 @@
+# Activity Log Tahap 2, batch 9a: master data (26 Desember 2026)
+
+- **Selesai**: peta `master_bank`, `coa_expense`, `unit`, `unit_packing`, `departements`, `employees`, `accessories`, `accessories_category`, `supplier`, `master_customers` (bantuan bersama `Master_specs.php`), sambungan controller, tombol Lihat Riwayat.
+- **Keputusan**: riwayat master memakai nama; rekening, NIK, NPWP, telepon, email disamarkan; alamat dan gaji hanya ditandai berubah (tipe `hidden` di `Audit_changes`). Layar supplier lama di `master_customers` hanya diberi nama aksi.
+- **Tes**: tes peta baru (termasuk kebocoran data sensitif), klasifikasi, dan tes modul lulus.
+- **Uji browser lulus**: tambah, ubah, hapus untuk bank, satuan, departemen, barang, kategori stok, supplier (termasuk status dan penilaian), customer, kategori customer; ubah COA expense (nilai asli dikembalikan).
+- **Masalah lokal / bug lama**: tambah karyawan dan hapus kategori customer gagal; supplier butuh migrasi `supplier/001` (dipasang sementara lalu dikembalikan).
+- **Backup**: `db_backups\sendigs_20261226_sebelum_batch9a.sql`, `hr_sentral_20261226_sebelum_batch9a.sql`.
+- **Langkah berikutnya**: batch 9b (users, permissions, menus), setelah diminta.
+
+---
+
 # Activity Log Tahap 2, batch 8: budget (26 Desember 2026)
 
 - **Selesai**: peta `budget_coa`, `budget_rutin`, `budget_periodik`, `approval_perubahan_budget` (spec bersama `Budget_specs.php`), sambungan controller, tombol Lihat Riwayat. `Budget.php` nonaktif dilewati.

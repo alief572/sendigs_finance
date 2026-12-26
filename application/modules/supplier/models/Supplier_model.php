@@ -94,6 +94,7 @@ class Supplier_model extends BF_Model
 			if ($this->ENABLE_DELETE) {
 				$aksi .= ' <button type="button" class="btn btn-xs btn-danger delete" title="Hapus" data-id="' . $id . '"><i class="fa fa-trash"></i></button>';
 			}
+			$aksi .= (function_exists('activity_history_link') ? activity_history_link($row['nama']) : '');
 			$data[] = array(
 				html_escape((string) $row['kode_supplier']),
 				'<b>' . html_escape((string) $row['nama']) . '</b>' . ($ecom ? ' <span class="label label-warning">E-commerce</span>' : '') . '<span class="t-sub">' . $sub . '</span>',

@@ -106,7 +106,7 @@ class Accessories_model extends BF_Model
 			if ($this->ENABLE_DELETE) {
 				$delete	= "<button type='button' class='btn btn-danger delete' title='Delete data' data-id='" . $row['id'] . "' data-toggle='tooltip'><i class='fa fa-trash'></i></button>";
 			}
-			$nestedData[]	= "<div align='center'><div class='table-action-btns'>" . $view . $edit . $delete . "</div></div>";
+			$nestedData[]	= "<div align='center'><div class='table-action-btns'>" . $view . $edit . $delete . (function_exists('activity_history_link') ? activity_history_link($row['stock_name']) : '') . "</div></div>";
 			$data[] = $nestedData;
 			$urut1++;
 			$urut2++;

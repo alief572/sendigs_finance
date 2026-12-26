@@ -2244,7 +2244,7 @@ class Employees_model extends BF_Model
 
 			$birthday_fmt = (!empty($datas->birthday) && $datas->birthday != '0000-00-00') ? date('d-m-Y', strtotime($datas->birthday)) : '-';
 
-			$button = "<a href='" . site_url('employees/view/' . $datas->id) . "' class='btn btn-xs btn-info' title='Lihat Detail Profil' data-toggle='tooltip'><i class='fa fa-eye'></i> Detail</a>";
+			$button = "<a href='" . site_url('employees/view/' . $datas->id) . "' class='btn btn-xs btn-info' title='Lihat Detail Profil' data-toggle='tooltip'><i class='fa fa-eye'></i> Detail</a>" . (function_exists('activity_history_link') ? activity_history_link($datas->name) : '');
 
 			$hasil[] = [
 				'no'              => '<div class="text-center">' . $int . '</div>',

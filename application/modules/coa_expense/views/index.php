@@ -44,7 +44,7 @@ $ENABLE_DELETE  = has_permission('Coa_expense.Delete');
                                     <?php endif;
                                     if ($ENABLE_DELETE) : ?>
                                         <a class="btn btn-danger btn-sm delete" href="javascript:void(0)" title="Hapus" onclick="data_delete('<?= $record->id ?>')"><i class="fa fa-trash"></i></a>
-                                    <?php endif; ?>
+                                    <?php endif; ?> <?= (function_exists('activity_history_link') ? activity_history_link($record->jenis_pengeluaran) : '') ?>
                                 </td>
                             </tr>
                     <?php

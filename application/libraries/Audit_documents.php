@@ -77,7 +77,7 @@ class Audit_documents
     {
         $details = array();
         foreach ($specs as $i => $spec) {
-            $details[] = array('old' => $before[$i] ?? array(), 'new' => $after[$i] ?? array(), 'key' => 'id', 'fields' => $spec['fields'],
+            $details[] = array('old' => $before[$i] ?? array(), 'new' => $after[$i] ?? array(), 'key' => $spec['key'] ?? 'id', 'fields' => $spec['fields'],
                 'label' => function ($row) use ($spec) {
                     $title = (string) ($row[$spec['title']] ?? '');
                     return trim($spec['name'] . ' ' . ($spec['fields'][$spec['title']]['map'][$title] ?? $title));

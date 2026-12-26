@@ -4,8 +4,12 @@ require_once dirname(__DIR__) . '/libraries/Supplier_rules.php';
 /**
  *
  */
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Supplier extends Admin_Controller
 {
+    use Document_activity_hook;
+
 	//Permission
 	protected $viewPermission 	= 'Master_Supplier.View';
 	protected $addPermission  	= 'Master_Supplier.Add';
@@ -34,7 +38,7 @@ class Supplier extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -45,7 +49,9 @@ class Supplier extends Admin_Controller
         $this->auditData = array();
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('supplier', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('supplier', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'))) {
+                $this->startActivity('supplier', $method, $args ?? array());
+            }
         }
         if ($capture) ob_start();
         try {
@@ -274,6 +280,7 @@ class Supplier extends Admin_Controller
                 $ArrHeader += array('kode_supplier' => $kode, 'created_by' => $session['id_user'], 'created_date' => date('Y-m-d H:i:s'));
                 if (!$this->db->insert('new_supplier', $ArrHeader)) return 'write_failed';
                 if ($rekening) $idSupplier = (int) $this->db->insert_id();
+                if (is_numeric($new = $rekening ? $idSupplier : $this->db->insert_id())) $this->auditData['id'] = (string) $new;
             } else {
                 // Kode tidak diubah lewat form.
                 $kode = $existing->kode_supplier;

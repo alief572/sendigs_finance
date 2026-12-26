@@ -3,8 +3,12 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /**
  *
  */
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Master_bank extends Admin_Controller
 {
+    use Document_activity_hook;
+
 	//Permission
 	protected $viewPermission 	= 'Master_Bank.View';
 	protected $addPermission  	= 'Master_Bank.Add';
@@ -35,7 +39,7 @@ class Master_bank extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -46,7 +50,9 @@ class Master_bank extends Admin_Controller
         $this->auditData = array();
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('master_bank', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('master_bank', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'))) {
+                $this->startActivity('master_bank', $method, $args ?? array());
+            }
         }
         if ($capture) ob_start();
         try {

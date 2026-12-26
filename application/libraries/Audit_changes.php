@@ -4,8 +4,9 @@
  * Menyusun nilai sebelum/sesudah untuk logs.changes. Panggil dengan data yang dibaca dari database
  * SEBELUM update dan data sesudahnya.
  *
- * $fields = array('kolom' => array('label' => 'Jumlah', 'type' => 'number'|'account'|'text'))
- * Hanya kolom terdaftar yang dicatat. 'account' (nomor rekening) dibandingkan utuh lalu disamarkan.
+ * $fields = array('kolom' => array('label' => 'Jumlah', 'type' => 'number'|'account'|'hidden'|'text'))
+ * Hanya kolom terdaftar yang dicatat. 'account' (nomor rekening, NIK, telepon, email) dibandingkan utuh lalu disamarkan.
+ * 'hidden' (alamat, data pribadi) hanya menandai terisi atau diubah; isinya tidak pernah disimpan.
  *
  * Field boleh punya 'map' => array(kode => label) untuk menampilkan status dengan bahasa user.
  *
@@ -91,7 +92,7 @@ class Audit_changes
                 $b = $field['map'][$b] ?? $b;
             }
             // Rekening beda dengan 4 digit akhir sama tetap harus terlihat berubah.
-            if ($type === 'account' && $a === $b) {
+            if (($type === 'account' || $type === 'hidden') && $a === $b) {
                 $b .= ' (diubah)';
             }
             $changes[] = array($field['label'], $a, $b);
@@ -119,6 +120,9 @@ class Audit_changes
         $value = $value === null ? '' : trim((string) $value);
         if ($value === '') {
             return '';
+        }
+        if ($type === 'hidden') {
+            return '(tersembunyi)';
         }
         if ($type === 'account') {
             $length = strlen($value);

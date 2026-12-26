@@ -41,6 +41,7 @@ $ENABLE_DELETE  = has_permission('Master_Department.Delete');
 						if ($ENABLE_MANAGE) {
 							echo "<a href='" . site_url('departements/edit/' . html_escape($datas->id)) . "' class='btn btn-sm btn-primary' title='Edit Data' data-role='qtip'><i class='fa fa-eye'></i></a>";
 						}
+						echo (function_exists('activity_history_link') ? activity_history_link($datas->name) : '');
 
 						echo "</td>";
 						echo "</tr>";
