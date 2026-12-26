@@ -67,6 +67,7 @@ if ($tipek == 'NON RUTIN') {
 								if ($ENABLE_VIEW) : ?>
 									<a class="btn btn-sm btn-info" href="javascript:void(0)" title="Print" onclick="print_data('<?= $record->tahun ?>','<?= $record->kategori ?>','<?= $record->divisi ?>')"> <i class="fa fa-print"></i></a>
 								<?php endif; ?>
+								<?= function_exists('activity_history_link') ? activity_history_link('Budget ' . $record->tahun) : '' ?>
 							</td>
 						</tr>
 				<?php

@@ -11,8 +11,12 @@ use Mpdf\Mpdf;
  */
 
 $listtahun = array();
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Budget_coa extends Admin_Controller
 {
+    use Document_activity_hook;
+
 
 	protected $viewPermission   = "Budget.View";
 	protected $addPermission    = "Budget.Add";
@@ -45,7 +49,7 @@ class Budget_coa extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -56,7 +60,9 @@ class Budget_coa extends Admin_Controller
         $this->auditData = array();
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('budget_coa', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome', 'tahun', 'kategori', 'divisi'));
+            if ($this->module_audit_recorder->begin('budget_coa', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome', 'tahun', 'kategori', 'divisi'))) {
+                $this->startActivity('budget_coa', $method, $args);
+            }
         }
         if ($capture) ob_start();
         try {

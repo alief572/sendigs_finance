@@ -87,7 +87,7 @@ $ENABLE_DELETE  = has_permission('Budget.Delete');
 						$numb++; ?>
 						<tr>
 							<td><?= $numb ?></td>
-							<td><?= $record->tahun ?></td>
+							<td><?= $record->tahun ?><?= function_exists('activity_history_link') ? activity_history_link('Budget ' . $record->tahun) : '' ?></td>
 							<td><?= $record->no_perkiraan ?> | <?= $record->nama_perkiraan ?></td>
 							<td><?= $record->definisi ?></td>
 							<td><?= $record->nm_dept ?></td>

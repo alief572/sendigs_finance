@@ -13,8 +13,12 @@ if (!defined('BASEPATH')) {
 
 $status = array();
 $waktu = array();
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Budget_periodik extends Admin_Controller
 {
+    use Document_activity_hook;
+
 	//Permission
 	protected $viewPermission 	= 'Pembayaran_Periodik.View';
 	protected $addPermission  	= 'Pembayaran_Periodik.Add';
@@ -38,7 +42,7 @@ class Budget_periodik extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -49,7 +53,9 @@ class Budget_periodik extends Admin_Controller
         $this->auditData = array();
         if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('budget_periodik', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('budget_periodik', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'))) {
+                $this->startActivity('budget_periodik', $method, $args);
+            }
         }
         if ($capture) ob_start();
         try {

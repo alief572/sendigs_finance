@@ -1,3 +1,16 @@
+# Activity Log Tahap 2, batch 8: budget (26 Desember 2026)
+
+- **Selesai**: peta `budget_coa`, `budget_rutin`, `budget_periodik`, `approval_perubahan_budget` (spec bersama `Budget_specs.php`), sambungan controller, tombol Lihat Riwayat. `Budget.php` nonaktif dilewati.
+- **Keputusan**: budget tahunan memakai tanda `Budget <tahun>`; usulan perubahan ditampilkan sebagai kalimat sebelum → sesudah.
+- **Perbaikan bersama**: `Audit_changes` kini membandingkan judul baris, supaya dua barang dengan nilai sama tidak tertukar (berpengaruh ke semua batch).
+- **Tes**: tes Activity Log lulus; `budget_periodik` dan `approval_perubahan_budget` `Controller_test` gagal juga sebelum perubahan.
+- **Uji browser lulus**: budget tambah, simpan umum dan kategori, approve, revisi, proses, hapus; budget stok simpan dan unduh; ajukan perubahan dan keputusan campuran.
+- **Catatan**: cetak budget umum gagal (bug lama yang sudah diberi komentar di kode); daftar Master Budget kosong di lokal.
+- **Backup**: `db_backups\sendigs_20261226_sebelum_batch8.sql`.
+- **Langkah berikutnya**: batch 9 (master dan settings), setelah diminta.
+
+---
+
 # Activity Log Tahap 2, batch 7: stok dan asset (26 Desember 2026)
 
 - **Selesai**: peta `adjustment_stock`, `outgoing_stok_atk`, `incoming_stok`, `incoming_departemen`, `incoming_asset`, `asset`, `asset_planning` (spec bersama `Stock_specs.php`), sambungan controller, tombol Lihat Riwayat.

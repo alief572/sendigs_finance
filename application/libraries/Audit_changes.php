@@ -52,7 +52,10 @@ class Audit_changes
         $old = array_map(function ($row) { return (array) $row; }, array_values($detail['old'] ?? array()));
         $new = array_map(function ($row) { return (array) $row; }, array_values($detail['new'] ?? array()));
         $key = $detail['key'];
-        $same = function ($a, $b) use ($detail) { return !$this->changed($a, $b, $detail['fields']); };
+        // Judul ikut dibandingkan: dua barang berbeda dengan nilai yang kebetulan sama bukan baris yang sama.
+        $same = function ($a, $b) use ($detail) {
+            return call_user_func($detail['label'], $a) === call_user_func($detail['label'], $b) && !$this->changed($a, $b, $detail['fields']);
+        };
         $byKey = function ($a, $b) use ($key) { return isset($a[$key], $b[$key]) && (string) $a[$key] !== '' && (string) $a[$key] === (string) $b[$key]; };
         $byTitle = function ($a, $b) use ($detail) { return call_user_func($detail['label'], $a) === call_user_func($detail['label'], $b); };
         $pairs = array();

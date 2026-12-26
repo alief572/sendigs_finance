@@ -153,6 +153,9 @@ class Budget_rutin_model extends BF_Model
             if (has_permission('Budget_Rutin.View')) {
                 $action .= '<a class="btn btn-sm btn-success" href="' . base_url('budget_rutin/download_budget_stock/' . $code_budget) . '" title="Download Excel" target="_blank"><i class="fa fa-download"></i> Excel</a>';
             }
+            if (function_exists('activity_history_link')) {
+                $action .= activity_history_link($code_budget);
+            }
 
             $last_date_str = '-';
             if (!empty($row->last_update_date)) {

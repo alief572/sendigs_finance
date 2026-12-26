@@ -10,8 +10,12 @@ if (!defined('BASEPATH')) {
  * (ms_budget_rutin) setelah disetujui di sini. Keputusan per baris, final, reject wajib beralasan.
  * Direktur = grup yang diberi izin Approval_Perubahan_Budget.Manage.
  */
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Approval_perubahan_budget extends Admin_Controller
 {
+    use Document_activity_hook;
+
 	protected $viewPermission   = 'Approval_Perubahan_Budget.View';
 	protected $managePermission = 'Approval_Perubahan_Budget.Manage';
 
@@ -31,7 +35,7 @@ class Approval_perubahan_budget extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -42,7 +46,9 @@ class Approval_perubahan_budget extends Admin_Controller
         $this->auditData = array();
         if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('approval_perubahan_budget', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('approval_perubahan_budget', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'reason', 'outcome'))) {
+                $this->startActivity('approval_perubahan_budget', $method, $args);
+            }
         }
         if ($capture) ob_start();
         try {
@@ -179,7 +185,8 @@ class Approval_perubahan_budget extends Admin_Controller
 					'perubahan' => $lines,
 					'diajukan' => $e(substr((string) $bg['at'], 0, 16)) . '<span class="sub">' . $e($bg['by']) . '</span>',
 					'action' => '<button type="button" class="btn c sm" data-view="' . $e($bg['no']) . '">Lihat</button>'
-						. ($canDecide ? ' <a class="btn sm" href="' . $e(base_url('approval_perubahan_budget/proses/' . rawurlencode($bg['no']))) . '" style="text-decoration:none">Proses approval</a>' : ''),
+						. ($canDecide ? ' <a class="btn sm" href="' . $e(base_url('approval_perubahan_budget/proses/' . rawurlencode($bg['no']))) . '" style="text-decoration:none">Proses approval</a>' : '')
+						. (function_exists('activity_history_link') ? activity_history_link($bg['no']) : ''),
 				);
 				continue;
 			}
