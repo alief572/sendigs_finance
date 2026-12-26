@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Asset_planning extends Admin_Controller
 {
+  use Document_activity_hook;
+
 
 	protected $hris;
 
@@ -26,7 +30,7 @@ class Asset_planning extends Admin_Controller
 	private function completeAudit($message, $status, $data = array())
 	{
 		if (isset($this->module_audit_recorder)) {
-			$this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+			$this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
 		}
 	}
 
@@ -42,7 +46,9 @@ class Asset_planning extends Admin_Controller
 		$this->auditData = array();
 		if (isset($this->load)) $this->load->library('Module_audit_recorder');
 		if (isset($this->module_audit_recorder)) {
-			$this->module_audit_recorder->begin('asset_planning', $method, array(), array('id', 'action', 'level', 'reason', 'outcome'));
+			if ($this->module_audit_recorder->begin('asset_planning', $method, array(), array('id', 'action', 'level', 'reason', 'outcome'))) {
+			  $this->startActivity('asset_planning', $method, function_exists('get_instance') && isset(get_instance()->uri) ? array(get_instance()->uri->segment(3)) : array());
+			}
 		}
 		if ($capture) ob_start();
 		try {
@@ -460,6 +466,7 @@ class Asset_planning extends Admin_Controller
 				$urutan2++;
 				$urut2			= sprintf('%03s', $urutan2);
 				$code_plan	= 	"PLA" . $ym . $urut2;
+				$this->auditId($code_plan);
 
 				$ArrHeader		= array(
 					'id_dept' 		=> $id_dept,
@@ -672,6 +679,7 @@ class Asset_planning extends Admin_Controller
 				$urutan2++;
 				$urut2			= sprintf('%03s', $urutan2);
 				$code_plan	= 	"PLA" . $ym . $urut2;
+				$this->auditId($code_plan);
 
 				$ArrHeader		= array(
 					'id_dept' 		=> $id_dept,

@@ -239,7 +239,7 @@ class Budget_asset_model extends BF_Model
 									" . $view . "
                                     " . $edit . "
 									" . $delete . "
-									" . $approve . "
+									" . $approve . (function_exists('activity_history_link') ? activity_history_link($row['code_plan']) : '') . "
 								</div>";
 			$data[] = $nestedData;
 			$urut1++;
@@ -348,7 +348,7 @@ class Budget_asset_model extends BF_Model
 									" . $view . "
                                     " . $edit . "
 									" . $delete . "
-									" . $approve . "
+									" . $approve . (function_exists('activity_history_link') ? activity_history_link($row['code_plan']) : '') . "
 								</div>";
 			$data[] = $nestedData;
 			$urut1++;

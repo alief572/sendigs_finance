@@ -169,7 +169,7 @@ class Incoming_stok_model extends BF_Model
       if ($row['sts_confirm'] == 'N') {
         $print  = "&nbsp;<a href='" . base_url('incoming_stok/print_incoming_stok/' . $row['kode_trans']) . "' target='_blank' class='btn btn-sm btn-info' title='Print SPK Permintaan Material' data-role='qtip'><i class='fa fa-print'></i></a>";
       }
-      $nestedData[]  = "<div align='center'>" . $view . $edit . $print . $release . "</div>";
+      $nestedData[]  = "<div align='center'>" . $view . $edit . $print . $release . (function_exists('activity_history_link') ? activity_history_link($row['kode_trans']) : '') . "</div>";
       $data[] = $nestedData;
       $urut1++;
       $urut2++;

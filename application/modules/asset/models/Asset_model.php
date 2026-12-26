@@ -126,7 +126,7 @@ class Asset_model extends BF_Model
 									<button type='button' id='detail' class='btn btn-sm btn-primary' title='Detail' data-id='" . $row['id'] . "' data-role='qtip'><i class='fa fa-eye'></i></button>
 
 									" . $update . "
-									" . $delete . "
+									" . $delete . (function_exists('activity_history_link') ? activity_history_link($row['kd_asset']) : '') . "
 									</div>";
 			$data[] = $nestedData;
 			$urut1++;
@@ -298,7 +298,7 @@ class Asset_model extends BF_Model
 			// }
 			$nestedData[]	= "<div align='left'>
                                     " . $edit . "
-                                    " . $delete . "
+                                    " . $delete . (function_exists('activity_history_link') ? activity_history_link($row['kd_asset']) : '') . "
                                     </div>";
 			$data[] = $nestedData;
 			$urut1++;

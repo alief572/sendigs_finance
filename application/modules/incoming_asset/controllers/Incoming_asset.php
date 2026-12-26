@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Incoming_asset extends Admin_Controller
 {
+  use Document_activity_hook;
+
 	public function __construct()
 	{
 		parent::__construct();
@@ -18,7 +22,7 @@ class Incoming_asset extends Admin_Controller
 	private function completeAudit($message, $status, $data = array())
 	{
 		if (isset($this->module_audit_recorder)) {
-			$this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+			$this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
 		}
 	}
 
@@ -34,7 +38,9 @@ class Incoming_asset extends Admin_Controller
 		$this->auditData = array();
 		if (isset($this->load)) $this->load->library('Module_audit_recorder');
 		if (isset($this->module_audit_recorder)) {
-			$this->module_audit_recorder->begin('incoming_asset', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+			if ($this->module_audit_recorder->begin('incoming_asset', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'))) {
+			  $this->startActivity('incoming_asset', $method, function_exists('get_instance') && isset(get_instance()->uri) ? array(get_instance()->uri->segment(3)) : array());
+			}
 		}
 		if ($capture) ob_start();
 		try {
@@ -299,7 +305,7 @@ class Incoming_asset extends Admin_Controller
 			$nestedData[]	= "<div>" . strtoupper($row['nm_supplier']) . "</div>";
 			$nestedData[]	= "<div align='center'>
 								<button type='button' class='btn btn-sm btn-primary detailAjust' title='View Incoming' data-kode_trans='" . $row['kode_trans'] . "' ><i class='fa fa-eye'></i></button>
-								" . $print . "
+								" . $print . (function_exists('activity_history_link') ? activity_history_link($row['kode_trans']) : '') . "
 								</div>";
 			$data[] = $nestedData;
 			$urut1++;
@@ -751,7 +757,7 @@ class Incoming_asset extends Admin_Controller
 			$nestedData[]	= "<div align='center'>" . $link . "</div>";
 			$nestedData[]	= "<div align='center'>
 									<button type='button' class='btn btn-sm btn-primary detailAjust' title='View Incoming' data-kode_trans='" . $row['kode_trans'] . "' ><i class='fa fa-eye'></i></button>
-                                    " . $print . "
+                                    " . $print . (function_exists('activity_history_link') ? activity_history_link($row['kode_trans']) : '') . "
 									</div>";
 			$data[] = $nestedData;
 			$urut1++;

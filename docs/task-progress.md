@@ -1,3 +1,17 @@
+# Activity Log Tahap 2, batch 7: stok dan asset (26 Desember 2026)
+
+- **Selesai**: peta `adjustment_stock`, `outgoing_stok_atk`, `incoming_stok`, `incoming_departemen`, `incoming_asset`, `asset`, `asset_planning` (spec bersama `Stock_specs.php`), sambungan controller, tombol Lihat Riwayat.
+- **Keputusan**: stok sebelum dan sesudah diambil dari `warehouse_history` per nomor transaksi; jurnal penyusutan dan import asset hanya dicatat nama aksinya.
+- **Tes**: tes peta baru, klasifikasi, tes modul, dan suite Activity Log lulus (`Mysql_test` dan `cash_receipt_test` butuh lingkungan database terpisah).
+- **Uji browser lulus**: adjustment (tambah, mutasi); outgoing (request, ubah, cetak gagal tercatat, ekspor); incoming stok dan departemen beserta cetak; asset (kategori, tambah, pindah, edit, hapus kategori); rencana asset (tambah, approval, tolak, hapus).
+- **Tidak teruji**: kirim ke subgudang, outgoing SPK, jurnal dan import asset, penerimaan asset (gagal di lokal karena skema `jurnal`).
+- **Masalah lokal**: halaman Incoming Asset dan cetak SPK request error karena tabel `ms_department` tidak ada.
+- **Lingkungan lokal**: migrasi RFQ dan PO versi 2 dipasang sementara lalu dikembalikan.
+- **Backup**: `db_backups\sendigs_20261226_sebelum_batch7.sql`.
+- **Langkah berikutnya**: batch 8 (budget), setelah diminta.
+
+---
+
 # Activity Log Tahap 2, batch 6b: jalur versi 2 (26 Desember 2026)
 
 - **Selesai**: RFQ baru, PO versi 2 (edit, lampiran, cetak, email, setting COA), Incoming PO (tidak ada di rencana; dibutuhkan Invoice Umum), Receive Invoice DP dan Umum.

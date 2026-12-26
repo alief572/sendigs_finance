@@ -70,7 +70,7 @@ class Adjustment_stock_model extends BF_Model
 
       $nestedData   = array();
       $nestedData[]  = "<div align='center'>" . $nomor . "</div>";
-      $nestedData[]  = "<div align='center'>" . html_escape($row['kode_trans']) . "</div>";
+      $nestedData[]  = "<div align='center'>" . html_escape($row['kode_trans']) . (function_exists('activity_history_link') ? activity_history_link($row['kode_trans']) : '') . "</div>";
       $nestedData[]  = "<div align='center'>" . html_escape(strtoupper($row['adjustment_type'])) . "</div>";
       // $gudang_dari 	= (!empty($row['id_gudang_dari']))?get_name('warehouse', 'nm_gudang', 'id', $row['id_gudang_dari']):$row['kd_gudang_dari'];
       // $gudang_ke 		= (!empty($row['id_gudang_ke']))?get_name('warehouse', 'nm_gudang', 'id', $row['id_gudang_ke']):$row['kd_gudang_ke']." ".strtoupper($row['adjustment_type']);

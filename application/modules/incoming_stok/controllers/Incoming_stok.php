@@ -6,8 +6,12 @@ use Mpdf\Mpdf;
 require_once dirname(__DIR__) . '/libraries/Stok_masuk.php';
 require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Incoming_stok extends Admin_Controller
 {
+  use Document_activity_hook;
+
   //Permission
   protected $viewPermission   = 'Incoming_Stok.View';
   protected $addPermission    = 'Incoming_Stok.Add';
@@ -44,7 +48,7 @@ class Incoming_stok extends Admin_Controller
   private function completeAudit($message, $status, $data = array())
   {
     if (isset($this->module_audit_recorder)) {
-      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+      $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null) + $this->activityContext($status, $data + $this->auditData));
     }
   }
 
@@ -60,7 +64,9 @@ class Incoming_stok extends Admin_Controller
     $this->auditData = array();
     if (isset($this->load)) $this->load->library('Module_audit_recorder');
     if (isset($this->module_audit_recorder)) {
-      $this->module_audit_recorder->begin('incoming_stok', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'));
+      if ($this->module_audit_recorder->begin('incoming_stok', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome'))) {
+        $this->startActivity('incoming_stok', $method, function_exists('get_instance') && isset(get_instance()->uri) ? array(get_instance()->uri->segment(3)) : array());
+      }
     }
     if ($capture) ob_start();
     try {

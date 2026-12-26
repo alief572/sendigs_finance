@@ -179,7 +179,7 @@ class Outgoing_stok_atk_model extends BF_Model
           "<div align='left'>" . htmlspecialchars((string) $row['pic'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</div>",
           "<div align='left'>" . htmlspecialchars($username, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</div>",
           "<div align='center'>" . date('d-M-Y H:i:s', strtotime($row['created_date'])) . "</div>",
-          "<div align='center'>" . $view . "</div>"
+          "<div align='center'>" . $view . (function_exists('activity_history_link') ? activity_history_link($row['kode_trans']) : '') . "</div>"
         );
       }
       echo json_encode(array('draw' => $draw, 'recordsTotal' => $fetch['totalData'],
