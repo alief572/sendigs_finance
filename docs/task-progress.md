@@ -1,3 +1,16 @@
+# Activity Log Tahap 2, batch 6b: jalur versi 2 (26 Desember 2026)
+
+- **Selesai**: RFQ baru, PO versi 2 (edit, lampiran, cetak, email, setting COA), Incoming PO (tidak ada di rencana; dibutuhkan Invoice Umum), Receive Invoice DP dan Umum.
+- **Fondasi**: `Audit_endpoint::endpointNote()`; argumen URL dan id baru diteruskan ke peta; spec boleh `optional` untuk tabel fitur yang belum dimigrasi.
+- **Tes**: tes peta baru, klasifikasi, dan tes modul terkait; kegagalan yang ada juga terjadi sebelum perubahan. `expense/tests/Run_access_upload_tests.php` menggantung dan dilewati.
+- **Uji browser lulus**: RFQ (buat, spesifikasi, supplier, harga, tidak menawar, tutup, buka, ajukan, tolak, setujui, cetak); PO versi 2 (buat dari RFQ, edit, setujui, cetak, penolakan email, setting COA); Receive Invoice DP; Incoming; Invoice Umum.
+- **Hanya lewat tes otomatis**: jurnal pada log Incoming dan tautan PO pada Invoice Umum (diperbaiki setelah uji browser). Email PO tidak dikirim.
+- **Lingkungan lokal**: migrasi RFQ, PO versi 2, dan supplier dipasang sementara lalu dikembalikan; `po_alur_v2` kembali `false`.
+- **Backup**: `db_backups\sendigs_20261226_sebelum_batch6b.sql`.
+- **Langkah berikutnya**: batch 7 (stok dan asset), setelah diminta.
+
+---
+
 # Activity Log Tahap 2, batch 6a: PO dan invoice beli jalur yang dipakai (26 Desember 2026)
 
 - **Selesai**: peta `approval_po`, `closed_po`, `purchase_order`, `purchase_order_payment`, `ros`, `purchase_request`, `metode_pembelian` (spec bersama `Po_specs.php`), sambungan controller, tombol Lihat Riwayat.

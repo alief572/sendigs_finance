@@ -2,11 +2,13 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
 /** Purchase > Setting COA PO: akun debit Incoming per jenis PR (PO-R-80). */
 class Po_setting extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     protected $viewPermission = 'Po_Setting.View';
     protected $managePermission = 'Po_Setting.Manage';

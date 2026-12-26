@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
 require_once dirname(__DIR__, 2) . '/incoming_stok/libraries/Stok_masuk.php';
 
@@ -9,6 +10,7 @@ require_once dirname(__DIR__, 2) . '/incoming_stok/libraries/Stok_masuk.php';
 class Incoming_po extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     protected $viewPermission = 'Incoming_Po.View';
     protected $addPermission = 'Incoming_Po.Add';
@@ -290,6 +292,8 @@ class Incoming_po extends Admin_Controller
                 'dokumen_path' => $file ? $file[0] : null, 'dokumen_nama' => $file ? $file[1] : null, 'catatan' => $this->teks('catatan', 2000),
                 'created_by' => $user, 'created_at' => $now, 'request_token' => $token)));
             $id = $this->db->insert_id();
+            $this->endpointNote('id', $id);
+            $this->endpointNote('no', $no);
 
             $stok = array();
             $stok_masuk = new Stok_masuk($this->db, $user);

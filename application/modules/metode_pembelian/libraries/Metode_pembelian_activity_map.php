@@ -8,8 +8,13 @@ $posted = function ($action) {
     return function (array $ctx) use ($action) { return $ctx['post'] ? $action : null; };
 };
 
+require_once __DIR__ . '/Rfq_specs.php';
+
 return array(
     'writes' => array(
+        'rfq_save' => 'Tambah', 'rfq_save_spec' => 'Edit', 'rfq_add_supplier' => 'Edit', 'rfq_save_quote' => 'Catat Harga',
+        'rfq_no_quote' => 'Edit', 'rfq_close' => 'Tutup Penawaran', 'rfq_reopen' => 'Buka Kembali', 'rfq_submit' => 'Ajukan',
+        'rfq_decide' => function (array $ctx) { return ($ctx['post']['aksi'] ?? '') === 'tolak' ? 'Tolak' : 'Setujui'; },
         'save_rfq' => 'Pengelompokan PR',
         'update_rfq' => 'Edit',
         'cancel_sebagian_rfq' => 'Batalkan',
@@ -34,6 +39,8 @@ return array(
         'repeat_po_process' => 'Repeat PO',
     ),
     'reads' => array(
+        'rfq_index', 'rfq_add', 'rfq_view', 'rfq_form_harga', 'rfq_file', 'rfq_banding_index', 'rfq_banding_view', 'rfq_banding_file',
+        'rfq_approval_index', 'rfq_approval_view', 'rfq_approval_file',
         'pr', 'server_side_progress_pr', 'modal_detail_pr', 'rfq', 'server_side_rfq', 'add_rfq', 'server_side_list_pr',
         'modal_detail_rfq', 'modal_edit_rfq', 'modal_edit_rfq_print', 'save_checked_rfq', 'perbandingan', 'server_side_perbandingan',
         'modal_detail_perbandingan', 'pengajuan_rfq', 'pengajuan', 'server_side_pengajuan', 'modal_detail_pengajuan',
@@ -47,6 +54,11 @@ return array(
         'print_rfq', 'print_hasil_pemilihan', 'print_po', 'print_po2xxx', 'print_po2', 'print_request', 'rfq_cetak',
     ),
     'specs' => function (array $ctx, Activity_labels $labels) {
+        if (strpos($ctx['method'], 'rfq_') === 0) {
+            // rfq_save membuat dokumen baru; aksi lain memakai id di URL.
+            if ($ctx['method'] === 'rfq_save') { return $ctx['created'] ? Rfq_specs::document($ctx['result']['id'] ?? '', $labels) : array(); }
+            return $ctx['created'] ? array() : Rfq_specs::document($ctx['args'][0] ?? '', $labels);
+        }
         if ($ctx['method'] !== 'save_rfq') { return array(); }
         $numbers = array_values((array) ($ctx['post']['check'] ?? array()));
         $method = Audit_documents::field('Metode pembelian', 'text', array('1' => 'PO', '2' => 'Non PO', '3' => 'Direct payment'));

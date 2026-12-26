@@ -2,12 +2,14 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
 
 /** Purchase > Receive Invoice PO (alur versi 2): Invoice DP (FR-PO-13) dan Invoice Umum per Incoming (FR-PO-16). */
 class Po_invoice extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     protected $viewPermission = 'Po_Invoice.View';
     protected $managePermission = 'Po_Invoice.Manage';
@@ -160,6 +162,7 @@ class Po_invoice extends Admin_Controller
         try {
             $file = $this->upload();
             $no = $this->$simpan($file);
+            $this->endpointNote('id', $no);
             return $this->json(array('status' => 1, 'msg' => $no . ' tersimpan.', 'url' => site_url('purchase_order_payment/po_invoice')));
         } catch (InvalidArgumentException $e) {
             if ($file) @unlink(APPPATH . $file);

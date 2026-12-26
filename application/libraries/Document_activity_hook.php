@@ -53,6 +53,7 @@ trait Document_activity_hook
 
     private function endpointContext($status, array $data)
     {
-        return $this->activityContext($status, $data);
+        // Audit_endpoint: argumen URL dan endpointNote() ikut diteruskan ke peta.
+        return $this->activityContext($status, $data + (property_exists($this, 'endpointData') ? $this->endpointData : array()));
     }
 }

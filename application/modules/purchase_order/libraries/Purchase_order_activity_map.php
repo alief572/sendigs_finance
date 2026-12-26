@@ -40,6 +40,24 @@ return array(
     ),
     'specs' => function (array $ctx, Activity_labels $labels) {
         $method = $ctx['method'];
+        if ($method === 'po_setting_save') {
+            return $ctx['created'] ? array() : array(array(
+                'table' => 'tr_po_coa_setting', 'column' => 'jenis_pr', 'values' => array('stok', 'departemen', 'asset'),
+                'name' => 'COA Incoming', 'title' => 'jenis_pr', 'ref' => null, 'fields' => array('coa' => Audit_documents::field('COA')),
+            ));
+        }
+        if ($method === 'po_email_kirim' || $method === 'po_edit_save') {
+            if ($ctx['created']) { return array(); }
+            $specs = Po_specs::document($ctx['post']['no_po'] ?? '', $labels);
+            if ($method === 'po_email_kirim') {
+                $specs[] = array(
+                    'table' => 'tr_po_email', 'column' => 'no_po', 'values' => array((string) ($ctx['post']['no_po'] ?? '')), 'optional' => true,
+                    'name' => 'Email', 'title' => 'created_at', 'ref' => null, 'fields' => array('tujuan' => Audit_documents::field('Dikirim ke')),
+                );
+            }
+            return $specs;
+        }
+        if ($method === 'po_cetak') { return $ctx['created'] ? array() : Po_specs::document($ctx['args'][0] ?? '', $labels); }
         if ($method === 'SaveNew') {
             // Nomor PO baru ada setelah disimpan.
             return $ctx['created'] ? Po_specs::document($ctx['result']['id'] ?? '', $labels) : array();

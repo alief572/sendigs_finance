@@ -19,9 +19,29 @@ return array(
         'checkCheckedInv', 'rec_invoice_btn',
     ),
     'specs' => function (array $ctx, Activity_labels $labels) {
-        if ($ctx['method'] !== 'save_invoice') { return array(); }
+        $method = $ctx['method'];
+        if (!in_array($method, array('save_invoice', 'po_invoice_dp', 'po_invoice_umum_save'), true)) { return array(); }
         $post = $ctx['post'];
         $list = function ($value) { return is_scalar($value) ? array_map('trim', explode(',', (string) $value)) : array(); };
+        if (!$ctx['created'] && $method === 'po_invoice_dp') {
+            $top = $labels->row('tr_top_po', 'id', (int) ($post['id_top'] ?? 0));
+            return array(Po_specs::header('no_po', array((string) ($top['no_po'] ?? '')), $labels, array(
+                'po_inv_create' => Audit_documents::field('Invoice diterima', 'text', array('1' => 'Ya')),
+            )));
+        }
+        if (!$ctx['created'] && $method === 'po_invoice_umum_save') {
+            $incoming_id = (int) ($post['id_incoming'] ?? 0);
+            // Invoice Umum hanya membawa id incoming; PO-nya dicari supaya muncul di riwayat PO.
+            $numbers = $labels->lookup('tr_po_incoming_po', 'id', 'no_po');
+            $mine = array_keys(array_map('intval', $labels->lookup('tr_po_incoming_po', 'id', 'id_incoming')), $incoming_id, true);
+            return array(
+                array(
+                    'table' => 'tr_po_incoming', 'column' => 'id', 'values' => array((string) $incoming_id),
+                    'name' => 'Incoming', 'title' => 'no_incoming', 'ref' => 'no_incoming', 'fields' => array(),
+                ),
+                Po_specs::header('no_po', array_values(array_intersect_key($numbers, array_flip($mine))), $labels, array()),
+            );
+        }
         if (!$ctx['created']) {
             // DP mengirim nomor PO di nomor_po; incoming mengirim nomor PO di no_po dan nomor incoming di nomor_po.
             $numbers = array_merge($list($post['no_po'] ?? ''), $list($post['nomor_po'] ?? ''));
@@ -58,6 +78,16 @@ return array(
         );
         return array(
             $invoice,
+            array(
+                'table' => 'tr_po_invoice_detail', 'column' => 'id_invoice', 'values' => array($id), 'optional' => true,
+                'name' => 'Rincian', 'title' => 'no_po', 'ref' => null,
+                'fields' => array(
+                    'nilai' => Audit_documents::field('DPP', 'number'),
+                    'potong_dp' => Audit_documents::field('Potong DP', 'number'),
+                    'ppn' => Audit_documents::field('PPN', 'number'),
+                    'total' => Audit_documents::field('Total', 'number'),
+                ),
+            ),
             array('ref' => 'invoice_no', 'fields' => array(), 'row' => function ($row) {
                 $row['id'] = $row['id'] . '#inv';
                 return $row;

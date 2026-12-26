@@ -19,6 +19,9 @@ function recorded_methods($source)
         preg_match_all('/function\s+(\w+)\s*\(/', substr($source, 0, $hit[1]), $m);
         if ($m[1] && !in_array(end($m[1]), array('__construct', 'guard', 'reject', 'missing'), true)) { $found[] = end($m[1]); }
     }
+    // Gaya RFQ: nama aksi diteruskan sebagai teks ke pembungkus Rfq_controller.
+    preg_match_all("/->(?:page|write|send_file)\(\s*'(rfq_\w+)'/", $source, $m);
+    $found = array_merge($found, $m[1]);
     preg_match_all("/endpointAudit\(\s*'\w+'\s*,\s*'(\w+)'/", $source, $m);
     return array_unique(array_merge($found, $m[1]));
 }
@@ -47,5 +50,8 @@ check(recorded_methods($sample) === array('f', 'g'), 'Pembaca method salah (gaya
 
 $sample = 'function h() { $this->auditedPage(__FUNCTION__, 1); } function i() { $this->auditedWrite(__FUNCTION__, 1); } function j() { $this->auditedModelWrite(__FUNCTION__, 1); }';
 check(recorded_methods($sample) === array('h', 'i', 'j'), 'Pembaca method salah (gaya pembelian)');
+
+$sample = "function k() { return \$this->write('rfq_save', 'x'); }";
+check(recorded_methods($sample) === array('rfq_save'), 'Pembaca method salah (gaya RFQ)');
 
 echo 'PASS: ' . count($maps) . " peta modul terklasifikasi\n";

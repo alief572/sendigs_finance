@@ -23,6 +23,13 @@ class Po_specs
                 'note' => Audit_documents::field('Catatan'),
                 'close_po' => Audit_documents::field('PO ditutup', 'text', array('1' => 'Ya')),
                 'close_po_desc' => Audit_documents::field('Alasan penutupan'),
+                // Kolom alur versi 2; tidak tampil bila belum ada.
+                'revisi' => Audit_documents::field('Revisi'),
+                'mode_pr' => Audit_documents::field('Pengambilan PR', 'text', array('penuh' => 'Penuh', 'partial' => 'Partial')),
+                'ongkir' => Audit_documents::field('Ongkos kirim', 'number'),
+                'rek_bank' => Audit_documents::field('Bank'),
+                'rek_nomor' => Audit_documents::field('Nomor rekening', 'account'),
+                'rek_nama' => Audit_documents::field('Nama rekening'),
             ),
         );
         return $header;
@@ -70,6 +77,11 @@ class Po_specs
                     'nilai' => Audit_documents::field('Nilai', 'number'),
                     'keterangan' => Audit_documents::field('Keterangan'),
                 ),
+            ),
+            array(
+                'table' => 'tr_po_lampiran', 'column' => 'no_po', 'values' => $values, 'optional' => true,
+                'name' => 'Lampiran', 'title' => 'nama', 'ref' => null,
+                'fields' => array('nama' => Audit_documents::field('Nama file')),
             ),
         );
     }

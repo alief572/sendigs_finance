@@ -75,6 +75,7 @@ class Rfq_penawaran extends Rfq_controller
         return $this->write('rfq_save', 'Membuat RFQ', $this->addPermission, function () {
             $r = $this->rfq->create($this->post_array('items'), $this->post_array('supplier'), $this->post_text('keterangan'),
                 $this->post_text('token'), $this->user());
+            $this->endpointNote('id', $r['id']);
             return array('msg' => $r['no_rfq'] . ' tersimpan. Kirim RFQ ke supplier, lalu catat harga yang dibalas.', 'url' => site_url('metode_pembelian/rfq_penawaran/view/' . $r['id']));
         });
     }

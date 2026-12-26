@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 require_once __DIR__ . '/../libraries/Po_v2.php';
 require_once __DIR__ . '/../libraries/Po_post.php';
 
@@ -12,6 +13,7 @@ require_once __DIR__ . '/../libraries/Po_post.php';
 class Po_edit extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     protected $managePermission = 'Purchase_Order.Manage';
 

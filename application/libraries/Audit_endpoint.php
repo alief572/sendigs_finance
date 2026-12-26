@@ -48,6 +48,12 @@ trait Audit_endpoint
         return $result;
     }
 
+    /** Data yang baru diketahui saat endpoint berjalan (mis. id dokumen baru). Hanya kunci dalam allowlist yang disimpan di log. */
+    protected function endpointNote($key, $value)
+    {
+        $this->endpointData[$key] = $value;
+    }
+
     protected function endpointDone()
     {
         $this->endpointFinish('', 1, array('outcome' => 'success'));

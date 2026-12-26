@@ -2,12 +2,14 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 require_once __DIR__ . '/Rfq_rules.php';
 
 /** Dasar bersama controller RFQ, Perbandingan, dan Approval Pemilihan. */
 abstract class Rfq_controller extends Admin_Controller
 {
     use Audit_endpoint;
+    use Document_activity_hook;
 
     const UPLOAD_DIR = 'uploads/rfq/'; // di bawah application/: tidak bisa diakses langsung lewat web
 
@@ -17,6 +19,15 @@ abstract class Rfq_controller extends Admin_Controller
         $this->load->model('metode_pembelian/Rfq_model', 'rfq');
         $this->template->page_icon('fa fa-file-text-o');
         date_default_timezone_set('Asia/Bangkok');
+    }
+
+    /**
+     * Pengganti kait bawaan: page() dan write() meneruskan izin dan callback, bukan parameter URL,
+     * jadi id RFQ untuk Activity Log diambil dari URL (modul/controller/method/id).
+     */
+    private function endpointStart($module, $method, array $args)
+    {
+        $this->startActivity($module, $method, array($this->uri->segment(4)));
     }
 
     protected function user()

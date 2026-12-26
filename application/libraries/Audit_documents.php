@@ -63,7 +63,10 @@ class Audit_documents
             $values = self::values($spec['values']);
             if (!$values) { continue; }
             $db = $this->db();
-            $result[$i] = (array) self::result($db->where_in($spec['column'], $values)->get($spec['table']))->result_array();
+            $query = $db->where_in($spec['column'], $values)->get($spec['table']);
+            // 'optional' = tabel fitur yang belum tentu dimigrasi; tanpa tabel itu rincian lain tetap dicatat.
+            if (!$query && !empty($spec['optional'])) { continue; }
+            $result[$i] = (array) self::result($query)->result_array();
             // Spec boleh punya 'row' untuk mengganti nilai internal sebelum dibandingkan.
             if (isset($spec['row'])) { $result[$i] = array_map($spec['row'], $result[$i]); }
         }
