@@ -1,6 +1,6 @@
 # Activity Log Tahap 2, batch 4: Plan Tagih (26 Desember 2026)
 
-- **Selesai (kode)**: peta `plan_tagih` dan `actual_plan_tagih` (spec bersama `Plan_tagih_specs.php`), sambungan controller, tombol Lihat Riwayat di kedua daftar. Belum di-commit.
+- **Selesai (kode)**: peta `plan_tagih` dan `actual_plan_tagih` (spec bersama `Plan_tagih_specs.php`), sambungan controller, tombol Lihat Riwayat di kedua daftar.
 - **Keputusan**: nomor SPK menjadi dokumen utama; Batch Process mengirim id yang berhasil supaya invoice draft dan jurnalnya tercatat; Sinkron mencatat perubahan tanpa tautan dokumen.
 - **Tes**: tes peta baru, klasifikasi, tes lama kedua modul, dan suite audit lulus (`Mysql_test` butuh database terisolasi, tidak dijalankan).
 - **Uji browser lulus**: simpan dan revisi plan, tindak lanjut (mundur, macet), update macet, unduh Excel, tombol riwayat; membuka halaman tidak menambah catatan.
