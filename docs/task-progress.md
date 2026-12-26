@@ -1,3 +1,17 @@
+# Activity Log Tahap 2, batch 2 dan 3: digabung di branch uji lokal (25 Desember 2026)
+
+- **Selesai**: 10 unit dikerjakan agent paralel (PR #416-#425 ke `development`, belum di-merge). Digabung di branch lokal `test/activity-log-batch23` tanpa konflik, plus perbaikan bersama (id=0 = Tambah, label akses ditolak pada halaman baca, tombol riwayat tanpa nomor).
+- **Dilewati**: `penerimaan` lama dan `pembayaran_rutin` (induk menu nonaktif).
+- **Tes**: tidak ada kegagalan baru dibanding `development`.
+- **Uji browser lulus**: 21 dari 22 halaman tanpa error dan tanpa catatan baru; 6 ekspor; master petty cash tambah/edit/hapus; follow up simpan; penghapusan piutang ajukan/setujui; pengajuan periodik keputusan campuran; pelaporan petty cash tolak; cetak; request mutasi simpan.
+- **Uji lanjutan lulus**: mutasi setujui; kwitansi deposit terbit dan cetak; upload rekening koran kalibrasi; PPh 23 draft dan bukti potong; pelaporan petty cash setujui (STM, VUCA); proses payment hutang; pencatatan petty cash tambah/edit/hapus; surat konfirmasi.
+- **Tidak teruji**: realisasi mutasi (skema lokal), simpan alokasi kalibrasi (tidak ada tombol), PPh 23 close/pengembalian dan approval invoice (tidak ada data), penghapusan dikembalikan, follow up close.
+- **Masalah lokal**: halaman `request_mutasi/mutasi` error karena skema `tr_request_mutasi_aktual` tidak cocok (bug lama).
+- **Backup**: `db_backups\sendigs_20261225_sebelum_batch23`.
+- **Langkah berikutnya**: batch 4 (`plan_tagih`, `actual_plan_tagih`).
+
+---
+
 # Activity Log Tahap 2, batch 1: Jurnal selesai di lokal (25 Desember 2026)
 
 - **Selesai**: posting dan revisi Jurnal All (invoicing, kwitansi, penerimaan, payment, expense, petty cash, PO) mencatat status per baris dan nomor jurnal accounting; tombol Lihat Riwayat di daftar Jurnal All dan Report. Di-commit ke development.
