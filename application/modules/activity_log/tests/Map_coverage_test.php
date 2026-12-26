@@ -8,7 +8,7 @@ function check($condition, $message) { if (!$condition) { throw new RuntimeExcep
 function recorded_methods($source)
 {
     $found = array();
-    preg_match_all('/(?:beginAudit|endpoint|audited)\(__FUNCTION__|writeAction\([^;]*__FUNCTION__|recorder->begin\([^;]*__FUNCTION__/', $source, $hits, PREG_OFFSET_CAPTURE);
+    preg_match_all('/(?:beginAudit|endpoint|audited(?:Page|Write|ModelWrite)?)\(__FUNCTION__|writeAction\([^;]*__FUNCTION__|recorder->begin\([^;]*__FUNCTION__/', $source, $hits, PREG_OFFSET_CAPTURE);
     foreach ($hits[0] as $hit) {
         preg_match_all('/function\s+(\w+)\s*\(/', substr($source, 0, $hit[1]), $m);
         if ($m[1]) { $found[] = end($m[1]); }
@@ -44,5 +44,8 @@ foreach ($maps as $file) {
 }
 $sample = "function f() { \$this->audited(__FUNCTION__, 'F', 'runF'); } function guard() { \$this->recordAudit('x', 0); } function g() { \$this->recordAudit('G', 1); }";
 check(recorded_methods($sample) === array('f', 'g'), 'Pembaca method salah (gaya PR)');
+
+$sample = 'function h() { $this->auditedPage(__FUNCTION__, 1); } function i() { $this->auditedWrite(__FUNCTION__, 1); } function j() { $this->auditedModelWrite(__FUNCTION__, 1); }';
+check(recorded_methods($sample) === array('h', 'i', 'j'), 'Pembaca method salah (gaya pembelian)');
 
 echo 'PASS: ' . count($maps) . " peta modul terklasifikasi\n";

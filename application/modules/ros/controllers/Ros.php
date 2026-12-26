@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Ros extends Admin_Controller
 {
+	use Document_activity_hook;
+
     //Permission
     protected $viewPermission   = 'ROS.View';
     protected $addPermission    = 'ROS.Add';
@@ -22,7 +26,9 @@ class Ros extends Admin_Controller
     {
         if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-            return $this->module_audit_recorder->begin('ros', $method, array('data' => array()), array('id', 'row_count', 'reason', 'outcome'));
+            $started = $this->module_audit_recorder->begin('ros', $method, array('data' => array()), array('id', 'row_count', 'reason', 'outcome'));
+            if ($started) $this->startActivity('ros', $method);
+            return $started;
         }
         return false;
     }
@@ -30,7 +36,7 @@ class Ros extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
-            return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+            return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null) + $this->activityContext($status, $data));
         }
         return false;
     }

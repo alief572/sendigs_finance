@@ -134,6 +134,7 @@
                     $no_po = implode(', ', $no_po);
 
                     $view = '<button type="button" class="btn btn-sm btn-info view_inc" data-id="' . $item['id'] . '"><i class="fa fa-eye"></i></button>';
+                    $view .= (function_exists('activity_history_link') ? activity_history_link($item['id']) : '');
                     // }
 
                     $no_payment = array();

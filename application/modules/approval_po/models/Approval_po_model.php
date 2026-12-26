@@ -95,7 +95,7 @@ class Approval_po_model extends BF_Model
       //   <button type='button' class='btn btn-sm btn-info view' data-no_pr='" . $row['so_number'] . "'><i class='fa fa-eye'></i></button>
       //   </td></div>";
       $nestedData[]  = "<div align='center'>
-        <a href='approval_po/po_approval/" . htmlspecialchars((string)$row['no_po'], ENT_QUOTES, 'UTF-8') . "' class='btn btn-sm btn-success'><i class='fa fa-check'></i></a>
+        <a href='approval_po/po_approval/" . htmlspecialchars((string)$row['no_po'], ENT_QUOTES, 'UTF-8') . "' class='btn btn-sm btn-success'><i class='fa fa-check'></i></a>" . (function_exists('activity_history_link') ? activity_history_link($row['no_surat'] ?? '') : '') . "
         </td></div>";
 
       $data[] = $nestedData;

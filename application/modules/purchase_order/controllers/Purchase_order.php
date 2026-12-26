@@ -11,8 +11,12 @@ if (!defined('BASEPATH')) {
  * This is controller for Master Supplier
  */
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Purchase_order extends Admin_Controller
 {
+	use Document_activity_hook;
+
 	//Permission
 	protected $viewPermission 	= 'Purchase_Order.View';
 	protected $addPermission  	= 'Purchase_Order.Add';
@@ -40,7 +44,9 @@ class Purchase_order extends Admin_Controller
 	{
 		if (isset($this->load) && method_exists($this->load, 'library')) $this->load->library('Module_audit_recorder');
 		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-			return $this->module_audit_recorder->begin('purchase_order', $method, array('data' => array()), array('id', 'row_count', 'reason', 'outcome'));
+			$started = $this->module_audit_recorder->begin('purchase_order', $method, array('data' => array()), array('id', 'row_count', 'reason', 'outcome'));
+			if ($started) $this->startActivity('purchase_order', $method, function_exists('get_instance') && isset(get_instance()->uri) ? array(get_instance()->uri->segment(3)) : array());
+			return $started;
 		}
 		return false;
 	}
@@ -48,7 +54,7 @@ class Purchase_order extends Admin_Controller
 	private function completeAudit($message, $status, $data = array())
 	{
 		if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
-			return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null));
+			return $this->module_audit_recorder->complete($message, $status, array('data' => $data, 'sql' => null) + $this->activityContext($status, $data));
 		}
 		return false;
 	}

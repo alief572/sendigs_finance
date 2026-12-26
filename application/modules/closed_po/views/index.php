@@ -90,6 +90,7 @@ $ENABLE_DELETE  = has_permission('Closed_PO.Delete');
                                 if($ENABLE_VIEW) {
                                     echo '<a href="'.base_url("/closed_po/view_po/".$record->no_po).'" class="btn btn-sm btn-info" title="View Detail"><i class="fa fa-list"></i></a>';
                                 }
+                                echo (function_exists('activity_history_link') ? activity_history_link($record->no_surat) : '');
                             ?>
 							</td>
 

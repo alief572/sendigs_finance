@@ -103,7 +103,7 @@ class Ros_model extends BF_Model
             $nestedData[]  = "<div align='center'>" . htmlspecialchars((string)$row['no_pengajuan_pib'], ENT_QUOTES, 'UTF-8') . "</div>";
             $nestedData[]  = "<div align='center'>" . number_format($row['cost_bm'] + $row['cost_ppn'] + $row['cost_pph'] + $other_cost, 2) . "</div>";
             $nestedData[]  = "<div align='center'>" . $sts . "</div>";
-            $nestedData[]  = "<div align='center'>" . $edit_btn . $del_btn . $view_btn . $btn_req . "</div>";
+            $nestedData[]  = "<div align='center'>" . $edit_btn . $del_btn . $view_btn . $btn_req . (function_exists('activity_history_link') ? activity_history_link($rid) : '') . "</div>";
 
             $data[] = $nestedData;
             $urut1++;

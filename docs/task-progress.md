@@ -1,3 +1,16 @@
+# Activity Log Tahap 2, batch 6a: PO dan invoice beli jalur yang dipakai (26 Desember 2026)
+
+- **Selesai**: peta `approval_po`, `closed_po`, `purchase_order`, `purchase_order_payment`, `ros`, `purchase_request`, `metode_pembelian` (spec bersama `Po_specs.php`), sambungan controller, tombol Lihat Riwayat.
+- **Keputusan**: nomor surat PO menjadi dokumen utama; di `metode_pembelian` hanya Pengelompokan PR yang dirinci; centang PR dan centang invoice diperlakukan sebagai keadaan layar (tidak dicatat).
+- **Tes**: tes peta baru, klasifikasi, tes modul, dan suite Activity Log lulus, kecuali `metode_pembelian/tests/Batch8_audit_test.php` (gagal juga sebelum perubahan) dan `Mysql_test` (butuh database terisolasi).
+- **Uji browser lulus**: pengelompokan PR (PO, direct payment); PO buat, catatan, revisi, tolak, setujui, tutup; Receive Invoice DP; ROS simpan, ubah, biaya tambah/hapus, request payment, hapus.
+- **Tidak teruji**: Receive Invoice incoming/progress/retensi, approval planning material, ROS lewat klik form.
+- **Prasyarat**: buat dan ubah PO, ROS, serta Receive Invoice butuh migrasi `metode_pembelian/001` dan `003` serta `purchase_order/002`, walaupun sakelar versi 2 mati. Dipasang sementara di lokal lalu dikembalikan.
+- **Backup**: `db_backups\sendigs_20261226_sebelum_batch6.sql`.
+- **Langkah berikutnya**: 6b (RFQ baru, PO dan Receive Invoice versi 2), setelah diminta.
+
+---
+
 # Activity Log Tahap 2, batch 5: PR (26 Desember 2026)
 
 - **Selesai**: peta `non_rutin`, `request_pr_stok`, `app_pr_stock`, `pr_asset`, `closed_pr` (spec bersama `Pr_stock_specs.php`), sambungan controller, tombol Lihat Riwayat di daftar.

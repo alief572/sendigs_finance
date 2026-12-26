@@ -1,0 +1,76 @@
+<?php defined('BASEPATH') || exit('No direct script access allowed');
+
+/** Spec dokumen Purchase Order, dipakai peta purchase_order, approval_po, dan purchase_order_payment. */
+class Po_specs
+{
+    /** Nomor surat PO yang dikenal user menjadi dokumen utama; nomor internal ikut tersambung. */
+    public static function header($column, array $values, Activity_labels $labels, $fields = null)
+    {
+        $header = array(
+            'table' => 'tr_purchase_order', 'column' => $column, 'values' => $values,
+            'name' => 'PO', 'title' => 'no_surat', 'ref' => 'no_surat',
+            'fields' => $fields !== null ? $fields : array(
+                'tanggal' => Audit_documents::field('Tanggal'),
+                'id_suplier' => Audit_documents::field('Supplier', 'text', $labels->lookup('new_supplier', 'kode_supplier', 'nama')),
+                'status' => Audit_documents::field('Status', 'text', array('1' => 'Menunggu Approval', '2' => 'Disetujui')),
+                'reject_reason' => Audit_documents::field('Alasan penolakan'),
+                'matauang' => Audit_documents::field('Mata uang'),
+                'hargatotal' => Audit_documents::field('Total barang', 'number'),
+                'nilai_disc' => Audit_documents::field('Diskon', 'number'),
+                'total_ppn' => Audit_documents::field('PPN', 'number'),
+                'subtotal' => Audit_documents::field('Total', 'number'),
+                'expect_tanggal' => Audit_documents::field('Estimasi datang'),
+                'note' => Audit_documents::field('Catatan'),
+                'close_po' => Audit_documents::field('PO ditutup', 'text', array('1' => 'Ya')),
+                'close_po_desc' => Audit_documents::field('Alasan penutupan'),
+            ),
+        );
+        return $header;
+    }
+
+    /** Header, item, dan TOP satu PO berdasarkan nomor internal. */
+    public static function document($no_po, Activity_labels $labels)
+    {
+        $values = array(is_scalar($no_po) ? trim((string) $no_po) : '');
+        $header = self::header('no_po', $values, $labels);
+        $top = $labels->lookup('list_help', 'id', 'name');
+        return array(
+            $header,
+            array('ref' => 'no_po', 'fields' => array(), 'row' => function ($row) {
+                $row['id'] = $row['no_po'] . '#po';
+                return $row;
+            }) + $header,
+            array('ref' => 'no_pr', 'fields' => array(), 'row' => function ($row) {
+                $row['id'] = $row['no_po'] . '#pr';
+                // Beberapa nomor PR dalam satu kolom tidak bisa ditautkan sebagai satu dokumen.
+                if (strpos((string) $row['no_pr'], ',') !== false) { $row['no_pr'] = ''; }
+                return $row;
+            }) + $header,
+            array(
+                'table' => 'dt_trans_po', 'column' => 'no_po', 'values' => $values,
+                'name' => 'Item', 'title' => 'namamaterial', 'ref' => null,
+                'fields' => array(
+                    'namamaterial' => Audit_documents::field('Barang/jasa'),
+                    'qty' => Audit_documents::field('Qty', 'number'),
+                    'hargasatuan' => Audit_documents::field('Harga satuan', 'number'),
+                    'jumlahharga' => Audit_documents::field('Jumlah', 'number'),
+                    'ppn' => Audit_documents::field('PPN', 'number'),
+                    'description' => Audit_documents::field('Deskripsi'),
+                ),
+            ),
+            array(
+                'table' => 'tr_top_po', 'column' => 'no_po', 'values' => $values,
+                'name' => 'TOP', 'title' => '_top', 'ref' => null,
+                'row' => function ($row) use ($top) {
+                    $row['_top'] = $top[$row['group_top']] ?? $row['group_top'];
+                    return $row;
+                },
+                'fields' => array(
+                    'progress' => Audit_documents::field('Persentase', 'number'),
+                    'nilai' => Audit_documents::field('Nilai', 'number'),
+                    'keterangan' => Audit_documents::field('Keterangan'),
+                ),
+            ),
+        );
+    }
+}

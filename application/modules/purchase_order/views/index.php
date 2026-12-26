@@ -185,6 +185,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 								if ($ENABLE_DELETE) {
 									echo '<button type="button" class="btn btn-sm btn-danger close_po_modal" data-no_po="' . $record->no_po . '" title="Close PO"><i class="fa fa-close"></i></button>';
 								}
+								echo (function_exists('activity_history_link') ? activity_history_link($record->no_surat) : '');
 								?>
 
 							</td>

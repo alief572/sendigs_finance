@@ -83,6 +83,7 @@
                     if ($complete > 0) {
                         // $get_invoice = $this->db->select('id')->get_where('tr_invoice_po', ['no_po' => $item['kode_trans']])->row_array();
                         $view_btn = '<button type="button" class="btn btn-sm btn-info view_inc" data-id="' . $id_rec_invoice . '" data-tipe_incoming="' . $item['tipe_incoming'] . '" title="view"><i class="fa fa-eye"></i></button>';
+                        $view_btn .= (function_exists('activity_history_link') ? activity_history_link($id_rec_invoice) : '');
                         // $req_inc_app_btn = '';
                     }
 
