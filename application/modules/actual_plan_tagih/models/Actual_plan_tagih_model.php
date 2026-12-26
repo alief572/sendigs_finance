@@ -137,6 +137,7 @@ class Actual_plan_tagih_model extends BF_Model
                 'nominal'        => number_format($item->nominal_payment),
                 'status'         => $this->_get_status_button($item->status_terakhir),
                 'option'         => $this->_get_option_button($item, $bulan_sekarang)
+                    . (function_exists('activity_history_link') ? activity_history_link($item->id_spk_penawaran) : '')
             ];
         }
 

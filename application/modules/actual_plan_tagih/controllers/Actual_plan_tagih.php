@@ -2,8 +2,12 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Actual_plan_tagih extends Admin_Controller
 {
+    use Document_activity_hook;
+
     protected $viewPermission     = 'Actual_Plan_Tagih.View';
     protected $addPermission      = 'Actual_Plan_Tagih.Add';
     protected $managePermission = 'Actual_Plan_Tagih.Manage';
@@ -36,9 +40,13 @@ class Actual_plan_tagih extends Admin_Controller
             $this->load->library('Module_audit_recorder');
         }
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'begin')) {
-            return $this->module_audit_recorder->begin('actual_plan_tagih', $method,
+            $started = $this->module_audit_recorder->begin('actual_plan_tagih', $method,
                 array('data' => $this->auditSafeData($data)),
                 array_unique(array_merge(array_keys($data), $keys, array('reason', 'outcome'))));
+            if ($started) {
+                $this->startActivity('actual_plan_tagih', $method);
+            }
+            return $started;
         }
         return false;
     }
@@ -47,7 +55,7 @@ class Actual_plan_tagih extends Admin_Controller
     {
         if (isset($this->module_audit_recorder) && method_exists($this->module_audit_recorder, 'complete')) {
             return $this->module_audit_recorder->complete($message, $status,
-                array('data' => $this->auditSafeData($data), 'sql' => null));
+                array('data' => $this->auditSafeData($data), 'sql' => null) + $this->activityContext($status, $data));
         }
         return false;
     }
@@ -553,6 +561,7 @@ class Actual_plan_tagih extends Admin_Controller
             $failed_records = [];
             $macet_excluded = 0;
             $offset = 0;
+            $auditDone = array('detail_ids' => array(), 'actual_ids' => array(), 'invoice_ids' => array());
 
             // Per-record processing loop
             foreach ($records as $record) {
@@ -749,6 +758,11 @@ class Actual_plan_tagih extends Admin_Controller
                         throw new Exception('Transaction commit failed');
                     }
                     $success_count++;
+                    $auditDone['detail_ids'][] = $record->id;
+                    $auditDone['actual_ids'][] = $id;
+                    if (isset($invoice_id)) {
+                        $auditDone['invoice_ids'][] = $invoice_id;
+                    }
                 } catch (Exception $e) {
                     $this->db->trans_rollback();
                     $failed_records[] = ['id' => $record->id, 'error' => $e->getMessage()];
@@ -781,7 +795,7 @@ class Actual_plan_tagih extends Admin_Controller
                 'failed_count' => $failed_count,
                 'macet_excluded' => $macet_excluded,
                 'outcome' => $failed_count === 0 ? 'processed' : ($success_count > 0 ? 'partial_failure' : 'all_failed')
-            ));
+            ) + $auditDone);
         } catch (Exception $e) {
             log_message('error', 'Batch Process Tagih system error: ' . $e->getMessage());
             $this->output->set_status_header(500);

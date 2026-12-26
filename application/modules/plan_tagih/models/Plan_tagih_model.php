@@ -146,6 +146,10 @@ class Plan_tagih_model extends BF_Model
                 }
             }
 
+            if (function_exists('activity_history_link')) {
+                $option .= activity_history_link($item->id_spk_penawaran);
+            }
+
             $hasil[] = [
                 'no' => $no,
                 'company' => $item->nm_company,

@@ -1,3 +1,14 @@
+# Activity Log Tahap 2, batch 4: Plan Tagih (26 Desember 2026)
+
+- **Selesai (kode)**: peta `plan_tagih` dan `actual_plan_tagih` (spec bersama `Plan_tagih_specs.php`), sambungan controller, tombol Lihat Riwayat di kedua daftar. Belum di-commit.
+- **Keputusan**: nomor SPK menjadi dokumen utama; Batch Process mengirim id yang berhasil supaya invoice draft dan jurnalnya tercatat; Sinkron mencatat perubahan tanpa tautan dokumen.
+- **Tes**: tes peta baru, klasifikasi, tes lama kedua modul, dan suite audit lulus (`Mysql_test` butuh database terisolasi, tidak dijalankan).
+- **Uji browser lulus**: simpan dan revisi plan, tindak lanjut (mundur, macet), update macet, unduh Excel, tombol riwayat; membuka halaman tidak menambah catatan.
+- **Tidak teruji di browser**: Batch Process (tidak ada data lokal yang memenuhi syarat) dan dua aksi Sinkron (tombol nonaktif).
+- **Backup**: `db_backups\sendigs_20261226_sebelum_batch4.sql`.
+
+---
+
 # Activity Log Tahap 2, batch 2 dan 3: digabung di branch uji lokal (25 Desember 2026)
 
 - **Selesai**: 10 unit dikerjakan agent paralel (PR #416-#425 ke `development`, belum di-merge). Digabung di branch lokal `test/activity-log-batch23` tanpa konflik, plus perbaikan bersama (id=0 = Tambah, label akses ditolak pada halaman baca, tombol riwayat tanpa nomor).
