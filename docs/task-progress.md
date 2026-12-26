@@ -1,3 +1,14 @@
+# Activity Log Tahap 2, batch 10: penutupan (26 Desember 2026)
+
+- **Selesai**: peta `price_sup_barang_stok`, `price_ref_barang_stok`, dan lima modul laporan; teks banner; tautan PR Departemen ke PO; nomor PR `0` tidak lagi menjadi dokumen; dokumen `specs/docs/activity-log`.
+- **Tes**: suite dibandingkan dengan kode sebelum Activity Log (`d852c538`): tidak ada kegagalan baru; `Mysql_test` lulus di database buangan.
+- **Uji lokal**: TI-01, TI-03, TI-08, TI-09 lulus; alur PR sampai Request Payment tersambung.
+- **Tidak selesai**: pembayaran uji ditolak `invalid_journal` dan pengajuan transfer ditolak karena company akun uji tidak terverifikasi, sehingga bayar sukses dan posting Jurnal All tidak diulang.
+- **Data lokal**: migrasi RFQ, PO versi 2, dan supplier dipasang sementara lalu dikembalikan. Data alur uji (`PLN2612004`, `PO-003/MP/12/2026`) masih ada.
+- **Backup**: `db_backups\*_20261226_sebelum_batch10.sql` (utama, GL, consultant).
+
+---
+
 # Activity Log Tahap 2, batch 9b: user, hak akses, permission, menu (26 Desember 2026)
 
 - **Selesai**: peta `users` (controller Setting dan Users), `permissions`, `menus`; sambungan controller; tombol Lihat Riwayat di tiga daftar.

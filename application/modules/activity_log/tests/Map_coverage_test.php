@@ -13,6 +13,9 @@ function recorded_methods($source)
         preg_match_all('/function\s+(\w+)\s*\(/', substr($source, 0, $hit[1]), $m);
         if ($m[1]) { $found[] = end($m[1]); }
     }
+    // Gaya laporan: nama method ditulis sebagai teks.
+    preg_match_all("/->audited\(\s*'(\w+)'/", $source, $m);
+    $reported = $m[1];
     // Gaya PR Stok: nama method diambil router, jadi setiap method yang menutup log ikut terhitung.
     preg_match_all('/\$this->recordAudit\(/', $source, $hits, PREG_OFFSET_CAPTURE);
     foreach ($hits[0] as $hit) {
@@ -21,7 +24,7 @@ function recorded_methods($source)
     }
     // Gaya RFQ: nama aksi diteruskan sebagai teks ke pembungkus Rfq_controller.
     preg_match_all("/->(?:page|write|send_file)\(\s*'(rfq_\w+)'/", $source, $m);
-    $found = array_merge($found, $m[1]);
+    $found = array_merge($found, $reported, $m[1]);
     preg_match_all("/endpointAudit\(\s*'\w+'\s*,\s*'(\w+)'/", $source, $m);
     return array_unique(array_merge($found, $m[1]));
 }

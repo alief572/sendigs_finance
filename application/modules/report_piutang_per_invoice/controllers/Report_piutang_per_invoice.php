@@ -1,8 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Report_piutang_per_invoice extends Admin_Controller
 {
+    use Document_activity_hook;
+
     protected $viewPermission = 'Report_Piutang_Per_Invoice.View';
 
     protected $consultant;
@@ -604,7 +608,9 @@ class Report_piutang_per_invoice extends Admin_Controller
     {
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('report_piutang_per_invoice', $method, array(), array('filter_date', 'company', 'tab', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('report_piutang_per_invoice', $method, array(), array('filter_date', 'company', 'tab', 'reason', 'outcome'))) {
+                $this->startActivity('report_piutang_per_invoice', $method, array());
+            }
         }
     }
 
@@ -612,7 +618,8 @@ class Report_piutang_per_invoice extends Admin_Controller
     private function completeAudit($message, $status, $data)
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => array_merge($this->auditData, $data)));
+            $this->module_audit_recorder->complete($message, $status, array('data' => array_merge($this->auditData, $data))
+                + $this->activityContext($status, array_merge($this->auditData, $data)));
         }
     }
 

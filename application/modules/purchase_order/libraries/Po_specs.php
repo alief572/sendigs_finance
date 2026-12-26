@@ -41,7 +41,7 @@ class Po_specs
         $values = array(is_scalar($no_po) ? trim((string) $no_po) : '');
         $header = self::header('no_po', $values, $labels);
         $top = $labels->lookup('list_help', 'id', 'name');
-        return array(
+        return array_merge(array(
             $header,
             array('ref' => 'no_po', 'fields' => array(), 'row' => function ($row) {
                 $row['id'] = $row['no_po'] . '#po';
@@ -50,7 +50,8 @@ class Po_specs
             array('ref' => 'no_pr', 'fields' => array(), 'row' => function ($row) {
                 $row['id'] = $row['no_po'] . '#pr';
                 // Beberapa nomor PR dalam satu kolom tidak bisa ditautkan sebagai satu dokumen.
-                if (strpos((string) $row['no_pr'], ',') !== false) { $row['no_pr'] = ''; }
+                // '0' berarti tanpa nomor PR di header (PR Departemen ditautkan lewat item).
+                if (strpos((string) $row['no_pr'], ',') !== false || (string) $row['no_pr'] === '0') { $row['no_pr'] = ''; }
                 return $row;
             }) + $header,
             array(
@@ -83,6 +84,26 @@ class Po_specs
                 'name' => 'Lampiran', 'title' => 'nama', 'ref' => null,
                 'fields' => array('nama' => Audit_documents::field('Nama file')),
             ),
-        );
+        ), self::departmentRequests($values[0], $labels));
+    }
+
+    /** Tautan ke PR Departemen asal item PO, supaya riwayat PR dan PO tersambung. */
+    private static function departmentRequests($no_po, Activity_labels $labels)
+    {
+        if ($no_po === '') { return array(); }
+        $items = array_keys($labels->lookup('dt_trans_po', 'id', 'no_po'), $no_po);
+        $types = $labels->lookup('dt_trans_po', 'id', 'tipe');
+        $sources = $labels->lookup('dt_trans_po', 'id', 'idpr');
+        $requests = $labels->lookup('rutin_non_planning_detail', 'id', 'no_pengajuan');
+        $numbers = array();
+        foreach ($items as $item) {
+            if (($types[$item] ?? '') === 'pr depart' && isset($requests[$sources[$item] ?? ''])) { $numbers[] = $requests[$sources[$item]]; }
+        }
+        if (!$numbers) { return array(); }
+        $link = array('table' => 'rutin_non_planning_header', 'column' => 'no_pengajuan', 'values' => $numbers,
+            'name' => 'PR', 'title' => 'no_pengajuan', 'fields' => array());
+        // log_refs butuh id berbeda untuk nomor pengajuan dan nomor PR dari header yang sama.
+        $number = function ($row) { $row['id'] = $row['no_pengajuan'] . '#pr-number'; return $row; };
+        return array(array('ref' => 'no_pengajuan') + $link, array('ref' => 'no_pr', 'row' => $number) + $link);
     }
 }

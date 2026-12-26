@@ -3,8 +3,12 @@ if (!defined('BASEPATH')) {
     exit('No direct script access allowed');
 }
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Price_ref_barang_stok extends Admin_Controller
 {
+    use Document_activity_hook;
+
     // Permission
     protected $viewPermission   = 'Price_Ref_Barang_Stok.View';
     protected $addPermission    = 'Price_Ref_Barang_Stok.Add';
@@ -36,7 +40,8 @@ class Price_ref_barang_stok extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null)
+                + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -47,7 +52,9 @@ class Price_ref_barang_stok extends Admin_Controller
         $this->auditData = array();
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('price_ref_barang_stok', $method, array(), array('no_doc', 'id', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('price_ref_barang_stok', $method, array(), array('no_doc', 'id', 'action', 'row_count', 'file_count', 'reason', 'outcome'))) {
+                $this->startActivity('price_ref_barang_stok', $method, $args);
+            }
         }
         if ($capture) ob_start();
         try {

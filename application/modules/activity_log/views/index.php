@@ -4,7 +4,7 @@ $h = function ($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'U
 <link rel="stylesheet" href="<?= base_url('assets/css/activity-log.css') ?>">
 <div class="activity-log" id="activity-log" data-url="<?= $h(site_url('activity_log')) ?>"
      data-from="<?= $h($date_from) ?>" data-to="<?= $h($date_to) ?>" data-ref="<?= $h($ref) ?>">
-    <div class="alert alert-info">Catatan lama Audit Trail, dan modul yang belum pindah ke Activity Log, ada di pilihan <b>Log lama</b>.</div>
+    <div class="alert alert-info">Catatan lama Audit Trail ada di pilihan <b>Log lama</b>.</div>
     <div id="al-error" class="alert alert-danger" role="alert" hidden></div>
     <div class="box box-primary"><div class="box-body">
         <div class="al-ref" id="al-ref" hidden><span>Riwayat dokumen <b id="al-ref-no"></b>, termasuk dokumen lain yang memuatnya.</span><button type="button" class="btn btn-default btn-sm" id="al-ref-all">Tampilkan semua</button></div>

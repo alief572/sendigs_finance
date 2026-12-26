@@ -114,4 +114,19 @@ foreach (array('closed_po' => 'index', 'purchase_request' => 'index', 'metode_pe
     check(!empty($page->finish(1, array())['read']), "Halaman $module tercatat");
 }
 
+// PR Departemen tertaut ke PO lewat item; '0' di header bukan nomor dokumen.
+$db->query('ALTER TABLE dt_trans_po ADD COLUMN tipe TEXT');
+$db->query('ALTER TABLE dt_trans_po ADD COLUMN idpr TEXT');
+$create('rutin_non_planning_detail', 'no_pengajuan');
+$db->query('ALTER TABLE rutin_non_planning_header ADD COLUMN no_pengajuan TEXT');
+$db->insert('rutin_non_planning_header', array('id' => 77, 'no_pengajuan' => 'PLN1', 'no_pr' => 'PRN1'));
+$db->insert('rutin_non_planning_detail', array('id' => 55, 'no_pengajuan' => 'PLN1'));
+$db->insert('tr_purchase_order', array('no_po' => 'P9', 'no_surat' => 'PO-9', 'status' => '1', 'no_pr' => '0'));
+$db->insert('dt_trans_po', array('id' => 900, 'no_po' => 'P9', 'tipe' => 'pr depart', 'idpr' => '55'));
+$linked = $activity('approval_po');
+$linked->begin('approve_po_process', array('no_po' => 'P9'));
+$db->update('tr_purchase_order', array('status' => '2'), array('no_po' => 'P9'));
+$r = $linked->finish(1, array());
+check($numbers($r) === array('PO-9', 'P9', 'PLN1', 'PRN1'), 'Tautan PR dan PO: ' . implode(',', $numbers($r)));
+
 echo "PASS: peta activity log batch 6a (PO)\n";

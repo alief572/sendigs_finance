@@ -42,6 +42,16 @@ Dijalankan di mockup [`index.html`](index.html).
 | TI-11 | Migrasi dijalankan dua kali. | Tidak ada kolom, indeks, menu, atau permission ganda. Log lama tidak berubah. |
 | TI-12 | Keterangan berisi tag HTML; Export CSV berisi teks berawalan `=`. | HTML tampil sebagai teks. Sel CSV tidak dijalankan sebagai rumus. |
 
+## Hasil uji penutupan Tahap 2 (26 Desember 2026, lokal)
+
+- **TI-01** lulus: tanpa login semua endpoint diarahkan ke login; penolakan 403 tanpa permission diuji otomatis.
+- **TI-03** lulus: tabel log dibuat tidak bisa ditulis; tiga penyimpanan master tetap berhasil dan log aplikasi tidak memuat data.
+- **TI-08** lulus: tidak ada hash password, kunci 2FA, rekening utuh, email, atau HP user di `logs`.
+- **TI-09** lulus: 102 halaman menu cakupan dibuka; halaman yang berhasil dimuat tidak menambah catatan. Halaman yang gagal dimuat karena skema lokal belum dimigrasi tercatat `Gagal`.
+- **TI-11** lulus di database buangan (`Mysql_test`).
+- **Alur pembelian**: PR Departemen sampai Request Payment tercatat dan tersambung. Pembayaran uji ditolak validasi jurnal (data lokal) dan tercatat `Bayar` gagal; posting Jurnal All tidak diulang di tahap ini.
+
+
 ## Regresi
 
 - Tes audit yang ada di `application/modules/*/tests/*audit_test.php` untuk modul tahap 1, dengan harapan baru untuk aktivitas baca (FR-07).

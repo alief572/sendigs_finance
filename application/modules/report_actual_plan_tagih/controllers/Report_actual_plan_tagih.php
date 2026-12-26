@@ -5,8 +5,12 @@ require_once dirname(__DIR__, 2).'/monitoring_piutang/libraries/Piutang_aging.ph
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Report_actual_plan_tagih extends Admin_Controller
 {
+    use Document_activity_hook;
+
     protected $viewPermission     = 'Report_Jurnal_Penerimaan.View';
     protected $addPermission      = 'Report_Jurnal_Penerimaan.Add';
     protected $managePermission = 'Report_Jurnal_Penerimaan.Manage';
@@ -1012,7 +1016,9 @@ class Report_actual_plan_tagih extends Admin_Controller
     {
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('report_actual_plan_tagih', $method, array(), array('id', 'client', 'company', 'tahun', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('report_actual_plan_tagih', $method, array(), array('id', 'client', 'company', 'tahun', 'reason', 'outcome'))) {
+                $this->startActivity('report_actual_plan_tagih', $method, array());
+            }
         }
     }
 
@@ -1020,7 +1026,8 @@ class Report_actual_plan_tagih extends Admin_Controller
     private function completeAudit($message, $status, $data)
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => array_merge($this->auditData, $data)));
+            $this->module_audit_recorder->complete($message, $status, array('data' => array_merge($this->auditData, $data))
+                + $this->activityContext($status, array_merge($this->auditData, $data)));
         }
     }
 

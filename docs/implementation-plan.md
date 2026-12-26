@@ -1,5 +1,7 @@
 ## Activity Log Tahap 2 (25 Desember 2026)
 
+Status 26-12-2026: batch 0-10 selesai di `development`; hasil penutupan ada di `docs/task-progress.md`.
+
 ### Context
 Tahap 0 dan 1 sudah ada di `development` (`e40f68ea`, `69ec042f`): halaman Activity Log, penulis log, dan pencatatan sebelum/sesudah untuk Expense, Request Payment, Pembayaran, Invoicing, dan Penerimaan. Modul lain masih mencatat dengan format lama (pilihan **Log lama**). Tahap 2 memindahkan modul sisanya.
 

@@ -104,6 +104,12 @@ Cakupan (AL-R-06): modul finance, pembelian, dan master yang ada di menu. Modul 
 | `export_excel` | Export | - |
 | `index`, `get_data_jurnal`, `get_filters`, `get_summary`, `preview`, `legacy` | Baca | Tidak dicatat bila sukses |
 
+### Batch 10: penutupan
+
+- **Harga barang stok** (`price_sup_barang_stok`, `price_ref_barang_stok`): Tambah, Edit, Hapus, Setujui, Tolak, dengan rincian harga per barang dan perubahan harga di master barang.
+- **Laporan dan halaman baca** (`costbook_stock`, `stok_gudang_barang`, `report_actual_plan_tagih`, `report_petty_cash`, `report_piutang_per_invoice`): hanya unduhan yang dicatat (Export).
+- **PR Departemen** tertaut ke PO lewat item PO.
+
 ## Ditunda
 
 Group mana saja yang termasuk Manajemen (FR-11) ditentukan nanti (AL-R-03 (1)). Ini tidak menahan implementasi, karena akses diberikan lewat Settings › Permissions.
