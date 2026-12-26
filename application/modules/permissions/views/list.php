@@ -44,6 +44,7 @@
 			<td><?= $record->nm_menu ?></td>
 			<td><?= $record->ket ?></td>
 			<td style="padding-left:20px">
+			<?= activity_history_link($record->nm_permission, 'text-muted') ?>
 			<?php if($ENABLE_VIEW) : ?>
 				<!--<a href="#dialog-popup" data-toggle="modal" onclick="PreviewPdf('')">
 				<span class="glyphicon glyphicon-print"></span>

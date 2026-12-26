@@ -126,6 +126,7 @@ $ENABLE_DELETE  = has_permission('Users.Delete');
 							</td>
 							<?php if ($ENABLE_MANAGE) : ?>
 								<td class="text-center btn-action-group">
+									<?= activity_history_link($record->username, 'btn btn-xs btn-default btn-flat') ?>
 									<a class="btn btn-xs btn-warning btn-flat" href="<?= site_url('users/setting/edit/' . $record->id_user); ?>" data-toggle="tooltip" data-placement="top" title="Edit User">
 										<i class="fa fa-pencil"></i> Edit
 									</a>

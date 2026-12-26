@@ -1,7 +1,10 @@
 <?php if (!defined('BASEPATH')) exit('No direct script access allowed');
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Users extends Front_Controller
 {
+    use Document_activity_hook;
 
     protected $id_user;
     public function __construct()
@@ -65,7 +68,8 @@ class Users extends Front_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null)
+                + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -76,7 +80,9 @@ class Users extends Front_Controller
         $this->auditData = array();
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('auth', $method, array(), array('id', 'action', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('auth', $method, array(), array('id', 'action', 'reason', 'outcome'))) {
+                $this->startActivity('users', $method, array($this->auth->user_id()));
+            }
         }
         if ($capture) ob_start();
         try {

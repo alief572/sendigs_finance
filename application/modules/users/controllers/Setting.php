@@ -7,8 +7,11 @@
  * This is controller for Users Management
  */
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Setting extends Admin_Controller
 {
+    use Document_activity_hook;
 
     /**
      * Load the models, library, etc
@@ -50,7 +53,8 @@ class Setting extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null)
+                + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -61,7 +65,9 @@ class Setting extends Admin_Controller
         $this->auditData = array();
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('users', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome', 'permission_added', 'permission_removed', 'added_count', 'removed_count'));
+            if ($this->module_audit_recorder->begin('users', $method, array(), array('id', 'action', 'row_count', 'reason', 'outcome', 'permission_added', 'permission_removed', 'added_count', 'removed_count'))) {
+                $this->startActivity('users', $method, $args);
+            }
         }
         if ($capture) ob_start();
         try {

@@ -1,3 +1,14 @@
+# Activity Log Tahap 2, batch 9b: user, hak akses, permission, menu (26 Desember 2026)
+
+- **Selesai**: peta `users` (controller Setting dan Users), `permissions`, `menus`; sambungan controller; tombol Lihat Riwayat di tiga daftar.
+- **Keputusan**: riwayat user memakai username; password dan kunci 2FA hanya sebagai penanda (nilai dibuang sebelum dibandingkan); email dan HP disamarkan; alamat dan kota hanya ditandai berubah; hak akses hanya mencatat selisihnya; hapus lewat URL meneruskan id sebagai argumen peta.
+- **Tes**: `Settings_activity_map_test.php` (termasuk pemeriksaan kebocoran), klasifikasi, dan tes modul lulus.
+- **Uji browser lulus**: user tambah, ubah, hak akses, hapus; permission dan menu tambah, ubah, hapus; 2FA (gagal konfirmasi, aktifkan, reset) lewat sesi terpisah. Akun dan data uji lokal sudah dibersihkan.
+- **Backup**: `db_backups\sendigs_20261226_sebelum_batch9b.sql`.
+- **Langkah berikutnya**: batch 10 (penutupan), setelah diminta.
+
+---
+
 # Activity Log Tahap 2, batch 9a: master data (26 Desember 2026)
 
 - **Selesai**: peta `master_bank`, `coa_expense`, `unit`, `unit_packing`, `departements`, `employees`, `accessories`, `accessories_category`, `supplier`, `master_customers` (bantuan bersama `Master_specs.php`), sambungan controller, tombol Lihat Riwayat.

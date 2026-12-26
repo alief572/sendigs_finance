@@ -7,8 +7,11 @@
  * This is controller for Menus
  */
 
+require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
+
 class Menus extends Admin_Controller
 {
+    use Document_activity_hook;
 
   //Permission
   protected $viewPermission   = "Menus.View";
@@ -38,7 +41,8 @@ class Menus extends Admin_Controller
     private function completeAudit($message, $status, $data = array())
     {
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null));
+            $this->module_audit_recorder->complete($message, $status, array('data' => $data + $this->auditData, 'sql' => null)
+                + $this->activityContext($status, $data + $this->auditData));
         }
     }
 
@@ -49,7 +53,10 @@ class Menus extends Admin_Controller
         $this->auditData = array();
         if (isset($this->load)) $this->load->library('Module_audit_recorder');
         if (isset($this->module_audit_recorder)) {
-            $this->module_audit_recorder->begin('menus', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'));
+            if ($this->module_audit_recorder->begin('menus', $method, array(), array('id', 'no_doc', 'action', 'row_count', 'file_count', 'reason', 'outcome'))) {
+                // Aksi hapus membawa id di URL, bukan sebagai parameter method.
+                $this->startActivity('menus', $method, $args ?: array(function_exists('get_instance') && isset(get_instance()->uri) ? get_instance()->uri->segment(3) : null));
+            }
         }
         if ($capture) ob_start();
         try {
