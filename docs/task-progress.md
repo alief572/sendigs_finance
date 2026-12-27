@@ -1,3 +1,14 @@
+# Modul employees dibuat view-only, hasil security audit (26 Desember 2026)
+
+- **Selesai**: endpoint tulis, lookup form, `listfamily`, dan view `add`/`edit`/`family` dihapus; `view/{id}` hanya untuk karyawan aktif `COM003`; pesan penolakan tampil di daftar; peta activity log tanpa aksi tulis.
+- **File**: `employees` (controller, peta, index, test), `activity_log/tests/Master_activity_map_test.php` (cek "(diubah)" alamat dipindah ke supplier).
+- **Tes**: employees 94 pemeriksaan PASS; suite `activity_log` dan `audit_trail` PASS, kecuali `Mysql_test` dan `Integration_test` yang tidak dijalankan (butuh `--isolated-local-db`).
+- **Uji browser lokal (127.0.0.1)**: daftar, cari, paginasi, urut; 10 URL lama 404; profil non-COM003 dan non-aktif ditolak; detail, tab keluarga dan pendidikan tampil.
+- **Belum diuji**: akun tanpa `Master_Employee.View` (tidak ada akun uji; dicakup test PHP), tombol Cetak Profil.
+- **Di luar cakupan**: CSRF nonaktif seluruh aplikasi; kunci `Dekripsi` di source; permission `Master_Employee.Add/Manage/Delete` di database; error `fixedHeader` dari `themes/admin`; method model yang menganggur.
+
+---
+
 # Activity Log Tahap 2, batch 10: penutupan (26 Desember 2026)
 
 - **Selesai**: peta `price_sup_barang_stok`, `price_ref_barang_stok`, dan lima modul laporan; teks banner; tautan PR Departemen ke PO; nomor PR `0` tidak lagi menjadi dokumen; dokumen `specs/docs/activity-log`.

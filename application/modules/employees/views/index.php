@@ -33,6 +33,7 @@ $ENABLE_VIEW = has_permission('Master_Employee.View');
 	}
 </style>
 
+<?= $this->session->flashdata('alert_data'); ?>
 <div class="box box-primary box-solid" style="border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.08);">
 	<div class="box-header with-border" style="background-color: #3c8dbc; color: #fff; border-top-left-radius: 4px; border-top-right-radius: 4px;">
 		<div class="row">

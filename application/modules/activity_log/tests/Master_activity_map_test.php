@@ -16,7 +16,6 @@ $create = function ($table, $columns, $key = 'id INTEGER PRIMARY KEY') use ($db)
 };
 $create('ms_bank', 'bank,rekening,nama,coa_bank,deleted');
 $create('ms_satuan', 'code,nama,deleted');
-$create('employees', 'name,nik,company_id,address,salary', 'id TEXT PRIMARY KEY');
 $create('new_supplier', 'kode_supplier,nama,telp,email,address,bank_account,deleted_date');
 $create('supplier_rekening', 'id_supplier,bank,nomor,atas_nama,utama');
 $create('supplier_penilaian', 'id_supplier,skor,catatan,created_at');
@@ -59,15 +58,6 @@ $unit->begin('add', array('id' => '', 'nama' => 'Rim'));
 $db->insert('ms_satuan', array('id' => 3, 'code' => 'RIM', 'nama' => 'Rim', 'deleted' => 'N'));
 $has($unit->finish(1, array('id' => '3')), array('Satuan Rim|Kode|>RIM'));
 
-// Employee: NIK disamarkan, alamat dan gaji hanya ditandai.
-$db->insert('employees', array('id' => 'E1', 'name' => 'Budi', 'nik' => '3174000011112222', 'address' => 'Jalan Rahasia 1', 'salary' => '5000000'));
-$employee = $activity('employees');
-$employee->begin('edit', array('name' => 'Budi'), array('E1'));
-$db->update('employees', array('address' => 'Jalan Rahasia 2', 'salary' => '7500000'), array('id' => 'E1'));
-$r = $employee->finish(1, array('id' => 'E1'));
-$has($r, array('Employee Budi|Alamat|(tersembunyi)>(tersembunyi) (diubah)', 'Employee Budi|Gaji|(tersembunyi)>(tersembunyi) (diubah)'));
-$secret($r, array('Rahasia', '5000000', '7500000', '3174000011112222'));
-
 // Supplier: kontak dan rekening disamarkan; tabel rekening ikut.
 $supplier = $activity('supplier');
 $supplier->begin('add', array('id' => ''));
@@ -77,6 +67,11 @@ $r = $supplier->finish(1, array('id' => '5'));
 check($r['action'] === 'Tambah' && $r['ref_no'] === 'PT Pemasok', 'Tambah supplier');
 $has($r, array('Supplier PT Pemasok|Telepon|>********7890', 'Rekening BNI|Nomor rekening|>******1234', 'Supplier PT Pemasok|Alamat|>(tersembunyi)'));
 $secret($r, array('081234567890', 'finance@pemasok', 'Jalan Gudang', '5550001234'));
+$supplier->begin('add', array('id' => '5'));
+$db->update('new_supplier', array('address' => 'Jalan Gudang 10'), array('id' => 5));
+$r = $supplier->finish(1, array('id' => '5'));
+$has($r, array('Supplier PT Pemasok|Alamat|(tersembunyi)>(tersembunyi) (diubah)'));
+$secret($r, array('Jalan Gudang'));
 
 // Customer: header, PIC, dan kategori; semua kontak disamarkan.
 $customer = $activity('master_customers');
