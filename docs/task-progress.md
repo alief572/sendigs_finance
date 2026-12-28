@@ -7087,3 +7087,31 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Akibat lanjutan yang ditemukan saat uji dan sudah diperbaiki: `no_reff` accounting jurnal PO semula nomor RI, sehingga pengaman dobel posting Payment (`Payment_reference::assertNoAccounting`, `Payment_posting`) memblokir posting Payment RI tersebut. `Po_posting::no_reff` sekarang memakai nomor PO (juga di preview). Pengaman Payment tidak diubah.
 - Uji nyata di dev (diulang dari baseline): 3 departemen → Incoming PO masuk buku STM, Sustain, Vuca; alur DP 20% lengkap dengan 2 Payment (DP dan pelunasan + PPh 23); 7 transaksi terposting. Buku STM: Uang Muka, Unbill, Hutang nol. Data uji dibatalkan; sisa beda hanya `logs` dan sesi.
 - Belum diuji: posting PO stok (1104-01-01), RI multi PO dengan kode `no_reff` baru (hanya tes unit), departemen COM004/005 (tidak terpetakan, posting diblokir; sama dengan Request Payment).
+
+## 28 Desember 2026: Migrasi Activity Log di dev .106
+
+- `activity_log/migrations/001`, `002`, `003` dijalankan di `db_sendigs_ss` pada 206.84.97.106 (atas permintaan user). Production belum.
+- Terverifikasi: kolom `logs.action/ref_no/changes`, tabel `log_refs`, index, permission `Activity_Log.View` (1917), menu 498 menjadi Activity Log. Jumlah baris `logs` tetap 4829.
+- Belum dicek: versi kode di server `.106` dan uji browser. Rollback menu: `003_rollback_activity_log_menu.sql`.
+
+## 28 Desember 2026: Migrasi Supplier, RFQ, PO versi 2 di DB lokal
+
+- Dijalankan di `db_sendigs_ss` lokal (atas permintaan user): `supplier/001`, `metode_pembelian/001` dan `003`, `purchase_order/002` dan `004`. Tidak dikembalikan.
+- Backup sebelum migrasi: `C:\Users\Febry\db_backups\sendigs_20261228_sebelum_po_rfq.sql`.
+- `config/po.php` lokal `po_alur_v2 = true` (belum di-commit; versi commit `false`).
+- COA debit Incoming `departemen`/`asset` masih kosong. Uji browser tidak dilakukan.
+
+## 28 Desember 2026: Create PO versi 2 disamakan dengan mockup (lokal, belum commit)
+
+- Rencana: bagian akhir `docs/implementation-plan.md`. Fase 1–4 selesai.
+- Fase 1: total form lama dihitung dari sisa qty per tipe (`add_purchaseorder.php`). PR261200001 = 7.326. PO tersimpan lokal konsisten.
+- Fase 2: `views/index_pr_v2.php` + `libraries/Po_pr.php` (Pilih PR: jenis, item sisa, tag RFQ, pop-up alasan, pilih pemenang RFQ).
+- Fase 3: `controllers/Po_create.php` + `views/po_create.php`, total dihitung server, tanpa diskon, kolom Jenis. `proses` mengarahkan PR Stok/Departemen ke sini saat sakelar aktif.
+- Migrasi `purchase_order/006_po_item_jenis.sql` (rollback `007_*`) sudah di DB lokal saja. `.106` BELUM; wajib dijalankan sebelum deploy kode.
+- Keputusan user: tanpa diskon di Create PO; Jenis Barang/Jasa disimpan.
+- Tes: `Po_create_test` 12 PASS; semua tes `purchase_order` PASS; `Rfq_rules` 26 PASS.
+- Browser lokal (admin): tolak tanpa supplier / qty lebih / tanpa alasan; simpan penunjukan langsung partial, dari RFQ, PR Departemen; daftar, View, Edit, Approval PO terbaca. Data uji dihapus. Backup: `C:\Users\Febry\db_backups\sendigs_20261228_sebelum_uji_po_create.sql`.
+- Belum: approve oleh user kedua, lampiran diunggah sungguhan, klik ganda, akun non-admin, RFQ multi pemenang.
+- Temuan lama di luar cakupan: View PO (`view_po`) menampilkan Sub Total dan Description tidak sesuai data tersimpan.
+
+- Update: `purchase_order/006_po_item_jenis.sql` sudah dijalankan di `.106` (`db_sendigs_ss`), 28 Des 2026. Production belum. Kode di-commit dan push ke `development`; `config/po.php` tidak ikut.

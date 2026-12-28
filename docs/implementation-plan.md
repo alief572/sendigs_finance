@@ -1204,3 +1204,58 @@ Selesai bila semua skenario lolos, tampilan sesuai mockup, dan hasil (screenshot
 - Pengaturan SMTP untuk Email RFQ / PO belum saya cek; diperiksa di A3, bila belum ada maka Print PDF jalan dulu.
 - Ukuran maksimal lampiran belum ditentukan; default 10 MB.
 - Belum termasuk: deploy ke production dan porting ke `upgrade/php-8.5` (dilakukan per rilis bila kamu minta).
+
+
+---
+
+# Rencana: Samakan Create PO dengan mockup, dan perbaiki bug total
+
+## Context
+Di browser lokal, Pilih PR dan Create PO masih tampilan lama. Field versi 2 hanya ditempel di bawah form lama (`views/_po_v2.php`), tidak sesuai mockup `specs/docs/po/index.html` (`rPrPick` baris 1333, `rPoForm` baris 1373).
+
+Ada juga bug: item yang qty-nya sudah habis di-PO masih ikut dijumlahkan (PR261200001 tampil 105.326, seharusnya 7.326). Penyebabnya di `views/add_purchaseorder.php`: kolom qty memakai sisa (baris 325 dan 330), tetapi nilai memakai qty PR penuh (sekitar baris 270). Query "sudah di-PO" juga tidak menyaring `tipe`, sehingga `idpr` dari tabel PR berbeda bisa bertabrakan.
+
+Keputusan user: **tanpa diskon** (persis mockup), dan **kolom Jenis (Barang/Jasa) disimpan ke database**.
+
+Path di bawah relatif ke `application/modules/purchase_order/`.
+
+## Fase 1: Bug total di form lama
+Form lama tetap dipakai PR Asset, project consultant, dan saat sakelar mati, jadi tetap diperbaiki.
+- `views/add_purchaseorder.php`: hitung nilai dari sisa qty; query sisa menyaring `tipe` (stok = `NULL`/`''`); baris bersisa ≤ 0 tidak ditampilkan.
+- Cek read-only apakah ada PO tersimpan yang totalnya ikut salah. Hanya dilaporkan, data tidak diubah.
+
+**Selesai bila:** PR261200001 tampil 7.326.
+
+## Fase 2: Halaman Pilih PR (saat sakelar aktif)
+- View baru `views/index_pr_v2.php`; `renderAddPurchaseOrder` memilihnya bila `Po_v2::active()`, `index_pr.php` tidak diubah.
+- Sesuai mockup: judul dan petunjuk, filter status, tombol Kembali, kolom Jenis PR, Item (sisa), Status beserta keterangannya, dan tag RFQ (belum disetujui = terkunci; disetujui = "PO dari hasil RFQ").
+- Data item sisa dan status RFQ disiapkan di controller/library (bukan query di view). Dipakai ulang oleh Fase 3.
+- "Proses PO": wajib satu jenis PR; PR dengan RFQ disetujui harus sendirian lalu membuka form dari RFQ; tanpa RFQ muncul pop-up alasan penunjukan langsung.
+
+**Selesai bila:** tampilan sama dengan mockup dan ketiga aturan di atas jalan.
+
+## Fase 3: Form Create PO baru (PR Stok dan Departemen)
+- Controller baru `controllers/Po_create.php` + `views/po_create.php`, mengikuti pola `Po_edit` (total **dihitung server**). `proses` mengarahkan ke sini bila sakelar aktif dan PR Stok/Departemen; Asset dan consultant tetap ke form lama.
+- Alasan tidak menambal `SaveNew`: ia mempercayai total dari browser.
+- Tiga bagian bernomor:
+  1. **Supplier & PR:** supplier aktif dari Master Supplier, rekening terisi otomatis, Department (dari PR; PR Stok tidak punya sehingga dipilih, wajib, karena menentukan company jurnal).
+  2. **Detail PO:** tanggal, currency IDR, keterangan, satu pilihan PPN 11% / tanpa PPN, ongkir, lampiran, Pengambilan PR, tabel item 9 kolom (centang, Item, Jenis, Qty PR, PO Qty, Unit Price + selisih harga PR, Nilai, PPN, Total).
+  3. **TOP:** DP/Progress, tombol isi cepat, penanda total 100%, Value dan % saling mengisi.
+- Label "BARU" dan catatan oranye mockup tidak disalin.
+- Simpan, dalam `Po_post::write` (lock + transaksi): kunci baris PR, cek ulang sisa qty (menolak klik ganda / PO bersamaan), tulis header, item, baris ongkir, TOP, lampiran, `po_number` di header PR.
+- Dipakai ulang: `Po_v2::hitung` (diskon 0), `Po_v2::check_files` / `store_files`, `Po_journal::check_top`, `Rfq_model::po_context` / `po_check` / `po_link`, `Pr_model::generate_code` / `BuatNomor`, `Supplier_rules::where_aktif`.
+- Tambahkan aksi baru ke `libraries/Purchase_order_activity_map.php` dan `Po_specs.php` (Activity Log), izin `Purchase_Order.Add`.
+- Migrasi `migrations/006_po_item_jenis.sql` (+ `007_rollback_…`): `dt_trans_po.jenis_item VARCHAR(6) NULL`. Dijalankan di lokal. `.106` hanya setelah diminta, dan **harus sebelum** kodenya di-deploy.
+
+**Selesai bila:** PO dari ketiga jalur (RFQ, penunjukan langsung, partial) tersimpan dengan angka benar dan bisa di-approve.
+
+## Fase 4: Verifikasi
+- Test baru `tests/Po_create_test.php`: total (PPN/non-PKP/ongkir), tolak qty melebihi sisa, TOP bukan 100%, Penuh vs Partial.
+- Jalankan ulang test `tests/` di `purchase_order` dan RFQ; bandingkan dengan kegagalan yang sudah ada sebelum perubahan.
+- Browser (localhost), berdampingan dengan mockup: Pilih PR → form → simpan → Approval PO → View PO → Edit PO. PO uji dihapus setelahnya, setelah backup database lokal.
+- Salin rencana ke `docs/implementation-plan.md`, perbarui `docs/task-progress.md` tiap fase. Tanpa commit/push kecuali diminta.
+
+## Di luar cakupan
+- Tampilan View PO, Approval PO, Receive Invoice, Incoming.
+- Edit PO masih punya kolom diskon (PO baru nilainya 0). Perlu diselaraskan belakangan kalau mau konsisten.
+- `config/po.php` tetap tidak di-commit dalam keadaan `true`.

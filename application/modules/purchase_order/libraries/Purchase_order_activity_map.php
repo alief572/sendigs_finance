@@ -20,11 +20,12 @@ return array(
         'saveEditInventorylama' => 'Edit',
         'saveEditInventoryOld' => 'Edit',
         'po_edit_save' => 'Edit',
+        'po_create_save' => 'Tambah',
         'po_setting_save' => 'Edit',
         'po_email_kirim' => 'Kirim Email',
     ),
     'reads' => array(
-        'po_lampiran', 'po_email_form', 'po_edit', 'po_setting', 'index', 'add', 'edit', 'Lihat', 'add_pr', 'CariKurs', 'EditHeader',
+        'po_lampiran', 'po_email_form', 'po_edit', 'po_create', 'po_setting', 'index', 'add', 'edit', 'Lihat', 'add_pr', 'CariKurs', 'EditHeader',
         'detail', 'editPenawaran', 'View', 'viewPenawaran', 'viewBentuk', 'addPenawaran', 'AddMaterial', 'AddMaterial_Direct',
         'LockMatrial', 'CariPrice', 'CariPPN', 'HitungHarga', 'UbahImport', 'TotalWeight', 'CariIdMaterial', 'HitungUP', 'Hitjumlah',
         'CariNamaMaterial', 'CariDescripitionMaterial', 'CariPanjangMaterial', 'CariLebarMaterial', 'FormInputKurs', 'CariQtyMaterial',
@@ -58,7 +59,7 @@ return array(
             return $specs;
         }
         if ($method === 'po_cetak') { return $ctx['created'] ? array() : Po_specs::document($ctx['args'][0] ?? '', $labels); }
-        if ($method === 'SaveNew') {
+        if ($method === 'SaveNew' || $method === 'po_create_save') {
             // Nomor PO baru ada setelah disimpan.
             return $ctx['created'] ? Po_specs::document($ctx['result']['id'] ?? '', $labels) : array();
         }

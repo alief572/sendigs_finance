@@ -1,0 +1,170 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+/**
+ * Item PR beserta sisa qty, dipakai Pilih PR dan Create PO alur versi 2.
+ * Sisa = qty PR dikurangi qty yang sudah di-PO pada tipe yang sama.
+ */
+class Po_pr
+{
+    /** tipe di dt_trans_po => label jenis PR */
+    const TIPE = array('' => 'Stok', 'pr depart' => 'Departemen', 'pr asset' => 'Asset', 'project consultant' => 'Project Consultant');
+    const JENIS_ITEM = array('Barang', 'Jasa');
+
+    private $db;
+
+    public function __construct($db = null)
+    {
+        $this->db = $db ?: get_instance()->db;
+    }
+
+    /**
+     * Baris item PR untuk daftar so_number / no_pengajuan / code_plan. $lock mengunci baris detail PR
+     * sampai transaksi selesai (dipakai saat simpan).
+     */
+    public function items(array $so, $lock = false)
+    {
+        if (!$so) return array();
+        $akhir = $lock ? ' FOR UPDATE' : '';
+        $rows = array_merge(
+            $this->rows("SELECT d.id, d.so_number AS so, p.no_pr, '' AS tipe, d.id_material AS idmaterial,
+                    COALESCE(NULLIF(c.nama,''), a.stock_name, '') AS nama, COALESCE(NULLIF(c.code,''), a.id_stock, '') AS kode,
+                    '' AS spec, COALESCE(u.code, v.code, '') AS unit, d.propose_purchase AS qty_pr, d.price_ref AS harga_pr, NULL AS id_dept
+                FROM material_planning_base_on_produksi_detail d
+                LEFT JOIN material_planning_base_on_produksi p ON p.so_number = d.so_number
+                LEFT JOIN new_inventory_4 c ON c.code_lv4 = d.id_material
+                LEFT JOIN accessories a ON a.id = d.id_material
+                LEFT JOIN ms_satuan u ON u.id = c.id_unit
+                LEFT JOIN ms_satuan v ON v.id = a.id_unit
+                WHERE d.so_number IN ? AND d.status_app = 'Y' ORDER BY d.so_number, d.id" . $akhir, array($so)),
+            $this->rows("SELECT d.id, d.no_pengajuan AS so, h.no_pr, 'pr depart' AS tipe, '' AS idmaterial, d.nm_barang AS nama, d.nm_barang AS kode,
+                    d.spec, COALESCE(u.code, '') AS unit, d.qty AS qty_pr, d.harga AS harga_pr, h.id_dept
+                FROM rutin_non_planning_detail d
+                JOIN rutin_non_planning_header h ON h.no_pengajuan = d.no_pengajuan
+                LEFT JOIN ms_satuan u ON u.id = d.satuan
+                WHERE d.no_pengajuan IN ? ORDER BY d.no_pengajuan, d.id" . $akhir, array($so))
+        );
+        $sudah = $this->sudah_po(array_column($rows, 'id'));
+        foreach ($rows as &$r) {
+            $kunci = $r['tipe'] . '|' . $r['id'];
+            $r['ordered'] = isset($sudah[$kunci]) ? $sudah[$kunci] : 0.0;
+            $r['sisa'] = max(0.0, round((float)$r['qty_pr'] - $r['ordered'], 2));
+            $r['qty_pr'] = (float)$r['qty_pr'];
+            $r['harga_pr'] = (float)$r['harga_pr'];
+        }
+        unset($r);
+        return $rows;
+    }
+
+    private function sudah_po(array $ids)
+    {
+        if (!$ids) return array();
+        $out = array();
+        foreach ($this->rows("SELECT idpr, COALESCE(tipe,'') AS tipe, SUM(qty) AS q FROM dt_trans_po WHERE idpr IN ? GROUP BY idpr, COALESCE(tipe,'')", array(array_map('strval', $ids))) as $r) {
+            $out[$r['tipe'] . '|' . $r['idpr']] = (float)$r['q'];
+        }
+        return $out;
+    }
+
+    /**
+     * Daftar untuk halaman Pilih PR. $headers = hasil Pr_model::cariPurchaserequest().
+     * PR Stok / Departemen tanpa sisa disembunyikan; Asset dan consultant mengikuti aturan halaman lama.
+     */
+    public function daftar(array $headers)
+    {
+        $tipe = array('pr material' => '', 'pr depart' => 'pr depart', 'pr asset' => 'pr asset', 'project consultant' => 'project consultant');
+        $so = array();
+        foreach ($headers as $h) {
+            if ($h->tipe_pr === 'pr material' || $h->tipe_pr === 'pr depart') $so[] = $h->so_number;
+        }
+        $items = array();
+        foreach ($this->items($so) as $r) $items[$r['tipe'] . '|' . $r['so']][] = $r;
+
+        $out = array();
+        foreach ($headers as $h) {
+            if (!isset($tipe[$h->tipe_pr])) continue;
+            $t = $tipe[$h->tipe_pr];
+            $row = array('so' => (string)$h->so_number, 'no_pr' => $h->no_pr, 'tgl' => $h->tgl_so, 'requestor' => $h->nama_user,
+                'tipe' => $t, 'param' => (string)$h->so_number, 'items' => array(), 'partial' => false);
+            if ($t === '' || $t === 'pr depart') {
+                $semua = isset($items[$t . '|' . $h->so_number]) ? $items[$t . '|' . $h->so_number] : array();
+                foreach ($semua as $it) {
+                    if ($it['ordered'] > 0) $row['partial'] = true;
+                    if ($it['sisa'] > 0) $row['items'][] = $it;
+                }
+                if (!$row['items']) continue;
+            } elseif ($t === 'pr asset') {
+                $plan = $this->rows('SELECT id, code_plan, nama_asset, rev_qty FROM asset_planning WHERE no_pr = ?', array($h->no_pr));
+                $sudah = $this->sudah_po(array_column($plan, 'id'));
+                $total = 0;
+                $ordered = 0;
+                foreach ($plan as $p) {
+                    $q = isset($sudah['pr asset|' . $p['id']]) ? $sudah['pr asset|' . $p['id']] : 0;
+                    $total += (float)$p['rev_qty'];
+                    $ordered += $q;
+                    if ((float)$p['rev_qty'] > $q) $row['items'][] = array('nama' => $p['nama_asset'], 'sisa' => (float)$p['rev_qty'] - $q, 'unit' => 'Pcs');
+                }
+                if ($plan && $ordered >= $total) continue;
+                if ($plan) $row['param'] = (string)$plan[0]['code_plan'];
+                $row['partial'] = $ordered > 0;
+            } else {
+                if ($this->sudah_po(array($h->so_number))) {
+                    $sudah = $this->sudah_po(array($h->so_number));
+                    if (isset($sudah['project consultant|' . $h->so_number])) continue;
+                }
+                $row['items'][] = array('nama' => 'Project consultant', 'sisa' => 1, 'unit' => 'Item');
+            }
+            $out[] = $row;
+        }
+        return $out;
+    }
+
+    /** RFQ yang masih berjalan per item PR: "tipe|id" => [id, no_rfq, status]. */
+    public function rfq_aktif()
+    {
+        $tipe = array('stok' => '', 'departemen' => 'pr depart', 'asset' => 'pr asset');
+        $out = array();
+        foreach ($this->rows("SELECT i.id_pr_detail, r.jenis_pr, r.id, r.no_rfq, r.status FROM tr_rfq_item i JOIN tr_rfq r ON r.id = i.id_rfq WHERE r.status <> 'po'") as $r) {
+            $out[$tipe[$r['jenis_pr']] . '|' . $r['id_pr_detail']] = array('id' => (int)$r['id'], 'no_rfq' => $r['no_rfq'], 'status' => $r['status']);
+        }
+        return $out;
+    }
+
+    /**
+     * Cocokkan baris form dengan sisa PR. $input[id] = [on, qty, harga, jenis]. Mengembalikan item yang diambil.
+     * Melempar InvalidArgumentException dengan pesan untuk user.
+     */
+    public static function pilih(array $items, array $input, $mode)
+    {
+        if (!in_array($mode, array('penuh', 'partial'), true)) throw new InvalidArgumentException('Pilih Pengambilan PR (Penuh / Partial).');
+        $ambil = array();
+        $semua = true;
+        foreach ($items as $it) {
+            if ($it['sisa'] <= 0) continue;
+            $in = isset($input[$it['id']]) && is_array($input[$it['id']]) ? $input[$it['id']] : array();
+            if (empty($in['on'])) {
+                $semua = false;
+                continue;
+            }
+            $qty = (float)str_replace(',', '', (string)(isset($in['qty']) ? $in['qty'] : ''));
+            $harga = (float)str_replace(',', '', (string)(isset($in['harga']) ? $in['harga'] : ''));
+            $jenis = isset($in['jenis']) ? (string)$in['jenis'] : '';
+            if ($qty <= 0 || $qty > $it['sisa'] + 0.00001) throw new InvalidArgumentException('PO Qty "' . $it['nama'] . '" harus lebih dari 0 dan tidak melebihi sisa (' . $it['sisa'] . ').');
+            if ($harga <= 0) throw new InvalidArgumentException('Unit Price "' . $it['nama'] . '" wajib diisi.');
+            if (!in_array($jenis, self::JENIS_ITEM, true)) throw new InvalidArgumentException('Pilih Jenis (Barang / Jasa) untuk "' . $it['nama'] . '".');
+            if ($qty < $it['sisa'] - 0.00001) $semua = false;
+            $ambil[] = $it + array('qty' => $qty, 'harga' => $harga, 'jenis' => $jenis);
+        }
+        if (!$ambil) throw new InvalidArgumentException('Centang minimal satu item.');
+        if ($mode === 'penuh' && !$semua) throw new InvalidArgumentException('Pengambilan Penuh: semua item PR harus dicentang dengan qty penuh.');
+        if ($mode === 'partial' && $semua) throw new InvalidArgumentException('Semua sisa PR diambil; pilih Pengambilan Penuh.');
+        return $ambil;
+    }
+
+    private function rows($sql, $bind = array())
+    {
+        $q = $this->db->query($sql, $bind);
+        if ($q === false) throw new RuntimeException('Query PR gagal.');
+        return $q->result_array();
+    }
+}

@@ -3576,12 +3576,43 @@ class Purchase_order extends Admin_Controller
 			$this->template->set('filter_status', $filter_status);
 		}
 		$this->template->title('Purchase Order');
-		$this->template->render('index_pr');
+		require_once __DIR__ . '/../libraries/Po_v2.php';
+		if (!Po_v2::active()) {
+			$this->template->render('index_pr');
+			return array('row_count' => count($data));
+		}
+		require_once __DIR__ . '/../libraries/Po_pr.php';
+		$pr = new Po_pr($this->db);
+		$this->load->model('metode_pembelian/Rfq_model', 'rfq_src');
+		$rfq_aktif = $pr->rfq_aktif();
+		// Pemenang yang belum dibuatkan PO, untuk PR dengan RFQ disetujui.
+		$menang = array();
+		foreach ($rfq_aktif as $q) {
+			if ($q['status'] !== 'disetujui' || isset($menang[$q['id']])) continue;
+			$rfq = $this->rfq_src->get($q['id']);
+			$menang[$q['id']] = array();
+			foreach (Rfq_model::winners($rfq, Rfq_model::picks($rfq, 'id_menang')) as $sid => $g) {
+				if ($g['supplier']['po_no']) continue;
+				$menang[$q['id']][] = array('sup' => (int)$sid, 'nama' => $g['supplier']['nama'], 'jumlah' => count($g['items']),
+					'param' => implode(';', array_unique(array_column($g['items'], 'so_number'))));
+			}
+		}
+		$this->template->set(array('rows' => $pr->daftar($data), 'rfq_aktif' => $rfq_aktif, 'menang' => $menang));
+		$this->template->render('index_pr_v2');
 		return array('row_count' => count($data));
 	}
 
 	public function proses()
 	{
+		// Alur versi 2: PR Stok / Departemen memakai form baru; Asset dan consultant tetap form lama.
+		require_once __DIR__ . '/../libraries/Po_v2.php';
+		$param = Po_v2::active() ? $this->input->get('param') : null;
+		if (is_string($param)) {
+			require_once __DIR__ . '/../libraries/Po_pr.php';
+			if ((new Po_pr($this->db))->items(explode(';', $param))) {
+				redirect('purchase_order/po_create?' . http_build_query($this->input->get()));
+			}
+		}
 		$this->auditedPage(__FUNCTION__, 'form input purchase order', 'renderProses');
 	}
 

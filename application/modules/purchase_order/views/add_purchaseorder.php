@@ -232,9 +232,9 @@ $ENABLE_DELETE  = has_permission('Purchase_Request.Delete');
 
 												foreach ($results['getitemso'] as $value) {
 
-													$get_trans_po = $this->db->get_where('dt_trans_po', ['idpr' => $value->id])->num_rows();
-
-													$get_qty_all_po = $this->db->query("SELECT IF(SUM(a.qty) IS NOT NULL, SUM(a.qty), 0) AS qty_all_po FROM dt_trans_po a WHERE a.idpr = '" . $value->id . "'")->row();
+													// Sisa = qty PR dikurangi yang sudah di-PO; tipe disaring karena idpr tabel PR berbeda bisa sama.
+													$sisa = $value->propose_purchase - $this->db->query("SELECT COALESCE(SUM(qty), 0) AS q FROM dt_trans_po WHERE idpr = ? AND COALESCE(tipe, '') = ?", array($value->id, $value->tipe_pr))->row()->q;
+													if ($sisa <= 0) continue;
 
 													// echo '<tr><td>' . $value->nm_material . '</td></tr>';
 
@@ -269,14 +269,14 @@ $ENABLE_DELETE  = has_permission('Purchase_Request.Delete');
 
 															$harga_cons = (!empty($get_harga_cons)) ? $get_harga_cons->harga : 0;
 															$readonly_cons = 'readonly';
-															$total = ($harga_cons * $get_harga_cons->qty);
+															$total = $harga_cons * $sisa;
 														}
 														if ($value->tipe_pr == '') {
 															$get_harga_cons = $this->db->get_where('material_planning_base_on_produksi_detail', ['id' => $value->id])->row();
 
 															$harga_cons = (!empty($get_harga_cons)) ? $get_harga_cons->price_ref : 0;
 															$readonly_cons = 'readonly';
-															$total = ($harga_cons * $get_harga_cons->propose_purchase);
+															$total = $harga_cons * $sisa;
 														}
 													}
 
@@ -322,12 +322,12 @@ $ENABLE_DELETE  = has_permission('Purchase_Request.Delete');
 												  
 													<td><input type='text' class='form-control input-sm' name='dt[" . $key . "][description]' id='dt_description_" . $key . "' value=''></td>
 												  
-												  <td><input type='text' class='form-control input-sm' id='dt_pr_" . $key . "' name='dt[" . $key . "][pr]' value='" . ($value->propose_purchase - $get_qty_all_po->qty_all_po)  . "' readonly ></td>
+												  <td><input type='text' class='form-control input-sm' id='dt_pr_" . $key . "' name='dt[" . $key . "][pr]' value='" . $sisa  . "' readonly ></td>
 												  
 													<td hidden><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][width]' id='dt_width_" . $key . "'  value='" . $width . "'></td>
 													<td hidden><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][length]' id='dt_length_" . $key . "'  value='" . $length . "'></td>
 													<td><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][totalweight]' id='dt_totalweight_" . $key . "' value='" . $total_weight . "'  onkeyup='HitAmmount(" . $key . ")'>
-																		<input type='text' class='form-control input-sm' id='dt_qty_" . $key . "' name='dt[" . $key . "][qty]' value='" . ($value->propose_purchase - $get_qty_all_po->qty_all_po) . "' onkeyup='HitAmmount(" . $key . ")'>
+																		<input type='text' class='form-control input-sm' id='dt_qty_" . $key . "' name='dt[" . $key . "][qty]' value='" . $sisa . "' onkeyup='HitAmmount(" . $key . ")'>
 																
 															</td>
 															<td class='text-center'>" . ucfirst($value->unit_measure) . "</td>
