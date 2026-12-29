@@ -86,3 +86,7 @@ Request bersamaan: 3 request Incoming menghasilkan 1 dokumen, 3 request RI mengh
 ## Bukti
 
 `C:\Users\Febry\db_backups\uji_po_20261229\`: backup sebelum uji, dan `sesudah_uji\` berisi database lengkap dengan data uji. Screenshot hanya dilihat selama sesi, tidak disimpan sebagai file.
+
+## Tambahan 29 Desember 2026: Payment List
+
+RI yang sudah dibayar ternyata tampil di tab PR dan Non PR sekaligus; terlewat pada verifikasi di atas. Sudah diperbaiki: RI dipilih dari **Pembayaran PR** dan hanya tampil di tab PR. Ini berbeda dari mockup dan `test-case-po.md`, yang masih menulis "Pembayaran Non PR".

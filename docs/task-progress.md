@@ -7150,3 +7150,12 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Tes: 118 dijalankan, 11 gagal, semuanya juga gagal di HEAD.
 - DB lokal sudah di-restore, 6 database identik dengan backup `C:\Users\Febry\db_backups\uji_po_20261229\` (`sesudah_uji\` = kondisi dengan data uji). COA departemen kembali kosong.
 - Berikutnya: 5 keputusan user di laporan; uji akun non-admin, PO dari RFQ, PO Asset, dan email.
+
+## 29 Desember 2026: Pembayaran invoice PO (RI) pindah ke Pembayaran PR (selesai, di-commit ke `development`)
+
+- File: `pembayaran_material` (`Rp_transfer_payment::queuePage` + `jenis`, `get_list_rp_transfer`, `list_request_payment`, `transfer_payment`, `transfer_draft`, `payment_list_rows` di model, 3 view), `request_payment/views/transfer_tutorial.php`.
+- Keputusan: penanda `exp_inv_po`, bukan awalan nomor, karena pengajuan periodik juga berawalan `PI-`. Tab PR dan Non PR memakai satu query, 1 baris per payment; sebelumnya RI tampil di dua tab dan total transfer gabungan terulang per dokumen.
+- Tes: `Po_payment_list_mysql_test` (baru, 25), `Selection_test`, `Success_redirect_test` lulus; kegagalan lain sama dengan daftar lama.
+- Browser: RI-2026-12-000016 dibayar dari Pembayaran PR (BK--1226-0012, Dr Hutang / Cr Bank 1.665.000), redirect ke `/1`, tidak ada di Non PR; 388 baris lama = 382 Non PR + 6 PR. DB lokal dikembalikan, 6 database identik.
+- Belum diuji di browser: transfer campuran (hanya tes query) dan `transfer_draft` (hanya render view).
+- Berikutnya: beri tahu pemilik `specs` bahwa RI dibayar lewat Pembayaran PR. Tanpa migrasi.

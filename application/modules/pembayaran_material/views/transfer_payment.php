@@ -106,7 +106,7 @@ include dirname(__DIR__, 2) . '/request_payment/views/transfer_tutorial.php';
 		</table></div>
 		<p class="text-muted" style="font-size:12px">Dijurnal per dokumen walau transfernya digabung. Bank dikredit 2 baris per transfer: TRF (Payment Bank) dan BIAYA TRANSFER (Bank Charge). Baris bernilai 0 tidak diposting. Posting lewat Jurnal All.</p>
 		<button class="btn btn-success btn-sm" type="submit" disabled><i class="fa fa-save"></i> Submit</button>
-		<a href="<?= site_url('pembayaran_material/list_request_payment/2') ?>" class="btn btn-danger btn-sm"><i class="fa fa-reply"></i> Back</a>
+		<a href="<?= site_url('pembayaran_material/list_request_payment/' . $jenis) ?>" class="btn btn-danger btn-sm"><i class="fa fa-reply"></i> Back</a>
 	</div>
 </form>
 <script>
@@ -282,7 +282,7 @@ include dirname(__DIR__, 2) . '/request_payment/views/transfer_tutorial.php';
 			.done(response => {
 				if (Number(response.status) === 1) {
 					alert(response.pesan);
-					window.location.href = <?= json_encode(site_url('pembayaran_material/list_request_payment/2')) ?>;
+					window.location.href = <?= json_encode(site_url('pembayaran_material/list_request_payment/' . $jenis)) ?>;
 					return;
 				}
 				message(response.pesan, true);

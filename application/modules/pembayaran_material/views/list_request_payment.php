@@ -112,7 +112,7 @@
 			serverSide: true,
 			processing: true,
 			order: [],
-			ajax: {type: 'POST', url: <?= json_encode(site_url('pembayaran_material/get_list_rp_transfer')) ?>, dataSrc: function (json) {
+			ajax: {type: 'POST', url: <?= json_encode(site_url('pembayaran_material/get_list_rp_transfer')) ?>, data: {jenis_payment: <?= json_encode((string) $jenis_payment) ?>}, dataSrc: function (json) {
 				if (json.selection_error) { alert(json.selection_error); }
 				if (json.selected_count !== undefined) { window.rpSelectedCount(json.selected_count); }
 				$('[data-count="baru"]').text(json.recordsTotal);

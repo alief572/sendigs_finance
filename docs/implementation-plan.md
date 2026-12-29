@@ -1259,3 +1259,9 @@ Form lama tetap dipakai PR Asset, project consultant, dan saat sakelar mati, jad
 - Tampilan View PO, Approval PO, Receive Invoice, Incoming.
 - Edit PO masih punya kolom diskon (PO baru nilainya 0). Perlu diselaraskan belakangan kalau mau konsisten.
 - `config/po.php` tetap tidak di-commit dalam keadaan `true`.
+
+## 29 Desember 2026: Pembayaran invoice PO (RI) pindah ke Pembayaran PR
+
+- Tujuan: transfer yang memuat invoice PO (`tr_expense.exp_inv_po = 1`) dipilih dari Pembayaran PR dan tampil hanya di tab PR. Transfer campuran ikut PR secara utuh. Proses bayar dan jurnal tidak berubah.
+- Fase 1: antrean, Payment List, Back/redirect. Fase 2: tes otomatis. Fase 3: uji browser di DB lokal lalu restore. Ketiganya selesai.
+- Di luar cakupan: DPM tetap seperti sebelumnya; `specs` tidak diubah.

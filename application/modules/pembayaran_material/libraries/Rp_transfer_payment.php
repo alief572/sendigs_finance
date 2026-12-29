@@ -53,12 +53,26 @@ final class Rp_transfer_payment
         return $transfer;
     }
 
-    /** Antrean transfer siap bayar untuk DataTables server-side. $orderColumn = indeks kolom di view. */
-    public static function queuePage($db, $search = '', $start = 0, $length = 10, $orderColumn = null, $direction = 'asc')
+    /** Daftar asal dokumen: 1 = Pembayaran PR bila ada invoice PO (tr_expense.exp_inv_po), selain itu 2 = Non PR. */
+    public static function jenis($db, array $documents)
+    {
+        $found = $documents ? Rp_transfer::write($db->select('no_doc')->where_in('no_doc', $documents)->where('exp_inv_po', 1)
+            ->limit(1)->get('tr_expense'))->row_array() : null;
+        return $found ? 1 : 2;
+    }
+
+    /**
+     * Antrean transfer siap bayar untuk DataTables server-side. $orderColumn = indeks kolom di view.
+     * $jenis 1 = transfer yang memuat invoice PO (termasuk yang tercampur dokumen lain), 2 = selain itu.
+     */
+    public static function queuePage($db, $search = '', $start = 0, $length = 10, $orderColumn = null, $direction = 'asc', $jenis = 2)
     {
         $from = " FROM tr_rp_transfer t JOIN tr_rp_pengajuan_h h ON h.id=t.id_pengajuan
              JOIN tr_rp_pengajuan_d d ON d.id_transfer=t.id AND d.decision='approved'
-             WHERE t.status='approved' AND h.status='done' AND h.deleted=0";
+             WHERE t.status='approved' AND h.status='done' AND h.deleted=0
+             AND t.id " . ($jenis === 1 ? 'IN' : 'NOT IN') . " (SELECT p.id_transfer FROM tr_rp_pengajuan_d p
+                 JOIN tr_expense e ON BINARY e.no_doc=BINARY p.no_dokumen
+                 WHERE p.id_transfer IS NOT NULL AND p.decision='approved' AND e.exp_inv_po=1)";
         $count = static function ($where, $values) use ($db) {
             return (int) (Rp_transfer::write($db->query('SELECT COUNT(DISTINCT t.id) AS total' . $where, $values))->row_array()['total'] ?? 0);
         };

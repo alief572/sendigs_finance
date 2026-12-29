@@ -1533,11 +1533,12 @@ class Pembayaran_material extends Admin_Controller
 			$search = $this->input->post('search');
 			$search = is_array($search) && is_string($search['value'] ?? null) ? trim($search['value']) : '';
 			$order = $this->input->post('order');
+			$jenis = $this->input->post('jenis_payment') === '1' ? 1 : 2;
 			$start = max(0, (int) $this->input->post('start'));
 			$length = min(100, max(1, (int) $this->input->post('length')));
 			$column = isset($order[0]['column']) ? (int) $order[0]['column'] : null;
 			$direction = ($order[0]['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
-			$page = Rp_transfer_payment::queuePage($this->db, $search, $start, $length, $column, $direction);
+			$page = Rp_transfer_payment::queuePage($this->db, $search, $start, $length, $column, $direction, $jenis);
 			$data = array();
 			foreach ($page['rows'] as $i => $row) {
 				$total = Rp_transfer::totals(Rp_transfer::cents($row['net']), Rp_transfer::cents($row['admin']), $row['bearer']);
@@ -1562,7 +1563,7 @@ class Pembayaran_material extends Admin_Controller
 			// Setelah baris transfer, halaman yang sama diisi dokumen jalur lama periode baru.
 			$room = $length - count($data);
 			$query = array(
-				'jenis_payment' => 2, 'periode' => 'baru', 'search' => array('value' => $search),
+				'jenis_payment' => $jenis, 'periode' => 'baru', 'search' => array('value' => $search),
 				'start' => max(0, $start - $page['filtered']), 'length' => $room, 'count_only' => $room < 1,
 				'order_by' => array(array(2 => 'created_on', 8 => 'jumlah')[$column ?? -1] ?? '', strtoupper($direction)),
 			);
@@ -1571,7 +1572,7 @@ class Pembayaran_material extends Admin_Controller
 			$legacyTotal = $legacy['count'];
 			if ($search !== '') {
 				$all = $this->Pembayaran_material_model->list_req_payment_rows(
-					array('jenis_payment' => 2, 'periode' => 'baru', 'search' => array('value' => ''), 'count_only' => true), $totalAudit);
+					array('jenis_payment' => $jenis, 'periode' => 'baru', 'search' => array('value' => ''), 'count_only' => true), $totalAudit);
 				$legacyTotal = $all['count'];
 			}
 			if (empty($legacyAudit['queries_ok']) && $legacy['selection_error'] === '') {
@@ -1616,7 +1617,7 @@ class Pembayaran_material extends Admin_Controller
 		$reset = $this->Pembayaran_material_model->refresh_list();
 		$this->template->set('jenis_payment', $jenis_payment);
 		// Tabel transfer tetap tampil walau antreannya kosong, supaya kedua format selalu terlihat.
-		$this->template->set('rp_transfer_show', (string) $jenis_payment === '2' && Rp_transfer::installed($this->db) && has_permission($this->viewPermission));
+		$this->template->set('rp_transfer_show', in_array((string) $jenis_payment, array('1', '2'), true) && Rp_transfer::installed($this->db) && has_permission($this->viewPermission));
 		$this->template->title('List Request Payment');
 		$this->template->render('list_request_payment');
 		$this->completeAudit('Reset pilihan dan membuka daftar request pembayaran', $reset ? 1 : 0);
@@ -1637,7 +1638,8 @@ class Pembayaran_material extends Admin_Controller
 			}
 			$documents = Rp_transfer::write($this->db->where_in('id', $ids)->get('payment_approve'))->result_array();
 			$carried = Rp_transfer_payment::carriedAdmin($this->db, $ids, $this->Pembayaran_material_model::PERIODE_BARU_MULAI);
-			$this->template->set(['ids' => implode(';', $ids), 'documents' => $documents, 'carried' => Rp_transfer::money($carried), 'locked' => $carried > 0]);
+			$this->template->set(['ids' => implode(';', $ids), 'documents' => $documents, 'carried' => Rp_transfer::money($carried), 'locked' => $carried > 0,
+				'jenis' => Rp_transfer_payment::jenis($this->db, array_column($documents, 'no_doc'))]);
 			$this->template->title('Rekening Tujuan Transfer');
 			$this->template->page_icon('fa fa-table');
 			$this->template->render('transfer_draft');
@@ -1682,6 +1684,7 @@ class Pembayaran_material extends Admin_Controller
 			$this->template->set([
 				'transfer' => $transfer, 'banks' => Rp_transfer_payment::banks($this->db, $refill ? '7' : $transfer['company_id']),
 				'planned' => Rp_transfer_payment::planned($transfer),
+				'jenis' => Rp_transfer_payment::jenis($this->db, array_column($transfer['docs'], 'no_dokumen')),
 				'draft' => (int) $id === 0 ? $this->input->post('draft') : null,
 			]);
 			$this->template->title('Payment List');

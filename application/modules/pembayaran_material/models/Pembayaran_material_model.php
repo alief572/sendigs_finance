@@ -2373,113 +2373,20 @@ class Pembayaran_material_model extends BF_Model
 		}
 	}
 
+	/** Tab PR: payment yang memuat invoice PO, termasuk yang tercampur dokumen lain. */
 	public function get_server_side_payment_list_pr(&$auditSummary = null)
 	{
-		$auditSummary = array('queries_ok' => true, 'row_count' => 0);
-		$post = $this->input->post();
-
-		$draw   = isset($post['draw']) ? intval($post['draw']) : 0;
-		$length = isset($post['length']) ? intval($post['length']) : 10;
-		$start  = isset($post['start']) ? intval($post['start']) : 0;
-		$search = isset($post['search']['value']) ? trim($post['search']['value']) : '';
-		$order  = isset($post['order']) ? $post['order'] : [];
-
-		$where_sql = "a.status = 2 AND b.exp_inv_po = 1 AND a.id_payment IS NOT NULL AND a.id_payment <> ''";
-
-		$sql_total = "SELECT COUNT(DISTINCT a.id) as total FROM payment_approve a JOIN tr_expense b ON b.no_doc = a.no_doc WHERE {$where_sql}";
-		$recordsTotal = (int) $this->auditReadQuery($this->db->query($sql_total), $auditSummary)->row()->total;
-
-		$search_sql = "";
-		if (!empty($search)) {
-			$escaped_search = $this->db->escape_like_str($search);
-			$search_sql = " AND (
-				a.id_payment LIKE '%{$escaped_search}%' OR
-				a.no_doc LIKE '%{$escaped_search}%' OR
-				a.nm_supplier LIKE '%{$escaped_search}%' OR
-				a.keterangan_pembayaran LIKE '%{$escaped_search}%'
-			)";
-		}
-
-		$final_where = $where_sql . $search_sql;
-
-		$sql_filtered = "SELECT COUNT(DISTINCT a.id) as total FROM payment_approve a JOIN tr_expense b ON b.no_doc = a.no_doc WHERE {$final_where}";
-		$recordsFiltered = (int) $this->auditReadQuery($this->db->query($sql_filtered), $auditSummary)->row()->total;
-
-		$sort_cols = [
-			0 => 'a.id_payment',
-			1 => 'a.no_doc',
-			2 => 'a.tgl_bayar',
-			3 => 'a.nm_supplier',
-			4 => 'a.payment_bank',
-			5 => 'a.keterangan_pembayaran'
-		];
-
-		$order_by = "ORDER BY a.tgl_bayar DESC, a.id DESC";
-		if (!empty($order) && isset($sort_cols[$order[0]['column']])) {
-			$dir = (strtolower($order[0]['dir']) === 'asc') ? 'ASC' : 'DESC';
-			$order_by = "ORDER BY " . $sort_cols[$order[0]['column']] . " " . $dir;
-		}
-
-		$limit_clause = "";
-		if ($length != -1) {
-			$limit_clause = "LIMIT " . intval($start) . ", " . intval($length);
-		}
-
-		$sql_data = "
-			SELECT a.*
-			FROM payment_approve a
-			JOIN tr_expense b ON b.no_doc = a.no_doc
-			WHERE {$final_where}
-			GROUP BY a.id
-			{$order_by}
-			{$limit_clause}
-		";
-
-		$query_data = $this->auditReadQuery($this->db->query($sql_data), $auditSummary)->result();
-
-		$hasil = [];
-		foreach ($query_data as $item) {
-			$opt = '<a href="' . base_url('pembayaran_material/view_payment_new/' . $item->id_payment) . '" target="_blank" class="btn btn-sm btn-info view" title="View Request Payment"><i class="fa fa-eye"></i></a>'
-				. (function_exists('activity_history_link') ? activity_history_link($item->id_payment, 'btn btn-sm btn-default') : '');
-			if (!empty($item->link_doc)) {
-				$docs = [];
-				$decoded = json_decode($item->link_doc, true);
-				if (is_array($decoded)) {
-					$docs = $decoded;
-				} else if (strpos($item->link_doc, ',') !== false) {
-					$docs = explode(',', $item->link_doc);
-				} else {
-					$docs = [$item->link_doc];
-				}
-				foreach ($docs as $doc_item) {
-					$doc_item = trim($doc_item);
-					if (!empty($doc_item) && file_exists('assets/expense/' . $doc_item)) {
-						$opt .= '<a href="' . base_url('assets/expense/' . $doc_item) . '" target="_blank" class="btn btn-sm btn-primary" style="margin-left: 5px;" title="Unduh Bukti Bayar (' . htmlspecialchars($doc_item) . ')"><i class="fa fa-download"></i></a>';
-					}
-				}
-			}
-
-			$hasil[] = [
-				'no_payment'  => $item->id_payment,
-				'no_doc'      => $item->no_doc,
-				'tgl_bayar'   => !empty($item->tgl_bayar) ? date('d F Y', strtotime($item->tgl_bayar)) : '-',
-				'supplier'    => !empty($item->nm_supplier) ? $item->nm_supplier : '-',
-				'nilai_bayar' => number_format($item->payment_bank, 2),
-				'keterangan'  => $item->keterangan_pembayaran,
-				'option'      => $opt
-			];
-		}
-
-		$auditSummary['row_count'] = count($hasil);
-		echo json_encode([
-			'draw'            => $draw,
-			'recordsTotal'    => $recordsTotal,
-			'recordsFiltered' => $recordsFiltered,
-			'data'            => $hasil
-		]);
+		$this->payment_list_rows(true, $auditSummary);
 	}
 
+	/** Tab Non PR: selain payment di tab PR. */
 	public function get_server_side_payment_list_non_pr(&$auditSummary = null)
+	{
+		$this->payment_list_rows(false, $auditSummary);
+	}
+
+	/** 1 baris = 1 payment; payment_bank menyimpan total payment di setiap dokumennya. */
+	private function payment_list_rows($pr, &$auditSummary)
 	{
 		$auditSummary = array('queries_ok' => true, 'row_count' => 0);
 		$post = $this->input->post();
@@ -2489,19 +2396,25 @@ class Pembayaran_material_model extends BF_Model
 		$start  = isset($post['start']) ? intval($post['start']) : 0;
 		$search = isset($post['search']['value']) ? trim($post['search']['value']) : '';
 		$order  = isset($post['order']) ? $post['order'] : [];
+
+		$po = "(SELECT p.id_payment FROM payment_approve p JOIN tr_expense e ON e.no_doc = p.no_doc
+			WHERE p.status = 2 AND e.exp_inv_po = 1 AND p.id_payment <> '')";
+		$filter = $pr ? "a.id_payment IN {$po}"
+			: "a.no_doc NOT LIKE '%INV-%' AND a.no_doc NOT LIKE '%PI-____-__-%' AND a.id_payment IS NOT NULL AND a.id_payment NOT IN {$po}";
+		$nama = $pr ? "NULLIF(a.nm_supplier, ''), '-'"
+			: "CASE WHEN a.id LIKE 'RPA-%' THEN NULLIF(a.nm_supplier, '') END, NULLIF(a.created_by, ''), a.nm_supplier, '-'";
 
 		$base_grouped_sql = "
 			SELECT 
 				COALESCE(NULLIF(a.id_payment, ''), a.id) as no_payment,
 				GROUP_CONCAT(DISTINCT a.no_doc ORDER BY a.id ASC SEPARATOR ', ') as no_doc,
 				MAX(a.tgl_bayar) as tgl_bayar,
-				SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(CASE WHEN a.id LIKE 'RPA-%' THEN NULLIF(a.nm_supplier, '') END, NULLIF(a.created_by, ''), a.nm_supplier, '-') ORDER BY a.id ASC SEPARATOR '|||'), '|||', 1) as requestor,
+				SUBSTRING_INDEX(GROUP_CONCAT(COALESCE({$nama}) ORDER BY a.id ASC SEPARATOR '|||'), '|||', 1) as requestor,
 				COALESCE(NULLIF(MAX(a.payment_bank), 0), SUM(a.jumlah), 0) as nilai_bayar,
 				MAX(a.keterangan_pembayaran) as keterangan,
-				GROUP_CONCAT(DISTINCT a.link_doc SEPARATOR ',') as link_docs
+				GROUP_CONCAT(DISTINCT a.link_doc SEPARATOR '|||') as link_docs
 			FROM payment_approve a
-			LEFT JOIN tr_expense b ON b.no_doc = a.no_doc
-			WHERE a.status = 2 AND a.no_doc NOT LIKE '%INV-%' AND a.no_doc NOT LIKE '%PI-____-__-%' AND a.id_payment IS NOT NULL
+			WHERE a.status = 2 AND {$filter}
 			GROUP BY COALESCE(NULLIF(a.id_payment, ''), a.id)
 		";
 
@@ -2566,14 +2479,14 @@ class Pembayaran_material_model extends BF_Model
 				. (function_exists('activity_history_link') ? activity_history_link($no_payment, 'btn btn-sm btn-default') : '');
 			if (!empty($link_docs)) {
 				$docs = [];
-				$exploded = explode(',', $link_docs);
+				$exploded = explode('|||', $link_docs);
 				foreach ($exploded as $raw_doc) {
 					$raw_doc = trim($raw_doc);
 					$decoded = json_decode($raw_doc, true);
 					if (is_array($decoded)) {
 						$docs = array_merge($docs, $decoded);
 					} else if (!empty($raw_doc)) {
-						$docs[] = $raw_doc;
+						$docs = array_merge($docs, explode(',', $raw_doc));
 					}
 				}
 				$docs = array_unique($docs);
@@ -2589,7 +2502,7 @@ class Pembayaran_material_model extends BF_Model
 				'no_payment'  => $no_payment,
 				'no_doc'      => $no_doc,
 				'tgl_bayar'   => $tgl_bayar,
-				'requestor'   => $requestor,
+				($pr ? 'supplier' : 'requestor') => $requestor,
 				'nilai_bayar' => number_format($nilai_bayar, 2),
 				'keterangan'  => $keterangan,
 				'option'      => $opt

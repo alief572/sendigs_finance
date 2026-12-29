@@ -22,7 +22,7 @@
 				<select class="form-control" id="draft-bearer" name="draft[bearer]"><?php if (empty($locked)): ?><option value="company">Perusahaan</option><?php endif; ?><option value="recipient">Penerima</option></select></div>
 		</div>
 		<button class="btn btn-success btn-sm" type="submit"><i class="fa fa-arrow-right"></i> Lanjut</button>
-		<a class="btn btn-default btn-sm" href="<?= site_url('pembayaran_material/form_payment_new') . '/?id_payment=' . rawurlencode($ids) . '&admin_charge_bearer=company&jenis_payment=2' ?>">Bayar lewat form lama</a>
-		<a class="btn btn-danger btn-sm" href="<?= site_url('pembayaran_material/list_request_payment/2') ?>"><i class="fa fa-reply"></i> Back</a>
+		<a class="btn btn-default btn-sm" href="<?= site_url('pembayaran_material/form_payment_new') . '/?id_payment=' . rawurlencode($ids) . '&admin_charge_bearer=company&jenis_payment=' . $jenis ?>">Bayar lewat form lama</a>
+		<a class="btn btn-danger btn-sm" href="<?= site_url('pembayaran_material/list_request_payment/' . $jenis) ?>"><i class="fa fa-reply"></i> Back</a>
 	</div>
 </form>

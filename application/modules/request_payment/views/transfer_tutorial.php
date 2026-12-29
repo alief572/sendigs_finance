@@ -11,7 +11,7 @@ $rp_tours = [
 		['#table_approve', 'Setujui atau tolak per dokumen', 'Isi alasan jika menolak. Total transfer mengikuti dokumen yang disetujui.']],
 	'record' => [['#table_record', 'Record Request Payment', 'Lihat status pembayaran dan cetak Excel per PGJ.'],
 		['#rp-export-open', 'Export Excel Beberapa PGJ', 'Filter tanggal diputuskan, kategori, dan status pembayaran.']],
-	'payment' => [['.choose_payment', 'Payment', 'Pilih Pembayaran Non PR untuk memproses satu transfer yang disetujui.'],
+	'payment' => [['.choose_payment', 'Payment', 'Pilih Pembayaran PR untuk invoice PO, atau Pembayaran Non PR untuk dokumen lain, lalu proses satu transfer yang disetujui.'],
 		['a[href*="/record_payment"]', 'Record Payment', 'Bandingkan nilai rencana dan aktual yang tercatat.']],
 	'queue' => [['#rp-payment-selection', 'List Request Payment', 'Centang satu transfer dari PGJ approved, lalu klik Proses.']],
 	'form' => [['#rp-pay-bank', 'Bank pembayar', 'Pilih rekening bank untuk company ini dan cocokkan bukti bayar.'],
@@ -45,7 +45,7 @@ $rp_tours = [
 			['Record Request Payment', 'Cetak Excel Plan Cash Flow sebagai acuan transfer.']
 		],
 		payment: [
-			['Pilih Jenis Payment', 'Buka Payment dan pilih Pembayaran Non PR.'],
+			['Pilih Jenis Payment', 'Buka Payment. Pilih Pembayaran PR untuk invoice PO, atau Pembayaran Non PR untuk dokumen lain.'],
 			['List Request Payment', 'Pilih satu transfer dari PGJ yang disetujui.'],
 			['Form Payment', 'Pilih bank, unggah bukti bayar, isi aktual dan periksa jurnal sebelum Submit.'],
 			['Record Payment', 'Periksa selisih pengajuan dan realisasi. Posting jurnal melalui Jurnal All.']

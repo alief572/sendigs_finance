@@ -247,7 +247,7 @@ class QueueDb extends SelectionDb {
     public function table_exists($table) { return true; }
     public function __call($name, $args) {
         if ($name === 'query' && strpos($args[0], 'tr_rp_transfer') !== false) {
-            $this->calls[] = $name;
+            $this->calls[] = $name; $this->queue = strpos($args[0], 't.id NOT IN (') !== false ? 2 : 1;
             if (strpos($args[0], 'COUNT(DISTINCT t.id)') !== false) { return new QueueResult(array(array('total' => 2))); }
             preg_match('/LIMIT (\d+), (\d+)/', $args[0], $m);
             $rows = array();
@@ -266,7 +266,7 @@ class QueueDb extends SelectionDb {
         if ($name === 'count_all_results') { return count(array_filter($this->data['v_list_payment'], function ($r) { return $r['created_on'] >= '2026-11-01'; })); }
         return $result;
     }
-    public $window;
+    public $window; public $queue;
 }
 $seen = array();
 foreach (array(0, 2, 4) as $start) {
@@ -280,6 +280,11 @@ foreach (array(0, 2, 4) as $start) {
     foreach ($json['data'] as $row) {
         $seen[] = $row['no'] . ':' . (preg_match('/value="(\d+)"[^>]*data-label/', $row['option']) ? 'T' : (strpos($row['option'], 'check_payment') !== false ? substr(strip_tags(strstr($row['dokumen'], '<br>', true)), 4) : '?'));
     }
+}
+foreach (array('1' => 1, '2' => 2, '' => 2, '1 OR 1=1' => 2) as $jenis => $expected) {
+    $db = new QueueDb();
+    selection_run($db, 'get_list_rp_transfer', array('draw' => 1, 'start' => 0, 'length' => 2, 'jenis_payment' => (string) $jenis, 'search' => array('value' => '')));
+    check($db->queue === $expected, 'Transfer queue for jenis "' . $jenis . '" uses list ' . $expected);
 }
 check(implode(' ', $seen) === '1:T 2:T 3:N1 4:N2 5:N3', 'Queue pages continue without gaps or duplicates: ' . implode(' ', $seen));
 
