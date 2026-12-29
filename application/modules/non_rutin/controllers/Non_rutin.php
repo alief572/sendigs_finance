@@ -636,7 +636,7 @@ class Non_rutin extends Admin_Controller
 
 				$no_pr = '';
 				$no_pr_group = '';
-				if ($tingkat_approval == '3') :
+				if ($tingkat_approval == '3' && $sts_app == 'Y') :
 					$Ym = date('ym');
 					$qIPP			= "SELECT MAX(no_pr) as maxP FROM rutin_non_planning_header WHERE no_pr LIKE 'PRN" . $Ym . "%' ";
 					$numrowIPP		= $this->db->query($qIPP)->num_rows();

@@ -138,6 +138,21 @@ $approved_fin = array('app_1_by' => 3, 'app_2_by' => 3);
 // ---- approval
 scenario(array('user' => 20, 'perms' => array($MGMT)), $approved_fin);
 accepted(run('add', approve_post('3')), 'approve management');
+function saved_no_pr()
+{
+    $saved = array();
+    foreach ($GLOBALS['writes'] as $w) {
+        if ($w[1] === 'rutin_non_planning_header') $saved['header'] = $w[2]['no_pr'];
+        if ($w[1] === 'rutin_non_planning_detail') $saved['detail'] = $w[2][1]['no_pr'];
+    }
+    return $saved;
+}
+$saved = saved_no_pr();
+check(strpos($saved['header'], 'PRN') === 0 && $saved['detail'] === $saved['header'], 'approve management harus memberi nomor PR yang sama di header dan detail');
+// Nomor di detail PR yang ditolak akan dipakai ulang PR berikutnya dan mencampur isi keduanya
+scenario(array('user' => 20, 'perms' => array($MGMT)), $approved_fin);
+accepted(run('add', approve_post('3', array('sts_app' => 'D', 'reason' => 'x'))), 'reject management');
+check(saved_no_pr() === array('header' => null, 'detail' => ''), 'reject management tidak boleh menyimpan nomor PR');
 scenario(array('user' => 20), $approved_fin);
 refused(run('add', approve_post('3')), 'tanpa permission');
 foreach (array('4', '', '03', 'finance ') as $level) {
