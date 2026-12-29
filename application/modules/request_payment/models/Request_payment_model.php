@@ -2326,6 +2326,12 @@ class Request_payment_model extends BF_Model
         if ($label === '' || strtolower($label) === 'semua') {
             return;
         }
+        // PO = tagihan Receive Invoice PO (RI-...). Kategori mentahnya tetap Expense; hanya tampil sebagai kelompok sendiri.
+        if ($label === 'PO' || $label === 'Expense') {
+            $this->db->where('a.kategori', 'Expense');
+            $this->db->where('a.no_dokumen ' . ($label === 'PO' ? '' : 'NOT ') . 'LIKE', 'RI-%');
+            return;
+        }
         $map = self::kategori_group_map();
         if (isset($map[$label])) {
             $this->db->where_in('a.kategori', $map[$label]);
@@ -2761,6 +2767,7 @@ class Request_payment_model extends BF_Model
             'Petty Cash'     => 0.0,
             'Direct Payment' => 0.0,
             'Pengembalian PPh' => 0.0,
+            'PO'             => 0.0,
         ];
 
         $total_pengajuan = 0;
@@ -2772,7 +2779,9 @@ class Request_payment_model extends BF_Model
             $total_nilai += $dpp;
 
             $key = strtolower(trim((string) $r['kategori']));
-            if (isset($raw_to_label[$key])) {
+            if (isset($r['po_ppn'])) {
+                $per_tipe['PO'] += $dpp;
+            } elseif (isset($raw_to_label[$key])) {
                 $per_tipe[$raw_to_label[$key]] += $dpp;
             }
             // kategori di luar grup tetap masuk total_nilai, tapi tidak dipetakan ke card manapun.

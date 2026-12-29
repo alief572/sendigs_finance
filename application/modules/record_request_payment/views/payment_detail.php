@@ -47,7 +47,7 @@ $credit = array_sum(array_map('floatval', array_column($journal, 'kredit')));
 			<thead><tr><th>Dokumen</th><th>Kategori</th><th>Request By</th><th class="text-right">Dibayarkan</th></tr></thead>
 			<tbody>
 				<?php foreach ($group['docs'] as $doc): ?>
-					<tr><td><?= html_escape($doc['no_dokumen']) ?></td><td><?= html_escape(Rp_transfer_record::category($doc['kategori'])) ?></td>
+					<tr><td><?= html_escape($doc['no_dokumen']) ?></td><td><?= html_escape(strpos((string)$doc['no_dokumen'], 'RI-') === 0 ? 'PO' : Rp_transfer_record::category($doc['kategori'])) ?></td>
 						<td><?= html_escape($doc['request_by']) ?></td><td class="text-right"><?= $paidAmount($doc['dibayarkan']) ?></td></tr>
 				<?php endforeach; ?>
 			</tbody>

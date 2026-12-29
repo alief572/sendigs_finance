@@ -10,6 +10,9 @@ require_once __DIR__ . '/Po_journal.php';
 class Po_post
 {
     /** Company HRIS departemen => kons_tr_company. Harus sama dengan Request_payment_model::company_map(). */
+    /** No. Payment untuk RI (alias tabel tr_invoice_po = i), NULL bila belum dibayar. tr_expense.status tidak berubah saat Payment. */
+    const SQL_PAYMENT = "(SELECT MAX(a.id_payment) FROM payment_approve a WHERE a.no_doc = i.id AND a.status = 2 AND COALESCE(a.id_payment, '') <> '')";
+
     const COMPANY = array('COM003' => '7', 'COM006' => '3', 'COM012' => '4');
 
     private $ci;

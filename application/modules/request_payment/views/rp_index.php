@@ -408,6 +408,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 						<option value="Transport">Transport</option>
 						<option value="Petty Cash">Petty Cash</option>
 						<option value="Direct Payment">Direct Payment</option><option value="Pengembalian PPh">Pengembalian PPh</option>
+						<option value="PO">PO</option>
 					</select>
 				</div>
 				<div class="col-md-2 col-sm-4">
@@ -483,6 +484,12 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 				<div class="rp-card" style="border-left-color:#605ca8;">
 					<div class="rp-card-label">Direct Payment</div>
 					<div class="rp-card-val" style="color:#605ca8;">Rp <span id="rp_card_DirectPayment">0</span></div>
+				</div>
+			</div>
+			<div class="rp-card-col">
+				<div class="rp-card" style="border-left-color:#d81b60;">
+					<div class="rp-card-label">PO</div>
+					<div class="rp-card-val" style="color:#d81b60;">Rp <span id="rp_card_PO">0</span></div>
 				</div>
 			</div>
 		</div>
@@ -620,6 +627,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 				$('#rp_card_Transport').text(rpFmt(t['Transport'] || 0));
 				$('#rp_card_PettyCash').text(rpFmt(t['Petty Cash'] || 0));
 				$('#rp_card_DirectPayment').text(rpFmt(t['Direct Payment'] || 0));
+				$('#rp_card_PO').text(rpFmt(t['PO'] || 0));
 				$('#rp_card_PengembalianPPh').text(rpFmt(t['Pengembalian PPh'] || 0));
 			}
 		});
@@ -791,7 +799,7 @@ $ENABLE_MANAGE = has_permission('Request_Payment.Manage');
 						} else {
 							printBtn = '<span class="rp-btn-print disabled" title="Tidak ada dokumen cetak"><i class="fa fa-print"></i></span>';
 						}
-						return '<span class="rp-kategori-badge">' + (row.kategori === 'pengembalian_pph' ? 'Pengembalian PPh' : (row.kategori || '-')) + '</span>' +
+						return '<span class="rp-kategori-badge">' + (row.kategori === 'pengembalian_pph' ? 'Pengembalian PPh' : (row.po_ppn != null ? 'PO' : (row.kategori || '-'))) + '</span>' +
 							'<div class="rp-docnum-wrap">' +
 							printBtn + historyLink +
 							'<span class="rp-docnum">' + row.no_dokumen + '</span>' +

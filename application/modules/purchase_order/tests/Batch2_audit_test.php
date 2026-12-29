@@ -38,7 +38,7 @@ class P8Db
         $this->calls++;
         if (!empty($scenario['query_error'])) throw new RuntimeException('PRIVATE SQL');
         if (!empty($scenario['missing'])) return array();
-        $row = array('id' => 1, 'no_po' => 'PO1', 'no_pr' => 'PR1', 'id_dept' => '1', 'nama' => 'PRIVATE', 'kode_trans' => 'T1', 'nm_supplier' => 'PRIVATE', 'no_surat' => 'PRIVATE', 'name' => 'PRIVATE');
+        $row = array('id' => 1, 'tipe_pr' => '', 'no_po' => 'PO1', 'no_pr' => 'PR1', 'id_dept' => '1', 'nama' => 'PRIVATE', 'kode_trans' => 'T1', 'nm_supplier' => 'PRIVATE', 'no_surat' => 'PRIVATE', 'name' => 'PRIVATE');
         return array($row, array('no_po' => 'PO2') + $row);
     }
     function query($sql, $binds = false) { return new P8Result($this->rows()); }

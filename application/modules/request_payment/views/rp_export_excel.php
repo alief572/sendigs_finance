@@ -66,7 +66,7 @@ foreach ($rows as $r) {
             <?php else : ?>
                 <?php $no = 1;
                 foreach ($rows as $r) :
-                    $kategori_row = !empty($r['kategori']) ? $r['kategori'] : '-';
+                    $kategori_row = isset($r['po_ppn']) ? 'PO' : (!empty($r['kategori']) ? $r['kategori'] : '-');
                     $req_by = $r['request_by'];
                     if (!empty($r['company_nama'])) {
                         $req_by .= ' - ' . $r['company_nama'];

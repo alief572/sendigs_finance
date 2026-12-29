@@ -1,6 +1,11 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <div class="col-sm-12">
-<?php if (empty($rfq_ctx)): ?>
+<?php if (!empty($consultant)): ?>
+    <div class="form-group">
+        <label for="alasan_tanpa_rfq">Alasan pemilihan supplier <small class="text-muted">opsional, PR Project Consultant tidak melalui RFQ</small></label>
+        <textarea class="form-control" id="alasan_tanpa_rfq" name="alasan_tanpa_rfq" rows="2" maxlength="1000"></textarea>
+    </div>
+<?php elseif (empty($rfq_ctx)): ?>
     <div class="callout callout-warning" style="margin-bottom:12px">
         <label for="alasan_tanpa_rfq">Alasan penunjukan langsung (tanpa RFQ) <span class="text-red">*</span></label>
         <textarea class="form-control" id="alasan_tanpa_rfq" name="alasan_tanpa_rfq" rows="2" maxlength="1000" placeholder="Wajib diisi untuk PR Stok / Departemen / Asset yang tidak lewat RFQ"></textarea>

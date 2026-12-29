@@ -56,6 +56,27 @@ class Po_pr
         return $rows;
     }
 
+    /**
+     * Nama item PR consultant dari rincian kasbon (header tidak punya nama item). Maksimal 255 karakter,
+     * sepanjang dt_trans_po.namamaterial; sisanya diringkas "+N item lainnya".
+     */
+    public function nama_consultant($id)
+    {
+        $nama = array();
+        foreach (array('akomodasi', 'lab', 'others', 'subcont', 'subcont_perusahaan', 'subcont_tenaga_ahli') as $t) {
+            $kolom = $t === 'subcont' ? 'nm_aktifitas' : 'nm_item';
+            foreach ($this->rows('SELECT ' . $kolom . ' AS nama FROM ' . DBCNL . '.kons_tr_kasbon_project_' . $t . ' WHERE id_header = ? AND deleted_at IS NULL ORDER BY id', array($id)) as $r) {
+                $nama[] = trim((string)$r['nama']);
+            }
+        }
+        $nama = array_values(array_unique(array_filter($nama, 'strlen')));
+        $teks = implode(', ', $nama);
+        for ($n = count($nama) - 1; $n > 0 && mb_strlen($teks) > 255; $n--) {
+            $teks = implode(', ', array_slice($nama, 0, $n)) . ' +' . (count($nama) - $n) . ' item lainnya';
+        }
+        return mb_substr($teks, 0, 255);
+    }
+
     private function sudah_po(array $ids)
     {
         if (!$ids) return array();
@@ -85,7 +106,7 @@ class Po_pr
             if (!isset($tipe[$h->tipe_pr])) continue;
             $t = $tipe[$h->tipe_pr];
             $row = array('so' => (string)$h->so_number, 'no_pr' => $h->no_pr, 'tgl' => $h->tgl_so, 'requestor' => $h->nama_user,
-                'tipe' => $t, 'param' => (string)$h->so_number, 'items' => array(), 'partial' => false);
+                'tipe' => $t, 'param' => (string)$h->so_number, 'items' => array(), 'partial' => false, 'dept' => '');
             if ($t === '' || $t === 'pr depart') {
                 $semua = isset($items[$t . '|' . $h->so_number]) ? $items[$t . '|' . $h->so_number] : array();
                 foreach ($semua as $it) {
@@ -93,6 +114,7 @@ class Po_pr
                     if ($it['sisa'] > 0) $row['items'][] = $it;
                 }
                 if (!$row['items']) continue;
+                $row['dept'] = (string)$row['items'][0]['id_dept'];
             } elseif ($t === 'pr asset') {
                 $plan = $this->rows('SELECT id, code_plan, nama_asset, rev_qty FROM asset_planning WHERE no_pr = ?', array($h->no_pr));
                 $sudah = $this->sudah_po(array_column($plan, 'id'));

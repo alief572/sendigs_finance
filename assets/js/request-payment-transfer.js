@@ -1,6 +1,8 @@
 (() => {
     const el = id => document.getElementById('rp-atur-' + id);
     const list = el('list');
+    // Tagihan Receive Invoice PO tampil sebagai kelompok PO; kategori mentahnya Expense.
+    const kategori = (nama, no) => /^RI-/.test(no) ? 'PO' : nama;
     const esc = value => $('<span>').text(value == null ? '' : String(value)).html().replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     const rupiah = value => 'Rp ' + value.toLocaleString('id-ID', { maximumFractionDigits: 2 });
     // Tampilan "16.500"; state dan payload tetap digit polos. Bagian desimal (setelah koma) dibuang.
@@ -58,7 +60,7 @@
                 const t = tax(doc);
                 return '<tr><td class="text-center"><input type="checkbox" aria-label="Pilih ' + esc(no) + '" data-pick="' + esc(no) + '"' +
                     (selection.has(no) ? ' checked' : '') + '></td><td>' +
-                    '<span class="rp-transfer-tag">' + esc(doc.kategori) + '</span><br><b>' + esc(no) + '</b></td><td>' + esc(doc.request_by) +
+                    '<span class="rp-transfer-tag">' + esc(kategori(doc.kategori, doc.no_dokumen)) + '</span><br><b>' + esc(no) + '</b></td><td>' + esc(doc.request_by) +
                     '</td><td style="min-width:250px"><textarea class="form-control input-sm" rows="3" aria-label="Keperluan ' + esc(no) + '" data-note="' + esc(no) + '">' + esc(doc.note) +
                     '</textarea><small class="text-muted">Bisa dilengkapi. Cetak dokumen tetap memakai keterangan asli.</small></td><td>' + rupiah(Number(doc.nilai_pengajuan)) +
                     '</td><td>' + (t.ppn ? rupiah(t.ppn) : '-') + '</td><td>' + (t.pph23 ? rupiah(t.pph23) : '-') + '</td><td>' +
@@ -73,7 +75,7 @@
                 '" required maxlength="' + width + '" placeholder="' + placeholder + '"' + (name === 'bank' ? ' list="rp-atur-banks"' : '') + '></label>';
             return '<div class="trf-panel" data-group="' + i + '"><div class="trf-head"><span class="rp-transfer-tag">Transfer ' + (i + 1) +
                 '</span><b class="trf-recipient"></b><span class="text-muted">' + (group.docs.length > 1 ? 'Gabungan ' : '') + group.docs.length +
-                ' dokumen &middot; ' + esc([...new Set(group.docs.map(no => documents[no].kategori))].join(' + ')) + '</span>' +
+                ' dokumen &middot; ' + esc([...new Set(group.docs.map(no => kategori(documents[no].kategori, no)))].join(' + ')) + '</span>' +
                 (group.docs.length > 1 ? '<button type="button" class="btn btn-default btn-xs" data-split="' + i + '"><i class="fa fa-scissors"></i> Pisahkan</button>' : '') +
                 '</div><div class="trf-body"><div class="table-responsive"><table class="table table-bordered"><thead><tr>' +
                 '<th>PILIH</th><th>NO. DOKUMEN / KATEGORI</th><th>REQUEST BY</th><th>KEPERLUAN</th><th>DPP</th><th>PPN</th><th>PPH23</th><th>PPH21</th><th>DIBAYARKAN</th><th>LAMPIRAN TAMBAHAN (opsional)</th>' +
@@ -93,7 +95,7 @@
             const money = value => value ? rupiah(value) : '-';
             const rows = debt.map(doc => {
                 const t = tax(doc);
-                return '<tr><td><span class="rp-transfer-tag">' + esc(doc.kategori) + '</span><br><b>' + esc(doc.no_dokumen) + '</b></td><td>' +
+                return '<tr><td><span class="rp-transfer-tag">' + esc(kategori(doc.kategori, doc.no_dokumen)) + '</span><br><b>' + esc(doc.no_dokumen) + '</b></td><td>' +
                     esc(doc.request_by) + '</td><td>' + esc(doc.keperluan) + '</td><td>' + rupiah(Number(doc.nilai_pengajuan)) + '</td><td>' +
                     money(t.ppn) + '</td><td>' + money(t.pph23) + '</td><td>' + money(t.pph21) + '</td><td>' + rupiah(t.net) + '</td></tr>';
             }).join('');

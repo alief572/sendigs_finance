@@ -3,6 +3,8 @@ $ENABLE_ADD     = has_permission('Purchase_Order.Add');
 $ENABLE_MANAGE  = has_permission('Purchase_Order.Manage');
 $ENABLE_VIEW    = has_permission('Purchase_Order.View');
 $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
+require_once __DIR__ . '/../libraries/Po_pr.php';
+$label_jenis = Po_pr::TIPE + array('pr material' => Po_pr::TIPE['']);
 
 ?>
 <style type="text/css">
@@ -46,6 +48,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 					<th class="text-center">No PR</th>
 					<th class="text-center">Tgl PR</th>
 					<th class="text-center">Requestor</th>
+					<th class="text-center">Jenis PR</th>
 					<th class="text-center">Status</th>
 					<?php if ($ENABLE_MANAGE) : ?>
 						<th class="text-center">Action</th>
@@ -93,7 +96,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 
 							$no_materil = 1;
 
-							$get_po_materil = $this->db->get_where('dt_trans_po', ['idpr' => $materil->id, 'tipe' => 'project consultant'])->num_rows();
+							$get_po_materil = $this->db->get_where('dt_trans_po', ['idpr' => $record->so_number, 'tipe' => 'project consultant'])->num_rows();
 							if ($get_po_materil > 0) {
 								$no_materil_po += 1;
 							}
@@ -146,6 +149,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 										<td class="text-center"><?= $record->no_pr ?></td>
 										<td class="text-center"><?= $record->tgl_so ?></td>
 										<td class="text-center"><?= $record->nama_user ?></td>
+										<td class="text-center"><?= html_escape(strtoupper($label_jenis[$record->tipe_pr])) ?></td>
 										<td class="text-center"><?= $status ?></td>
 										<td class="text-center"><?php if ($ENABLE_MANAGE) : ?>
 												<input <?php //echo $disabled
@@ -185,6 +189,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 									<td class="text-center"><?= $record->no_pr ?></td>
 									<td class="text-center"><?= $record->tgl_so ?></td>
 									<td class="text-center"><?= $record->nama_user ?></td>
+									<td class="text-center"><?= html_escape(strtoupper($label_jenis[$record->tipe_pr])) ?></td>
 									<td class="text-center"><?= $status ?></td>
 									<td class="text-center"><?php if ($ENABLE_MANAGE) : ?>
 											<input type="checkbox" class="set_choose_do" name="set_choose_do" id="set_choose_do<?php echo $numb ?>" value="<?php echo $record->so_number ?>" onclick="cekcus('<?php echo $record->nama_user ?>','<?php echo $numb ?>','<?= isset($vso->ppn) ? $vso->ppn : ''; ?>','<?= isset($vso->nm_customer) ? $vso->nm_customer : ''; ?>','<?php echo 'set_choose_do' . $numb ?>')" data-tipe_pr="<?= $record->tipe_pr ?>" <?= $checked ?>>

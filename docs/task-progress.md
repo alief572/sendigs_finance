@@ -7115,3 +7115,38 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Temuan lama di luar cakupan: View PO (`view_po`) menampilkan Sub Total dan Description tidak sesuai data tersimpan.
 
 - Update: `purchase_order/006_po_item_jenis.sql` sudah dijalankan di `.106` (`db_sendigs_ss`), 28 Des 2026. Production belum. Kode di-commit dan push ke `development`; `config/po.php` tidak ikut.
+
+## 29 Desember 2026: Label Jenis PR dan sumber PO Project Consultant (di-commit ke `development`)
+
+- File: `purchase_order/views/index_pr.php` (kolom Jenis PR), `purchase_order/views/_info_sumber_rfq.php` (dipakai Approval PO dan View PO), `purchase_order/tests/Po_sumber_label_test.php` (baru).
+- Keputusan: label memakai `Po_pr::TIPE` supaya sama dengan versi 2; sumber consultant dibaca dari `tr_purchase_order.tipe`. Tanpa migrasi.
+- Tes: `Po_sumber_label_test` 16 PASS; `purchase_order` batch 2 dan `metode_pembelian` batch 7 PASS. Uji browser dan database tidak dilakukan.
+- `index_pr.php`: cek PO consultant memakai `$record->so_number` (sebelumnya `$materil->id`, sisa baris lain); PR consultant yang sudah PO tidak muncul lagi.
+- Config DB lokal: ketujuh koneksi (termasuk `hris`) diarahkan ke `127.0.0.1` XAMPP, 29 Des 2026; koneksi teruji.
+- Terbuka: pengecualian RFQ untuk consultant belum tertulis di FR-RFQ-12 / FR-PO-01.
+
+## 29 Desember 2026: Nama item PR consultant dan tata letak Create PO form lama (di-commit ke `development`)
+
+- Penyebab nama kosong: form memakai `kons_tr_kasbon_project_header.deskripsi` (catatan, sering kosong). Nama item ada di 6 tabel rincian kasbon.
+- File: `purchase_order/libraries/Po_pr.php` (`nama_consultant`, maks 255 karakter), `controllers/Purchase_order.php` (`renderProses`; juga `implode('m')` jadi `implode(',')` untuk beberapa PR consultant), `views/add_purchaseorder.php` (markup disusun ulang 3 bagian), `views/_sumber_rfq.php` (alasan opsional untuk consultant), `tests/Po_sumber_label_test.php`, `tests/Batch2_audit_test.php` (fixture `tipe_pr`).
+- Keputusan: satu kasbon tetap satu baris PO; deskripsi kasbon mengisi Description. Semua `name`/`id` input aktif dipertahankan (dibandingkan otomatis); JS dan simpan tidak diubah.
+- Tes: semua tes `purchase_order` dan `approval_po` batch 12 PASS. Render statis dengan data lokal diperiksa, mode lama dan versi 2. Simpan PO lewat browser belum diuji.
+- Terbuka: PO consultant yang sudah tersimpan dengan nama kosong tidak ikut berubah.
+
+## 29 Desember 2026: Tata letak Edit, View, dan Approval PO (di-commit ke `development`)
+
+- File: `purchase_order/views/_form_css.php` (baru, gaya bersama), `_po_baca.php` (baru, isi baca-saja untuk View dan Approval), `view.php`, `Edit.php`, `add_purchaseorder.php` (gaya dipindah), `approval_po/views/approval_po.php`, `controllers/Purchase_order.php` (`renderEdit`: tambah description dan note).
+- Keputusan: View dan Approval menampilkan angka tersimpan dari `tr_purchase_order` / `dt_trans_po`, tanpa hitung ulang JS; handler Approve/Reject dan field yang dikirim tetap.
+- Bug lama yang ikut selesai: Edit mengurangi PPN item dua kali saat dibuka (P2500003 tampil 6.000.000, tersimpan 6.660.000); Edit mengosongkan Description, Note, dan expect_tanggal; Approval tidak menampilkan item PO Asset; ongkos kirim tidak tampil di View/Approval.
+- Dihapus: kolom # (badge Done/Outstanding PO) di Approval, nilainya tidak bermakna.
+- Tes: 18 tes `purchase_order` dan `approval_po` batch 12 PASS. Render dengan query controller + data lokal; PO contoh consultant/asset dalam transaksi yang di-rollback. Klik Simpan/Approve/Reject di browser belum diuji.
+- Terbuka: di Create PO versi 2 untuk Asset/consultant, Pengambilan PR, rekening, ongkos kirim, dan lampiran tampil tetapi tidak disimpan (`Po_v2::after_insert` berhenti lebih awal).
+
+## 29 Desember 2026: Verifikasi UI Jalur PO lewat browser (selesai, di-commit ke `development`)
+
+- Laporan lengkap (hasil per case, selisih, bug, keputusan terbuka): `docs/verifikasi-ui-po-2026-12.md`.
+- E1-E5, multi PO, dan PR Stok selesai sampai posting; saldo Uang Muka, Unbill, Hutang nol.
+- File utama: `purchase_order` (`Po_edit`, `Po_post`, `Po_pr`, `Po_journal`, `views/po_create`, `_po_baca`, `_ri_css`, `_jurnal`, `index_v2`, `index_pr_v2`; `po_edit.php` dihapus), `purchase_order_payment` (`Po_invoice`, `po_invoice*`, `_invoice_supplier`), `incoming_po`, `approval_po`, `request_payment`, `approval_request_payment`, `record_request_payment`, `jurnal_all/models`, `assets/js/request-payment-transfer.js`. Tes baru `Po_payment_status_test`.
+- Tes: 118 dijalankan, 11 gagal, semuanya juga gagal di HEAD.
+- DB lokal sudah di-restore, 6 database identik dengan backup `C:\Users\Febry\db_backups\uji_po_20261229\` (`sesudah_uji\` = kondisi dengan data uji). COA departemen kembali kosong.
+- Berikutnya: 5 keputusan user di laporan; uji akun non-admin, PO dari RFQ, PO Asset, dan email.

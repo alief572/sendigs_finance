@@ -6,7 +6,7 @@ $ENABLE_VIEW    = has_permission('Purchase_Order.View');
 $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 
 $pr_no = array();
-$in_qty = array();
+$terkirim = array();
 if (!empty($results)) {
 	$nos = array_column(array_map('get_object_vars', $results), 'no_po');
 	$rows = $this->db->query("
@@ -16,6 +16,7 @@ if (!empty($results)) {
 		 WHERE p.no_po IN ? AND p.tipe = 'pr depart'
 		UNION SELECT p.no_po, a.no_pr FROM dt_trans_po p JOIN asset_planning a ON a.id = p.idpr WHERE p.no_po IN ? AND p.tipe = 'pr asset'
 		UNION SELECT p.no_po, p.idpr FROM dt_trans_po p WHERE p.no_po IN ? AND p.tipe = 'project consultant'", array($nos, $nos, $nos, $nos))->result();
+	$terkirim = array_flip(array_column($this->db->query('SELECT DISTINCT no_po FROM tr_po_email WHERE no_po IN ?', array($nos))->result_array(), 'no_po'));
 	foreach ($rows as $r) {
 		$pr_no[$r->no_po][$r->no_pr] = $r->no_pr;
 	}
@@ -24,6 +25,7 @@ if (!empty($results)) {
 <style>
 	/* Di layar lebar overflow dibuka agar menu Aksi baris terbawah tidak terpotong. */
 	@media (min-width:1200px){.po-list.table-responsive{overflow:visible}}
+	#poTable thead th{text-align:center;vertical-align:middle}
 	.progress-cell{min-width:160px;max-width:240px;white-space:normal}
 	.progress-cell .steps{display:flex;align-items:center;margin-bottom:6px}
 	.progress-cell .step-dot{width:10px;height:10px;border-radius:50%;background:#cbd2d9;flex:none;cursor:help}
@@ -42,7 +44,7 @@ if (!empty($results)) {
 <link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
 
 <div class="box">
-	<div class="box-header">
+	<div class="box-header text-right">
 		<?php if ($ENABLE_ADD) : ?>
 			<a class="btn btn-success btn-sm" href="<?= base_url('/purchase_order/addPurchaseorder/') ?>"><i class="fa fa-plus"></i>&nbsp;Create PO</a>
 		<?php endif; ?>
@@ -57,8 +59,8 @@ if (!empty($results)) {
 					<th>Tanggal PO</th>
 					<th>Nilai PO</th>
 					<th>Keterangan</th>
-					<th>Reject Reason</th>
-					<th>Status</th>
+					<th>Reject Reason<br><small class="text-muted">Revisi</small></th>
+					<th>Status<br><small class="text-muted">posisi dokumen di alur PO</small></th>
 					<th class="text-center">Action</th>
 				</tr>
 			</thead>
@@ -120,7 +122,7 @@ if (!empty($results)) {
 									<?php endif ?>
 									<?php if ($v2 && $ENABLE_MANAGE && $record->status == '2') : ?>
 										<li><a href="<?= base_url('purchase_order/po_dokumen/cetak/' . $record->no_po) ?>" target="_blank"><i class="fa fa-print text-blue"></i> Print PO</a></li>
-										<li><a href="#" class="po-email" data-no_po="<?= html_escape($record->no_po) ?>"><i class="fa fa-envelope text-green"></i> Kirim Email</a></li>
+										<li><a href="#" class="po-email" data-no_po="<?= html_escape($record->no_po) ?>"><i class="fa fa-envelope text-green"></i> <?= isset($terkirim[$record->no_po]) ? 'Kirim Ulang Email' : 'Kirim Email' ?></a></li>
 									<?php endif ?>
 									<?php if ($ENABLE_MANAGE && !$received) : ?>
 										<li><a href="<?= base_url('purchase_order/edit/' . $record->no_po) ?>"><i class="fa fa-edit text-aqua"></i> Edit</a></li>

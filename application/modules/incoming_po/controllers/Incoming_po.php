@@ -39,7 +39,7 @@ class Incoming_po extends Admin_Controller
         $this->endpointRestrict($this->viewPermission);
         $rows = $this->db->query("
             SELECT h.id, h.no_incoming, h.tanggal, h.pic, h.dokumen_path, s.nama AS supplier, p.no_surat, d.mode, d.ke, d.nilai, d.potong_dp,
-                   (SELECT COUNT(*) FROM tr_invoice_po i WHERE i.id_incoming = h.id) AS ditagih
+                   (SELECT MAX(i.id) FROM tr_invoice_po i WHERE i.id_incoming = h.id) AS ditagih
               FROM tr_po_incoming h
               JOIN tr_po_incoming_po d ON d.id_incoming = h.id
               JOIN tr_purchase_order p ON p.no_po = d.no_po
@@ -79,7 +79,7 @@ class Incoming_po extends Admin_Controller
             $bind[] = $kode_supplier;
         }
         $rows = $this->db->query("
-            SELECT p.no_po, p.no_surat, p.id_suplier, p.tanggal, p.subtotal, p.total_ppn, p.id_dept, s.nama AS supplier,
+            SELECT GROUP_CONCAT(d.namamaterial ORDER BY d.id SEPARATOR ', ') AS item, p.no_po, p.no_surat, p.id_suplier, p.tanggal, p.subtotal, p.total_ppn, p.id_dept, s.nama AS supplier,
                    SUM(d.qty) AS qty, SUM(COALESCE(d.qty_in,0)) AS qty_in
               FROM tr_purchase_order p
               JOIN dt_trans_po d ON d.no_po = p.no_po
@@ -89,8 +89,8 @@ class Incoming_po extends Admin_Controller
              ORDER BY p.no_surat", $bind)->result_array();
         foreach ($rows as &$r) {
             $dp = $this->db->query("SELECT COUNT(*) AS n, COALESCE(SUM(t.progress),0) AS persen,
-                        SUM(CASE WHEN i.id IS NULL THEN 1 ELSE 0 END) AS belum, SUM(CASE WHEN i.id IS NOT NULL AND COALESCE(e.status,0) <> 2 THEN 1 ELSE 0 END) AS belum_bayar
-                   FROM tr_top_po t LEFT JOIN tr_invoice_po i ON i.id_top = t.id AND i.jenis = 'dp' LEFT JOIN tr_expense e ON e.no_doc = i.id
+                        SUM(CASE WHEN i.id IS NULL THEN 1 ELSE 0 END) AS belum, SUM(CASE WHEN i.id IS NOT NULL AND " . Po_post::SQL_PAYMENT . " IS NULL THEN 1 ELSE 0 END) AS belum_bayar
+                   FROM tr_top_po t LEFT JOIN tr_invoice_po i ON i.id_top = t.id AND i.jenis = 'dp'
                   WHERE t.no_po = ? AND t.group_top = ?", array($r['no_po'], Po_journal::GRUP_DP))->row_array();
             $r['dp_persen'] = (float)$dp['persen'];
             $r['dp_belum_ri'] = (int)$dp['belum'];
@@ -133,8 +133,14 @@ class Incoming_po extends Admin_Controller
         }));
         $pilih = (array)$this->input->get('po');
         $blok = array();
+        $setting = array_column($this->db->get('tr_po_coa_setting')->result_array(), 'coa', 'jenis_pr');
         foreach ($list as $r) {
-            if (in_array($r['no_po'], $pilih, true) && !$r['dp_belum_ri']) $blok[] = $r + array('items' => $this->items($r['no_po']));
+            if (!in_array($r['no_po'], $pilih, true) || $r['dp_belum_ri']) continue;
+            $items = $this->items($r['no_po']);
+            $jenis = isset(self::JENIS_TIPE[(string)$items[0]['tipe']]) ? self::JENIS_TIPE[(string)$items[0]['tipe']] : '';
+            $po = $this->db->get_where('tr_purchase_order', array('no_po' => $r['no_po']))->row_array();
+            $blok[] = $r + array('items' => $items, 'sisa_dp' => max(0, $this->po_post->sisa_dp($po)), 'coa' => isset($setting[$jenis]) ? $setting[$jenis] : '',
+                'ke' => $this->db->where('no_po', $r['no_po'])->count_all_results('tr_po_incoming_po') + 1);
         }
         if (count($blok) > 1 && array_sum(array_column($blok, 'dp_persen')) > 0) $blok = array();
         $this->template->set(array('suppliers' => $suppliers, 'supplier' => $supplier, 'list' => $list, 'blok' => $blok,
@@ -237,9 +243,10 @@ class Incoming_po extends Admin_Controller
                 $nm_gudang = $g['nm_gudang'];
             }
 
-            // Nomor sendiri (TRS): Incoming jasa tidak menulis warehouse_adjustment, jadi penghitung TRA tidak bisa dipakai.
+            // TRS juga dipakai transaksi gudang (warehouse_adjustment), sedangkan Incoming jasa tidak menulis ke sana: lihat keduanya.
             $prefix = 'TRS' . date('ym');
-            $akhir = $this->db->query('SELECT MAX(no_incoming) AS no FROM tr_po_incoming WHERE no_incoming LIKE ?', array($prefix . '%'))->row()->no;
+            $akhir = max((string)$this->db->query('SELECT MAX(no_incoming) AS no FROM tr_po_incoming WHERE no_incoming LIKE ?', array($prefix . '%'))->row()->no,
+                (string)$this->db->query('SELECT MAX(kode_trans) AS no FROM warehouse_adjustment WHERE kode_trans LIKE ?', array($prefix . '%'))->row()->no);
             $no = $prefix . sprintf('%04d', (int)substr((string)$akhir, strlen($prefix)) + 1);
             $kode_supplier = null;
             $blok = array();

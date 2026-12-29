@@ -5,543 +5,262 @@ $ENABLE_VIEW    = has_permission('Purchase_Request.View');
 $ENABLE_DELETE  = has_permission('Purchase_Request.Delete');
 ?>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chosen/1.8.7/chosen.min.css" integrity="sha512-yVvxUQV0QESBt1SyZbNJMAwyKvFTLMyXSyBHDO4BG5t7k/Lw34tyqlSDlKIrIENIzCl+RVUNjmCPG+V/GMesRw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+<?php $this->load->view('purchase_order/_form_css'); ?>
 <div class="box box-primary">
 	<div class="box-body">
 		<form id="data-form" method="post">
-			<input type="hidden" name="so_number" value="<?= implode(',', $results['param']) ?>">
-			<div class="col-sm-12">
-				<div class="input_fields_wrap2">
-					<div class="row">
-						<center><label for="customer">
-								<h3>Purchase Order</h3>
-							</label></center>
-						<div class="col-sm-12">
-							<!-- <div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Supplier</label>
-									</div>
-									<div class="col-md-8">
-										<select id="id_suplier" name="id_suplier" class='form-control input-md chosen-select' onchange="get_lokasi()" required>
-											<option value="">--Pilih--</option>
-											<?php foreach ($results['supplier'] as $supplier) { ?>
-												<option value="<?= $supplier->id_suplier ?>"><?= strtoupper(strtolower($supplier->name_suplier)) ?></option>
-											<?php } ?>
-										</select>
-									</div>
-								</div>
-							</div> -->
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Local / Import</label>
-									</div>
-									<div class="col-md-8" id="ubahloi">
-										<select id="loi" name="loi" class="form-control select" onchange="get_kurs()" required>
-											<option value="">--Pilih--</option>
-											<option value="Import">Import</option>
-											<option value="Lokal">Lokal</option>
-										</select>
-									</div>
-								</div>
+			<input type="hidden" name="so_number" value="<?= html_escape(implode(',', $results['param'])) ?>">
+			<input type="hidden" id="no_surat" name="no_surat">
+			<h3 style="margin:0 0 12px">Purchase Order</h3>
+			<div class="input_fields_wrap2">
+				<div class="po-sec">
+					<div class="po-h"><span class="po-n">1</span><b>Data PO</b></div>
+					<div class="po-b">
+						<div class="row">
+							<div class="col-sm-4 form-group">
+								<label for="no_po">No. PO</label>
+								<input type="text" class="form-control input-sm" id="no_po" name="no_po" readonly placeholder="Otomatis saat disimpan">
 							</div>
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Department</label>
-									</div>
-									<div class="col-md-8" id="ubahloi">
-										<select id="select_department" name="dept[]" class="form-control select2" multiple required>
-											<?php
-											foreach ($results['list_department'] as $item) {
-												echo '<option value="' . $item->id . '">' . strtoupper($item->nm_dept . ' - ' . $item->nm_comp) . '</option>';
-											}
-											?>
-										</select>
-									</div>
-								</div>
+							<div class="col-sm-4 form-group">
+								<label for="tanggal">Tanggal PO <span class="text-red">*</span></label>
+								<input type="text" class="form-control input-sm" id="tanggal" name="tanggal" required autocomplete="off" placeholder="yyyy-mm-dd">
+							</div>
+							<div class="col-sm-4 form-group">
+								<label for="select_curr">Currency <span class="text-red">*</span></label>
+								<select id="select_curr" name="matauang" class="form-control input-sm" required>
+									<option value="">- Currency -</option>
+									<?php foreach ($results['mata_uang'] as $mata_uang) : ?>
+										<option value="<?= html_escape($mata_uang->kode) ?>"><?= html_escape(strtoupper($mata_uang->kode)) ?></option>
+									<?php endforeach ?>
+								</select>
 							</div>
 						</div>
-						<div class="col-sm-12">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="customer">NO.PO</label>
-									</div>
-									<div class="col-md-8">
-										<input type="text" class="form-control" id="no_po" required name="no_po" readonly placeholder="ID PO">
-										<input type="hidden" class="form-control" id="no_surat" required name="no_surat" readonly placeholder="No.PO">
-									</div>
-								</div>
+						<div class="row">
+							<div class="col-sm-4 form-group">
+								<label for="supplier">Supplier <span class="text-red">*</span></label>
+								<select id="supplier" name="supplier" class="form-control input-sm" required>
+									<option value="">- Supplier -</option>
+									<?php foreach ($results['list_supplier'] as $supplier) : ?>
+										<option value="<?= html_escape($supplier->kode_supplier) ?>"><?= html_escape(strtoupper($supplier->nama)) ?></option>
+									<?php endforeach ?>
+								</select>
 							</div>
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Currency</label>
-									</div>
-									<div class="col-md-8">
-										<select id="select_curr" name="matauang" class='form-control input-md' required>
-											<option value="">- Currency -</option>
-											<?php foreach ($results['mata_uang'] as $mata_uang) {
-												$selected = '';
-											?>
-												<option value="<?= $mata_uang->kode ?>" <?= $selected; ?>><?= strtoupper(strtolower($mata_uang->kode)) ?></option>
-											<?php } ?>
-										</select>
-									</div>
-								</div>
+							<div class="col-sm-4 form-group">
+								<label for="select_department">Department <span class="text-red">*</span></label>
+								<select id="select_department" name="dept[]" class="form-control input-sm" multiple required data-placeholder="- Department -">
+									<?php foreach ($results['list_department'] as $item) : ?>
+										<option value="<?= html_escape($item->id) ?>"><?= html_escape(strtoupper($item->nm_dept . ' - ' . $item->nm_comp)) ?></option>
+									<?php endforeach ?>
+								</select>
 							</div>
-							<!-- <div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="customer">Delivery Date</label>
-									</div>
-									<div class="col-md-8">
-										<input type="date" name="delivery_date" id="" class="form-control delivery_date">
-									</div>
-								</div>
-							</div> -->
-						</div>
-						<div class="col-sm-12">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="customer">Tanggal PO</label>
-									</div>
-									<div class="col-md-8">
-										<input type="text" class="form-control" id="tanggal" value="" onkeyup required name="tanggal">
-									</div>
-								</div>
+							<div class="col-sm-4 form-group">
+								<label for="term">Payment Term</label>
+								<input type="text" class="form-control input-sm" id="term" name="term" required>
 							</div>
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Supplier</label>
-									</div>
-									<div class="col-md-8">
-										<select id="supplier" name="supplier" class='form-control input-md' required>
-											<option value="">- Supplier -</option>
-											<?php foreach ($results['list_supplier'] as $supplier) {
-												$selected = '';
-											?>
-												<option value="<?= $supplier->kode_supplier ?>" <?= $selected; ?>><?= strtoupper(strtolower($supplier->nama)) ?></option>
-											<?php } ?>
-										</select>
-									</div>
-								</div>
+							<div class="col-sm-4 form-group" id="ubahloi">
+								<label for="loi">Local / Import <span class="text-red">*</span></label>
+								<select id="loi" name="loi" class="form-control input-sm select" onchange="get_kurs()" required>
+									<option value="">--Pilih--</option>
+									<option value="Import">Import</option>
+									<option value="Lokal">Lokal</option>
+								</select>
 							</div>
 						</div>
-						<!-- <div class="col-sm-12">
-			<div class="col-sm-6">
-			<div class="form-group row">
-				<div class="col-md-4">
-					<label for="customer">Expect Date</label>
+						<div hidden>
+							<select id="no_pr" name="no_pr"><option value="0">List Empty</option></select>
+							<select id="cif" name="cif">
+								<option value="">--Pilih--</option>
+								<option value="CIF">CIF</option>
+								<option value="FOB">FOB</option>
+								<option value="LOCO">LOCO</option>
+								<option value="DDU">DDU</option>
+								<option value="FRANCO">FRANCO</option>
+							</select>
+							<div class="form-group"><input type="text" id="expect_tanggal" name="expect_tanggal" readonly></div>
+							<input type="text" id="note_ket" name="note_ket">
+						</div>
+						<div class="row">
+							<?php require_once dirname(__DIR__) . '/libraries/Po_v2.php'; if (Po_v2::active()) $this->load->view('purchase_order/_po_v2'); ?>
+							<?php $this->load->view('purchase_order/_sumber_rfq', array(
+								'rfq_ctx' => isset($results['rfq_ctx']) ? $results['rfq_ctx'] : null,
+								'consultant' => $results['getitemso'] && !array_diff(array_column($results['getitemso'], 'tipe_pr'), array('project consultant')),
+							)); ?>
+						</div>
+					</div>
 				</div>
-				<div class="col-md-8">
-					<input type="date" class="form-control" id="expect_tanggal" required name="expect_tanggal"  >
-				</div>
-			</div>
-			</div>
-			</div> -->
-						<div class="col-sm-12">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="customer">Payment Term</label>
-									</div>
-									<div class="col-md-8">
-										<input type="text" class="form-control" id="term" onkeyup required name="term">
-									</div>
-								</div>
-							</div>
 
-							<div class="col-sm-6" hidden>
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">PR</label>
-									</div>
-									<div class="col-md-8">
-										<select id="no_pr" name="no_pr" class='form-control input-md chosen-select' required>
-											<option value="0">List Empty</option>
-										</select>
-									</div>
-								</div>
-							</div>
-						</div>
-						<div class="col-sm-12" hidden>
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Price Method</label>
-									</div>
-									<div class="col-md-8">
-										<select id="cif" name="cif" class="form-control select" required>
-											<option value="">--Pilih--</option>
-											<option value="CIF">CIF</option>
-											<option value="FOB">FOB</option>
-											<option value="LOCO">LOCO</option>
-											<option value="DDU">DDU</option>
-											<option value="FRANCO">FRANCO</option>
-										</select>
-									</div>
-								</div>
-							</div>
-						</div>
-
+				<div class="po-sec">
+					<div class="po-h"><span class="po-n">2</span><b>Item</b></div>
+					<div class="po-b">
 						<input type="hidden" class="count_all_prod" value="<?= count($results['getitemso']) ?>">
-						<div class="col-sm-12">
-							<div class="col-sm-12">
-								<div class="form-group row">
-									<div class="table-responsive">
-										<table class='table table-bordered table-striped'>
-											<thead>
-												<tr class='bg-blue'>
-													<th width='5%' class="text-center">
-														<input type="checkbox" id="select_all" checked>
-													</th>
-													<th>Item</th>
-													<th>Kode Produk</th>
-													<th>Description</th>
-													<th width='7%' hidden>Width</th>
-													<th width='7%' hidden>Length</th>
-													<th width='7%'>Qty PR</th>
-													<th width='7%'>PO Qty</th>
-													<th width='10%'>Unit Measurement</th>
-													<th width='7%'>Unit Packing</th>
-													<th width='8%' hidden>Rate LME</th>
-													<th width='7%' hidden>Alloy Price</th>
-													<th width='7%' hidden>Fab Cost</th>
-													<th width='7%'>Unit Price <br> Exclude PPN</th>
-													<th width='6%' hidden>Disc %</th>
-													<th width='6%' hidden>Biaya Kirim</th>
-													<th width='7%'>PPN</th>
-													<th width='9%'>Nilai Barang</th>
-													<th width='12%'>Nilai Discount</th>
-													<th width='7%'>Nilai PPN</th>
-													<th width='9%'>Total Barang + PPN</th>
-													<th width='8%'>Note</th>
-												</tr>
-											</thead>
-											<tbody>
-												<?php
-												// if ($results['getitemso']) {
-												$n = 1;
-												// print_r($results['getitemso']);
-												// exit;
-												$key = 0;
+						<div class="table-responsive">
+							<table class="table table-bordered table-striped" id="poLamaItems">
+								<thead>
+									<tr class="bg-blue">
+										<th class="text-center" style="width:36px"><input type="checkbox" id="select_all" checked aria-label="Centang semua item"></th>
+										<th>Item</th>
+										<th class="text-right" style="width:70px">Qty PR</th>
+										<th class="text-right" style="width:80px">PO Qty</th>
+										<th class="text-center" style="width:80px">Satuan</th>
+										<th class="text-right" style="width:130px">Unit Price<br><small>belum termasuk PPN</small></th>
+										<th class="text-right" style="width:130px">Nilai Barang</th>
+										<th style="width:150px">Discount</th>
+										<th style="width:150px">PPN</th>
+										<th class="text-right" style="width:130px">Total + PPN</th>
+										<th style="width:130px">Note</th>
+									</tr>
+								</thead>
+								<tbody>
+									<?php
+									$key = 0;
+									foreach ($results['getitemso'] as $value) :
+										// Sisa = qty PR dikurangi yang sudah di-PO; tipe disaring karena idpr tabel PR berbeda bisa sama.
+										$sisa = $value->propose_purchase - $this->db->query("SELECT COALESCE(SUM(qty), 0) AS q FROM dt_trans_po WHERE idpr = ? AND COALESCE(tipe, '') = ?", array($value->id, $value->tipe_pr))->row()->q;
+										if ($sisa <= 0) continue;
+										$key++;
 
-												foreach ($results['getitemso'] as $value) {
+										$harga = 0;
+										$total = 0;
+										$readonly = '';
+										if ($value->tipe_pr == 'project consultant') {
+											$sumber = $this->db->get_where(DBCNL . '.kons_tr_kasbon_project_header a', ['id' => $value->id])->row();
+											$harga = $sumber ? $sumber->grand_total : 0;
+											$total = $harga;
+											$readonly = 'readonly';
+										} elseif ($value->tipe_pr == 'pr depart') {
+											$sumber = $this->db->get_where('rutin_non_planning_detail', ['id' => $value->id])->row();
+											$harga = $sumber ? $sumber->harga : 0;
+											$total = $harga * $sisa;
+											$readonly = 'readonly';
+										} elseif ($value->tipe_pr == '') {
+											$sumber = $this->db->get_where('material_planning_base_on_produksi_detail', ['id' => $value->id])->row();
+											$harga = $sumber ? $sumber->price_ref : 0;
+											$total = $harga * $sisa;
+											$readonly = 'readonly';
+										}
 
-													// Sisa = qty PR dikurangi yang sudah di-PO; tipe disaring karena idpr tabel PR berbeda bisa sama.
-													$sisa = $value->propose_purchase - $this->db->query("SELECT COALESCE(SUM(qty), 0) AS q FROM dt_trans_po WHERE idpr = ? AND COALESCE(tipe, '') = ?", array($value->id, $value->tipe_pr))->row()->q;
-													if ($sisa <= 0) continue;
-
-													// echo '<tr><td>' . $value->nm_material . '</td></tr>';
-
-													$no = $n++;
-													$key++;
-													// $disabled = ($loi == 'Import') ? '' : 'readonly';
-													// $disabled2 = ($loi == 'Import') ? 'readonly' : '';
-													// $idmat = $value->idmaterial;
-													// $harga 	= $this->db->query("SELECT * FROM ms_product_pricelist WHERE id_category3 = '$idmat'")->row();
-
-													// $stock = $this->db->query("SELECT * FROM stock_material WHERE id_category3 = '$idmat'")->row();
-
-													// $avl 	 =	$stock->qty_free;
-													$disabled = '';
-													$po    = (!empty($value->qty)) ? $value->qty : 0;
-
-													$harga_beli = (!empty($harga->harga_beli)) ? $harga->harga_beli : 0;
-
-													$total = $harga_beli * $po;
-
-													$harga_cons = 0;
-													$readonly_cons = 0;
-													if ($value->tipe_pr == 'project consultant') {
-														$get_harga_cons = $this->db->get_where(DBCNL . '.kons_tr_kasbon_project_header a', ['id' => $value->id])->row();
-
-														$harga_cons = (!empty($get_harga_cons)) ? $get_harga_cons->grand_total : 0;
-														$readonly_cons = 'readonly';
-														$total = $harga_cons;
-													} else {
-														if ($value->tipe_pr == 'pr depart') {
-															$get_harga_cons = $this->db->get_where('rutin_non_planning_detail', ['id' => $value->id])->row();
-
-															$harga_cons = (!empty($get_harga_cons)) ? $get_harga_cons->harga : 0;
-															$readonly_cons = 'readonly';
-															$total = $harga_cons * $sisa;
-														}
-														if ($value->tipe_pr == '') {
-															$get_harga_cons = $this->db->get_where('material_planning_base_on_produksi_detail', ['id' => $value->id])->row();
-
-															$harga_cons = (!empty($get_harga_cons)) ? $get_harga_cons->price_ref : 0;
-															$readonly_cons = 'readonly';
-															$total = $harga_cons * $sisa;
-														}
-													}
-
-
-													// if ($value->status_app !== 'Y') {
-
-													// $get_po = $this->db->get_where('dt_trans_po', ['idpr' => $value->id])->row();
-													// // if ($get_po->qty == null || $get_po->qty > $value->propose_purchase) {
-													// $status = "<div class='badge bg-green'>Done PO</div>";
-													// if ($get_po->qty == null || $get_po->qty > $value->propose_purchase) {
-													// 	$status = "<div class='badge bg-red'>Outstanding PO</div>";
-													// }
-													$nm_material1 = (!empty($value->nm_material1)) ? $value->nm_material1 : '';
-
-													$no_pr = (!empty($value->no_pr)) ? $value->no_pr : '';
-													$id_material = (!empty($value->id_material)) ? $value->id_material : '';
-													$width = (!empty($value->width)) ? $value->width : 0;
-													$length = (!empty($value->length)) ? $value->length : 0;
-													$total_weight = (!empty($value->totalweight)) ? $value->totalweight : 0;
-
-													echo "
-													<tr>
-														<td class='text-center'>
-															<input type='checkbox' name='dt[" . $key . "][checked_point]' class='checked_point' data-no='" . $key . "' value='" . $key . "'  checked>
-														</td>
-													<td>  " . $value->nm_material . $nm_material1 . "
-															  <input type='hidden' class='form-control input-sm' id='dt_idpr_" . $key . "' name='dt[" . $key . "][idpr]' value='" . $value->id . "'>
-															  <input type='hidden' id='dt_tipe_pr_" . $key . "' name='dt[" . $key . "][tipe_pr]' value='" . $value->tipe_pr . "'>
-															  <input type='hidden' class='form-control input-sm' id='dt_no_pr_" . $key . "' name='dt[" . $key . "][no_pr]' value='" . $no_pr . "'>
-																<input type='hidden' class='form-control input-sm' id='dt_idmaterial_" . $key . "' name='dt[" . $key . "][idmaterial]' value='" . $id_material . "'>
-																<input type='hidden' class='form-control input-sm' id='dt_namamaterial_" . $key . "' name='dt[" . $key . "][namamaterial]' value='" . $value->nm_material . $nm_material1 . "'>
-																<input type='hidden' class='form-control input-sm' id='dt_panjang_" . $key . "' name='dt[" . $key . "][panjang]'>
-																<input type='hidden' class='form-control input-sm' id='dt_lebar_" . $key . "' name='dt[" . $key . "][lebar]'>
-								
-																<input type='hidden' class='form-control input-sm ch_diskon' id='dt_ch_diskon_" . $key . "'>
-																<input type='hidden' class='form-control input-sm ch_pajak' id='dt_ch_pajak_" . $key . "'>
-																<input type='hidden' class='form-control input-sm ch_jumlah' id='dt_ch_jumlah_" . $key . "'>
-																<input type='hidden' class='form-control input-sm ch_ppn' id='dt_ch_ppn_" . $key . "'>
-								
-															</td>
-												  
-												  <td><input type='text' class='form-control input-sm' name='dt[" . $key . "][kode_barang]' id='dt_kode_barang_" . $key . "' value='" . $value->code . $value->code1 . "' readonly></td>
-												  
-													<td><input type='text' class='form-control input-sm' name='dt[" . $key . "][description]' id='dt_description_" . $key . "' value=''></td>
-												  
-												  <td><input type='text' class='form-control input-sm' id='dt_pr_" . $key . "' name='dt[" . $key . "][pr]' value='" . $sisa  . "' readonly ></td>
-												  
-													<td hidden><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][width]' id='dt_width_" . $key . "'  value='" . $width . "'></td>
-													<td hidden><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][length]' id='dt_length_" . $key . "'  value='" . $length . "'></td>
-													<td><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][totalweight]' id='dt_totalweight_" . $key . "' value='" . $total_weight . "'  onkeyup='HitAmmount(" . $key . ")'>
-																		<input type='text' class='form-control input-sm' id='dt_qty_" . $key . "' name='dt[" . $key . "][qty]' value='" . $sisa . "' onkeyup='HitAmmount(" . $key . ")'>
-																
-															</td>
-															<td class='text-center'>" . ucfirst($value->unit_measure) . "</td>
-															<td class='text-center'>" . ucfirst($value->packing_unit) . ucfirst($value->packing_unit2) . "</td>
-													<td hidden>
-																<select class='form-control input-sm' id='dt_ratelme_" . $key . "' name='dt[" . $key . "][ratelme]' onchange='CariPrice(" . $key . ")'>
-																	<option value=''>-Pilih-</option>
-																	<option value='Hari Ini'>Hari ini</option>
-																	<option value='H-10'>H-10</option>
-																	<option value='H-30'>H-30</option>
-																</select>
-															</td>
-													<td hidden><input type='text' class='form-control input-sm autoNumeric3' id='dt_alloyprice_" . $key . "' " . $disabled . " data-decimal='.' data-thousand='' data-precision='0' data-allow-zero='' name='dt[" . $key . "][alloyprice]' onkeyup='HitAmmount(" . $key . ")'></td>
-													<td hidden><input type='text' class='form-control input-sm autoNumeric3' id='dt_fabcost_" . $key . "' " . $disabled . " name='dt[" . $key . "][fabcost]' onkeyup='HitAmmount(" . $key . ")'></td>
-													<td><input type='text' class='form-control input-sm autoNumeric3' id='dt_hargasatuan_" . $key . "' name='dt[" . $key . "][hargasatuan]' onkeyup='HitAmmount(" . $key . ")' value='" . number_format($harga_cons, 2) . "' " . $readonly_cons . "></td>
-												  <td>
-														<select class='form-control input-sm' id='dt_ppn_" . $key . "' name='dt[" . $key . "][ppn]' onchange='CariPPN(" . $key . ")'>
-															<option value=''>SELECT</option>
-															<option value='Y'>Y</option>
-															<option value='N'>N</option>
-														</select>
-													</td>
-													<td hidden><input type='text' class='form-control input-sm autoNumeric pajak' id='dt_pajak_" . $key . "' name='dt[" . $key . "][pajak]' onkeyup='HitAmmount(" . $key . ")'></td>
-													<td hidden><input type='text' class='form-control input-sm autoNumeric3' id='dt_diskon_" . $key . "' " . $disabled . " name='dt[" . $key . "][diskon]' onkeyup='HitAmmount(" . $key . ")'></td>
-												
-												  <td><input type='text' class='form-control input-sm ch_jumlah_ex' id='dt_jumlahharga_" . $key . "' readonly name='dt[" . $key . "][jumlahharga]' value='" . number_format($total, 2) . "'></td>
-													<td>
-														<input type='text' name='dt[" . $key . "][disc_persen]' class='form-control form-control-sm auto_num disc_persen' id='disc_persen_" . $key . "' placeholder='Discount (%)' data-key='" . $key . "'>
-														<br>
-														<input type='text' name='dt[" . $key . "][disc_num]' class='form-control form-control-sm auto_num disc_num' id='disc_num_" . $key . "' data-key='" . $key . "' placeholder='- Discount ($) -'>
-													</td>
-													<td><input type='text' class='form-control auto_num input-sm ch_ppn cng_nilai_ppn' id='dt_nilai_ppn_" . $key . "' name='dt[" . $key . "][nilai_ppn]' data-key='" . $key . "' placeholder='Nilai PPN' readonly>
-													<input type='text' class='form-control input-sm ch_per_ppn cng_persen_ppn' id='dt_persen_ppn_" . $key . "' name='dt[" . $key . "][persen_ppn]' data-key='" . $key . "' placeholder='Persen PPN' readonly></td>
-													<td><input type='text' class='form-control input-sm ch_jumlah_ex2' id='dt_totalharga_" . $key . "' readonly name='dt[" . $key . "][totalharga]' value='" . number_format($total, 2) . "'></td>
-													<td><input type='text' class='form-control input-sm' id='dt_note_" . $key . "' name='dt[" . $key . "][note]'></td>
-											 </tr>
-													";
-													// }
-												}
-												// }
-
-												?>
-											</tbody>
-										</table>
-									</div>
-								</div>
-							</div>
-						</div>
-
-
-					</div>
-					<div class="col-sm-12" hidden>
-						<div class="col-sm-6">
-							<div class="form-group row">
-								<div class="col-md-4">
-									<label for="customer">Expect Date</label>
-								</div>
-								<div class="col-md-8">
-									<input type="text" class="form-control" id="expect_tanggal" required name="expect_tanggal" readonly>
-								</div>
-							</div>
-						</div>
-						<div class="col-sm-6">
-							<div class="form-group row">
-								<div class="col-md-2">
-									<label for="customer">Note</label>
-								</div>
-								<div class="col-md-10">
-									<input type="text" class="form-control" id="note_ket" name="note_ket">
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="col-sm-12">
-						<div class="row">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Sub Total (Exclude PPN & Disc)</label>
-									</div>
-									<div class="col-md-8" id="ForHarga">
-										<input readonly type="text" class="form-control" id="hargatotal" onkeyup required name="hargatotal">
-									</div>
-								</div>
-							</div>
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Keterangan</label>
-									</div>
-									<div class="col-md-8" id="ForHarga">
-										<textarea name="note" id="" class="form-control" rows="5"></textarea>
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="col-sm-12">
-						<div class="row">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Total Discount</label>
-									</div>
-									<div class="col-md-1 text-right">
-										<span>(%)</span> <br><br>
-										<span>($)</span>
-									</div>
-									<div class="col-md-7" id="ForHarga">
-										<input type="text" class="form-control auto_num" id="persendisc" onkeyup required name="persendisc" onblur="cariTotal()" placeholder="Persen Disc (%)">
-										<input type="text" class="form-control auto_num" id="totaldisc" onkeyup required name="totaldisc" onblur="cariTotal()" placeholder="Nilai Disc">
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="col-sm-12">
-						<div class="row">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Total PPN</label>
-									</div>
-									<div class="col-md-1 text-right">
-										<span>(%)</span> <br><br>
-										<span>($)</span>
-									</div>
-									<div class="col-md-7" id="ForHarga">
-										<input type="text" class="form-control auto_num" id="persenppn" onkeyup required name="persenppn" onblur="cariTotal()" placeholder="Persen PPN (%)">
-										<input type="text" class="form-control auto_num" id="totalppn" onkeyup required name="totalppn" onblur="cariTotal()" placeholder="Nilai PPN">
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="col-sm-12" hidden>
-						<div class="row">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Discount</label>
-									</div>
-									<div class="col-md-8" id="ForDiskon">
-										<input readonly type="text" class="form-control" id="diskontotal" onkeyup required name="diskontotal">
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="col-sm-12">
-						<div class="row">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Biaya Kirim</label>
-									</div>
-									<div class="col-md-8" id="ForTax">
-										<input type="hidden" class="form-control" id="taxtotal" onkeyup required name="taxtotal">
-										<input type="text" class="form-control" id="kirim" onblur="cariTotal()" required name="kirim">
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="col-sm-12">
-						<div class="row">
-							<div class="col-sm-6">
-								<div class="form-group row">
-									<div class="col-md-4">
-										<label for="id_customer">Total Order</label>
-									</div>
-									<div class="col-md-8" id="ForSum">
-										<input readonly type="text" class="form-control" id="subtotal" onkeyup required name="subtotal">
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="col-sm-12">
-						<div class="row">
-							<div class="col-sm-12">
-								<input type="hidden" name="num_top" class="num_top">
-								<button type="button" class="btn btn-sm btn-primary add_top">
-									<i class="fa fa-plus"></i> Add TOP
-								</button>
-								<table class="table table-bordered">
-									<thead class="bg-blue">
+										$n = 'dt[' . $key . ']';
+										$kode = $value->code . $value->code1;
+										$satuan = array_unique(array_filter(array(ucfirst((string)$value->unit_measure), ucfirst($value->packing_unit . $value->packing_unit2)))); ?>
 										<tr>
-											<th class="text-center">Group TOP</th>
-											<th class="text-center">Progress (%)</th>
-											<th class="text-center">Value</th>
-											<th class="text-center">Keterangan</th>
-											<th class="text-center">Action</th>
+											<td class="text-center"><input type="checkbox" name="<?= $n ?>[checked_point]" class="checked_point" data-no="<?= $key ?>" value="<?= $key ?>" checked aria-label="Ambil item <?= $key ?>"></td>
+											<td>
+												<b><?= html_escape($value->nm_material) ?></b>
+												<?php if ($kode !== '' && $kode !== (string)$value->nm_material) : ?><div class="text-muted"><small><?= html_escape($kode) ?></small></div><?php endif ?>
+												<input type="text" class="form-control input-sm" style="margin-top:4px" name="<?= $n ?>[description]" id="dt_description_<?= $key ?>" value="<?= html_escape($value->catatan ?? '') ?>" maxlength="255" placeholder="Description" aria-label="Description">
+												<input type="hidden" id="dt_idpr_<?= $key ?>" name="<?= $n ?>[idpr]" value="<?= html_escape($value->id) ?>">
+												<input type="hidden" id="dt_tipe_pr_<?= $key ?>" name="<?= $n ?>[tipe_pr]" value="<?= html_escape($value->tipe_pr) ?>">
+												<input type="hidden" id="dt_no_pr_<?= $key ?>" name="<?= $n ?>[no_pr]" value="">
+												<input type="hidden" id="dt_idmaterial_<?= $key ?>" name="<?= $n ?>[idmaterial]" value="<?= html_escape($value->id_material) ?>">
+												<input type="hidden" id="dt_namamaterial_<?= $key ?>" name="<?= $n ?>[namamaterial]" value="<?= html_escape($value->nm_material) ?>">
+												<input type="hidden" id="dt_kode_barang_<?= $key ?>" name="<?= $n ?>[kode_barang]" value="<?= html_escape($kode) ?>">
+												<input type="hidden" id="dt_panjang_<?= $key ?>" name="<?= $n ?>[panjang]">
+												<input type="hidden" id="dt_lebar_<?= $key ?>" name="<?= $n ?>[lebar]">
+												<input type="hidden" id="dt_width_<?= $key ?>" name="<?= $n ?>[width]" value="0">
+												<input type="hidden" id="dt_length_<?= $key ?>" name="<?= $n ?>[length]" value="0">
+												<input type="hidden" id="dt_totalweight_<?= $key ?>" name="<?= $n ?>[totalweight]" value="0">
+												<input type="hidden" id="dt_ratelme_<?= $key ?>" name="<?= $n ?>[ratelme]" value="">
+												<input type="hidden" id="dt_alloyprice_<?= $key ?>" name="<?= $n ?>[alloyprice]">
+												<input type="hidden" id="dt_fabcost_<?= $key ?>" name="<?= $n ?>[fabcost]">
+												<input type="hidden" class="pajak" id="dt_pajak_<?= $key ?>" name="<?= $n ?>[pajak]">
+												<input type="hidden" id="dt_diskon_<?= $key ?>" name="<?= $n ?>[diskon]">
+												<input type="hidden" class="ch_diskon" id="dt_ch_diskon_<?= $key ?>">
+												<input type="hidden" class="ch_pajak" id="dt_ch_pajak_<?= $key ?>">
+												<input type="hidden" class="ch_jumlah" id="dt_ch_jumlah_<?= $key ?>">
+												<input type="hidden" class="ch_ppn" id="dt_ch_ppn_<?= $key ?>">
+											</td>
+											<td><input type="text" class="form-control input-sm text-right" id="dt_pr_<?= $key ?>" name="<?= $n ?>[pr]" value="<?= $sisa ?>" readonly aria-label="Qty PR"></td>
+											<td><input type="text" class="form-control input-sm text-right" id="dt_qty_<?= $key ?>" name="<?= $n ?>[qty]" value="<?= $sisa ?>" onkeyup="HitAmmount(<?= $key ?>)" aria-label="PO Qty"></td>
+											<td class="text-center"><?= html_escape(implode(' / ', $satuan)) ?></td>
+											<td><input type="text" class="form-control input-sm text-right autoNumeric3" id="dt_hargasatuan_<?= $key ?>" name="<?= $n ?>[hargasatuan]" onkeyup="HitAmmount(<?= $key ?>)" value="<?= number_format($harga, 2) ?>" <?= $readonly ?> aria-label="Unit Price"></td>
+											<td><input type="text" class="form-control input-sm text-right ch_jumlah_ex" id="dt_jumlahharga_<?= $key ?>" name="<?= $n ?>[jumlahharga]" value="<?= number_format($total, 2) ?>" readonly aria-label="Nilai Barang"></td>
+											<td>
+												<div class="input-group input-group-sm"><span class="input-group-addon">%</span><input type="text" class="form-control text-right auto_num disc_persen" id="disc_persen_<?= $key ?>" name="<?= $n ?>[disc_persen]" data-key="<?= $key ?>" aria-label="Discount persen"></div>
+												<div class="input-group input-group-sm"><span class="input-group-addon">Nilai</span><input type="text" class="form-control text-right auto_num disc_num" id="disc_num_<?= $key ?>" name="<?= $n ?>[disc_num]" data-key="<?= $key ?>" aria-label="Nilai discount"></div>
+											</td>
+											<td>
+												<select class="form-control input-sm" id="dt_ppn_<?= $key ?>" name="<?= $n ?>[ppn]" onchange="CariPPN(<?= $key ?>)" aria-label="PPN">
+													<option value="">- Pilih -</option>
+													<option value="Y">Ya</option>
+													<option value="N">Tidak</option>
+												</select>
+												<div class="input-group input-group-sm"><span class="input-group-addon">%</span><input type="text" class="form-control text-right ch_per_ppn cng_persen_ppn" id="dt_persen_ppn_<?= $key ?>" name="<?= $n ?>[persen_ppn]" data-key="<?= $key ?>" readonly aria-label="PPN persen"></div>
+												<div class="input-group input-group-sm"><span class="input-group-addon">Nilai</span><input type="text" class="form-control text-right auto_num ch_ppn cng_nilai_ppn" id="dt_nilai_ppn_<?= $key ?>" name="<?= $n ?>[nilai_ppn]" data-key="<?= $key ?>" readonly aria-label="Nilai PPN"></div>
+											</td>
+											<td><input type="text" class="form-control input-sm text-right ch_jumlah_ex2" id="dt_totalharga_<?= $key ?>" name="<?= $n ?>[totalharga]" value="<?= number_format($total, 2) ?>" readonly aria-label="Total + PPN"></td>
+											<td><input type="text" class="form-control input-sm" id="dt_note_<?= $key ?>" name="<?= $n ?>[note]" aria-label="Note"></td>
 										</tr>
-									</thead>
-									<tbody class="list_tbody_top">
-
-									</tbody>
-								</table>
+									<?php endforeach ?>
+									<?php if (!$key) : ?><tr><td colspan="11" class="text-center text-muted">Tidak ada sisa item pada PR ini.</td></tr><?php endif ?>
+								</tbody>
+							</table>
+						</div>
+						<div class="row">
+							<div class="col-sm-6 form-group">
+								<label for="poLamaNote">Keterangan</label>
+								<textarea id="poLamaNote" name="note" class="form-control" rows="5"></textarea>
+							</div>
+							<div class="col-sm-6" id="poLamaTotal">
+								<div class="form-group row">
+									<label class="col-sm-4" for="hargatotal">Sub Total<br><small class="text-muted">sebelum discount &amp; PPN</small></label>
+									<div class="col-sm-8" id="ForHarga"><input type="text" class="form-control input-sm text-right" id="hargatotal" name="hargatotal" readonly required></div>
+								</div>
+								<div class="form-group row">
+									<label class="col-sm-4" for="totaldisc">Total Discount</label>
+									<div class="col-sm-3"><div class="input-group input-group-sm"><span class="input-group-addon">%</span><input type="text" class="form-control text-right auto_num" id="persendisc" name="persendisc" onblur="cariTotal()" required aria-label="Total discount persen"></div></div>
+									<div class="col-sm-5"><div class="input-group input-group-sm"><span class="input-group-addon">Nilai</span><input type="text" class="form-control text-right auto_num" id="totaldisc" name="totaldisc" onblur="cariTotal()" required></div></div>
+								</div>
+								<div class="form-group row">
+									<label class="col-sm-4" for="totalppn">Total PPN</label>
+									<div class="col-sm-3"><div class="input-group input-group-sm"><span class="input-group-addon">%</span><input type="text" class="form-control text-right auto_num" id="persenppn" name="persenppn" onblur="cariTotal()" required aria-label="Total PPN persen"></div></div>
+									<div class="col-sm-5"><div class="input-group input-group-sm"><span class="input-group-addon">Nilai</span><input type="text" class="form-control text-right auto_num" id="totalppn" name="totalppn" onblur="cariTotal()" required></div></div>
+								</div>
+								<div id="ForDiskon" hidden><input type="text" id="diskontotal" name="diskontotal" readonly></div>
+								<div class="form-group row">
+									<label class="col-sm-4" for="kirim">Biaya Kirim</label>
+									<div class="col-sm-8" id="ForTax">
+										<input type="hidden" id="taxtotal" name="taxtotal">
+										<input type="text" class="form-control input-sm text-right" id="kirim" name="kirim" onblur="cariTotal()" required>
+									</div>
+								</div>
+								<div class="form-group row">
+									<label class="col-sm-4" for="subtotal">Total Order</label>
+									<div class="col-sm-8" id="ForSum"><input type="text" class="form-control text-right" style="font-weight:700" id="subtotal" name="subtotal" readonly required></div>
+								</div>
 							</div>
 						</div>
 					</div>
-					<?php require_once dirname(__DIR__) . '/libraries/Po_v2.php'; if (Po_v2::active()) $this->load->view('purchase_order/_po_v2'); ?>
-					<?php $this->load->view('purchase_order/_sumber_rfq', array('rfq_ctx' => isset($results['rfq_ctx']) ? $results['rfq_ctx'] : null)); ?>
-					<center>
-						<button type="submit" class="btn btn-success btn-sm" name="save" id="simpan-com"><i class="fa fa-save"></i>Simpan</button>
-					</center>
+				</div>
+
+				<div class="po-sec">
+					<div class="po-h"><span class="po-n">3</span><b>Term of Payment (TOP)</b>
+						<button type="button" class="btn btn-sm btn-primary add_top" style="margin-left:auto"><i class="fa fa-plus"></i> Add TOP</button>
+					</div>
+					<div class="po-b">
+						<input type="hidden" name="num_top" class="num_top">
+						<table class="table table-bordered">
+							<thead class="bg-blue">
+								<tr>
+									<th style="width:25%">Group TOP</th>
+									<th class="text-right" style="width:15%">Progress (%)</th>
+									<th class="text-right" style="width:20%">Value</th>
+									<th>Keterangan</th>
+									<th class="text-center" style="width:80px">Action</th>
+								</tr>
+							</thead>
+							<tbody class="list_tbody_top"></tbody>
+						</table>
+					</div>
+				</div>
+
+				<div class="text-right">
+					<a class="btn btn-default" href="<?= site_url('purchase_order/addPurchaseOrder') ?>"><i class="fa fa-reply"></i> Kembali</a>
+					<button type="submit" class="btn btn-success" name="save" id="simpan-com"><i class="fa fa-save"></i> Simpan</button>
 				</div>
 			</div>
 		</form>
 	</div>
 </div>
-
-
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chosen/1.8.7/chosen.jquery.min.js" integrity="sha512-rMGGF4wg1R73ehtnxXBt5mbUfN9JUJwbk21KMlnLZDJh7BkPmeovBuddZCENJddHYYMkCh9hPFnPmS9sspki8g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script type="text/javascript">

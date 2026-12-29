@@ -319,7 +319,7 @@ foreach ($items as $it) {
 
 	function rowHtml(it, rejected) {
 		var html = '<tr>' +
-			'<td><span class="rp-kategori-badge">' + esc(it.kategori) + '</span><br><b>' + esc(it.no_dokumen) + '</b></td>' +
+			'<td><span class="rp-kategori-badge">' + esc(/^RI-/.test(it.no_dokumen) ? 'PO' : it.kategori) + '</span><br><b>' + esc(it.no_dokumen) + '</b></td>' +
 			(transferMode ? '<td class="text-center">' + (apprTransfers[it.id_transfer] ? '<span class="rp-transfer-tag">Transfer ' + apprTransfers[it.id_transfer].urutan + '</span>' : '-') + '</td>' : '') +
 			'<td>' + esc(it.request_by) + '</td>' +
 			'<td>' + esc(it.keterangan_finance || it.keperluan) + (it.keterangan_finance ? '<div class="text-muted">Keterangan asli: ' + esc(it.keperluan) + '</div>' : '') + '</td>' +

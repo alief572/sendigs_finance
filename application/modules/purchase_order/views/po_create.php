@@ -1,11 +1,15 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed');
-/* Create PO alur versi 2 (mockup specs/docs/po, rPoForm). Angka di layar hanya pratinjau; server menghitung ulang. */
+/* Create dan Edit PO alur versi 2 (mockup specs/docs/po, rPoForm). $edit = null, atau array(po, top, lampiran) saat Edit.
+   Angka di layar hanya pratinjau; server menghitung ulang. */
+$edit = isset($edit) ? $edit : null;
+$po = $edit ? $edit['po'] : null;
 $jenis_pr = Po_pr::TIPE[$tipe];
-$sup_awal = $rfq ? $rfq['kode_supplier'] : '';
+$sup_awal = $edit ? $po['id_suplier'] : ($rfq ? $rfq['kode_supplier'] : '');
+$sup_kunci = $rfq || ($edit && !empty($po['id_rfq']));
 $dept_teks = array();
 foreach ($dept_pr as $d) $dept_teks[] = isset($departments[$d]) ? $departments[$d] : $d;
 // Qty RFQ bisa lebih kecil dari sisa PR; "Penuh" tidak boleh terpilih otomatis dan menimpanya.
-$mode_rfq = '';
+$mode_rfq = $edit ? $po['mode_pr'] : '';
 if ($rfq) {
     $mode_rfq = 'penuh';
     foreach ($items as $it) if ((float)$rfq['items'][$it['id']]['qty'] < $it['sisa']) $mode_rfq = 'partial';
@@ -17,22 +21,24 @@ if ($rfq) {
 	#poNew .po-n { background: #3c8dbc; color: #fff; border-radius: 50%; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
 	#poNew .po-b { padding: 12px 12px 0; }
 	#poNew td.angka { text-align: right; white-space: nowrap; }
+	#poNew .po-bawah { position: sticky; bottom: 0; background: #f9fafb; border: 1px solid #d2d6de; padding: 10px 12px; z-index: 5; }
 	#poNew .po-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 	#poNew .po-tot span { display: inline-block; margin-right: 24px; color: #777; }
 	#poNew .po-tot b { display: block; color: #333; font-size: 16px; }
+	#poNew .po-tot #poTTot { color: #3c8dbc; font-size: 20px; }
 </style>
 <div class="box box-primary">
 	<form id="poNew" class="box-body" enctype="multipart/form-data" novalidate>
-		<input type="hidden" name="param" value="<?= html_escape($param) ?>">
+		<?php if ($edit) : ?><input type="hidden" name="no_po" value="<?= html_escape($po['no_po']) ?>"><?php else : ?><input type="hidden" name="param" value="<?= html_escape($param) ?>"><?php endif ?>
 		<?php if ($rfq) : ?>
 			<input type="hidden" name="id_rfq" value="<?= (int)$rfq['id'] ?>">
 			<input type="hidden" name="id_rfq_sup" value="<?= (int)$rfq['sid'] ?>">
 		<?php endif ?>
 		<div class="po-bar" style="margin-bottom:12px">
 			<div>
-				<h3 style="margin:0">Purchase Order</h3><small class="text-muted">Lengkapi 3 bagian di bawah, lalu Simpan. PO masuk Approval PO.</small>
+				<h3 style="margin:0">Purchase Order</h3><small class="text-muted"><?= $edit ? 'Menyimpan perubahan mengembalikan PO ke Approval PO.' : 'Lengkapi 3 bagian di bawah, lalu Simpan. PO masuk Approval PO.' ?></small>
 			</div>
-			<div class="text-right"><small class="text-muted">NO. PO (otomatis)</small><br><b><?= html_escape($no_surat) ?></b></div>
+			<div class="text-right"><small class="text-muted">NO. PO<?= $edit ? '' : ' (otomatis)' ?></small><br><b><?= html_escape($no_surat) ?></b></div>
 		</div>
 		<?php if ($rfq) : ?>
 			<div class="callout callout-info">PO dari <b><?= html_escape($rfq['no_rfq']) ?></b> · pemenang <b><?= html_escape($rfq['nama_supplier']) ?></b>. Supplier, harga, ongkir, dan TOP diisi dari penawaran; cek lagi sebelum Simpan.</div>
@@ -43,8 +49,8 @@ if ($rfq) {
 			<div class="po-b">
 				<div class="row">
 					<div class="col-sm-4 form-group"><label for="poSup">Nama Supplier <span class="text-red">*</span></label>
-						<?php if ($rfq) : ?><input type="hidden" name="supplier" value="<?= html_escape($sup_awal) ?>"><?php endif ?>
-						<select id="poSup" class="form-control input-sm" <?= $rfq ? 'disabled' : 'name="supplier"' ?>>
+						<?php if ($sup_kunci) : ?><input type="hidden" name="supplier" value="<?= html_escape($sup_awal) ?>"><?php endif ?>
+						<select id="poSup" class="form-control input-sm" <?= $sup_kunci ? 'disabled' : 'name="supplier"' ?>>
 							<option value="">- Pilih dari Master Supplier -</option>
 							<?php foreach ($supplier as $kode => $s) : ?>
 								<option value="<?= html_escape($kode) ?>" <?= (string)$kode === (string)$sup_awal ? 'selected' : '' ?>><?= html_escape($s['nama']) ?></option>
@@ -55,11 +61,11 @@ if ($rfq) {
 					<div class="col-sm-4 form-group"><label>PR</label>
 						<div>
 							<?php foreach (array_column($items, 'no_pr', 'so') as $so => $no_pr) : ?><span class="label label-default"><?= html_escape($no_pr ?: $so) ?></span> <?php endforeach ?>
-							<a class="btn btn-default btn-xs" href="<?= site_url('purchase_order/addPurchaseOrder') ?>"><i class="fa fa-pencil"></i> Ganti PR</a>
+							<?php if (!$edit) : ?><a class="btn btn-default btn-xs" href="<?= site_url('purchase_order/addPurchaseOrder') ?>"><i class="fa fa-pencil"></i> Ganti PR</a><?php endif ?>
 						</div>
 					</div>
-					<div class="col-sm-4 form-group"><label for="poDept">Department / Jenis PR <?php if ($tipe === '') : ?><span class="text-red">*</span><?php endif ?></label>
-						<?php if ($tipe === '') : ?>
+					<div class="col-sm-4 form-group"><label for="poDept">Department / Jenis PR <?php if ($tipe === '' && !$edit) : ?><span class="text-red">*</span><?php endif ?></label>
+						<?php if ($tipe === '' && !$edit) : ?>
 							<select id="poDept" name="dept" class="form-control input-sm">
 								<option value="">- Pilih Department (PR <?= $jenis_pr ?>) -</option>
 								<?php foreach ($departments as $id => $nama) : ?><option value="<?= html_escape($id) ?>"><?= html_escape($nama) ?></option><?php endforeach ?>
@@ -75,8 +81,8 @@ if ($rfq) {
 					<div class="col-sm-3 form-group"><label for="poNorek">No. Rekening</label><input id="poNorek" class="form-control input-sm" readonly></div>
 					<div class="col-sm-6 form-group"><label for="poAn">Atas Nama</label><input id="poAn" class="form-control input-sm" readonly></div>
 				</div>
-				<p class="text-muted">Rekening diambil dari Master Supplier.</p>
-				<?php if (!$rfq) : ?>
+				<p class="text-muted">Rekening diambil dari Master Supplier (ubah di master); dipakai sebagai default di Receive Invoice dan bisa diubah di sana.</p>
+				<?php if (!$rfq && !$edit) : ?>
 					<div class="form-group"><label for="poAlasan">Alasan penunjukan langsung (tanpa RFQ) <span class="text-red">*</span></label>
 						<textarea id="poAlasan" name="alasan_tanpa_rfq" class="form-control" rows="2" maxlength="1000"></textarea>
 					</div>
@@ -88,9 +94,9 @@ if ($rfq) {
 			<div class="po-h"><span class="po-n">2</span><b>Detail PO</b></div>
 			<div class="po-b">
 				<div class="row">
-					<div class="col-sm-3 form-group"><label for="poTgl">Tanggal PO</label><input id="poTgl" type="date" name="tanggal" class="form-control input-sm" value="<?= date('Y-m-d') ?>"></div>
+					<div class="col-sm-3 form-group"><label for="poTgl">Tanggal PO</label><input id="poTgl" type="date" name="tanggal" class="form-control input-sm" value="<?= $edit ? html_escape($po['tanggal']) : date('Y-m-d') ?>"></div>
 					<div class="col-sm-2 form-group"><label for="poCur">Currency</label><input id="poCur" class="form-control input-sm" value="IDR" readonly></div>
-					<div class="col-sm-7 form-group"><label for="poNote">Keterangan</label><input id="poNote" name="note" class="form-control input-sm" maxlength="1000"></div>
+					<div class="col-sm-7 form-group"><label for="poNote">Keterangan</label><input id="poNote" name="note" class="form-control input-sm" maxlength="1000" value="<?= $edit ? html_escape($po['note']) : '' ?>"></div>
 				</div>
 				<div class="row">
 					<div class="col-sm-3 form-group"><label for="poPpn">PPN <span class="text-red">*</span></label>
@@ -98,12 +104,16 @@ if ($rfq) {
 							<option value="11">PPN 11% (supplier PKP)</option>
 							<option value="0">Tanpa PPN (supplier non-PKP)</option>
 						</select>
+						<small class="text-muted" id="poPpnHint"></small>
 					</div>
 					<div class="col-sm-3 form-group"><label for="poOngkir">Ongkos kirim</label>
-						<input id="poOngkir" type="number" min="0" step="any" name="ongkir_v2" class="form-control input-sm text-right" placeholder="0" value="<?= $rfq && $rfq['ongkir'] ? (float)$rfq['ongkir'] : '' ?>">
-						<small class="text-muted">Opsional. PPN ikut pilihan di samping.</small>
+						<input id="poOngkir" type="number" min="0" step="any" name="ongkir_v2" class="form-control input-sm text-right" placeholder="0" value="<?= $edit ? ((float)$po['ongkir'] ?: '') : ($rfq && $rfq['ongkir'] ? (float)$rfq['ongkir'] : '') ?>">
+						<small class="text-muted">Opsional. Masuk PO sebagai item <b>Ongkos kirim</b> (ikut Incoming &amp; Receive Invoice; PPN ikut status PKP supplier).</small>
 					</div>
 					<div class="col-sm-6 form-group"><label for="poFile">Lampiran PO <small class="text-muted">png / jpg / pdf, boleh lebih dari 1</small></label>
+						<?php foreach ($edit ? $edit['lampiran'] : array() as $l) : ?>
+							<div class="checkbox" style="margin-top:0"><label><input type="checkbox" name="hapus_lampiran[]" value="<?= (int)$l['id'] ?>"> Hapus <?= html_escape($l['nama']) ?></label></div>
+						<?php endforeach ?>
 						<input id="poFile" type="file" name="po_lampiran[]" class="form-control input-sm" multiple accept=".png,.jpg,.jpeg,.pdf">
 					</div>
 				</div>
@@ -138,16 +148,17 @@ if ($rfq) {
 							<?php foreach ($items as $it) :
 								$n = 'item[' . (int)$it['id'] . ']';
 								$dari = $rfq ? $rfq['items'][$it['id']] : null;
-								$qty = $dari ? min((float)$dari['qty'], $it['sisa']) : $it['sisa'];
-								$harga = $dari ? (float)$dari['harga'] : $it['harga_pr']; ?>
-								<tr data-sisa="<?= $it['sisa'] ?>" data-hargapr="<?= $it['harga_pr'] ?>">
-									<td class="text-center"><input type="checkbox" class="po-on" name="<?= $n ?>[on]" value="1" checked aria-label="Ambil <?= html_escape($it['nama']) ?>"></td>
+								$qty = $edit ? $it['qty'] : ($dari ? min((float)$dari['qty'], $it['sisa']) : $it['sisa']);
+								$harga = $edit ? $it['harga'] : ($dari ? (float)$dari['harga'] : $it['harga_pr']);
+								$diskon = $edit ? $it['diskon'] : 0; ?>
+								<tr data-sisa="<?= $it['sisa'] ?>" data-diskon="<?= $diskon ?>" data-hargapr="<?= $it['harga_pr'] ?>">
+									<td class="text-center"><input type="checkbox" class="po-on" name="<?= $n ?>[on]" value="1" checked <?= $edit ? 'onclick="return false"' : '' ?> aria-label="Ambil <?= html_escape($it['nama']) ?>"></td>
 									<td><b><?= html_escape($it['nama']) ?></b>
-										<div class="text-muted"><small><?= html_escape(implode(' · ', array_filter(array($it['no_pr'] ?: $it['so'], $it['kode'], $dari ? $dari['deskripsi'] : $it['spec'])))) ?></small></div>
+										<div class="text-muted"><small><?= html_escape(implode(' · ', array_filter(array($it['no_pr'] ?: $it['so'], $it['kode'], $dari ? $dari['deskripsi'] : $it['spec'])))) ?></small><?php if ($diskon > 0) : ?><br><small>Diskon <?= number_format($diskon) ?></small><?php endif ?></div>
 									</td>
 									<td><select class="form-control input-sm po-jenis" name="<?= $n ?>[jenis]" aria-label="Jenis">
 											<option value="">- Pilih -</option>
-											<?php foreach (Po_pr::JENIS_ITEM as $j) : ?><option><?= $j ?></option><?php endforeach ?>
+											<?php foreach (Po_pr::JENIS_ITEM as $j) : ?><option <?= $edit && $it['jenis'] === $j ? 'selected' : '' ?>><?= $j ?></option><?php endforeach ?>
 										</select></td>
 									<td class="angka"><?= (float)$it['sisa'] ?> <?= html_escape($it['unit']) ?></td>
 									<td>
@@ -176,7 +187,7 @@ if ($rfq) {
 		<div class="po-sec">
 			<div class="po-h"><span class="po-n">3</span><b>Termin Pembayaran (TOP)</b><small class="text-muted">Total harus 100%</small></div>
 			<div class="po-b">
-				<p class="text-muted"><b>DP</b> = dibayar sebelum Incoming. <b>Progress</b> = dibayar setelah Incoming.</p>
+				<p class="text-muted"><b>DP</b> = dibayar <b>sebelum Incoming</b> (full payment sebelum Incoming = DP 100%). <b>Progress</b> = dibayar <b>setelah Incoming</b> (full payment setelah Incoming = Progress 100%). DP bertahap = tambah beberapa baris DP (mis. DP 10% + DP 20% + Progress 70%); tiap termin DP ditagih penuh di Receive Invoice DP.</p>
 				<p>Isi cepat:
 					<button type="button" class="btn btn-default btn-sm po-preset" data-grp="75">DP 100%</button>
 					<button type="button" class="btn btn-default btn-sm po-preset" data-grp="76">Progress 100%</button>
@@ -207,7 +218,7 @@ if ($rfq) {
 			</div>
 		</div>
 
-		<div class="po-bar">
+		<div class="po-bar po-bawah">
 			<div class="po-tot"><span>Ongkir<b id="poTOng"></b></span><span>Sub Total<b id="poTSub"></b></span><span>PPN<b id="poTPpn"></b></span><span>Total Order<b id="poTTot"></b></span></div>
 			<div>
 				<a class="btn btn-default btn-sm" href="<?= site_url('purchase_order') ?>"><i class="fa fa-reply"></i> Kembali</a>
@@ -220,13 +231,14 @@ if ($rfq) {
 <script>
 $(function() {
 	var SUP = <?= json_encode($supplier, JSON_HEX_TAG | JSON_HEX_AMP) ?>,
-		RFQ_TOP = <?= json_encode($rfq ? $rfq['top'] : array(), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
+		TOP_AWAL = <?= json_encode($edit ? $edit['top'] : ($rfq ? $rfq['top'] : array()), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
+		EDIT = <?= json_encode($edit ? array('rek' => (string)$po['rek_nomor'], 'ppn' => (float)$po['total_ppn_persen'] > 0 ? '11' : '0') : null, JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 		total = 0,
 		nomor = 0,
 		f = $('#poNew');
 
 	function rp(v) {
-		return Math.round(v).toLocaleString('id-ID');
+		return Math.round(v).toLocaleString('en-US');
 	}
 
 	function rekening() {
@@ -238,7 +250,7 @@ $(function() {
 		});
 		$('#poRekWrap').toggle(rek.length > 1);
 		isiRek();
-		$('#poSupHint').text(!s ? 'Hanya supplier aktif.' : (s.pkp ? 'PKP' : 'Non-PKP') + (rek.length ? ', rekening dari master.' : ', belum ada rekening di master.'));
+		$('#poSupHint').text(!s ? 'Pilih dari Master Supplier (hanya supplier aktif).' : (s.pkp ? 'PKP' : 'Non-PKP') + (rek.length ? ', rekening dari master.' : ', belum ada rekening di master.'));
 		if (s) $('#poPpn').val(s.pkp ? '11' : '0');
 		$('#poPpn option[value="11"]').prop('disabled', !!s && !s.pkp);
 	}
@@ -258,6 +270,7 @@ $(function() {
 		var pkp = $('#poPpn').val() === '11',
 			nilai = 0,
 			ppn = 0,
+			diskon = 0,
 			dipilih = 0,
 			baris = $('#poItems tbody tr');
 		baris.each(function() {
@@ -265,23 +278,26 @@ $(function() {
 				on = tr.find('.po-on').prop('checked'),
 				harga = +tr.find('.po-harga').val() || 0,
 				v = on ? (+tr.find('.po-qty').val() || 0) * harga : 0,
-				p = pkp ? Math.round(v * 0.11) : 0,
+				potong = on ? +tr.data('diskon') || 0 : 0,
+				p = pkp ? Math.round((v - potong) * 0.11) : 0,
 				pr = +tr.data('hargapr'),
 				d = harga - pr;
 			tr.find('.po-qty, .po-harga, .po-jenis').prop('disabled', !on);
 			tr.find('.po-nilai').text(on ? rp(v) : '-');
 			tr.find('.po-ppn').text(on ? rp(p) : '-');
-			tr.find('.po-total').text(on ? rp(v + p) : '-');
-			tr.find('.po-selisih').text(!pr ? 'Harga PR: -' : 'Harga PR ' + rp(pr) + (harga && d ? ' (' + (d > 0 ? '+' : '') + rp(d) + ')' : ''));
+			tr.find('.po-total').text(on ? rp(v - potong + p) : '-');
+			tr.find('.po-selisih').text(!pr ? 'Harga PR: -' : 'Harga PR ' + rp(pr) + (harga && d ? ' (' + (d > 0 ? '+' : '') + rp(d) + ', ' + (d > 0 ? '+' : '') + Math.round(d / pr * 1000) / 10 + '%)' : ''));
 			nilai += v;
 			ppn += p;
+			diskon += potong;
 			if (on) dipilih++;
 		});
+		$('#poPpnHint').text(pkp ? 'PPN 11%; Nomor Faktur Pajak wajib di Receive Invoice.' : 'Tanpa PPN; Faktur Pajak tidak diperlukan.');
 		var ongkir = +$('#poOngkir').val() || 0,
 			ppnOngkir = pkp ? Math.round(ongkir * 0.11) : 0;
 		nilai += ongkir;
 		ppn += ppnOngkir;
-		total = nilai + ppn;
+		total = nilai - diskon + ppn;
 		$('#poCnt').text('(' + dipilih + ' dari ' + baris.length + ' item)');
 		$('#poFNilai, #poTSub').text(rp(nilai));
 		$('#poFPpn, #poTPpn').text(rp(ppn));
@@ -304,7 +320,7 @@ $(function() {
 		$('#poTopVal').text(rp(total * persen / 100));
 		var ada = $('#poTop tbody tr').length;
 		$('#poTopSts').attr('class', persen === 100 ? 'text-green' : 'text-red')
-			.text(!ada ? 'Belum ada termin.' : persen === 100 ? 'Total 100%' : persen < 100 ? 'Kurang ' + Math.round((100 - persen) * 100) / 100 + '%' : 'Lebih ' + Math.round((persen - 100) * 100) / 100 + '%');
+			.text(!ada ? 'Belum ada termin. Pakai Isi cepat atau Tambah Termin.' : persen === 100 ? 'Total 100%' : persen < 100 ? 'Kurang ' + Math.round((100 - persen) * 100) / 100 + '%' : 'Lebih ' + Math.round((persen - 100) * 100) / 100 + '%');
 	}
 
 	function termin(grp, pct, ket) {
@@ -378,7 +394,7 @@ $(function() {
 		var btn = f.find('[type=submit]').prop('disabled', true);
 		$.ajax({
 			type: 'post',
-			url: '<?= site_url('purchase_order/po_create/save') ?>',
+			url: '<?= site_url('purchase_order/' . ($edit ? 'po_edit' : 'po_create') . '/save') ?>',
 			data: new FormData(this),
 			processData: false,
 			contentType: false,
@@ -395,10 +411,17 @@ $(function() {
 	});
 
 	$('#poAlasan').val(sessionStorage.getItem('po_alasan') || '');
-	$.each(RFQ_TOP, function(i, t) {
+	$.each(TOP_AWAL, function(i, t) {
 		termin(t.grp === 'DP' ? 75 : 76, t.pct, t.ket);
 	});
 	rekening();
+	if (EDIT) {
+		$('#poRek option').filter(function() {
+			return this.text.split(' · ')[1].split(' a.n. ')[0] === EDIT.rek;
+		}).prop('selected', true);
+		isiRek();
+		$('#poPpn').val(EDIT.ppn);
+	}
 	$('#poMode').trigger('change');
 });
 </script>

@@ -15,6 +15,8 @@ class Po_journal
     const COA_HUTANG = '2101-01-01';
     const COA_UNBILL = '2101-01-02';
     const PPN = 0.11;
+    /** Nama singkat untuk pratinjau jurnal di layar; nama resmi tetap dari coa_master saat disimpan. */
+    const NAMA = array(self::COA_UANG_MUKA => 'Uang Muka (DP) Pembelian', self::COA_PPN_MASUKAN => 'PPN Masukan', self::COA_HUTANG => 'Hutang Usaha', self::COA_UNBILL => 'Hutang Belum Ditagih (Unbill)');
 
     public static function ppn($dpp, $pkp)
     {

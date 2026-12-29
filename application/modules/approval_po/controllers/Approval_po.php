@@ -665,7 +665,11 @@ class Approval_po extends Admin_Controller
   {
     $reject = $this->input->post('reject_reason');
     if (!is_string($reject)) return $this->rejectWrite('invalid_input');
-    return $this->setPoStatus(array('status' => 1, 'reject_reason' => $reject), 'PO has been Rejected !', 'Rejected process has been failed !');
+    if (trim($reject) === '') {
+      echo json_encode(array('status' => 0, 'pesan' => 'Reject Reason wajib diisi.'));
+      return array('reason' => 'invalid_input');
+    }
+    return $this->setPoStatus(array('status' => 1, 'reject_reason' => trim($reject)), 'PO has been Rejected !', 'Rejected process has been failed !');
   }
 
   private function setPoStatus($data, $okMessage, $failMessage)

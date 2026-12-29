@@ -269,6 +269,8 @@ class Purchase_order extends Admin_Controller
 				a.harga_total as harga_total,
 				a.tipe as tipe_pr,
 				a.keterangan as keterangan,
+				a.description as description,
+				a.note as note,
 				(b.qty_stock - b.qty_booking) AS avl_stock, 
 				a.kode_barang as code, 
 				'' as code1, 
@@ -311,6 +313,8 @@ class Purchase_order extends Admin_Controller
 				a.harga_total as harga_total,
 				a.tipe as tipe_pr,
 				a.keterangan as keterangan,
+				a.description as description,
+				a.note as note,
 				'0' AS avl_stock, 
 				a.kode_barang as code, 
 				'' as code1, 
@@ -346,6 +350,8 @@ class Purchase_order extends Admin_Controller
 				a.harga_total as harga_total,
 				a.tipe as tipe_pr,
 				a.keterangan as keterangan,
+				a.description as description,
+				a.note as note,
 				'0' AS avl_stock, 
 				a.kode_barang as code, 
 				'' as code1, 
@@ -380,6 +386,8 @@ class Purchase_order extends Admin_Controller
 				a.harga_total as harga_total,
 				a.tipe as tipe_pr,
 				a.keterangan as keterangan,
+				a.description as description,
+				a.note as note,
 				'0' AS avl_stock, 
 				a.kode_barang as code, 
 				'' as code1, 
@@ -3597,7 +3605,8 @@ class Purchase_order extends Admin_Controller
 					'param' => implode(';', array_unique(array_column($g['items'], 'so_number'))));
 			}
 		}
-		$this->template->set(array('rows' => $pr->daftar($data), 'rfq_aktif' => $rfq_aktif, 'menang' => $menang));
+		$departments = array_column($this->hris->query('SELECT id, name FROM departments')->result_array(), 'name', 'id');
+		$this->template->set(array('rows' => $pr->daftar($data), 'rfq_aktif' => $rfq_aktif, 'menang' => $menang, 'departments' => $departments));
 		$this->template->render('index_pr_v2');
 		return array('row_count' => count($data));
 	}
@@ -3723,8 +3732,16 @@ class Purchase_order extends Admin_Controller
 			FROM
 				" . DBCNL . ".kons_tr_kasbon_project_header a
 			WHERE
-				a.id IN ('" . str_replace(",", "','", implode('m', $getparam)) . "')
+				a.id IN ('" . str_replace(",", "','", implode(',', $getparam)) . "')
 		")->result();
+
+		// Deskripsi kasbon hanya catatan dan sering kosong: nama item diambil dari rinciannya.
+		require_once __DIR__ . '/../libraries/Po_pr.php';
+		foreach ($getitemso as $item) {
+			if ($item->tipe_pr !== 'project consultant') continue;
+			$item->catatan = mb_substr((string)$item->nm_material, 0, 255);
+			$item->nm_material = (new Po_pr($this->db))->nama_consultant($item->id) ?: ($item->catatan ?: 'Project Consultant ' . $item->id);
+		}
 
 		// print_r($this->db->last_query());
 		// exit;

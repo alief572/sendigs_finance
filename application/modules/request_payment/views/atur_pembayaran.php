@@ -43,4 +43,4 @@
 		</form>
 	</div>
 </section>
-<script src="<?= base_url('assets/js/request-payment-transfer.js') ?>"></script>
+<script src="<?= base_url('assets/js/request-payment-transfer.js?v=' . filemtime(FCPATH . 'assets/js/request-payment-transfer.js')) ?>"></script>

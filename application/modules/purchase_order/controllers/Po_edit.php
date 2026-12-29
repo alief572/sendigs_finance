@@ -5,9 +5,10 @@ require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
 require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 require_once __DIR__ . '/../libraries/Po_v2.php';
 require_once __DIR__ . '/../libraries/Po_post.php';
+require_once __DIR__ . '/../libraries/Po_pr.php';
 
 /**
- * Edit PO alur versi 2 (belum ada Receive Invoice DP maupun Incoming). Item tetap; qty, harga, diskon, TOP,
+ * Edit PO alur versi 2 (belum ada Receive Invoice DP maupun Incoming). Item tetap; qty, harga, jenis, TOP,
  * ongkir, rekening, dan lampiran bisa diubah. Semua total dihitung di server. Simpan = kembali Waiting Approval.
  */
 class Po_edit extends Admin_Controller
@@ -42,10 +43,36 @@ class Po_edit extends Admin_Controller
     {
         return $this->db->query("
             SELECT d.*,
+                   (CASE WHEN d.tipe = 'pr depart' THEN (SELECT r.no_pengajuan FROM rutin_non_planning_detail r WHERE r.id = d.idpr)
+                         ELSE (SELECT m.so_number FROM material_planning_base_on_produksi_detail m WHERE m.id = d.idpr) END) AS so,
                    (CASE WHEN d.tipe = 'pr depart' THEN (SELECT r.qty FROM rutin_non_planning_detail r WHERE r.id = d.idpr)
                          ELSE (SELECT m.propose_purchase FROM material_planning_base_on_produksi_detail m WHERE m.id = d.idpr) END)
                    - COALESCE((SELECT SUM(o.qty) FROM dt_trans_po o WHERE o.idpr = d.idpr AND COALESCE(o.tipe,'') = COALESCE(d.tipe,'') AND o.no_po <> d.no_po), 0) AS sisa_pr
               FROM dt_trans_po d WHERE d.no_po = ? AND COALESCE(d.tipe,'') <> 'ongkir' ORDER BY d.id", array($no_po))->result_array();
+    }
+
+    /** Item PO dalam bentuk yang dipakai form Create (views/po_create.php). */
+    private function item_form($no_po)
+    {
+        $rows = $this->items($no_po);
+        $pr = array();
+        foreach ((new Po_pr($this->db))->items(array_values(array_unique(array_filter(array_column($rows, 'so'))))) as $p) $pr[$p['tipe'] . '|' . $p['id']] = $p;
+        $out = array();
+        foreach ($rows as $d) {
+            $k = (string)$d['tipe'] . '|' . $d['idpr'];
+            $p = isset($pr[$k]) ? $pr[$k] : array('no_pr' => '', 'unit' => '', 'harga_pr' => 0);
+            $out[] = array('id' => $d['id'], 'so' => $d['so'], 'no_pr' => $p['no_pr'], 'nama' => $d['namamaterial'], 'kode' => $d['kode_barang'], 'spec' => $d['description'],
+                'unit' => $p['unit'], 'harga_pr' => (float)$p['harga_pr'], 'sisa' => (float)($d['sisa_pr'] === null ? $d['qty'] : $d['sisa_pr']),
+                'qty' => (float)$d['qty'], 'harga' => (float)$d['hargasatuan'], 'diskon' => (float)$d['nilai_disc'], 'jenis' => (string)$d['jenis_item']);
+        }
+        return $out;
+    }
+
+    private function departments()
+    {
+        $out = array();
+        foreach ($this->load->database('hris', true)->query('SELECT a.id, a.name, b.name AS company FROM departments a LEFT JOIN companies b ON b.id = a.company_id')->result_array() as $d) $out[$d['id']] = trim($d['name'] . ' · ' . $d['company'], ' ·');
+        return $out;
     }
 
     private function suppliers()
@@ -70,12 +97,18 @@ class Po_edit extends Admin_Controller
             $this->endpointReject('locked');
             show_error($alasan, 403);
         }
-        $ongkir = (float)$po['ongkir'];
-        $this->template->set(array('po' => $po, 'items' => $this->items($po['no_po']), 'ongkir' => $ongkir, 'supplier' => $this->suppliers(),
-            'top' => $this->db->order_by('id')->get_where('tr_top_po', array('no_po' => $po['no_po']))->result_array(),
-            'lampiran' => $this->db->get_where('tr_po_lampiran', array('no_po' => $po['no_po']))->result_array()));
+        $top = array();
+        foreach ($this->db->order_by('id')->get_where('tr_top_po', array('no_po' => $po['no_po']))->result_array() as $t) {
+            $top[] = array('grp' => (int)$t['group_top'] === Po_journal::GRUP_DP ? 'DP' : 'PROGRESS', 'pct' => (float)$t['progress'], 'ket' => $t['keterangan']);
+        }
+        $items = $this->item_form($po['no_po']);
+        $this->template->set(array(
+            'edit' => array('po' => $po, 'top' => $top, 'lampiran' => $this->db->get_where('tr_po_lampiran', array('no_po' => $po['no_po']))->result_array()),
+            'param' => '', 'rfq' => null, 'items' => $items, 'tipe' => (string)$po['tipe'], 'supplier' => $this->suppliers(),
+            'departments' => $this->departments(), 'dept_pr' => array_filter(explode(',', (string)$po['id_dept'])), 'no_surat' => $po['no_surat'],
+        ));
         $this->template->title('Edit Purchase Order');
-        $this->template->render('po_edit');
+        $this->template->render('po_create');
     }
 
     protected function runSave()
@@ -100,7 +133,7 @@ class Po_edit extends Admin_Controller
             log_message('error', 'Edit PO: ' . $e->getMessage());
             return $reply(0, 'Proses gagal; tidak ada data yang berubah.', 500);
         }
-        return $reply(1, 'PO tersimpan dan kembali Waiting Approval.');
+        return $reply(1, 'PO tersimpan dan kembali menunggu Approval PO.');
     }
 
     private function simpan(Po_post $lib, Po_v2 $v2)
@@ -118,7 +151,8 @@ class Po_edit extends Admin_Controller
         $suppliers = $this->suppliers();
         $kode = !empty($po['id_rfq']) ? $po['id_suplier'] : (string)($post['supplier'] ?? '');
         if (!isset($suppliers[$kode])) throw new InvalidArgumentException('Supplier tidak ditemukan.');
-        $pkp = $suppliers[$kode]['pkp'];
+        $pkp = (string)($post['ppn'] ?? '') === '11';
+        if ($pkp && !$suppliers[$kode]['pkp']) throw new InvalidArgumentException('Supplier non-PKP tidak boleh memakai PPN.');
 
         $mode = (string)($post['mode_pr'] ?? '');
         if (!in_array($mode, array('penuh', 'partial'), true)) throw new InvalidArgumentException('Pilih Pengambilan PR (Penuh / Partial).');
@@ -131,8 +165,10 @@ class Po_edit extends Admin_Controller
             $qty = $angka($row['qty'] ?? 0);
             if ($d['sisa_pr'] !== null && $qty > (float)$d['sisa_pr'] + 0.00001) throw new InvalidArgumentException('PO Qty "' . $d['namamaterial'] . '" melebihi sisa Qty PR (' . (float)$d['sisa_pr'] . ').');
             if ($mode === 'penuh' && $d['sisa_pr'] !== null && $qty < (float)$d['sisa_pr'] - 0.00001) throw new InvalidArgumentException('Pengambilan Penuh: "' . $d['namamaterial'] . '" harus diambil seluruh sisanya.');
-            $input[$d['id']] = array('qty' => $qty, 'harga' => $angka($row['harga'] ?? 0), 'diskon' => $angka($row['diskon'] ?? 0),
-                'description' => mb_substr(trim((string)($row['description'] ?? '')), 0, 500));
+            $jenis = (string)($row['jenis'] ?? '');
+            if (!in_array($jenis, Po_pr::JENIS_ITEM, true)) throw new InvalidArgumentException('Pilih Jenis (Barang / Jasa) untuk "' . $d['namamaterial'] . '".');
+            // Form tidak punya diskon; diskon PO lama dipertahankan.
+            $input[$d['id']] = array('qty' => $qty, 'harga' => $angka($row['harga'] ?? 0), 'diskon' => (float)$d['nilai_disc'], 'jenis' => $jenis);
         }
         $ongkir = $angka($post['ongkir_v2'] ?? 0);
         $hasil = Po_v2::hitung($input, $ongkir, $pkp);
@@ -147,7 +183,7 @@ class Po_edit extends Admin_Controller
 
         foreach ($input as $id => $it) {
             $h = $hasil['items'][$id];
-            $lib->must($this->db->update('dt_trans_po', array('qty' => $it['qty'], 'hargasatuan' => $it['harga'], 'description' => $it['description'],
+            $lib->must($this->db->update('dt_trans_po', array('qty' => $it['qty'], 'hargasatuan' => $it['harga'], 'jenis_item' => $it['jenis'],
                 'jumlahharga' => $h['gross'], 'nilai_disc' => $h['diskon'], 'persen_disc' => $h['gross'] > 0 ? round($h['diskon'] / $h['gross'] * 100, 2) : 0,
                 'ppn' => $h['ppn'], 'ppn_persen' => $pkp ? Po_journal::PPN * 100 : 0, 'harga_total' => $h['total']), array('id' => $id, 'no_po' => $po['no_po'])));
         }

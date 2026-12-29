@@ -51,7 +51,7 @@ $label = Po_pr::TIPE;
 						<td class="text-center"><?= ++$n ?></td>
 						<td class="text-center"><b><?= html_escape($r['no_pr']) ?></b></td>
 						<td class="text-center"><?= html_escape($r['tgl']) ?></td>
-						<td class="text-center"><?= html_escape($r['requestor']) ?></td>
+						<td class="text-center"><?= html_escape($r['requestor']) ?><?php if ($r['dept'] !== '') : ?><div class="text-muted"><small><?= html_escape(isset($departments[$r['dept']]) ? $departments[$r['dept']] : $r['dept']) ?></small></div><?php endif ?></td>
 						<td class="text-center"><?= html_escape(strtoupper($label[$r['tipe']])) ?></td>
 						<td>
 							<?php foreach ($r['items'] as $it) : ?>
@@ -87,9 +87,10 @@ $label = Po_pr::TIPE;
 				<h4 class="modal-title"><i class="fa fa-exclamation-triangle text-yellow"></i> Penunjukan langsung (tanpa RFQ)</h4>
 			</div>
 			<div class="modal-body">
-				<p>PO tanpa RFQ hanya untuk <b>penunjukan langsung</b> (supplier tunggal, harga kontrak, atau urgent).</p>
+				<p>Setiap PR dengan metode pembelian PO wajib melalui <b>RFQ</b> sebelum PO. Lanjut Create PO tanpa RFQ hanya untuk <b>penunjukan langsung</b> (misalnya supplier tunggal, supplier langganan dengan harga kontrak, atau kebutuhan urgent).</p>
 				<label for="pfAlasan">Alasan penunjukan langsung <span class="text-red">*</span></label>
 				<textarea class="form-control" id="pfAlasan" rows="3" maxlength="1000"></textarea>
+				<small class="text-muted">Alasan tampil di Approval PO dan View PO. Kalau perlu pembanding harga, batalkan lalu buat RFQ dari menu <b>RFQ</b>.</small>
 			</div>
 			<div class="modal-footer">
 				<button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>

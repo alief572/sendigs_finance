@@ -36,7 +36,9 @@ class Po_invoice extends Admin_Controller
     {
         $this->endpointRestrict($this->viewPermission);
         $belum = $this->db->query("
-            SELECT t.id AS id_top, t.progress, t.nilai, p.no_po, p.no_surat, p.tanggal, p.subtotal, p.total_ppn, p.rek_bank, p.rek_nomor, p.rek_nama, s.nama AS supplier
+            SELECT t.id AS id_top, t.progress, t.nilai, t.keterangan, p.note,
+                   (SELECT COUNT(*) FROM tr_top_po x WHERE x.no_po = t.no_po AND x.group_top = t.group_top) AS dp_n,
+                   (SELECT COUNT(*) FROM tr_top_po x WHERE x.no_po = t.no_po AND x.group_top = t.group_top AND x.id <= t.id) AS dp_ke, p.no_po, p.no_surat, p.tanggal, p.subtotal, p.total_ppn, p.rek_bank, p.rek_nomor, p.rek_nama, s.nama AS supplier
               FROM tr_top_po t
               JOIN tr_purchase_order p ON p.no_po = t.no_po
               LEFT JOIN new_supplier s ON s.kode_supplier = p.id_suplier
@@ -45,8 +47,8 @@ class Po_invoice extends Admin_Controller
              ORDER BY p.no_surat, t.id", array(Po_journal::GRUP_DP))->result_array();
         $sudah = $this->db->query("
             SELECT i.id, i.invoice_no, i.invoice_date, i.total_invoice, i.nilai_ppn, i.persen_dp, i.no_po AS no_surat, i.nm_supplier, i.link_doc,
-                   e.status AS status_bayar
-              FROM tr_invoice_po i LEFT JOIN tr_expense e ON e.no_doc = i.id
+                   i.no_faktur_pajak, i.total_pembelian, " . Po_post::SQL_PAYMENT . " AS no_payment
+              FROM tr_invoice_po i
              WHERE i.jenis = 'dp' ORDER BY i.id DESC LIMIT 500")->result_array();
         // Umum: 1 baris per Incoming yang masih punya Unbill (PO DP 100% sudah habis di Incoming).
         $umum_belum = $this->db->query("
@@ -58,12 +60,23 @@ class Po_invoice extends Admin_Controller
               LEFT JOIN new_supplier s ON s.kode_supplier = h.kode_supplier
              WHERE NOT EXISTS (SELECT 1 FROM tr_invoice_po i WHERE i.id_incoming = h.id)
              GROUP BY h.id HAVING SUM(d.nilai - d.potong_dp) > 0 ORDER BY h.id")->result_array();
+        // Rincian per PO di tiap Incoming yang belum ditagih.
+        $umum_po = array();
+        foreach ($umum_belum ? $this->db->query("SELECT d.id_incoming, d.no_po, d.mode, d.ke, d.nilai, d.potong_dp, p.no_surat,
+                (SELECT GROUP_CONCAT(b.namamaterial SEPARATOR ', ') FROM tr_po_incoming_item x JOIN dt_trans_po b ON b.id = x.id_dt_po WHERE x.id_incoming_po = d.id) AS item
+                FROM tr_po_incoming_po d JOIN tr_purchase_order p ON p.no_po = d.no_po WHERE d.id_incoming IN ? ORDER BY d.id", array(array_column($umum_belum, 'id')))->result_array() : array() as $r) {
+            $r['sisa_dp'] = max(0, $this->po_post->sisa_dp($this->db->get_where('tr_purchase_order', array('no_po' => $r['no_po']))->row_array()));
+            $umum_po[$r['id_incoming']][] = $r;
+        }
         $umum_sudah = $this->db->query("
-            SELECT i.id, i.invoice_no, i.invoice_date, i.total_invoice, i.nm_supplier, i.link_doc, h.no_incoming, e.status AS status_bayar,
+            SELECT i.id, i.invoice_no, i.invoice_date, i.total_invoice, i.nm_supplier, i.link_doc, h.no_incoming, " . Po_post::SQL_PAYMENT . " AS no_payment,
                    (SELECT GROUP_CONCAT(p.no_surat ORDER BY x.id SEPARATOR ', ') FROM tr_po_invoice_detail x JOIN tr_purchase_order p ON p.no_po = x.no_po WHERE x.id_invoice = i.id) AS po
-              FROM tr_invoice_po i JOIN tr_po_incoming h ON h.id = i.id_incoming LEFT JOIN tr_expense e ON e.no_doc = i.id
+              FROM tr_invoice_po i JOIN tr_po_incoming h ON h.id = i.id_incoming
              WHERE i.jenis = 'umum' ORDER BY i.id DESC LIMIT 500")->result_array();
-        $this->template->set(array('umum_belum' => $umum_belum, 'umum_sudah' => $umum_sudah, 'belum' => $belum, 'sudah' => $sudah, 'can_manage' => has_permission($this->managePermission), 'token' => bin2hex(random_bytes(16))));
+        $jurnal = array();
+        $ri = array_merge(array_column($sudah, 'id'), array_column($umum_sudah, 'id'));
+        foreach ($ri ? $this->db->select('no_transaksi, coa, nm_coa AS nama, keterangan AS ket, debit, kredit')->where('jenis_transaksi', 'Receive Invoice PO')->where_in('no_transaksi', $ri)->order_by('id')->get('tr_jurnal')->result_array() : array() as $j) $jurnal[$j['no_transaksi']][] = $j;
+        $this->template->set(array('umum_po' => $umum_po, 'jurnal' => $jurnal, 'umum_belum' => $umum_belum, 'umum_sudah' => $umum_sudah, 'belum' => $belum, 'sudah' => $sudah, 'can_manage' => has_permission($this->managePermission), 'token' => bin2hex(random_bytes(16))));
         $this->template->render('po_invoice');
     }
 

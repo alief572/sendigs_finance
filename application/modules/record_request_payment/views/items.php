@@ -31,7 +31,7 @@
 				{data:'no_dokumen', render:function(value, type, row) {
 					if (type !== 'display') return value;
 					var files = Number(row.transfer_file_count) || 0;
-					return '<span class="rec-kategori-badge">' + escapeText(row.kategori) + '</span><br><span class="rec-docnum">' + escapeText(value) + '</span>' +
+					return '<span class="rec-kategori-badge">' + escapeText(/^RI-/.test(value) ? 'PO' : row.kategori) + '</span><br><span class="rec-docnum">' + escapeText(value) + '</span>' +
 						(files ? '<br><small class="text-muted"><i class="fa fa-paperclip"></i> ' + files + ' lampiran tambahan</small>' : '');
 				}},
 				{data:'no_pengajuan', defaultContent:'', render:$.fn.dataTable.render.text()},

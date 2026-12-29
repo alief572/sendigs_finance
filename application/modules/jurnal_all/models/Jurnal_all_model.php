@@ -1131,11 +1131,13 @@ class Jurnal_all_model extends BF_Model
                 }
                 $docs=[]; $categories=[]; $vouchers=[];
                 $categoryNames=['kasbon'=>'Kasbon','transport'=>'Transport','transportasi'=>'Transport','periodik'=>'Periodik','expense'=>'Expense','refill_pettycash'=>'Refill Petty Cash','petty_cash_hutang'=>'Payment Hutang Petty Cash'];
+                // Tagihan Receive Invoice PO (RI-...) dibayar lewat tipe expense, tetapi tampil sebagai Payment PO.
+                $paymentCategory=function($p) use ($categoryNames) { return $p['tipe']==='expense' && strpos((string)$p['no_doc'],'RI-')===0 ? 'Payment PO' : ($categoryNames[$p['tipe']] ?? ucwords(str_replace('_',' ',$p['tipe']))); };
                 foreach ($matches as $p) {
                     $docs[]=$p['no_doc'];
                     $voucher=trim((string)($p['id_payment'] ?? ''));
                     if ($voucher!=='') $vouchers[]=$voucher;
-                    $category=$categoryNames[$p['tipe']] ?? ucwords(str_replace('_',' ',$p['tipe']));
+                    $category=$paymentCategory($p);
                     if ($category!=='') $categories[]=$category;
                 }
                 if (empty($row['nm_divisi'])) {
@@ -1168,7 +1170,7 @@ class Jurnal_all_model extends BF_Model
                 if ($categories) $row['categories']=array_values(array_unique($categories));
                 if ($row['jenis_transaksi']==='Payment') {
                     $headerCategories=$row['categories'];sort($headerCategories,SORT_NATURAL|SORT_FLAG_CASE);
-                    $row['keterangan']='Pembayaran '.implode(', ',$headerCategories).' - '.(trim((string)($row['no_referensi'] ?? ''))!==''?$row['no_referensi']:$row['display_no_transaksi']);
+                    $row['keterangan']='Pembayaran '.str_replace('Payment PO','PO',implode(', ',$headerCategories)).' - '.(trim((string)($row['no_referensi'] ?? ''))!==''?$row['no_referensi']:$row['display_no_transaksi']);
                 }
                 $row['extra_search']=implode(' ',array_merge(array_column($matches,'id'),$vouchers));
                 $row['payment_available']=(bool)$matches;
@@ -1182,12 +1184,12 @@ class Jurnal_all_model extends BF_Model
                         $row['display_no_transaksi']=$reference['voucher'];
                         $row['no_referensi']=implode(', ',array_unique(array_column($reference['approvals'],'no_doc')));
                         $categories=[];
-                        foreach($reference['approvals'] as $p)$categories[]=$categoryNames[$p['tipe']] ?? ucwords(str_replace('_',' ',$p['tipe']));
+                        foreach($reference['approvals'] as $p)$categories[]=$paymentCategory($p);
                         $row['categories']=array_values(array_unique(array_filter($categories,'strlen')));
                         $headerCategories=$row['categories'];sort($headerCategories,SORT_NATURAL|SORT_FLAG_CASE);
                         $row['extra_search']=implode(' ',array_column($reference['approvals'],'id'));
                         $row['payment_available']=true;
-                        $row['keterangan']='Pembayaran '.implode(', ',$headerCategories).' - '.(trim((string)$row['no_referensi'])!==''?$row['no_referensi']:$reference['voucher']);
+                        $row['keterangan']='Pembayaran '.str_replace('Payment PO','PO',implode(', ',$headerCategories)).' - '.(trim((string)$row['no_referensi'])!==''?$row['no_referensi']:$reference['voucher']);
                     } catch (Throwable $error) {
                         $row['display_no_transaksi']='-';
                         $row['payment_reference_error']=$error instanceof DomainException?$error->getMessage():'Relasi nomor pembayaran belum dapat diverifikasi.';

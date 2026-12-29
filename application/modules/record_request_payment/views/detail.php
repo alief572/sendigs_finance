@@ -134,7 +134,7 @@ foreach ($records as $r) {
 						<?php $rpDoc = $rp_doc_transfers[$r->no_dokumen] ?? null; ?>
 						<tr>
 							<td>
-								<span class="rp-kategori-badge"><?= html_escape($r->kategori); ?></span><br>
+								<span class="rp-kategori-badge"><?= html_escape(strpos((string)$r->no_dokumen, 'RI-') === 0 ? 'PO' : $r->kategori); ?></span><br>
 								<b><?= html_escape($r->no_dokumen); ?></b>
 							</td>
 							<?php if (!empty($rp_transfers)): ?><td class="text-center"><?= $rpDoc ? 'Transfer ' . (int) $rpDoc['group']['urutan'] : '-' ?></td><?php endif; ?>

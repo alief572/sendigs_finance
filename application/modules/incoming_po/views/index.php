@@ -1,24 +1,25 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed');
 $rp = function ($n) { return number_format((float)$n, fmod((float)$n, 1) ? 2 : 0); };
 ?>
-<ol class="breadcrumb">
-    <li>1. Pilih supplier &amp; PO</li><li>2. Isi yang diterima</li><li>3. Cek ringkasan &amp; simpan</li><li>4. Tagihan supplier dicatat di Receive Invoice PO &rarr; Invoice Umum</li>
-</ol>
+<?php $this->load->view('purchase_order/_ri_css') ?>
+<div class="ri-langkah"><span><b>1</b>Pilih supplier &amp; PO</span><span><b>2</b>Isi yang diterima (barang: qty, jasa: % atau Rp)</span><span><b>3</b>Cek ringkasan &amp; simpan</span><span><b>4</b>Tagihan supplier dicatat di Receive Invoice PO &rarr; Invoice Umum</span></div>
 <div class="box">
-    <div class="box-header"><span class="text-muted">Penerimaan barang / jasa untuk PO alur baru. 1 nomor Incoming, jurnal per PO.</span>
+    <div class="box-header"><h3 class="box-title">Daftar Incoming</h3>
         <?php if ($can_add): ?><a class="btn btn-success btn-sm pull-right" href="<?= site_url('incoming_po/add') ?>"><i class="fa fa-plus"></i> Incoming baru</a><?php endif ?></div>
     <div class="box-body table-responsive">
         <table class="table table-bordered table-striped">
-            <thead class="bg-blue"><tr><th>No Incoming</th><th>Tanggal</th><th>Supplier</th><th>PO · penerimaan</th><th>Diterima</th><th class="text-right">Nilai diterima</th><th>PIC</th><th>Status tagihan</th><th class="text-center">Dokumen</th><th class="text-center">Aksi</th></tr></thead>
+            <thead><tr><th class="text-center">#</th><th>No Incoming</th><th>Tanggal</th><th>Supplier</th><th>PO</th><th>Item diterima</th><th class="text-right">Nilai diterima</th><th>Penerimaan</th><th>Tagihan</th><th class="text-center">Aksi</th></tr></thead>
             <tbody>
-            <?php foreach ($rows as $r): $dp100 = array_sum(array_column($r['po'], 'potong_dp')) >= array_sum(array_column($r['po'], 'nilai')); ?>
-                <tr><td><b><?= html_escape($r['no_incoming']) ?></b></td><td><?= date('d-M-Y', strtotime($r['tanggal'])) ?></td><td><?= html_escape($r['supplier']) ?></td>
-                    <td><?php foreach ($r['po'] as $p): ?><?= html_escape($p['no_surat']) ?> <small class="text-muted"><?= ($p['mode'] === 'penuh' ? 'Penuh' : 'Partial') . ' ke-' . (int)$p['ke'] ?></small><br><?php endforeach ?></td>
-                    <td><?php foreach (isset($items[$r['id']]) ? $items[$r['id']] : array() as $it): ?><?= html_escape($it['namamaterial']) ?>: <b><?= $it['qty_po'] > 0 ? round($it['qty'] / $it['qty_po'] * 100, 2) : 0 ?>%</b><br><?php endforeach ?></td>
-                    <td class="text-right"><?php foreach ($r['po'] as $p): ?><?= $rp($p['nilai']) ?><br><?php endforeach ?></td><td><?= html_escape($r['pic']) ?></td>
-                    <td><?php if ($dp100): ?><span class="label label-default">Tidak perlu (DP 100%)</span><?php elseif ($r['ditagih']): ?><span class="label label-success">Sudah ditagih</span><?php else: ?><span class="label label-warning">Belum ditagih</span><?php endif ?></td>
-                    <td class="text-center"><?php if ($r['dokumen_path']): ?><a href="<?= site_url('incoming_po/file/' . $r['id']) ?>" target="_blank"><i class="fa fa-paperclip"></i></a><?php else: ?>-<?php endif ?></td>
-                    <td class="text-center"><button type="button" class="btn btn-default btn-xs" data-jurnal="<?= (int)$r['id'] ?>"><i class="fa fa-book"></i> Jurnal</button></td></tr>
+            <?php $n = 0; foreach ($rows as $r): $dp100 = array_sum(array_column($r['po'], 'potong_dp')) >= array_sum(array_column($r['po'], 'nilai')); ?>
+                <tr><td class="text-center"><?= ++$n ?></td><td><b><?= html_escape($r['no_incoming']) ?></b><span class="ri-sub">PIC <?= html_escape($r['pic']) ?></span><?php if (count($r['po']) > 1): ?><span class="ri-sub"><?= count($r['po']) ?> PO dalam 1 Incoming</span><?php endif ?></td>
+                    <td><?= date('d-M-Y', strtotime($r['tanggal'])) ?></td><td><?= html_escape($r['supplier']) ?></td>
+                    <td><?php foreach ($r['po'] as $p): ?><div><b><?= html_escape($p['no_surat']) ?></b></div><?php endforeach ?></td>
+                    <td><?php foreach (isset($items[$r['id']]) ? $items[$r['id']] : array() as $it): ?><div><?= html_escape($it['namamaterial']) ?> · <b><?= $it['qty_po'] > 0 ? round($it['qty'] / $it['qty_po'] * 100, 2) : 0 ?>%</b> <small class="text-muted">(<?= (float)$it['qty'] ?>)</small></div><?php endforeach ?></td>
+                    <td class="text-right"><?php foreach ($r['po'] as $p): ?><div><?= $rp($p['nilai']) ?></div><?php endforeach ?></td>
+                    <td><?php foreach ($r['po'] as $p): ?><div><span class="ri-tag <?= $p['mode'] === 'penuh' ? 'ok' : 'tunggu' ?>"><?= ucfirst($p['mode']) ?></span> ke-<?= (int)$p['ke'] ?></div><?php endforeach ?></td>
+                    <td><?php if ($dp100): ?><span class="ri-tag">Tertutup DP 100%</span><span class="ri-sub">tidak perlu invoice</span><?php elseif ($r['ditagih']): ?><span class="ri-tag ok">Sudah ditagih</span><span class="ri-sub"><?= html_escape($r['ditagih']) ?></span><?php else: ?><span class="ri-tag tunggu">Belum ditagih</span><?php endif ?></td>
+                    <td class="text-center text-nowrap"><button type="button" class="btn btn-default btn-xs" data-jurnal="<?= (int)$r['id'] ?>"><i class="fa fa-book"></i> Jurnal</button>
+                        <?php if ($r['dokumen_path']): ?><a class="btn btn-default btn-xs" href="<?= site_url('incoming_po/file/' . $r['id']) ?>" target="_blank" title="Dokumen penerimaan"><i class="fa fa-paperclip"></i></a><?php endif ?></td></tr>
             <?php endforeach ?>
             <?php if (!$rows): ?><tr><td colspan="10" class="text-center text-muted">Belum ada Incoming.</td></tr><?php endif ?>
             </tbody>
