@@ -50,18 +50,19 @@ $this->load->view('purchase_order/_ri_css');
                         <div class="col-sm-3 form-group"><label>Catatan</label><input class="form-control input-sm" name="catatan"></div>
                     </div>
                     <?php foreach ($blok as $n => $b): $id = html_escape($b['no_po']); ?>
-                        <div class="po-sec" style="border-left:3px solid #f39c12" data-blok data-po="<?= html_escape($b['no_surat']) ?>" data-dp="<?= $b['dp_persen'] ?>" data-sisadp="<?= $b['sisa_dp'] ?>" data-coa="<?= html_escape($b['coa']) ?>">
+                        <div class="po-sec" style="border-left:3px solid #f39c12" data-blok data-po="<?= html_escape($b['no_surat']) ?>" data-dp="<?= $b['dp_persen'] ?>" data-sisadp="<?= $b['sisa_dp'] ?>" data-bobot="<?= html_escape(json_encode(array_map(null, array_map('strval', array_keys($b['bobot'])), array_values($b['bobot'])))) ?>" data-nama="<?= html_escape(json_encode((object)$b['nama_coa'])) ?>">
                             <div class="po-h" style="flex-wrap:wrap"><span class="label label-primary">PO <?= $n + 1 ?> dari <?= count($blok) ?></span><b><?= html_escape($b['no_surat']) ?></b><span class="ri-tag tunggu" data-status>belum diisi</span>
                                 <small class="text-muted">Nilai PO <?= $rp($b['subtotal'] - $b['total_ppn']) ?> · penerimaan ke-<?= (int)$b['ke'] ?> · <?= $b['dp_persen'] > 0 ? 'DP ' . $rp($b['dp_persen']) . '%' : 'tanpa DP' ?></small>
                                 <span style="margin-left:auto">Jenis Penerimaan <span class="text-red">*</span>
                                     <?php foreach (array('penuh' => 'Penuh', 'partial' => 'Partial') as $m => $t): ?><label class="btn btn-default btn-sm" style="margin-left:6px"><input type="radio" name="po[<?= $id ?>][mode]" value="<?= $m ?>" data-mode> <?= $t ?></label><?php endforeach ?></span></div>
                             <div class="po-b">
                                 <?php if ($b['dp_belum_bayar']): ?><p class="text-yellow"><i class="fa fa-warning"></i> DP belum dibayar. Incoming tetap bisa disimpan.</p><?php endif ?>
+                                <?php if ($b['coa_error']): ?><p class="text-red"><i class="fa fa-warning"></i> <?= html_escape($b['coa_error']) ?> Incoming belum bisa disimpan.</p><?php endif ?>
                                 <div class="table-responsive"><table class="table table-bordered">
                                     <thead><tr><th>Item</th><th class="text-center">Dipesan</th><th class="text-center">Sudah diterima</th><th class="text-center">Sisa</th><th>Diterima sekarang <small class="text-muted">(qty, % atau Rp, saling mengisi)</small></th></tr></thead>
                                     <tbody>
                                     <?php foreach ($b['items'] as $it): if ($it['sisa'] <= 0) continue; if ($it['is_stok']) $adaStok = true; ?>
-                                        <tr data-qty="<?= (float)$it['qty'] ?>" data-harga="<?= $it['unit_price'] ?>" data-sisa="<?= (float)$it['sisa'] ?>" data-sisanilai="<?= $it['sisa_nilai'] ?>">
+                                        <tr data-qty="<?= (float)$it['qty'] ?>" data-harga="<?= $it['unit_price'] ?>" data-sisa="<?= (float)$it['sisa'] ?>" data-sisanilai="<?= $it['sisa_nilai'] ?>" data-coa="<?= html_escape($it['coa']) ?>" <?= $it['tipe'] === 'ongkir' ? 'data-ongkir' : '' ?>>
                                             <td><b><?= html_escape($it['namamaterial']) ?></b> <?php if ((string)$it['jenis_item'] !== '' || $it['is_stok']): ?><span class="label label-info"><?= html_escape($it['jenis_item'] ?: 'Stok') ?></span><?php endif ?><span class="ri-sub"><?= $rp($it['dpp']) ?></span></td>
                                             <td class="text-center"><?= $rp($it['qty']) ?></td><td class="text-center"><?= $it['qty'] > 0 ? round($it['qty_in'] / $it['qty'] * 100, 2) : 0 ?>%</td><td class="text-center"><b><?= $rp($it['sisa']) ?></b></td>
                                             <td><div style="display:flex;gap:6px;align-items:center;min-width:360px">
@@ -116,20 +117,34 @@ $(function() {
     });
     kunci();
 
+    // Sama dengan Po_journal::bagi_ongkir: dibulatkan ke bawah, sisa ke COA terakhir.
+    function bagiOngkir(nilai, bobot) {
+        var total = 0, sisa = nilai;
+        $.each(bobot, function(i, b) { total += b[1]; });
+        return $.map(bobot, function(b, i) {
+            var n = i === bobot.length - 1 ? sisa : Math.floor(nilai * b[1] / total);
+            sisa -= n;
+            return {coa: b[0], n: n};
+        });
+    }
+
     function hitung() {
         var t = {n: 0, p: 0, belum: 0};
         $('#inForm [data-blok]').each(function() {
-            var blok = $(this), nilai = 0;
+            var blok = $(this), nilai = 0, debit = {}, nama = blok.data('nama');
             blok.find('tr[data-qty]').each(function() {
                 var tr = $(this), q = +tr.find('[data-q]').val() || 0;
-                nilai += q >= tr.data('sisa') ? +tr.data('sisanilai') : Math.round(q * tr.data('harga'));
+                var n = q >= tr.data('sisa') ? +tr.data('sisanilai') : Math.round(q * tr.data('harga'));
+                if (!n) return;
+                nilai += n;
+                $.each(tr.is('[data-ongkir]') ? bagiOngkir(n, blok.data('bobot')) : [{coa: String(tr.data('coa')), n: n}], function(i, b) { debit[b.coa] = (debit[b.coa] || 0) + b.n; });
             });
             var potong = Math.abs(blok.data('dp') - 100) < 0.001 ? Math.min(+blok.data('sisadp'), nilai) : 0;
             blok.find('[data-sub]').text(nf(nilai)); blok.find('[data-potong]').text(nf(potong)); blok.find('[data-unbill]').text(nf(nilai - potong));
             blok.find('[data-status]').text(nilai ? 'sudah diisi' : 'belum diisi').toggleClass('ok', nilai > 0).toggleClass('tunggu', !nilai);
-            var j = blok.find('[data-jurnal]').empty(), coa = String(blok.data('coa'));
+            var j = blok.find('[data-jurnal]').empty(), baris = $.map(debit, function(n, coa) { return [[coa || '(COA belum ada)', nama[coa] || '', n, 0]]; });
             if (!nilai) j.append('<tr><td colspan="4" class="text-center text-muted">Isi Qty Diterima.</td></tr>');
-            else $.each([[coa || '(belum disetting)', 'Biaya / Persediaan (Setting COA PO)', nilai, 0], [UM, NAMA[UM], 0, potong], [UB, NAMA[UB], 0, nilai - potong]], function(i, l) {
+            else $.each(baris.concat([[UM, NAMA[UM], 0, potong], [UB, NAMA[UB], 0, nilai - potong]]), function(i, l) {
                 if (l[2] || l[3]) $('<tr>').append($('<td>').text(l[0]), $('<td>').text(l[1]), $('<td class="text-right">').text(nf(l[2])), $('<td class="text-right">').text(nf(l[3]))).appendTo(j);
             });
             t.n += nilai; t.p += potong; if (!nilai) t.belum++;

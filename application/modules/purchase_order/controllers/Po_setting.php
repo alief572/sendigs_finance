@@ -4,7 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
 require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 
-/** Purchase > Setting COA PO: akun debit Incoming per jenis PR (PO-R-80). */
+/** Purchase > Setting COA PO: akun debit Incoming per jenis PR (PO-R-80). PR Departemen memakai COA per item di PR. */
 class Po_setting extends Admin_Controller
 {
     use Audit_endpoint;
@@ -13,7 +13,7 @@ class Po_setting extends Admin_Controller
     protected $viewPermission = 'Po_Setting.View';
     protected $managePermission = 'Po_Setting.Manage';
 
-    const JENIS = array('stok' => 'PR Stok (Persediaan)', 'departemen' => 'PR Departemen (Biaya)', 'asset' => 'PR Asset (Aset)');
+    const JENIS = array('stok' => 'PR Stok (Persediaan)', 'asset' => 'PR Asset (Aset)');
 
     public function __construct()
     {

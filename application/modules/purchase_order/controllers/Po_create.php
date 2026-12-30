@@ -156,6 +156,13 @@ class Po_create extends Admin_Controller
         $mode = (string)($post['mode_pr'] ?? '');
         $ambil = Po_pr::pilih($items, (array)($post['item'] ?? array()), $mode);
 
+        // Diperiksa di sini karena PR tidak bisa diedit lagi setelah jadi PO; COA ini didebit saat Incoming.
+        $dept_items = array_filter($ambil, function ($it) { return $it['tipe'] === 'pr depart'; });
+        $nama_coa = $lib->nama_coa(array_values(array_unique(array_filter(array_map('strval', array_column($dept_items, 'coa')), 'strlen'))));
+        foreach ($dept_items as $it) {
+            if (!isset($nama_coa[(string)$it['coa']])) throw new InvalidArgumentException('COA item "' . $it['nama'] . '" di PR belum diisi atau tidak terdaftar. Lengkapi di PR Departemen dulu.');
+        }
+
         $dt = array();
         foreach ($ambil as $it) $dt[] = array('checked_point' => 1, 'tipe_pr' => $it['tipe'], 'idpr' => $it['id']);
         $error = $this->Rfq_model->po_check($dt, $kode, $id_rfq, $sid, $alasan);

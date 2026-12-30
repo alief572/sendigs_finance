@@ -103,8 +103,8 @@ class Incoming_po extends Admin_Controller
     /** Item PO dengan sisa qty, harga bersih per satuan (tanpa PPN), dan sisa nilai. */
     private function items($no_po)
     {
-        $rows = $this->db->query("SELECT d.*, (SELECT COALESCE(SUM(x.nilai),0) FROM tr_po_incoming_item x WHERE x.id_dt_po = d.id) AS nilai_masuk
-              FROM dt_trans_po d WHERE d.no_po = ? ORDER BY d.id", array($no_po))->result_array();
+        $rows = $this->db->query("SELECT d.*, (SELECT COALESCE(SUM(x.nilai),0) FROM tr_po_incoming_item x WHERE x.id_dt_po = d.id) AS nilai_masuk, r.coa AS coa_pr
+              FROM dt_trans_po d LEFT JOIN rutin_non_planning_detail r ON r.id = d.idpr AND d.tipe = 'pr depart' WHERE d.no_po = ? ORDER BY d.id", array($no_po))->result_array();
         foreach ($rows as &$r) {
             $dpp = (float)$r['harga_total'] > 0 ? (float)$r['harga_total'] - (float)$r['ppn'] : (float)$r['hargasatuan'] * (float)$r['qty'];
             $r['dpp'] = round($dpp);
@@ -115,6 +115,35 @@ class Incoming_po extends Admin_Controller
         }
         unset($r);
         return $rows;
+    }
+
+    /**
+     * COA debit per item: PR Departemen dari item PR, jenis lain dari Setting COA PO. Ongkir mengikuti COA item (bobot DPP seluruh PO).
+     * Mengembalikan [items + 'coa', bobot [coa => DPP], nama akun, pesan kesalahan atau null].
+     */
+    private function debit(array $items)
+    {
+        $setting = array_column($this->db->get('tr_po_coa_setting')->result_array(), 'coa', 'jenis_pr');
+        foreach ($items as &$it) {
+            $jenis = isset(self::JENIS_TIPE[(string)$it['tipe']]) ? self::JENIS_TIPE[(string)$it['tipe']] : '';
+            $it['coa'] = $jenis === 'departemen' ? trim((string)$it['coa_pr']) : (isset($setting[$jenis]) ? (string)$setting[$jenis] : '');
+        }
+        unset($it);
+        $nama = $this->po_post->nama_coa(array_values(array_unique(array_filter(array_column($items, 'coa'), 'strlen'))));
+        $bobot = array();
+        $error = null;
+        foreach ($items as &$it) {
+            if ($it['tipe'] === 'ongkir') continue;
+            if ($it['tipe'] === 'pr depart' && !isset($nama[$it['coa']])) {
+                $it['coa'] = '';
+                $error = $error ?: 'COA item "' . $it['namamaterial'] . '" di PR belum diisi atau tidak terdaftar.';
+            } elseif ($it['coa'] === '') {
+                $error = $error ?: 'COA debit Incoming untuk PR ' . ucfirst(isset(self::JENIS_TIPE[(string)$it['tipe']]) ? self::JENIS_TIPE[(string)$it['tipe']] : (string)$it['tipe']) . ' belum diisi di Setting COA PO.';
+            }
+            $bobot[$it['coa']] = (isset($bobot[$it['coa']]) ? $bobot[$it['coa']] : 0) + $it['dpp'];
+        }
+        unset($it);
+        return array($items, $bobot, $nama, $error);
     }
 
     public function add()
@@ -133,13 +162,11 @@ class Incoming_po extends Admin_Controller
         }));
         $pilih = (array)$this->input->get('po');
         $blok = array();
-        $setting = array_column($this->db->get('tr_po_coa_setting')->result_array(), 'coa', 'jenis_pr');
         foreach ($list as $r) {
             if (!in_array($r['no_po'], $pilih, true) || $r['dp_belum_ri']) continue;
-            $items = $this->items($r['no_po']);
-            $jenis = isset(self::JENIS_TIPE[(string)$items[0]['tipe']]) ? self::JENIS_TIPE[(string)$items[0]['tipe']] : '';
+            list($items, $bobot, $nama, $error) = $this->debit($this->items($r['no_po']));
             $po = $this->db->get_where('tr_purchase_order', array('no_po' => $r['no_po']))->row_array();
-            $blok[] = $r + array('items' => $items, 'sisa_dp' => max(0, $this->po_post->sisa_dp($po)), 'coa' => isset($setting[$jenis]) ? $setting[$jenis] : '',
+            $blok[] = $r + array('items' => $items, 'sisa_dp' => max(0, $this->po_post->sisa_dp($po)), 'bobot' => $bobot, 'nama_coa' => $nama, 'coa_error' => $error,
                 'ke' => $this->db->where('no_po', $r['no_po'])->count_all_results('tr_po_incoming_po') + 1);
         }
         if (count($blok) > 1 && array_sum(array_column($blok, 'dp_persen')) > 0) $blok = array();
@@ -234,7 +261,6 @@ class Incoming_po extends Admin_Controller
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal) || $pic === '') throw new InvalidArgumentException('Isi tanggal dan PIC penerima.');
             $input = $this->input->post('po');
             if (!is_array($input) || !$input) throw new InvalidArgumentException('Pilih PO yang diterima.');
-            $setting = array_column($this->db->get('tr_po_coa_setting')->result_array(), 'coa', 'jenis_pr');
             $gudang = (int)$this->input->post('id_gudang');
             $nm_gudang = '';
             if ($gudang) {
@@ -265,9 +291,9 @@ class Incoming_po extends Admin_Controller
 
                 $items = array();
                 $penuh = true;
-                $jenis = null;
-                foreach ($this->items($po['no_po']) as $it) {
-                    if ($it['tipe'] !== 'ongkir') $jenis = isset(self::JENIS_TIPE[(string)$it['tipe']]) ? self::JENIS_TIPE[(string)$it['tipe']] : $jenis;
+                list($semua, $bobot, , $error) = $this->debit($this->items($po['no_po']));
+                if ($error) throw new InvalidArgumentException($po['no_surat'] . ': ' . $error);
+                foreach ($semua as $it) {
                     $qty = isset($data['qty'][$it['id']]) && $data['qty'][$it['id']] !== '' ? str_replace(',', '', (string)$data['qty'][$it['id']]) : '0';
                     if (!is_numeric($qty) || $qty < 0 || $qty > $it['sisa'] + 0.00001) throw new InvalidArgumentException($po['no_surat'] . ': qty diterima tidak valid atau melebihi sisa.');
                     $qty = (float)$qty;
@@ -287,11 +313,16 @@ class Incoming_po extends Admin_Controller
                 if ($mode !== ($penuh ? 'penuh' : 'partial')) {
                     throw new InvalidArgumentException($po['no_surat'] . ': Jenis Penerimaan ' . ($penuh ? 'harus Penuh (semua sisa diterima).' : 'harus Partial (masih ada sisa).'));
                 }
-                $coa = isset($setting[$jenis]) ? $setting[$jenis] : '';
-                if ($coa === '') throw new InvalidArgumentException('COA debit Incoming untuk PR ' . ucfirst((string)$jenis) . ' belum diisi di Setting COA PO.');
-                $nilai = array_sum(array_column($items, 'nilai'));
-                $blok[] = array('po' => $po, 'items' => $items, 'mode' => $mode, 'coa' => $coa, 'nilai' => $nilai,
-                    'hitung' => Po_journal::incoming($nilai, $coa, $dp_persen, $lib->sisa_dp($po)));
+                $debit = array();
+                foreach ($items as &$it) {
+                    $bagian = $it['tipe'] === 'ongkir' ? Po_journal::bagi_ongkir($it['nilai'], $bobot) : array($it['coa'] => $it['nilai']);
+                    $it['coa'] = count($bagian) === 1 ? (string)key($bagian) : null; // ongkir ber-COA campuran: rinciannya di jurnal
+                    foreach ($bagian as $c => $n) $debit[$c] = (isset($debit[$c]) ? $debit[$c] : 0) + $n;
+                }
+                unset($it);
+                $nilai = array_sum($debit);
+                $blok[] = array('po' => $po, 'items' => $items, 'mode' => $mode, 'coa' => count($debit) === 1 ? (string)key($debit) : '', 'nilai' => $nilai,
+                    'hitung' => Po_journal::incoming($debit, $dp_persen, $lib->sisa_dp($po)));
             }
 
             $now = date('Y-m-d H:i:s');
@@ -311,7 +342,7 @@ class Incoming_po extends Admin_Controller
                     'potong_dp' => $b['hitung']['potong_dp'], 'coa_debit' => $b['coa'])));
                 $id_po = $this->db->insert_id();
                 foreach ($b['items'] as $it) {
-                    $lib->must($this->db->insert('tr_po_incoming_item', array('id_incoming_po' => $id_po, 'id_dt_po' => $it['id'], 'qty' => $it['terima'], 'nilai' => $it['nilai'])));
+                    $lib->must($this->db->insert('tr_po_incoming_item', array('id_incoming_po' => $id_po, 'id_dt_po' => $it['id'], 'qty' => $it['terima'], 'nilai' => $it['nilai'], 'coa' => $it['coa'])));
                     $lib->must($this->db->query('UPDATE dt_trans_po SET qty_in = COALESCE(qty_in,0) + ? WHERE id = ?', array($it['terima'], $it['id'])));
                     if (!$it['is_stok']) continue;
                     $acc = $this->db->get_where('accessories', array('id' => $it['idmaterial']))->row_array();

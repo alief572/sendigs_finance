@@ -1265,3 +1265,61 @@ Form lama tetap dipakai PR Asset, project consultant, dan saat sakelar mati, jad
 - Tujuan: transfer yang memuat invoice PO (`tr_expense.exp_inv_po = 1`) dipilih dari Pembayaran PR dan tampil hanya di tab PR. Transfer campuran ikut PR secara utuh. Proses bayar dan jurnal tidak berubah.
 - Fase 1: antrean, Payment List, Back/redirect. Fase 2: tes otomatis. Fase 3: uji browser di DB lokal lalu restore. Ketiganya selesai.
 - Di luar cakupan: DPM tetap seperti sebelumnya; `specs` tidak diubah.
+
+## 30 Desember 2026: COA debit Incoming PO dari item PR Departemen (selesai di lokal, di-commit ke `development`)
+
+**Tujuan:** debit jurnal Incoming untuk PO dari PR Departemen memakai `rutin_non_planning_detail.coa` per item, sama dengan jurnal pembayaran Non-PO. PR Stok tetap memakai Setting COA PO (Persediaan).
+
+### Keputusan (disetujui user)
+
+- **Sumber COA:** `dt_trans_po.idpr` ke `rutin_non_planning_detail.id`, dibaca server saat Incoming. COA tidak diterima dari form.
+- **COA kosong atau tidak ada di `coa_master`:** ditolak di Create PO, karena setelah menjadi PO, PR tidak bisa diedit lagi (`Non_rutin::editError`). Incoming memeriksa ulang sebagai pengaman. Tidak ada akun default.
+- **Ongkir:** dibagi menurut DPP item per COA dari seluruh PO, bukan hanya item yang diterima saat itu. Aturannya tetap sama untuk Partial dan saat Incoming hanya berisi ongkir. Dibulatkan ke bawah per rupiah, sisa ke COA terakhir. PO-R-81 belum mengatur COA campuran.
+- **Jurnal:** satu baris debit per COA (item ber-COA sama dijumlahkan). Kredit Unbill / Uang Muka, potong DP, dan 1 jurnal per PO tidak berubah.
+
+Contoh tanpa DP: item A 3.000.000 (COA X), item B 1.000.000 (COA Y), ongkir 100.000. Dr X 3.075.000, Dr Y 1.025.000, Cr Unbill 4.100.000.
+
+### Fase 1: Perhitungan jurnal
+
+- `purchase_order/libraries/Po_journal.php`: `incoming()` menerima `[coa => nilai]` menggantikan satu nilai dan satu COA; fungsi baru untuk membagi ongkir. Pemanggilnya hanya `Incoming_po` dan `Po_journal_test`.
+- Tes: satu COA (hasil lama tetap), dua COA, ongkir campuran dengan pembulatan, DP 100%, COA kosong ditolak, selalu balance.
+
+### Fase 2: Data
+
+- Migrasi `purchase_order/migrations/008_incoming_item_coa.sql` dan rollback `009`: kolom `coa VARCHAR(30) NULL` di `tr_po_incoming_item`, aman diulang.
+- `tr_po_incoming_item.coa` diisi COA item; ongkir campuran NULL (rinciannya ada di `tr_jurnal`).
+- `tr_po_incoming_po.coa_debit` tetap: diisi bila PO hanya punya satu COA, string kosong bila campuran. Pembacanya hanya Activity Log, yang juga sudah mencatat baris jurnal per COA.
+- Tanpa pengisian data lama; Incoming dan jurnal yang sudah ada tidak diubah.
+
+### Fase 3: Create PO, Incoming, dan layar
+
+- `Po_pr::items()` dan `Po_create::simpan()`: ikutkan COA PR Departemen, tolak item yang dicentang bila COA-nya tidak sah, sebut nama itemnya.
+- `Incoming_po` (`items`, `runAdd`, `simpan`): COA per item, kelompokkan debit, simpan COA item.
+- `incoming_po/views/form.php`: preview jurnal per COA dengan nama akun; hitungannya sama dengan server.
+- `Po_setting`: baris PR Departemen dihapus dari halaman karena tidak dipakai lagi (baris tabel dibiarkan); teks halaman disesuaikan. Baris Asset dibiarkan.
+
+### Fase 4: Verifikasi
+
+- `Po_journal_test`, `Po_create_test`, tes `purchase_order`, `Po_posting_test`, dan `Po_v2_activity_map_test`; bandingkan dengan kegagalan yang sudah ada.
+- Uji di DB lokal setelah backup: satu COA, COA campuran + ongkir, Partial dua kali, DP 100%, PR Stok, COA kosong. Lanjutkan sampai Receive Invoice; Unbill dan Uang Muka harus nol.
+
+### Fase 5: Uji browser di akhir (permintaan user)
+
+- Create PO, Approval, Incoming, Receive Invoice, dan posting Jurnal All di localhost. Hasil di `docs/task-progress.md`.
+
+### Kriteria berhasil
+
+- Total debit per COA sama dengan DPP item ditambah bagian ongkirnya, termasuk setelah beberapa Partial.
+- Preview sama dengan jurnal tersimpan. Jurnal PR Stok tidak berubah.
+
+### Risiko dan urutan pasang
+
+- Migrasi 008 dijalankan sebelum kode.
+- 6 COA PR Departemen belum ada di buku VUCA, STM, dan Sustain (DB lokal): `5110-01-01`, `5111-01-01`, `6201-01-03`, `6205-01-01`, `6207-01-01`, `6210-01-01`. Jurnal terbentuk, posting ditolak `Po_posting` sampai COA ditambahkan.
+- `1000-00-00` (ASSETS) masih bisa dipilih di PR Departemen lewat master `coa_expense`. Accounting perlu memutuskan apakah dikeluarkan.
+- Di DB lokal tidak ada sisa PR Departemen bermetode PO yang COA-nya kosong; cek ulang di production sebelum pasang.
+
+### Di luar cakupan
+
+- COA per barang PR Stok, PO Asset / Project Consultant (masih alur lama), jurnal barang keluar, penambahan COA di buku company.
+- `specs` tidak diubah; beri tahu pemiliknya soal COA per item dan pembagian ongkir.

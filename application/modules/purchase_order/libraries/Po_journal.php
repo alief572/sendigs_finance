@@ -77,17 +77,34 @@ class Po_journal
 
     /**
      * PO3: jurnal Incoming sebesar nilai diterima. DP tidak dipotong di sini, kecuali PO DP 100%
-     * yang memotong Uang Muka habis (sisanya, bila ada, tetap Unbill).
+     * yang memotong Uang Muka habis (sisanya, bila ada, tetap Unbill). $debit = [coa => nilai diterima].
      */
-    public static function incoming($nilai, $coa_debit, $dp_persen, $sisa_dp)
+    public static function incoming(array $debit, $dp_persen, $sisa_dp)
     {
-        if ((string)$coa_debit === '') throw new InvalidArgumentException('COA debit Incoming belum disetting.');
+        if (!$debit || isset($debit[''])) throw new InvalidArgumentException('COA debit Incoming belum disetting.');
+        $nilai = (float)array_sum($debit);
+        $lines = array();
+        foreach ($debit as $coa => $n) $lines[] = self::line((string)$coa, $n, 0);
         $potong = abs($dp_persen - 100) < 0.001 ? (float)min($sisa_dp, $nilai) : 0.0;
-        return array('potong_dp' => $potong, 'unbill' => (float)$nilai - $potong, 'jurnal' => self::journal(array(
-            self::line($coa_debit, $nilai, 0),
+        return array('potong_dp' => $potong, 'unbill' => $nilai - $potong, 'jurnal' => self::journal(array_merge($lines, array(
             self::line(self::COA_UANG_MUKA, 0, $potong),
             self::line(self::COA_UNBILL, 0, $nilai - $potong),
-        )));
+        ))));
+    }
+
+    /** Bagi ongkir ke COA item. $bobot = [coa => DPP item seluruh PO]; dibulatkan ke bawah, sisa ke COA terakhir. */
+    public static function bagi_ongkir($nilai, array $bobot)
+    {
+        $total = array_sum($bobot);
+        if ($total <= 0) throw new InvalidArgumentException('Ongkos kirim tidak bisa dibagi: nilai item PO nol.');
+        $sisa = (float)$nilai;
+        $akhir = array_key_last($bobot);
+        $out = array();
+        foreach ($bobot as $coa => $b) {
+            $out[$coa] = $coa === $akhir ? $sisa : (float)floor($nilai * $b / $total);
+            $sisa -= $out[$coa];
+        }
+        return $out;
     }
 
     /**

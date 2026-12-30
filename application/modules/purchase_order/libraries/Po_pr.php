@@ -29,7 +29,7 @@ class Po_pr
         $rows = array_merge(
             $this->rows("SELECT d.id, d.so_number AS so, p.no_pr, '' AS tipe, d.id_material AS idmaterial,
                     COALESCE(NULLIF(c.nama,''), a.stock_name, '') AS nama, COALESCE(NULLIF(c.code,''), a.id_stock, '') AS kode,
-                    '' AS spec, COALESCE(u.code, v.code, '') AS unit, d.propose_purchase AS qty_pr, d.price_ref AS harga_pr, NULL AS id_dept
+                    '' AS spec, COALESCE(u.code, v.code, '') AS unit, d.propose_purchase AS qty_pr, d.price_ref AS harga_pr, NULL AS id_dept, NULL AS coa
                 FROM material_planning_base_on_produksi_detail d
                 LEFT JOIN material_planning_base_on_produksi p ON p.so_number = d.so_number
                 LEFT JOIN new_inventory_4 c ON c.code_lv4 = d.id_material
@@ -38,7 +38,7 @@ class Po_pr
                 LEFT JOIN ms_satuan v ON v.id = a.id_unit
                 WHERE d.so_number IN ? AND d.status_app = 'Y' ORDER BY d.so_number, d.id" . $akhir, array($so)),
             $this->rows("SELECT d.id, d.no_pengajuan AS so, h.no_pr, 'pr depart' AS tipe, '' AS idmaterial, d.nm_barang AS nama, d.nm_barang AS kode,
-                    d.spec, COALESCE(u.code, '') AS unit, d.qty AS qty_pr, d.harga AS harga_pr, h.id_dept
+                    d.spec, COALESCE(u.code, '') AS unit, d.qty AS qty_pr, d.harga AS harga_pr, h.id_dept, d.coa
                 FROM rutin_non_planning_detail d
                 JOIN rutin_non_planning_header h ON h.no_pengajuan = d.no_pengajuan
                 LEFT JOIN ms_satuan u ON u.id = d.satuan

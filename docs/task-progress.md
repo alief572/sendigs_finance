@@ -7159,3 +7159,18 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Browser: RI-2026-12-000016 dibayar dari Pembayaran PR (BK--1226-0012, Dr Hutang / Cr Bank 1.665.000), redirect ke `/1`, tidak ada di Non PR; 388 baris lama = 382 Non PR + 6 PR. DB lokal dikembalikan, 6 database identik.
 - Belum diuji di browser: transfer campuran (hanya tes query) dan `transfer_draft` (hanya render view).
 - Berikutnya: beri tahu pemilik `specs` bahwa RI dibayar lewat Pembayaran PR. Tanpa migrasi.
+
+## 30 Desember 2026: COA debit Incoming PO dari item PR Departemen (selesai di lokal, di-commit ke `development`)
+
+- Rencana: `docs/implementation-plan.md`, bagian "COA debit Incoming PO dari item PR Departemen". Disetujui user; uji browser di akhir diminta user.
+- File: `purchase_order` (`Po_journal`, `Po_post`, `Po_pr`, `Po_create`, `Po_setting` + view, `Po_journal_test`, migrasi 008 dan rollback 009), `incoming_po` (controller, `views/form.php`).
+- Keputusan: COA kosong / tidak terdaftar ditolak di Create PO dan Incoming, tanpa akun default; ongkir dibagi menurut DPP item seluruh PO, sisa pembulatan ke COA terakhir; PR Stok tetap Setting COA PO.
+- Tes: 66 tes dijalankan, status sama dengan sebelum perubahan (6 gagal sejak awal: 5 `jurnal_all`, 1 `incoming_stok`). `Po_journal_test` 26 PASS. Migrasi 008 dua kali, rollback 009, lalu 008 lagi: lulus di DB lokal.
+- Uji browser (localhost, Admin, DB lokal), semua lulus: COA kosong ditolak di Create PO dan Incoming; dua COA + ongkir (3.075.000 / 1.025.000 / Unbill 4.100.000); Partial dua kali (ongkir 77.777 terbagi habis); DP 100% (Unbill tidak terbentuk); satu COA dan PR Stok dalam satu Incoming; Receive Invoice (Unbill dan Uang Muka nol); posting berhasil ke buku VUCA; posting `6201-01-03` ditolak karena belum ada di buku VUCA. Preview sama dengan jurnal tersimpan.
+- Pembuat PO uji diganti ke ID fiktif di DB lokal, karena pembuat tidak boleh menyetujui PO sendiri (aturan tetap, sudah terbukti menolak).
+- Error console `FixedHeader` muncul di semua halaman yang dibuka, termasuk yang tidak diubah.
+- DB lokal: data uji dihapus dengan mengembalikan tabel yang tersentuh saja; migrasi 008 tetap terpasang. Backup: `C:\Users\Febry\db_backups\uji_coa_po_20261230\`.
+- Temuan: saat uji berjalan, `accessories.no_coa` 68 barang stok terisi `6201-01-03` dari luar pengujian ini. Dibiarkan. Incoming PR Stok tetap memakai Setting COA PO, jadi belum terpengaruh.
+- Migrasi 008 sudah dijalankan di dev `.106` (`db_sendigs_ss`) 30 Des 2026 dan terverifikasi; di sana belum ada PO versi 2. Production belum.
+- Pasang: migrasi 008 dulu, baru kode. Sebelumnya cek production: PO versi 2 dari PR Departemen yang belum selesai diterima dan COA-nya kosong.
+- Terbuka: 6 COA PR Departemen belum ada di buku VUCA/STM/Sustain; `1000-00-00` masih bisa dipilih di PR Departemen; perlakuan PR Stok; beri tahu pemilik `specs`.

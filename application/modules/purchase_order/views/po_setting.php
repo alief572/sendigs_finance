@@ -1,7 +1,7 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <div class="box box-primary">
     <form class="box-body" id="coaForm">
-        <p class="text-muted">Akun debit jurnal Incoming PO menurut jenis PR. Incoming ditolak bila akun jenisnya belum diisi.</p>
+        <p class="text-muted">Akun debit jurnal Incoming PO menurut jenis PR. Incoming ditolak bila akun jenisnya belum diisi. PR Departemen tidak diatur di sini: akunnya mengikuti COA tiap item di PR.</p>
         <?php foreach ($jenis as $key => $label): ?>
             <div class="form-group"><label><?= $label ?></label>
                 <select class="form-control select2" name="coa[<?= $key ?>]" style="width:100%" <?= $can_manage ? '' : 'disabled' ?>>

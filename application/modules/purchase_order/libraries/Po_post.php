@@ -149,8 +149,10 @@ class Po_post
         return $out;
     }
 
-    private function nama_coa(array $codes)
+    /** [no_perkiraan => nama] di coa_master utama; kode yang tidak terdaftar tidak ikut. */
+    public function nama_coa(array $codes)
     {
+        if (!$codes) return array();
         $acc = $this->ci->load->database('accounting', true);
         return array_column($acc->select('no_perkiraan, nama')->where_in('no_perkiraan', $codes)->get('coa_master')->result_array(), 'nama', 'no_perkiraan');
     }
