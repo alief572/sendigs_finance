@@ -90,7 +90,11 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
             <option value="belum">Belum Selesai</option><option value="selesai">Selesai</option><option value="closed">Closed</option><option value="">Semua Status</option>
         </select>
         <input type="search" class="form-control" id="bp-cari" placeholder="Cari invoice, customer, nomor" aria-label="Cari">
+        <button type="button" class="btn btn-success" id="bp-export" title="Unduh keempat tab dalam satu file, sesuai filter yang dipasang"><i class="fa fa-file-excel-o" aria-hidden="true"></i> Export Excel</button>
     </div>
+    <form id="bp-form-export" method="post" action="<?= site_url('penerimaan_pph_23/export_excel') ?>" hidden>
+        <?php foreach (array('dipotong', 'tidak', 'diterima', 'history', 'filter', 'status') as $name) : ?><input type="hidden" name="<?= $name ?>"><?php endforeach; ?>
+    </form>
     <div class="bp-note" id="bp-note"></div>
     <div class="table-responsive"><table class="table table-bordered table-striped"><thead id="bp-head"></thead><tbody id="bp-body"></tbody><tfoot id="bp-foot"></tfoot></table></div>
     <div><button type="button" class="btn btn-default btn-sm" id="bp-prev">Sebelumnya</button> <span id="bp-page"></span> <button type="button" class="btn btn-default btn-sm" id="bp-next">Berikutnya</button></div>
@@ -200,17 +204,17 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     function dmy(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : '-'; }
     function jenis(x) { return x.jenis === 'final' ? 'PPh Final 0,5%' : 'PPh 23'; }
     // Tanggal acuan filter: penerimaan, tanggal bukti potong, atau tanggal setor.
-    function tanggalAcuan(x) { return tab === 'diterima' ? x.bupot.tanggal : x.tanggal; }
-    function source() { return tab === 'history' ? HISTORY : tab === 'diterima' ? ROWS.filter(function (x) { return x.bupot; }) : ROWS.filter(function (x) { return x.tab === tab; }); }
+    function tanggalAcuan(x, tab) { return tab === 'diterima' ? x.bupot.tanggal : x.tanggal; }
+    function source(tab) { return tab === 'history' ? HISTORY : tab === 'diterima' ? ROWS.filter(function (x) { return x.bupot; }) : ROWS.filter(function (x) { return x.tab === tab; }); }
     function periode(x, tanggal) {
         // Tidak ada yang dipilih = semua company; beberapa pilihan digabung ATAU.
         var c = CompanyMulti.toList($('#bp-company').val()), b = $('#bp-bulan').val(), t = $('#bp-tahun').val();
         return (!c.length || c.indexOf(x.grup) !== -1) &&(!b || (tanggal || '').slice(5, 7) === b) && (!t || (tanggal || '').slice(0, 4) === t);
     }
-    function filtered() {
+    function filtered(tab) {
         var q = $.trim($('#bp-cari').val()).toLowerCase(), st = $('#bp-status').val();
-        return source().filter(function (x) {
-            if (!periode(x, tanggalAcuan(x))) return false;
+        return source(tab).filter(function (x) {
+            if (!periode(x, tanggalAcuan(x, tab))) return false;
             if ((tab === 'dipotong' || tab === 'tidak') && st) {
                 if (st === 'belum' ? (x.status === 'selesai' || x.status === 'closed') : x.status !== st) return false;
             }
@@ -285,7 +289,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     };
 
     function draw() {
-        var cols = COLS[tab] || COLS.pph, list = filtered(), pages = Math.max(1, Math.ceil(list.length / PER));
+        var cols = COLS[tab] || COLS.pph, list = filtered(tab), pages = Math.max(1, Math.ceil(list.length / PER));
         page = Math.min(page, pages);
         var from = (page - 1) * PER;
         $('#bp-status').toggle(tab === 'dipotong' || tab === 'tidak');
@@ -447,6 +451,17 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PART
     });
     $('#bp-company, #bp-bulan, #bp-tahun, #bp-status').on('change', function () { page = 1; draw(); });
     $('#bp-cari').on('input', function () { page = 1; draw(); });
+    // Filter hanya ada di browser: yang dikirim id baris hasil filter tiap tab; isinya dibaca ulang server dari database.
+    $('#bp-export').on('click', function () {
+        var form = $('#bp-form-export'), cari = $.trim($('#bp-cari').val());
+        ['dipotong', 'tidak', 'diterima', 'history'].forEach(function (t) {
+            form.find('[name="' + t + '"]').val(filtered(t).map(function (x) { return x.id; }).join(','));
+        });
+        form.find('[name="filter"]').val('Company: ' + (CompanyMulti.toList($('#bp-company').val()).join(', ') || 'Semua')
+            + ' | Bulan: ' + $('#bp-bulan option:selected').text() + ' | Tahun: ' + $('#bp-tahun option:selected').text() + (cari ? ' | Cari: ' + cari : ''));
+        form.find('[name="status"]').val($('#bp-status option:selected').text());
+        form[0].submit();
+    });
     $('#bp-prev').on('click', function () { page--; draw(); });
     $('#bp-next').on('click', function () { page++; draw(); });
     // Menu memakai position:fixed supaya tidak terpotong area scroll tabel; dibuka ke atas bila ruang bawah tidak cukup.
