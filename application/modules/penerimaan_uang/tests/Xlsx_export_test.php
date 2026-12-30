@@ -27,6 +27,14 @@ xCheck($ws->getCell('A6')->getValue() == 1 && $ws->getCell('K5')->getValue() == 
 xCheck($ws->getCell('H6')->getValue() === '-', 'Empty TAX Code shows a dash');
 xCheck($ws->getCell('A7')->getValue() === 'Total' && $ws->getCell('K7')->getValue() == 3000000 && $ws->getCell('M7')->getValue() == 3000000, 'Total row');
 xCheck($ws->getStyle('K5')->getNumberFormat()->getFormatCode() === '#,##0' && $ws->getStyle('B5')->getNumberFormat()->getFormatCode() === 'dd-mmm-yyyy', 'Number and date formats');
+$tz = date_default_timezone_get();
+foreach (array('Asia/Jakarta', 'UTC', 'America/New_York') as $zone) {
+    date_default_timezone_set($zone);
+    $dates = Xlsx_export::build(array('sheet' => 'a', 'title' => 't', 'head' => array('x'), 'rows' => array(array(array('date' => '2026-10-01')), array(array('date' => '2026-10-01 23:30:00')), array(array('date' => '')), array(array('date' => '-')))))->getActiveSheet();
+    xCheck($dates->getCell('A4')->getFormattedValue() === '01-Oct-2026' && $dates->getCell('A5')->getFormattedValue() === '01-Oct-2026', 'Tanggal tidak bergeser di ' . $zone);
+    xCheck((string) $dates->getCell('A6')->getValue() === '' && $dates->getCell('A7')->getValue() === '-', 'Tanggal kosong tetap kosong di ' . $zone);
+}
+date_default_timezone_set($tz);
 xCheck(Xlsx_export::report_spec(array(), '', '', '')['filename'] === 'Report_Penerimaan_Semua_Semua_Semua.xlsx', 'Report filename without filters');
 
 // Kwitansi

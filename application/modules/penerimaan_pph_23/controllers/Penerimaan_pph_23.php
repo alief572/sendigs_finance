@@ -197,6 +197,45 @@ class Penerimaan_pph_23 extends Admin_Controller
         }
     }
 
+    /** Satu file berisi keempat tab. Browser mengirim id baris hasil filter; nominal dan status dibaca ulang dari database. */
+    public function export_excel()
+    {
+        $this->beginAudit(__FUNCTION__);
+        $this->auditRestrict($this->viewPermission);
+        try {
+            $post = array();
+            foreach (array('dipotong', 'tidak', 'diterima', 'history', 'filter', 'status') as $key) {
+                $post[$key] = $this->input->post($key);
+                if (!is_string($post[$key])) throw new InvalidArgumentException('Data export tidak lengkap. Muat ulang halaman lalu coba lagi.');
+            }
+            $rows = $this->Penerimaan_pph_23_model->get_rows(date('Y-m-d'));
+            $tabs = array(
+                'dipotong' => array_filter($rows, function ($r) { return $r['tab'] === 'dipotong'; }),
+                'tidak' => array_filter($rows, function ($r) { return $r['tab'] === 'tidak'; }),
+                'diterima' => array_filter($rows, function ($r) { return !empty($r['bupot']); }),
+                'history' => $this->Penerimaan_pph_23_model->get_history(),
+            );
+            $count = 0;
+            foreach ($tabs as $tab => $list) {
+                $ids = array_flip(explode(',', $post[$tab]));
+                $tabs[$tab] = array_values(array_filter($list, function ($r) use ($ids) { return isset($ids[(string) $r['id']]); }));
+                $count += count($tabs[$tab]);
+            }
+            require_once APPPATH . 'libraries/Xlsx_export.php';
+            $spec = Xlsx_export::bukti_potong_spec($tabs, mb_substr($post['filter'], 0, 300), mb_substr($post['status'], 0, 50), date('Y-m-d'));
+        } catch (InvalidArgumentException $e) {
+            $this->completeAudit('Export Bukti Potong PPh ditolak', 0, array('reason' => 'invalid_input', 'outcome' => 'rejected'));
+            show_error($e->getMessage(), 400);
+            return;
+        } catch (Throwable $e) {
+            $this->completeAudit('Export Bukti Potong PPh gagal', 0, array('reason' => 'query_failed', 'outcome' => 'failed'));
+            throw $e;
+        }
+        // Dicatat sebelum unduhan: download() langsung mengirim file lalu exit.
+        $this->completeAudit('Export Bukti Potong PPh (Excel)', 1, array('row_count' => $count, 'outcome' => 'exported'));
+        Xlsx_export::download($spec, $spec['filename']);
+    }
+
     /** Print record bukti potong; file lampiran ikut tercetak (PPH-R-10). */
     public function cetak($id = null)
     {

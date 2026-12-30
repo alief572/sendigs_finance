@@ -10,6 +10,7 @@ return array(
     // Membuka berkas upload hanya melihat; sukses tidak dicatat.
     'reads' => array('index', 'berkas'),
     'prints' => array('cetak'),
+    'exports' => array('export_excel'),
     'specs' => function (array $ctx, Activity_labels $labels) {
         $method = $ctx['method'];
         $id = $method === 'cetak' ? ($ctx['args'][0] ?? '') : ($ctx['post']['id'] ?? '');

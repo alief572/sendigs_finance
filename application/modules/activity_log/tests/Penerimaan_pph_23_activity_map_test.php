@@ -90,5 +90,7 @@ foreach (array('index', 'berkas') as $method) {
     $activity->begin($method, array(), array('bupot', '5'));
     check($activity->finish(1, array()) === array('read' => true) && $activity->finish(0, array()) === array(), $method . ' harus dianggap baca');
 }
+$activity->begin('export_excel', array(), array());
+check($activity->finish(1, array('row_count' => 3, 'outcome' => 'exported')) === array('action' => 'Export'), 'Export harus tercatat sebagai Export');
 
 echo "PASS: draft, ganti file, input, cetak, close, pengembalian, ditolak, id tidak valid, baca\n";

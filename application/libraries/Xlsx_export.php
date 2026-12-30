@@ -1,6 +1,7 @@
 <?php
 // Shared .xlsx writer for the Penerimaan / Kwitansi / Deposit exports.
-// Spec: sheet, title, subtitle (optional), head[], rows[][], total[] (optional), numfmt (default '#,##0').
+// Spec: sheet, title, subtitle (optional), head[], rows[][], total[] (optional), numfmt (default '#,##0'), intfmt (optional, khusus int).
+// Beberapa sheet: array('sheets' => array(spec, spec, ...)).
 // Cell values: int/float -> number, array('date'=>'Y-m-d') -> date, array('formula'=>'=SUM(A1:A2)') -> formula (hanya dari kode, bukan input user), anything else -> explicit string.
 if (!class_exists('PHPExcel')) {
     require_once __DIR__ . '/PHPExcel.php';
@@ -21,12 +22,21 @@ class Xlsx_export
     public static function build(array $spec)
     {
         $book = new PHPExcel();
-        $ws = $book->getActiveSheet();
+        foreach ($spec['sheets'] ?? array($spec) as $i => $one) {
+            self::write_sheet($i === 0 ? $book->getActiveSheet() : $book->createSheet(), $one);
+        }
+        $book->setActiveSheetIndex(0);
+        return $book;
+    }
+
+    private static function write_sheet($ws, array $spec)
+    {
         $ws->setTitle(substr(preg_replace('/[\\\\\/?*\[\]:]/', ' ', $spec['sheet']), 0, 31));
         // plain = isi persis mockup (judul/header tanpa tebal, angka format Umum, tanggal teks ISO, lebar kolom tetap).
         $plain = !empty($spec['plain']);
         $bold = !$plain && empty($spec['nobold']);
         $numfmt = $plain ? 'General' : ($spec['numfmt'] ?? '#,##0');
+        $intfmt = $spec['intfmt'] ?? $numfmt;
         $r = 1;
         $ws->setCellValueExplicit('A' . $r, (string)$spec['title'], PHPExcel_Cell_DataType::TYPE_STRING);
         if ($bold) $ws->getStyle('A' . $r)->getFont()->setBold(true)->setSize(14);
@@ -37,19 +47,20 @@ class Xlsx_export
         }
         $r++; // blank row
         $ncol = count($spec['head']);
-        $put = function ($row, array $cells) use ($ws, $numfmt, $plain) {
+        $put = function ($row, array $cells) use ($ws, $numfmt, $intfmt, $plain) {
             foreach (array_values($cells) as $i => $v) {
                 if ($v === null || $v === '') continue;
                 $addr = PHPExcel_Cell::stringFromColumnIndex($i) . $row;
                 if (is_int($v) || is_float($v)) {
                     $ws->setCellValueExplicit($addr, $v, PHPExcel_Cell_DataType::TYPE_NUMERIC);
-                    $ws->getStyle($addr)->getNumberFormat()->setFormatCode($numfmt);
+                    $ws->getStyle($addr)->getNumberFormat()->setFormatCode(is_int($v) ? $intfmt : $numfmt);
                 } elseif (is_array($v) && isset($v['formula'])) {
                     $ws->setCellValueExplicit($addr, (string)$v['formula'], PHPExcel_Cell_DataType::TYPE_FORMULA);
                     $ws->getStyle($addr)->getNumberFormat()->setFormatCode($numfmt);
                 } elseif (is_array($v) && isset($v['date'])) {
                     if ($plain) { $ws->setCellValueExplicit($addr, substr((string)$v['date'], 0, 10), PHPExcel_Cell_DataType::TYPE_STRING); continue; }
-                    $ts = strtotime((string)$v['date']);
+                    // PHPToExcel membaca timestamp sebagai UTC; tanpa ' UTC' tanggal mundur sehari di WIB. Kosong + ' UTC' = hari ini, jadi dikecualikan.
+                    $ts = trim((string)$v['date']) === '' ? false : strtotime($v['date'] . ' UTC');
                     if ($ts === false) { $ws->setCellValueExplicit($addr, (string)$v['date'], PHPExcel_Cell_DataType::TYPE_STRING); continue; }
                     $ws->setCellValueExplicit($addr, PHPExcel_Shared_Date::PHPToExcel($ts), PHPExcel_Cell_DataType::TYPE_NUMERIC);
                     $ws->getStyle($addr)->getNumberFormat()->setFormatCode('dd-mmm-yyyy');
@@ -70,7 +81,6 @@ class Xlsx_export
             if (!empty($spec['widths'][$i])) { $ws->getColumnDimensionByColumn($i + 1)->setWidth($spec['widths'][$i]); }
             else { $ws->getColumnDimensionByColumn($i + 1)->setAutoSize(true); }
         }
-        return $book;
     }
 
     public static function save(array $spec, $path)
@@ -133,6 +143,63 @@ class Xlsx_export
         $total[] = '';
         return array('sheet' => 'Invoiced', 'title' => 'Daftar Invoice (Invoiced)', 'subtitle' => $filterText, 'head' => $head, 'rows' => $out,
             'total' => $total, 'numfmt' => '#,##0.00', 'filename' => $filename);
+    }
+
+    /**
+     * Bukti Potong PPh: empat sheet, satu per tab. $tabs = baris Penerimaan_pph_23_model (nominal dalam sen) per nama tab.
+     * Isi kolom Status/Umur/Keterangan sama dengan kolom Status di layar.
+     */
+    public static function bukti_potong_spec(array $tabs, $filterText, $statusText, $today)
+    {
+        $money = function ($cents) { return $cents === null ? '-' : (float) ($cents / 100); };
+        $date = function ($d) { return preg_match('/^[1-9]\d{3}-\d{2}-\d{2}/', (string) $d) ? array('date' => substr($d, 0, 10)) : '-'; };
+        $jenis = function ($r) { return $r['jenis'] === 'final' ? 'PPh Final 0,5%' : 'PPh 23'; };
+        $status = array('selesai' => 'Selesai', 'proses' => 'Proses Request Payment', 'closed' => 'Closed', 'menunggu' => 'Menunggu Bukti Potong', 'belum' => 'Belum Diproses');
+        // Total di kolom nominal ($cols: indeks kolom => key nominal); tanpa data tidak ada baris Total.
+        $sheet = function ($name, $basis, array $head, array $widths, array $rows, array $source, array $cols) use ($filterText) {
+            $total = array();
+            if ($rows) {
+                $total = array_fill(0, count($head), '');
+                $total[0] = 'Total';
+                foreach ($cols as $i => $cents) $total[$i] = (float) (array_sum(array_map($cents, $source)) / 100);
+            }
+            return array('sheet' => $name, 'title' => 'Bukti Potong PPh - ' . $name, 'subtitle' => $filterText . $basis, 'head' => $head,
+                'widths' => $widths, 'rows' => $rows, 'total' => $total, 'numfmt' => '#,##0.00', 'intfmt' => '0');
+        };
+        $sheets = array();
+        foreach (array('dipotong' => 'PPh Dipotong', 'tidak' => 'PPh Tidak Dipotong') as $tab => $name) {
+            $rows = array();
+            foreach ($tabs[$tab] as $i => $r) {
+                $terbuka = $r['status'] === 'menunggu' || $r['status'] === 'belum';
+                $ket = array();
+                if ($r['status'] === 'closed') $ket[] = $r['close']['alasan'] ?? '';
+                if ($r['status'] === 'proses') $ket[] = $r['refund']['no'] . ' (' . $r['refund']['tahap'] . ')';
+                if ($r['status'] === 'menunggu' && !empty($r['draft'])) $ket[] = 'Draft';
+                if ($tab === 'dipotong' && !empty($r['refund'])) $ket[] = 'Dikembalikan ' . $r['refund']['no'];
+                $rows[] = array($i + 1, $r['no_invoice'], $date($r['tgl_invoice']), $r['customer'], $r['company'], $r['penerimaan'], $date($r['tanggal']), $jenis($r),
+                    $money($r['nilai']), $status[$r['status']], $terbuka && $r['umur'] !== null ? (int) $r['umur'] : '', implode(' | ', array_filter($ket, 'strlen')), $r['bupot']['nomor'] ?? '-');
+            }
+            $sheets[] = $sheet($name, ' | Status: ' . $statusText . ' (periode: Tanggal Penerimaan)',
+                array('No', 'No. Invoice', 'Tanggal Invoice', 'Customer', 'Company', 'No. Penerimaan', 'Tanggal Penerimaan', 'Jenis PPh', 'Nominal PPh', 'Status', 'Umur (hari)', 'Keterangan', 'No. Bukti Potong'),
+                array(6, 24, 16, 36, 14, 24, 19, 15, 18, 25, 12, 40, 26), $rows, $tabs[$tab], array(8 => function ($r) { return (int) $r['nilai']; }));
+        }
+        $rows = array();
+        foreach ($tabs['diterima'] as $i => $r) {
+            $rows[] = array($i + 1, $r['bupot']['nomor'], $r['bupot']['no_record'], $date($r['bupot']['tanggal']), $r['customer'], $r['bupot']['npwp'] ?: '-',
+                $r['no_invoice'], $r['company'], $jenis($r), $money($r['bupot']['nilai']));
+        }
+        $sheets[] = $sheet('Bukti Potong Diterima', ' (periode: Tanggal Bukti Potong)',
+            array('No', 'No. Bukti Potong', 'No. Record', 'Tanggal', 'Pemotong', 'NPWP / NITKU', 'No. Invoice', 'Company', 'Jenis', 'Nilai PPh'),
+            array(6, 26, 20, 14, 36, 24, 24, 14, 15, 18), $rows, $tabs['diterima'], array(9 => function ($r) { return (int) $r['bupot']['nilai']; }));
+        $rows = array();
+        foreach ($tabs['history'] as $i => $r) {
+            $rows[] = array($i + 1, $r['no_invoice'], $r['customer'], $r['company'], $r['project'], $r['keterangan'], $money($r['nilai_pph']), $money($r['nilai_setor']), $date($r['tanggal']));
+        }
+        $sheets[] = $sheet('History Lama', ' (periode: Tanggal Setor)',
+            array('No', 'No. Invoice', 'Customer', 'Company', 'Project', 'Keterangan', 'Nilai PPh', 'Nilai Setor', 'Tanggal Setor'),
+            array(6, 24, 36, 14, 36, 40, 18, 18, 15), $rows, $tabs['history'],
+            array(6 => function ($r) { return (int) $r['nilai_pph']; }, 7 => function ($r) { return (int) $r['nilai_setor']; }));
+        return array('sheets' => $sheets, 'filename' => 'Bukti_Potong_PPh_' . $today . '.xlsx');
     }
 
     /** Report Penerimaan: one row per invoice/kwitansi, Penerimaan Bank only on the first row of each receipt. */
