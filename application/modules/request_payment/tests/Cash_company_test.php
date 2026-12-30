@@ -91,9 +91,16 @@ $fin = array('nm_lengkap' => 'Finance', 'department_id' => 'DEP006');
 check('dpm 00141 override vuca', model_with('pr asset', 'tran_pr_header', $fin)->resolve_row_company($d141), array('company_id' => '4', 'company_nama' => 'Vuca'));
 check('dpm 00142 tanpa override', model_with('pr asset', 'tran_pr_header', $fin)->resolve_row_company((object) array_merge((array) $row, array('no_dokumen' => 'DPM-2026-00142'))), $stm);
 
+// 8c. Dokumen lain yang dibebankan lewat override (tanpa override = STM)
+$vuca = array('company_id' => '4', 'company_nama' => 'Vuca');
+foreach (array('DPM-2026-00147' => $sustain, 'RQ-2026-00261' => $vuca, 'DPM-2026-00146' => $vuca, 'DPM-2026-00154' => $sustain) as $no => $expected) {
+    $doc = clone $row; $doc->no_dokumen = $no;
+    check($no . ' override', model_with('pr asset', 'tran_pr_header', $fin)->resolve_row_company($doc), $expected);
+}
+
 // 9. Request By dan company memakai pembuat PR yang sama
 $m = model_with('pr asset', 'tran_pr_header', $syabani);
 check('request by', $m->resolve_cash_pr_maker('DPM-2026-00140'), 'Syabani');
 check('request by tanpa PR', model_with('pr asset', null, null)->resolve_cash_pr_maker('DPM-2026-00140'), null);
 
-echo "PASS Cash company dari pembuat PR: 15 scenarios\n";
+echo "PASS Cash company dari pembuat PR: 19 scenarios\n";
