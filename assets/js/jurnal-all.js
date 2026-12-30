@@ -49,6 +49,50 @@
             return payload;
         }
         const values = () => ({ ...state[active], tab: active });
+        // Lebar kolom hasil seret, per nama field. Disimpan di browser per halaman (pending/posted) dan tab.
+        const colWidths = {}, minWidth = 60, colName = field => field || 'no';
+        const widthKey = tab => 'ja-kolom-' + (posted ? 'posted-' : 'pending-') + tab;
+        function savedWidths(tab, cols) {
+            if (!(tab in colWidths)) {
+                // penyimpanan bisa diblokir browser atau isinya rusak: pakai lebar bawaan
+                try { colWidths[tab] = JSON.parse(root.localStorage.getItem(widthKey(tab))); } catch (error) { colWidths[tab] = null; }
+            }
+            const saved = colWidths[tab];
+            return saved && cols.every(([, field]) => Number.isFinite(saved[colName(field)]) && saved[colName(field)] > 0) ? saved : null;
+        }
+        function applyWidths(tab) {
+            const cols = columns(tab, posted), saved = savedWidths(tab, cols), list = saved ? cols.map(([, field]) => saved[colName(field)]) : [];
+            find('#ja-table colgroup').innerHTML = list.map(width => '<col style="width:' + width + 'px">').join('');
+            find('#ja-table').style.width = saved ? list.reduce((sum, width) => sum + width, 0) + 'px' : '';
+            find('#ja-table').classList.toggle('ja-fixed', !!saved);
+        }
+        function resizeColumn(event) {
+            const handle = event.target.closest('.ja-resize');
+            if (!handle || event.button !== 0) return;
+            event.preventDefault();
+            const tab = active, cols = columns(tab, posted), heads = Array.from(handle.parentNode.parentNode.children);
+            const name = colName(cols[heads.indexOf(handle.parentNode)][1]), startX = event.clientX;
+            // semua kolom dibekukan pada lebar sekarang supaya hanya kolom yang diseret yang berubah
+            const start = savedWidths(tab, cols) || Object.fromEntries(cols.map(([, field], index) => [colName(field), heads[index].offsetWidth]));
+            let moved = false;
+            handle.setPointerCapture(event.pointerId);
+            handle.onpointermove = move => {
+                if (!moved && move.clientX === startX) return;
+                moved = true;
+                colWidths[tab] = { ...start, [name]: Math.max(minWidth, Math.round(start[name] + move.clientX - startX)) };
+                applyWidths(tab);
+            };
+            handle.onpointerup = handle.onpointercancel = () => {
+                handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+                if (moved) try { root.localStorage.setItem(widthKey(tab), JSON.stringify(colWidths[tab])); } catch (error) { /* tetap berlaku selama halaman terbuka */ }
+            };
+        }
+        function resetWidths(event) {
+            if (!event.target.closest('.ja-resize')) return;
+            colWidths[active] = null;
+            try { root.localStorage.removeItem(widthKey(active)); } catch (error) { /* tidak ada yang tersimpan */ }
+            applyWidths(active);
+        }
         // Company boleh lebih dari satu: <select multiple> -> string "STM,VUCA" ('' = semua).
         const readField = select => select.multiple ? Array.from(select.options).filter(option => option.selected).map(option => option.value).filter(Boolean).join(',') : select.value;
         // Filter Bank hanya dirender di Report Jurnal, jadi field yang tidak ada di form dilewati.
@@ -84,6 +128,7 @@
             find('#ja-table thead').innerHTML = '<tr>' + cols.map(([title]) => '<th>' + escape(title) + '</th>').join('') + '</tr>';
             find('#ja-table tbody').innerHTML = '<tr><td colspan="' + cols.length + '" class="text-center">Memuat data jurnal…</td></tr>';
             find('#ja-table tfoot').replaceChildren(); find('#ja-count').textContent = ''; find('#ja-page').textContent = '';
+            applyWidths(tab);
             ['#ja-export', '#ja-prev', '#ja-next'].forEach(selector => { find(selector).disabled = true; });
             setLoading(true);
             try {
@@ -113,7 +158,7 @@
             find('#ja-table thead').innerHTML = '<tr>' + cols.map(([title, field, order]) => {
                 const sorted = order != null && filter['order[0][column]'] === String(order);
                 const direction = filter['order[0][dir]'] === 'desc' ? 'descending' : 'ascending';
-                return '<th scope="col"' + (['debit', 'kredit'].includes(field) ? ' class="ja-money"' : '') + (order == null ? '' : ' aria-sort="' + (sorted ? direction : 'none') + '"') + '>' + (order == null ? escape(title) : '<button type="button" data-order="' + order + '" aria-label="Urutkan berdasarkan ' + escape(title) + '">' + escape(title) + '<span class="ja-sort" aria-hidden="true">' + (sorted ? (direction === 'ascending' ? '↑' : '↓') : '↕') + '</span></button>') + '</th>';
+                return '<th scope="col"' + (['debit', 'kredit'].includes(field) ? ' class="ja-money"' : '') + (order == null ? '' : ' aria-sort="' + (sorted ? direction : 'none') + '"') + '>' + (order == null ? escape(title) : '<button type="button" data-order="' + order + '" aria-label="Urutkan berdasarkan ' + escape(title) + '">' + escape(title) + '<span class="ja-sort" aria-hidden="true">' + (sorted ? (direction === 'ascending' ? '↑' : '↓') : '↕') + '</span></button>') + '<span class="ja-resize" title="Seret untuk mengubah lebar, klik dua kali untuk mengembalikan" aria-hidden="true"></span></th>';
             }).join('') + '</tr>';
             find('#ja-table tbody').innerHTML = page.data.length ? page.data.map((row, index) => '<tr>' + cols.map(([, field]) => {
                 if (!field) return '<td>' + (filter.start + index + 1) + '</td>';
@@ -271,6 +316,8 @@
             if (detail) openDetail(detail);
             if (order) { const f = state[active], column = order.dataset.order; f['order[0][dir]'] = f['order[0][column]'] === column && f['order[0][dir]'] === 'asc' ? 'desc' : 'asc'; f['order[0][column]'] = column; f.start = 0; load(); }
         });
+        find('#ja-table').addEventListener('pointerdown', resizeColumn);
+        find('#ja-table').addEventListener('dblclick', resetWidths);
         find('#ja-action-form').addEventListener('submit', event => { event.preventDefault(); write('save_posting_jurnal'); });
         find('#ja-revise').addEventListener('click', () => write('revisi_jurnal'));
         root.jQuery(find('#ja-modal')).on('hide.bs.modal', event => { if (busy) event.preventDefault(); else { detailGeneration++; selected = null; canPost = false; } });

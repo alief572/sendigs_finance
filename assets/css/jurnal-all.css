@@ -84,6 +84,13 @@
 #journal-workspace .ja-table .text-center { padding: 48px 20px; color: var(--ja-muted); white-space: normal; }
 #journal-workspace .ja-table tfoot, #journal-workspace .ja-lines tfoot { background: var(--ja-blue); color: #fff; font-weight: 600; }
 #journal-workspace .ja-table tfoot td { padding: 14px 12px; }
+#journal-workspace .ja-table thead th { position: relative; }
+#journal-workspace .ja-resize { position: absolute; top: 0; right: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; }
+#journal-workspace .ja-resize:hover, #journal-workspace .ja-resize:active { border-right: 3px solid #fff; }
+#journal-workspace .ja-table.ja-fixed { table-layout: fixed; min-width: 0; max-width: none; }
+#journal-workspace .ja-table.ja-fixed thead th { white-space: normal; overflow: hidden; }
+#journal-workspace .ja-table.ja-fixed td { min-width: 0; max-width: none; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
+#journal-workspace .ja-table.ja-fixed td.ja-money { white-space: nowrap; text-overflow: ellipsis; }
 #journal-workspace .ja-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 20px; color: var(--ja-muted); font-size: 13px; }
 #journal-workspace .ja-footer nav { display: flex; align-items: center; gap: 12px; }
 #journal-workspace #ja-page { font-variant-numeric: tabular-nums; white-space: nowrap; }

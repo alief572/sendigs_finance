@@ -4,7 +4,7 @@ const api = require('../../../../assets/js/jurnal-all.js');
 let checks = 0;
 function check(value, message) { checks++; assert.ok(value, message); }
 class Element {
-    constructor(dataset = {}) { this.dataset = dataset; this.events = {}; this.value = ''; this.hidden = false; this.options = []; this.attributes = {}; this.textContent = ''; this.innerHTML = ''; this.disabled = false; this.classes = new Set(); this.classList = { toggle: (key, on) => on ? this.classes.add(key) : this.classes.delete(key), contains: key => this.classes.has(key) }; }
+    constructor(dataset = {}) { this.dataset = dataset; this.events = {}; this.value = ''; this.hidden = false; this.options = []; this.attributes = {}; this.textContent = ''; this.innerHTML = ''; this.disabled = false; this.style = {}; this.classes = new Set(); this.classList = { toggle: (key, on) => on ? this.classes.add(key) : this.classes.delete(key), contains: key => this.classes.has(key) }; }
     addEventListener(name, handler) { this.events[name] = handler; }
     setAttribute(key, value) { this.attributes[key] = value; }
     replaceChildren() { this.options = []; this.innerHTML = ''; }
@@ -222,5 +222,48 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     check(assigned.includes('bank=1101-BCA'), 'bank filter included in export');
     tabButtons[0].fire('click'); await flush();
     check(node('#ja-bank').hidden === true, 'bank filter hidden outside payment tab');
+    // Ubah lebar kolom: seret tepi judul, tersimpan di browser per halaman + tab.
+    global.fetch = nativeFetch; delete form.elements.bank;
+    const store = {};
+    global.localStorage = { getItem: key => key in store ? store[key] : null, setItem: (key, value) => { store[key] = value; }, removeItem: key => { delete store[key]; } };
+    const table = node('#ja-table'), colWidth = () => (node('#ja-table colgroup').innerHTML.match(/\d+(?=px)/g) || []).map(Number);
+    const open = async (posted, tab) => { workspace.dataset.posted = posted; workspace.dataset.tab = tab; api.mount(workspace); await flush(); };
+    const grab = (index, count, button = 0) => {
+        const row = {}; row.children = Array.from({ length: count }, () => ({ offsetWidth: 100, parentNode: row }));
+        const handle = { parentNode: row.children[index], setPointerCapture() {}, closest: selector => selector === '.ja-resize' ? handle : null };
+        table.fire('pointerdown', { target: handle, button, pointerId: 1, clientX: 500 });
+        return handle;
+    };
+    const drag = (index, count, by) => { const handle = grab(index, count); handle.onpointermove({ clientX: 500 + by }); handle.onpointerup(); };
+    await open('0', 'INV');
+    check((node('#ja-table thead').innerHTML.match(/class="ja-resize"/g) || []).length === 9 && !/<button[^>]*>(?:(?!<\/button>).)*ja-resize/.test(node('#ja-table thead').innerHTML), 'every column has a resize handle outside its sort button');
+    check(colWidth().length === 0 && !table.classes.has('ja-fixed'), 'default widths stay automatic');
+    const loadsBeforeDrag = calls.length;
+    drag(2, 9, 80);
+    check(colWidth().join() === '100,100,180,100,100,100,100,100,100' && table.style.width === '980px' && table.classes.has('ja-fixed'), 'drag widens only the grabbed column');
+    check(calls.length === loadsBeforeDrag, 'drag does not sort or reload');
+    drag(2, 9, -900);
+    check(colWidth()[2] === 60, 'column stops at minimum width');
+    drag(2, 9, 90);
+    node('#ja-next').fire('click'); check(colWidth()[2] === 150, 'width kept while loading'); await flush();
+    check(colWidth()[2] === 150, 'width kept after reload');
+    tabButtons[2].fire('click'); await flush();
+    check(colWidth().length === 0 && table.style.width === '', 'width does not leak to another tab');
+    tabButtons[0].fire('click'); await flush();
+    check(colWidth()[2] === 150, 'width restored when returning to the tab');
+    await open('1', 'INV'); check(colWidth().length === 0, 'report page keeps its own widths');
+    await open('0', 'INV'); check(colWidth()[2] === 150, 'width restored after reopening the page');
+    const still = grab(3, 9); still.onpointermove({ clientX: 500 }); still.onpointerup();
+    check(colWidth()[2] === 150 && colWidth()[3] === 100, 'plain click on the handle changes nothing');
+    check(!grab(3, 9, 2).onpointermove, 'right click does not resize');
+    table.fire('dblclick', { target: { closest: () => null } }); check(colWidth()[2] === 150, 'double click elsewhere keeps widths');
+    table.fire('dblclick', { target: { closest: () => ({}) } });
+    check(colWidth().length === 0 && !table.classes.has('ja-fixed') && Object.keys(store).length === 0, 'double click restores default and clears storage');
+    for (const broken of ['{rusak', '5', '{"no":100}', '{"no":"x"}']) { store['ja-kolom-pending-INV'] = broken; await open('0', 'INV'); check(colWidth().length === 0 && node('#ja-table tbody').innerHTML.includes('data-id='), 'invalid saved widths ignored: ' + broken); }
+    const denied = () => { throw new Error('diblokir'); };
+    global.localStorage = { getItem: denied, setItem: denied, removeItem: denied };
+    await open('0', 'INV'); drag(1, 9, 20);
+    check(colWidth()[1] === 120 && node('#ja-table tbody').innerHTML.includes('data-id='), 'blocked storage still allows resizing for this page');
+    table.fire('dblclick', { target: { closest: () => ({}) } }); check(colWidth().length === 0, 'reset works with blocked storage');
     console.log('PASS Jurnal All client: ' + checks + ' assertions');
 })().catch(error => { console.error(error); process.exitCode = 1; });

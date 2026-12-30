@@ -55,6 +55,7 @@ $shortTitles = ['INV' => 'Invoicing', 'RCV' => 'Penerimaan', 'PAY' => 'Pembayara
             <div class="table-responsive ja-table-scroll" role="region" aria-label="Daftar transaksi jurnal, geser untuk kolom lainnya" tabindex="0">
                 <table class="table ja-table" id="ja-table">
                     <caption class="sr-only">Daftar jurnal</caption>
+                    <colgroup></colgroup>
                     <thead></thead>
                     <tbody></tbody>
                     <tfoot></tfoot>
