@@ -6,7 +6,7 @@ $info = array();
 foreach ($quotes as $id => $s) $info[$id] = array('nama' => $s['nama'], 'ongkir' => (float)$s['ongkir'], 'ppn' => $s['pkp'] === null || (int)$s['pkp'] === 1);
 ?>
 <div class="table-responsive"><table class="table table-bordered rfq-tbl" id="rfqPick">
-    <thead><tr><th style="min-width:180px">Item</th>
+    <thead><tr><th class="text-center" style="min-width:180px">Item</th>
     <?php foreach ($quotes as $s): ?><th class="text-center"><?= html_escape($s['nama']) ?><?= $s['is_ecom'] ? '' : '<br>' . rfq_nilai($s) ?><br><small class="text-muted">TOP <?= html_escape(Rfq_rules::top_text($s['top'])) ?><?= $s['lead_time'] ? ' · ' . html_escape($s['lead_time']) : '' ?></small></th><?php endforeach ?>
     </tr></thead>
     <tbody>
@@ -23,18 +23,21 @@ foreach ($quotes as $id => $s) $info[$id] = array('nama' => $s['nama'], 'ongkir'
 <div class="rfq-note" id="rfqPickSum"></div>
 <script>
 $(function() {
-    var S = <?= json_encode($info, JSON_HEX_TAG | JSON_HEX_AMP) ?>, N = <?= count($rfq['items']) ?>;
+    var S = <?= json_encode($info, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     function esc(s) { return $('<i>').text(s).html(); }
     function nf(n) { return n.toLocaleString('en-US', {maximumFractionDigits: 2}); }
     function ringkas() {
-        var g = {}, total = 0, dipilih = 0, html = '';
+        var g = {}, total = 0, belum = [], html = '';
         $('#rfqPick td').removeClass('win');
         $('#rfqPick :radio:checked').each(function() {
             var id = this.value;
             $(this).closest('td').addClass('win');
             (g[id] = g[id] || {sub: 0, items: []}).sub += +$(this).data('jumlah');
             g[id].items.push($(this).data('nama'));
-            dipilih++;
+        });
+        $('#rfqPick tbody tr').each(function() {
+            var r = $(this).find(':radio');
+            if (!r.filter(':checked').length) belum.push(r.first().data('nama'));
         });
         $.each(g, function(id, x) {
             var s = S[id], ppn = s.ppn ? Math.round((x.sub + s.ongkir) * <?= Rfq_rules::PPN_PERSEN ?> / 100) : 0, t = x.sub + s.ongkir + ppn;
@@ -43,7 +46,7 @@ $(function() {
         });
         var po = Object.keys(g).length;
         $('#rfqPickSum').html((po ? '<b>Pemenang:</b>' + html + '<b>Total semua: ' + nf(total) + '</b> · akan dibuat <b>' + po + ' PO</b> (1 PO per supplier pemenang)' : 'Belum ada pemenang dipilih.') +
-            (dipilih < N ? '<div class="text-red">Belum dipilih: ' + (N - dipilih) + ' item</div>' : ''));
+            (belum.length ? '<div class="text-red">Belum dipilih: ' + esc(belum.join(', ')) + '</div>' : ''));
     }
     $(document).on('change', '#rfqPick :radio', ringkas);
     $('#rfqMin').on('click', function() { $('#rfqPick :radio[data-min]').prop('checked', true); ringkas(); });

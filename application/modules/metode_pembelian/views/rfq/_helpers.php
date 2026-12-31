@@ -14,6 +14,17 @@ if (!function_exists('rfq_badge')) {
     {
         return $d ? date('d-M-Y', strtotime($d)) : '-';
     }
+    function rfq_po(array $s)
+    {
+        return html_escape($s['po_surat'] ?: $s['po_no']);
+    }
+    /** Status PO, sama dengan daftar Purchase Order. */
+    function rfq_po_status(array $s)
+    {
+        if ($s['po_status'] === null) return '';
+        if ($s['po_status'] === '1') return $s['po_reject'] ? 'Reject' : 'Waiting Approval';
+        return $s['po_status'] === '2' ? 'Approved' : 'Closed';
+    }
     function rfq_nilai(array $s)
     {
         if (!$s['jumlah']) return '<small class="text-muted"><i>Belum dinilai</i></small>';

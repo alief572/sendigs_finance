@@ -160,10 +160,12 @@ class Rfq_model extends CI_Model
         $rfq['suppliers'] = array();
         $ecom = 0;
         foreach ($this->rows("
-            SELECT rs.*, s.nama, s.email, s.address, s.pkp, s.jenis, p.rata, COALESCE(p.jumlah,0) AS jumlah
+            SELECT rs.*, s.nama, s.email, s.address, s.pkp, s.jenis, p.rata, COALESCE(p.jumlah,0) AS jumlah,
+                   po.no_surat AS po_surat, po.status AS po_status, po.reject_reason AS po_reject
               FROM tr_rfq_supplier rs
               JOIN new_supplier s ON s.id = rs.id_supplier
               LEFT JOIN (SELECT id_supplier, ROUND(AVG(skor),1) AS rata, COUNT(*) AS jumlah FROM supplier_penilaian GROUP BY id_supplier) p ON p.id_supplier = s.id
+              LEFT JOIN tr_purchase_order po ON po.no_po = CONVERT(rs.po_no USING latin1)
              WHERE rs.id_rfq = ? ORDER BY rs.sub_no", array($rfq['id'])) as $s) {
             $s['is_ecom'] = $s['jenis'] === 'ecom';
             if ($s['is_ecom']) {

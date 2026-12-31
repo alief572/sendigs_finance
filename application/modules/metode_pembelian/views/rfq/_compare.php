@@ -13,7 +13,7 @@ $row = function ($label, $fn, $class = '', $tr = '') use ($quotes, $cell) {
 };
 ?>
 <div class="table-responsive"><table class="table table-bordered rfq-tbl">
-    <thead><tr><th style="min-width:200px">Item / kriteria</th>
+    <thead><tr><th class="text-center" style="min-width:200px">Item / kriteria</th>
     <?php foreach ($quotes as $id => $s): $n = count(array_keys($menang, $id)); ?>
         <th class="text-center"><?= html_escape($s['nama']) ?><?= $s['is_ecom'] ? ' <span class="label label-warning">E-commerce</span>' : '<br>' . rfq_nilai($s) ?>
             <?php if ($n): ?><br><span class="label label-success">Dipilih <?= $n === count($rfq['items']) ? 'semua item' : $n . ' item' ?></span><?php endif ?>
@@ -26,7 +26,7 @@ $row = function ($label, $fn, $class = '', $tr = '') use ($quotes, $cell) {
             <?php if ($it['spec_diminta']): ?><small><b>Spesifikasi diminta:</b> <?= html_escape($it['spec_diminta']) ?></small><?php endif ?></td>
         <?php foreach ($quotes as $s): $h = $s['harga'][$it['id']];
             echo $cell($s, rfq_nf($h['harga']) . ' <small class="text-muted">/ ' . html_escape($it['unit']) . '</small><br><b>' . rfq_nf($h['harga'] * $it['qty']) . '</b>'
-                . ($h['spec_ditawarkan'] ? '<small class="t-sub">' . html_escape($h['spec_ditawarkan']) . '</small>' : ''), 'text-right', $it['id']);
+                . ($h['spec_ditawarkan'] ? '<small class="rfq-spec">' . html_escape($h['spec_ditawarkan']) . '</small>' : ''), 'text-right', $it['id']);
         endforeach ?></tr>
     <?php endforeach ?>
     <?php
@@ -47,7 +47,7 @@ $row = function ($label, $fn, $class = '', $tr = '') use ($quotes, $cell) {
     $row('Catatan', function ($s) { return html_escape($s['catatan'] ?: '-'); });
     $row('File penawaran / bukti harga', function ($s) use ($rfq, $route) {
         $out = $s['is_ecom'] && preg_match('#^https?://#i', (string)$s['link']) ? '<a href="' . html_escape($s['link']) . '" target="_blank" rel="noopener noreferrer"><i class="fa fa-link"></i> Link produk</a><br>' : '';
-        return $out . ($s['file_path'] ? '<a href="' . site_url($route . '/file/' . $rfq['id'] . '/' . $s['id']) . '" target="_blank"><i class="fa fa-paperclip"></i> ' . html_escape($s['file_nama']) . '</a>' : '-');
+        return $out . ($s['file_path'] ? '<a href="' . site_url($route . '/file/' . $rfq['id'] . '/' . $s['id']) . '" target="_blank"><i class="fa ' . (preg_match('/\.pdf$/i', $s['file_nama']) ? 'fa-file-pdf-o text-red' : 'fa-file-image-o') . '"></i> ' . html_escape($s['file_nama']) . '</a>' : '-');
     });
     ?>
     </tbody>

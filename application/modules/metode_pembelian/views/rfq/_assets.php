@@ -26,6 +26,7 @@
 .rfq-chip b{color:#dd4b39;cursor:pointer;margin-left:2px}
 .rfq-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin:6px 0 12px;border:1px dashed #9cc9e8;border-radius:6px;background:#f8fbfe;font-size:13px}
 .rfq-tbl{font-size:12.5px}
+.rfq-spec{display:block;margin-top:3px;padding-top:2px;border-top:1px dashed #d8e0eb;text-align:left;color:#1f5f8b}
 .rfq-tbl td.win{background:#eaf7ef}
 .rfq-tbl tr.tot td{background:#f4f9fd;font-weight:700}
 .rfq-scroll{max-height:380px;overflow-y:auto}
