@@ -7,6 +7,7 @@ $tidak = count(array_filter($rfq['suppliers'], function ($s) { return $s['status
 $menunggu = array_filter($rfq['suppliers'], function ($s) { return $s['status'] === 'menunggu'; });
 $siap = Rfq_rules::check_close($rfq['suppliers']) === null;
 $diundang = array_column($rfq['suppliers'], 'id_supplier');
+$ecom = current(array_filter($suppliers, function ($x) { return $x['jenis'] === 'ecom'; }));
 ?>
 <?php $this->load->view('metode_pembelian/rfq/_assets') ?>
 <div class="box box-primary">
@@ -23,7 +24,7 @@ $diundang = array_column($rfq['suppliers'], 'id_supplier');
         <form data-ajax action="<?= site_url($base . 'save_spec/' . $rfq['id']) ?>" method="post" style="margin-bottom:12px">
             <b>Item &amp; spesifikasi diminta</b> <small class="text-muted">ikut tercetak di Print RFQ; default dari deskripsi PR<?= $aksi ? ', bisa dilengkapi' : '' ?></small>
             <table class="table table-bordered rfq-tbl" style="margin:4px 0 6px">
-                <thead><tr><th style="width:32%">Item</th><th class="text-center" style="width:90px">Qty</th><th>Spesifikasi diminta <small class="text-muted">(opsional)</small></th></tr></thead>
+                <thead><tr><th class="text-center" style="width:32%">Item</th><th class="text-center" style="width:90px">Qty</th><th class="text-center">Spesifikasi diminta <small class="text-muted">(opsional)</small></th></tr></thead>
                 <tbody>
                 <?php foreach ($rfq['items'] as $it): ?>
                     <tr><td><b><?= html_escape($it['nm_item']) ?></b><span class="t-sub"><?= html_escape($it['no_pr']) ?></span></td><td class="text-center"><?= html_escape(rfq_nf($it['qty']) . ' ' . $it['unit']) ?></td>
@@ -34,18 +35,18 @@ $diundang = array_column($rfq['suppliers'], 'id_supplier');
             <?php if ($aksi): ?><button type="submit" class="btn btn-default btn-xs"><i class="fa fa-save"></i> Simpan spesifikasi</button><?php endif ?>
         </form>
 
-        <div class="rfq-note"><b><i class="fa fa-info-circle"></i> Cara mengisi</b><br><b>1. Kirim RFQ</b>: gear → Print RFQ ke tiap supplier. <b>2. Tunggu balasan</b>: supplier mengirim surat penawaran lewat email / WA, supplier <u>tidak</u> login ke sistem. <b>3. Catat harga dari supplier</b>: Purchasing menyalin isi surat penawaran (gear → Catat harga dari supplier) dan meng-upload filenya. Supplier yang menolak / tidak membalas ditandai <b>Tidak menawar</b>. <b>4. Tutup penawaran</b> setelah semua supplier ada status.</div>
+        <div class="rfq-note"><b><i class="fa fa-info-circle"></i> Cara mengisi</b><br><b>1. Kirim RFQ</b>: gear → Print RFQ ke tiap supplier. <b>2. Tunggu balasan</b>: supplier mengirim surat penawaran (harga, TOP, lead time) lewat email / WA. Supplier <u>tidak</u> login ke sistem. <b>3. Catat harga dari supplier</b>: Purchasing menyalin isi surat penawaran ke sistem (gear → Catat harga dari supplier) dan meng-upload filenya. Supplier yang menolak / tidak membalas ditandai <b>Tidak menawar</b>. <b>4. Tutup penawaran</b> setelah semua supplier ada status, lalu bandingkan di menu Perbandingan Penawaran.</div>
         <div class="table-responsive rfq-menu"><table class="table table-bordered rfq-tbl">
-            <thead><tr><th>Sub No RFQ</th><th>Supplier</th><th>Harga dari supplier</th><th class="text-right">Total penawaran</th><th class="text-center">Aksi</th></tr></thead>
+            <thead><tr><th class="text-center">Sub No RFQ</th><th class="text-center">Supplier</th><th class="text-center">Harga dari supplier</th><th class="text-right">Total penawaran</th><th class="text-center">Aksi</th></tr></thead>
             <tbody>
             <?php foreach ($rfq['suppliers'] as $s): ?>
                 <tr>
                     <td><?= html_escape(Rfq_rules::sub_number($rfq['no_rfq'], $s['sub_no'])) ?></td>
                     <td><b><?= html_escape($s['nama']) ?></b> <?= $s['is_ecom'] ? '<span class="label label-warning">E-commerce</span>' : rfq_nilai($s) ?>
                         <span class="t-sub"><?= $s['is_ecom'] ? 'tanpa surat penawaran' : ($s['pkp'] === '0' ? 'Non-PKP' : 'PKP') . ' · ' . html_escape($s['email'] ?: '-') ?></span></td>
-                    <td><?php if ($s['status'] === 'dicatat'): ?><span class="label label-success">Harga dicatat <?= rfq_tgl($s['dicatat_at']) ?></span><?php if ($s['file_path']): ?><span class="t-sub"><a href="<?= site_url($base . 'file/' . $rfq['id'] . '/' . $s['id']) ?>" target="_blank"><i class="fa fa-paperclip"></i> <?= html_escape($s['file_nama']) ?></a></span><?php endif ?>
-                        <?php elseif ($s['status'] === 'tidak'): ?><span class="label label-default">Tidak menawar</span><span class="t-sub"><?= html_escape($s['alasan_tidak']) ?></span>
-                        <?php else: ?><span class="label label-warning">Menunggu balasan</span><?php endif ?></td>
+                    <td><?php if ($s['status'] === 'dicatat'): ?><span class="rfq-st rfq-st-o">Harga dicatat <?= rfq_tgl($s['dicatat_at']) ?></span><?php if ($s['file_path']): ?><span class="t-sub"><a href="<?= site_url($base . 'file/' . $rfq['id'] . '/' . $s['id']) ?>" target="_blank"><i class="fa fa-paperclip"></i> <?= html_escape($s['file_nama']) ?></a></span><?php endif ?>
+                        <?php elseif ($s['status'] === 'tidak'): ?><span class="rfq-st rfq-st-n">Tidak menawar</span><span class="t-sub"><?= html_escape($s['alasan_tidak']) ?></span>
+                        <?php else: ?><span class="rfq-st rfq-st-w">Menunggu balasan</span><?php endif ?></td>
                     <td class="text-right"><?= $s['total'] ? rfq_nf($s['total']['total']) : '-' ?></td>
                     <td class="text-center">
                         <?php if ($aksi || !$s['is_ecom']): ?>
@@ -66,19 +67,23 @@ $diundang = array_column($rfq['suppliers'], 'id_supplier');
         </table></div>
 
         <?php if ($aksi): ?>
-            <form data-ajax action="<?= site_url($base . 'add_supplier/' . $rfq['id']) ?>" method="post" class="form-inline" style="margin-bottom:10px">
-                <label>Tambah supplier</label>
-                <select class="form-control input-sm" name="id_supplier" required>
-                    <option value="">- pilih -</option>
-                    <?php foreach ($suppliers as $x): if ($x['jenis'] !== 'ecom' && in_array($x['id'], $diundang)) continue; ?>
-                        <option value="<?= (int)$x['id'] ?>"><?= html_escape($x['nama'] . ($x['jenis'] === 'ecom' ? ' (harga e-commerce lain)' : ($x['jumlah'] ? ' · ' . $x['rata'] : ''))) ?></option>
-                    <?php endforeach ?>
-                </select>
-                <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-plus"></i> Tambah</button>
-            </form>
-            <div class="rfq-bar">
+            <div class="rfq-add">
+                <form data-ajax action="<?= site_url($base . 'add_supplier/' . $rfq['id']) ?>" method="post">
+                    <div><label for="rfqAddSup">Tambah supplier</label>
+                    <select class="form-control input-sm" id="rfqAddSup" name="id_supplier" required>
+                        <option value="">- pilih -</option>
+                        <?php foreach ($suppliers as $x): if ($x['jenis'] === 'ecom' || in_array($x['id'], $diundang)) continue; ?>
+                            <option value="<?= (int)$x['id'] ?>"><?= html_escape($x['nama'] . ' · ' . ($x['jumlah'] ? '★ ' . number_format($x['rata'], 1) . ' (' . (int)$x['jumlah'] . ' penilaian)' : 'belum dinilai')) ?></option>
+                        <?php endforeach ?>
+                    </select></div>
+                    <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-plus"></i> Tambah</button>
+                </form>
+                <button type="button" class="btn btn-default btn-sm" <?= $ecom ? 'data-post="' . site_url($base . 'add_supplier/' . $rfq['id']) . '" data-body="id_supplier=' . (int)$ecom['id'] . '"' : 'disabled' ?>><i class="fa fa-shopping-cart"></i> + Tambah harga e-commerce lain</button>
+                <?php if (!$ecom): ?><small class="text-muted">Belum ada supplier jenis E-commerce yang aktif di Master Supplier.</small><?php endif ?>
+            </div>
+            <div class="rfq-bar rfq-close<?= $siap ? '' : ' empty' ?>">
                 <span><?php if ($siap): ?><b>Semua supplier sudah ada status</b> (<?= $dicatat ?> penawaran masuk<?= $tidak ? ', ' . $tidak . ' tidak menawar' : '' ?>). Tutup penawaran untuk mulai membandingkan dan memilih.
-                    <?php elseif ($menunggu): ?><b><?= count($menunggu) ?> supplier belum ada harga</b> (<?= html_escape(implode(', ', array_column($menunggu, 'nama'))) ?>). Catat harganya atau tandai Tidak menawar.
+                    <?php elseif ($menunggu): ?><b><?= count($menunggu) ?> supplier belum ada harga</b> (<?= html_escape(implode(', ', array_column($menunggu, 'nama'))) ?>). Catat harganya (gear → Catat harga dari supplier) atau tandai Tidak menawar.
                     <?php else: ?>Minimal 1 penawaran masuk.<?php endif ?></span>
                 <button type="button" class="btn btn-sm btn-warning" <?= $siap ? '' : 'disabled' ?> data-post="<?= site_url($base . 'close/' . $rfq['id']) ?>" data-confirm="Tutup penawaran? Harga dari supplier dikunci dan tidak bisa diubah kecuali dibuka kembali sebelum diajukan approval."><i class="fa fa-lock"></i> Tutup penawaran &amp; lanjut perbandingan</button>
             </div>

@@ -1,9 +1,15 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <style>
-.rfq-step{display:inline-block;border:1px solid #d2d6de;border-radius:14px;padding:3px 10px;margin:0 4px 4px 0;font-size:12px;color:#888}
-.rfq-step>span{font-weight:700;margin-right:3px}
-.rfq-step.done{border-color:#c8e2b9;background:#f0f7ec;color:#3c763d}
-.rfq-step.cur{border-color:#3c8dbc;background:#eaf4fb;color:#1f5f8b;font-weight:700}
+.rfq-step{display:inline-block;background:#f4f6f8;border:1px solid #e3e7eb;border-radius:14px;padding:3px 10px;margin:0 2px 4px 0;font-size:12.5px;color:#555}
+.rfq-step>span{display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;background:#3c8dbc;color:#fff;font-size:10px;font-weight:700;margin-right:3px}
+.rfq-step.done{border-color:#9bd3ae;background:#eaf7ef}
+.rfq-step.cur{border-color:#f7c873;background:#fff6e5}
+.rfq-sep{color:#aaa;font-size:11px;margin-right:4px}
+.rfq-st{display:inline-block;border-radius:4px;padding:2px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.rfq-st-w{background:#fdf1d9;color:#8a5300}.rfq-st-p{background:#e3f0fa;color:#1f5f8b}.rfq-st-o{background:#e2f6ea;color:#1f7a45}.rfq-st-n{background:#eef1f5;color:#475569}.rfq-st-r{background:#fbe4e4;color:#b32b2b}
+.rfq-add{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px}
+.rfq-add form{display:flex;gap:6px;align-items:flex-end;margin:0}
+.rfq-add select.form-control{width:280px;max-width:100%}
 .rfq-note{background:#f4f8fb;border:1px solid #d6e4ef;border-radius:3px;padding:8px 12px;font-size:12.5px;color:#31708f;margin-bottom:10px}
 .rfq-warn{background:#fdf3f2;border:1px solid #f2c4bf;border-radius:3px;padding:8px 12px;font-size:12.5px;color:#a94442;margin-bottom:10px}
 .t-sub{display:block;font-size:11.5px;color:#777}
@@ -24,6 +30,8 @@
 .rfq-tbl tr.tot td{background:#f4f9fd;font-weight:700}
 .rfq-scroll{max-height:380px;overflow-y:auto}
 .table-responsive.rfq-menu{overflow:visible}
+.rfq-bar.rfq-close{border:1px solid #3c8dbc;background:#fff}
+.rfq-bar.rfq-close.empty{border-color:#e3e7eb;color:#666}
 @media(max-width:991px){.table-responsive.rfq-menu{overflow:auto}}
 </style>
 <div class="modal fade" id="rfqModal" tabindex="-1" role="dialog"><div class="modal-dialog modal-lg" role="document"><div class="modal-content"></div></div></div>

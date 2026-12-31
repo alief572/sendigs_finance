@@ -4,7 +4,7 @@ $perPr = array();
 foreach ($items as $key => $it) $perPr[$it['jenis'] . '|' . $it['so_number']][$key] = $it;
 ?>
 <?php $this->load->view('metode_pembelian/rfq/_assets') ?>
-<form class="box box-primary" id="rfqForm" data-ajax action="<?= site_url('metode_pembelian/rfq_penawaran/save') ?>" method="post">
+<form class="box box-primary" id="rfqForm" style="display:none" data-ajax action="<?= site_url('metode_pembelian/rfq_penawaran/save') ?>" method="post">
     <div class="box-header"><h3 class="box-title">Buat RFQ</h3><a class="btn btn-default btn-sm pull-right" href="<?= site_url('metode_pembelian/rfq_penawaran') ?>"><i class="fa fa-arrow-left"></i> Kembali ke daftar RFQ</a></div>
     <div class="box-body">
         <input type="hidden" name="token" value="<?= $token ?>">
@@ -52,7 +52,7 @@ foreach ($items as $key => $it) $perPr[$it['jenis'] . '|' . $it['so_number']][$k
         </table></div>
         <small class="text-muted" id="rfqPickHint">Belum ada item dipilih.</small>
     </div>
-    <div class="modal-footer"><button type="button" class="btn btn-primary" data-dismiss="modal"><i class="fa fa-arrow-right"></i> Lanjut</button></div>
+    <div class="modal-footer"><button type="button" class="btn btn-primary" id="rfqLanjut"><i class="fa fa-arrow-right"></i> Lanjut</button></div>
 </div></div></div>
 
 <div class="modal fade rfq-pop" id="rfqSupPop" tabindex="-1" role="dialog"><div class="modal-dialog modal-lg"><div class="modal-content">
@@ -134,5 +134,15 @@ $(function() {
         gambar();
     });
     $(document).on('click', '[data-hapus]', function() { $('[data-sup="' + $(this).data('hapus') + '"]').prop('checked', false).trigger('change'); });
+
+    // Item PR dipilih dulu di pop-up; form baru tampil setelah Lanjut. Menutup pop-up sebelum itu = batal.
+    $('#rfqLanjut').on('click', function() {
+        if (!$('[data-item]:checked').length) return swal('Warning', 'Centang minimal satu item PR.', 'error');
+        $('#rfqForm').show();
+        $('#rfqItemPop').modal('hide');
+    });
+    $('#rfqItemPop').on('hidden.bs.modal', function() {
+        if (!$('#rfqForm').is(':visible')) location.href = <?= json_encode(site_url('metode_pembelian/rfq_penawaran')) ?>;
+    }).modal({backdrop: 'static'});
 });
 </script>

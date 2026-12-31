@@ -6,7 +6,7 @@ $dept = implode(', ', array_unique(array_filter(array_column($rfq['items'], 'dep
 ?>
 <div style="margin-bottom:12px">
     <?php foreach (array('Undang supplier &amp; kumpulkan penawaran', 'Tutup penawaran', 'Perbandingan &amp; pilih supplier', 'Approval pemilihan', 'Create PO') as $i => $label): ?>
-        <span class="rfq-step <?= $i < $cur ? 'done' : ($i === $cur ? 'cur' : '') ?>"><span><?= $i < $cur ? '<i class="fa fa-check"></i>' : $i + 1 ?></span> <?= $label ?></span><?= $i < 4 ? '<i class="fa fa-angle-right text-muted"></i>' : '' ?>
+        <span class="rfq-step <?= $i < $cur ? 'done' : ($i === $cur ? 'cur' : '') ?>"><span><?= $i + 1 ?></span> <?= $label ?></span><?= $i < 4 ? '<i class="fa fa-chevron-right rfq-sep"></i>' : '' ?>
     <?php endforeach ?>
 </div>
 <div class="rfq-grid">

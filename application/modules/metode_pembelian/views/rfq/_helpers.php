@@ -3,8 +3,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
 if (!function_exists('rfq_badge')) {
     function rfq_badge($status)
     {
-        $warna = array('penawaran' => 'warning', 'perbandingan' => 'info', 'approval' => 'primary', 'ditolak' => 'danger', 'disetujui' => 'success', 'po' => 'default');
-        return '<span class="label label-' . $warna[$status] . '">' . Rfq_rules::status_label($status) . '</span>';
+        $warna = array('penawaran' => 'w', 'perbandingan' => 'p', 'approval' => 'p', 'ditolak' => 'r', 'disetujui' => 'o', 'po' => 'o');
+        return '<span class="rfq-st rfq-st-' . $warna[$status] . '">' . Rfq_rules::status_label($status) . '</span>';
     }
     function rfq_nf($n)
     {
@@ -16,6 +16,9 @@ if (!function_exists('rfq_badge')) {
     }
     function rfq_nilai(array $s)
     {
-        return $s['jumlah'] ? '<span class="text-yellow"><i class="fa fa-star"></i></span> <b>' . number_format($s['rata'], 1) . '</b> <small>(' . (int)$s['jumlah'] . ')</small>' : '<small class="text-muted">Belum dinilai</small>';
+        if (!$s['jumlah']) return '<small class="text-muted"><i>Belum dinilai</i></small>';
+        $bintang = '';
+        for ($i = 1; $i <= 5; $i++) $bintang .= '<i class="fa fa-star' . ($s['rata'] >= $i ? '' : ($s['rata'] >= $i - 0.5 ? '-half-o' : '-o')) . '"></i>';
+        return '<span class="text-yellow">' . $bintang . '</span> <b>' . number_format($s['rata'], 1) . '</b> <small>(' . (int)$s['jumlah'] . ')</small>';
     }
 }
