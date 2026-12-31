@@ -129,7 +129,26 @@ class Closed_po extends Admin_Controller
         ")->result();
 
         $this->template->set('results', $get_data);
+        $this->template->set('list_no_incoming', $this->nomorIncoming(array_column($get_data, 'no_po')));
         $this->template->render('index');
+    }
+
+    /** Nomor Incoming per PO, alur lama dan baru: [no_po => "TRS1, TRS2"]. */
+    private function nomorIncoming(array $no_po)
+    {
+        if (!$no_po) return array();
+        // Satu Incoming lama bisa memuat beberapa PO, dipisah koma.
+        $sql = "SELECT p.no_po, a.kode_trans FROM tr_purchase_order p JOIN tr_incoming_check a ON FIND_IN_SET(p.no_po, REPLACE(a.no_ipp, ' ', '')) WHERE p.no_po IN ?
+            UNION SELECT p.no_po, a.kode_trans FROM tr_purchase_order p JOIN warehouse_adjustment a ON FIND_IN_SET(p.no_po, REPLACE(a.no_ipp, ' ', '')) WHERE p.no_po IN ?";
+        $bind = array($no_po, $no_po);
+        // Tabel alur baru belum tentu ada di server yang belum menjalankan migrasinya.
+        if ($this->db->table_exists('tr_po_incoming')) {
+            $sql .= ' UNION SELECT d.no_po, h.no_incoming FROM tr_po_incoming_po d JOIN tr_po_incoming h ON h.id = d.id_incoming WHERE d.no_po IN ?';
+            $bind[] = $no_po;
+        }
+        $nomor = array();
+        foreach ($this->db->query($sql . ' ORDER BY kode_trans', $bind)->result_array() as $r) $nomor[$r['no_po']][] = $r['kode_trans'];
+        return array_map(function ($n) { return implode(', ', $n); }, $nomor);
     }
 
     public function view_po($no_po = null)
@@ -250,18 +269,13 @@ class Closed_po extends Admin_Controller
         // $supplier = $data = $this->db->query("SELECT a.* FROM new_supplier as a INNER JOIN dt_trans_pr as b on b.suplier = a.id_suplier INNER JOIN tr_purchase_request as c on b.no_pr = c.no_pr WHERE c.status = '2' GROUP BY b.suplier ")->result();
 
         // $comp	= $this->db->query("select a.*, b.nominal as nominal_harga FROM ms_compotition as a inner join child_history_lme as b on b.id_compotition=a.id_compotition where a.deleted='0' and b.status='0' ")->result();
-        $customers = $this->db->get_where('customer', ['deleted_by' => null])->result();
-        $karyawan = $this->db->get_where('ms_karyawan', ['deleted_by' => null])->result();
-        $mata_uang = $this->db->get_where('mata_uang', ['deleted' => null])->result();
         $list_supplier = $this->db->get_where('new_supplier', ['deleted_by' => null])->result();
-        $list_department = $this->db->select('id, nama')->get_where('ms_department', ['deleted_by' => null])->result();
         // $matauang = $this->db->get_where('matauang')->result();
         $list_group_top = $this->db->get_where('list_help', ['group_by' => 'top', 'sts' => 'Y'])->result();
         $list_top = $this->db->get_where('tr_top_po', ['no_po' => $no_po])->result();
-        $num_top = count($list_top);
 
         $nm_depart = [];
-        $get_nm_depart = $this->db->query("SELECT nama FROM ms_department WHERE id IN ('" . str_replace(",", "','", (string)$get_po->id_dept) . "')")->result();
+        $get_nm_depart = $this->load->database('hris', true)->query('SELECT name AS nama FROM departments WHERE id IN ?', array(explode(',', (string)$get_po->id_dept)))->result();
         if (!empty($get_nm_depart)) {
             foreach ($get_nm_depart as $item_depart) {
                 $nm_depart[] = strtoupper($item_depart->nama);
@@ -277,20 +291,15 @@ class Closed_po extends Admin_Controller
         $data = [
             // 'supplier' => $supplier,
             // 'comp' => $comp,
-            'customers' => $customers,
-            'karyawan' => $karyawan,
-            'mata_uang' => $mata_uang,
             // 'matauang' => $matauang,
             'param' => $getparam,
             // 'headerso' => $getso,
             'get_po' => $get_po,
             'getitemso' => $getitemso,
             'list_supplier' => $list_supplier,
-            'list_department' => $list_department,
             'nm_depart' => $nm_depart,
             'list_top' => $list_top,
-            'list_group_top' => $list_group_top,
-            'num_po' => $num_top
+            'list_group_top' => $list_group_top
         ];
 
         $this->template->set('results', $data);

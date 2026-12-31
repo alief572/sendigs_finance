@@ -57,7 +57,7 @@ class P8Db
 }
 class P8Auth { public $restricted = array(); function restrict($p) { $this->restricted[] = $p; if (!has_permission($p)) throw new P8Denied('Denied'); } function user_id() { return 7; } }
 class P8Session { function userdata($key) { return array('username' => 'tester'); } }
-class P8Load { function library($name, $config = null) {} }
+class P8Load { function library($name, $config = null) {} function database($name, $return = false) { return new P8Db; } }
 class P8Output { public $status = null; function set_status_header($c) { $this->status = $c; } }
 class P8Input { function post($key = null) { if ($key === null) return $_POST; return $_POST[$key] ?? null; } }
 class P8Template { public $rendered = array(); function __call($n, $a) { if ($n === 'render') $this->rendered[] = $a[0]; return $this; } }
