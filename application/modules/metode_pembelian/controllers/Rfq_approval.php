@@ -20,7 +20,8 @@ class Rfq_approval extends Rfq_controller
         return $this->page('rfq_approval_index', 'Membuka approval pemilihan supplier', $this->viewPermission, 'rfq/approval_index', function () {
             $rows = $this->rfq->listing(array('approval', 'ditolak', 'disetujui', 'po'));
             $names = $this->rfq->user_names(array_merge(array_column($rows, 'diajukan_by'), array_column($rows, 'diputus_by')));
-            return array('rows' => $rows, 'names' => $names);
+            $ditolak = array_filter($rows, function ($r) { return $r['status'] === 'ditolak'; });
+            return array('rows' => $rows, 'names' => $names, 'alasan' => $this->rfq->reject_reasons(array_column($ditolak, 'id')));
         });
     }
 

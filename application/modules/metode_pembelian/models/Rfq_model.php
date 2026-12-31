@@ -245,6 +245,13 @@ class Rfq_model extends CI_Model
         return $this->db->where_in('status', $statuses)->count_all_results('tr_rfq');
     }
 
+    /** [id_rfq => alasan penolakan terakhir] */
+    public function reject_reasons(array $ids)
+    {
+        if (!$ids) return array();
+        return array_column($this->rows("SELECT id_rfq, alasan FROM tr_rfq_approval_log WHERE aksi = 'tolak' AND id_rfq IN ? ORDER BY id", array($ids)), 'alasan', 'id_rfq');
+    }
+
     public function logs($id)
     {
         $logs = $this->rows('SELECT * FROM tr_rfq_approval_log WHERE id_rfq = ? ORDER BY id', array((int)$id));

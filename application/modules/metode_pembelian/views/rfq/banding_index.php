@@ -19,7 +19,7 @@
                     <td><?= implode('<br>', array_map('html_escape', array_column($r['items'], 'nm_item'))) ?></td>
                     <td class="text-center"><?= count($quotes) ?> / <?= count($r['suppliers']) ?></td>
                     <td><?= $low ? html_escape($low['nama']) . '<span class="t-sub">' . rfq_nf($low['total']['total']) . '</span>' : '-' ?></td>
-                    <td><?= $menang ? implode('<br>', array_map(function ($g) use ($menang) { return html_escape($g['supplier']['nama']) . (count($menang) > 1 ? ' (' . count($g['items']) . ' item)' : ''); }, $menang)) : '<span class="text-muted">-</span>' ?></td>
+                    <td><?= $menang ? rfq_pemenang($menang) : '<span class="text-muted">-</span>' ?></td>
                     <td><?= rfq_badge($r['status']) ?><?php foreach ($r['suppliers'] as $s) if ($s['po_no']) echo '<span class="t-sub">' . rfq_po($s) . '</span>' ?></td>
                     <td class="text-center"><a class="btn btn-sm btn-primary" href="<?= site_url('metode_pembelian/rfq_banding/view/' . $r['id']) ?>"><i class="fa fa-balance-scale"></i> <?= in_array($r['status'], array('perbandingan', 'ditolak'), true) ? 'Bandingkan &amp; pilih' : ($r['status'] === 'disetujui' && has_permission('Purchase_Order.Add') ? 'Create PO' : 'Lihat') ?></a></td>
                 </tr>

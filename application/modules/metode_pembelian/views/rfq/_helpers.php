@@ -14,6 +14,13 @@ if (!function_exists('rfq_badge')) {
     {
         return $d ? date('d-M-Y', strtotime($d)) : '-';
     }
+    /** Nama pemenang dari Rfq_model::winners(); jumlah item tampil bila pemenangnya lebih dari satu. */
+    function rfq_pemenang(array $groups, $pemisah = '<br>')
+    {
+        return implode($pemisah, array_map(function ($g) use ($groups) {
+            return html_escape($g['supplier']['nama']) . (count($groups) > 1 ? ' (' . count($g['items']) . ' item)' : '');
+        }, $groups));
+    }
     function rfq_po(array $s)
     {
         return html_escape($s['po_surat'] ?: $s['po_no']);
