@@ -9,17 +9,9 @@ $pr_no = array();
 $terkirim = array();
 if (!empty($results)) {
 	$nos = array_column(array_map('get_object_vars', $results), 'no_po');
-	$rows = $this->db->query("
-		SELECT p.no_po, b.no_pr FROM dt_trans_po p JOIN material_planning_base_on_produksi_detail a ON a.id = p.idpr JOIN material_planning_base_on_produksi b ON b.so_number = a.so_number
-		 WHERE p.no_po IN ? AND (p.tipe IS NULL OR p.tipe = '')
-		UNION SELECT p.no_po, b.no_pr FROM dt_trans_po p JOIN rutin_non_planning_detail a ON a.id = p.idpr JOIN rutin_non_planning_header b ON b.no_pengajuan = a.no_pengajuan
-		 WHERE p.no_po IN ? AND p.tipe = 'pr depart'
-		UNION SELECT p.no_po, a.no_pr FROM dt_trans_po p JOIN asset_planning a ON a.id = p.idpr WHERE p.no_po IN ? AND p.tipe = 'pr asset'
-		UNION SELECT p.no_po, p.idpr FROM dt_trans_po p WHERE p.no_po IN ? AND p.tipe = 'project consultant'", array($nos, $nos, $nos, $nos))->result();
+	require_once dirname(__DIR__) . '/libraries/Po_pr.php';
+	$pr_no = Po_pr::nomor($this->db, $nos);
 	$terkirim = array_flip(array_column($this->db->query('SELECT DISTINCT no_po FROM tr_po_email WHERE no_po IN ?', array($nos))->result_array(), 'no_po'));
-	foreach ($rows as $r) {
-		$pr_no[$r->no_po][$r->no_pr] = $r->no_pr;
-	}
 }
 ?>
 <style>

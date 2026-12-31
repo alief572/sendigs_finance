@@ -15,6 +15,10 @@ $this->load->view('purchase_order/_form_css'); ?>
 	.ri-tag.tunggu { background: #fdf1d9; color: #8a5809; }
 	.ri-tag.ok { background: #e2f6ea; color: #1f7a45; }
 	.ri-sub { display: block; font-size: 12px; color: #777; }
+	.ri-bar { height: 5px; border-radius: 3px; background: #e6ecf2; margin-top: 3px; }
+	.ri-bar i { display: block; height: 100%; border-radius: 3px; background: #1f7a45; }
+	.ri-petunjuk { background: #f4f8fb; border: 1px solid #d6e4ef; border-radius: 3px; padding: 7px 12px; margin-bottom: 12px; color: #31708f; }
+	tr.po-sel > td { background: #eaf4fb; }
 	#riJenis { display: flex; flex-wrap: wrap; gap: 10px; }
 	#riJenis:before, #riJenis:after { display: none; }
 	#riJenis > li { flex: 1 1 300px; float: none; margin: 0; }

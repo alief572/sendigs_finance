@@ -4,6 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once dirname(__DIR__, 3) . '/libraries/Audit_endpoint.php';
 require_once dirname(__DIR__, 3) . '/libraries/Document_activity_hook.php';
 require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_post.php';
+require_once dirname(__DIR__, 2) . '/purchase_order/libraries/Po_pr.php';
 require_once dirname(__DIR__, 2) . '/incoming_stok/libraries/Stok_masuk.php';
 
 /** Purchase > Incoming PO (alur versi 2, FR-PO-14/15/17): 1 nomor Incoming, 1 jurnal per PO. */
@@ -38,7 +39,7 @@ class Incoming_po extends Admin_Controller
     {
         $this->endpointRestrict($this->viewPermission);
         $rows = $this->db->query("
-            SELECT h.id, h.no_incoming, h.tanggal, h.pic, h.dokumen_path, s.nama AS supplier, p.no_surat, d.mode, d.ke, d.nilai, d.potong_dp,
+            SELECT h.id, h.no_incoming, h.tanggal, h.pic, h.dokumen_path, s.nama AS supplier, p.no_po, p.no_surat, d.mode, d.ke, d.nilai, d.potong_dp,
                    (SELECT MAX(i.id) FROM tr_invoice_po i WHERE i.id_incoming = h.id) AS ditagih
               FROM tr_po_incoming h
               JOIN tr_po_incoming_po d ON d.id_incoming = h.id
@@ -53,13 +54,14 @@ class Incoming_po extends Admin_Controller
         $items = array();
         $jurnal = array();
         if ($data) {
-            foreach ($this->db->query('SELECT ip.id_incoming, d.namamaterial, i.qty, d.qty AS qty_po FROM tr_po_incoming_item i
+            foreach ($this->db->query('SELECT ip.id_incoming, d.namamaterial, i.qty, d.qty AS qty_po, d.jenis_item, d.idmaterial, d.tipe, ' . Po_pr::SQL_SATUAN . ' AS satuan FROM tr_po_incoming_item i
                     JOIN tr_po_incoming_po ip ON ip.id = i.id_incoming_po JOIN dt_trans_po d ON d.id = i.id_dt_po
                     WHERE ip.id_incoming IN ? ORDER BY i.id', array(array_keys($data)))->result_array() as $r) {
+                $r['is_stok'] = self::is_stok($r);
                 $items[$r['id_incoming']][] = $r;
             }
             foreach ($data as $id => $h) {
-                foreach ($this->db->select('no_transaksi, coa, nm_coa, debit, kredit')->where('jenis_transaksi', 'Incoming PO')
+                foreach ($this->db->select('no_transaksi, tgl_jurnal, coa, nm_coa, keterangan, debit, kredit')->where('jenis_transaksi', 'Incoming PO')
                         ->like('no_transaksi', $h['no_incoming'] . '#', 'after')->order_by('no_transaksi, id')->get('tr_jurnal')->result_array() as $j) {
                     $jurnal[$id][] = $j;
                 }
@@ -80,30 +82,39 @@ class Incoming_po extends Admin_Controller
         }
         $rows = $this->db->query("
             SELECT GROUP_CONCAT(d.namamaterial ORDER BY d.id SEPARATOR ', ') AS item, p.no_po, p.no_surat, p.id_suplier, p.tanggal, p.subtotal, p.total_ppn, p.id_dept, s.nama AS supplier,
-                   SUM(d.qty) AS qty, SUM(COALESCE(d.qty_in,0)) AS qty_in
+                   (SELECT COALESCE(SUM(x.nilai),0) FROM tr_po_incoming_po x WHERE x.no_po = p.no_po) AS nilai_masuk
               FROM tr_purchase_order p
               JOIN dt_trans_po d ON d.no_po = p.no_po
               LEFT JOIN new_supplier s ON s.kode_supplier = p.id_suplier
              WHERE p.alur_versi = 2 AND p.status = '2' AND COALESCE(p.close_po,'') = ''$where
              GROUP BY p.no_po HAVING SUM(COALESCE(d.qty_in,0)) < SUM(d.qty)
              ORDER BY p.no_surat", $bind)->result_array();
+        $no_pr = Po_pr::nomor($this->db, array_column($rows, 'no_po'));
         foreach ($rows as &$r) {
             $dp = $this->db->query("SELECT COUNT(*) AS n, COALESCE(SUM(t.progress),0) AS persen,
-                        SUM(CASE WHEN i.id IS NULL THEN 1 ELSE 0 END) AS belum, SUM(CASE WHEN i.id IS NOT NULL AND " . Po_post::SQL_PAYMENT . " IS NULL THEN 1 ELSE 0 END) AS belum_bayar
+                        SUM(CASE WHEN i.id IS NULL THEN 1 ELSE 0 END) AS belum, SUM(CASE WHEN i.id IS NOT NULL AND " . Po_post::SQL_PAYMENT . " IS NULL THEN 1 ELSE 0 END) AS belum_bayar,
+                        GROUP_CONCAT(CASE WHEN i.id IS NOT NULL AND " . Po_post::SQL_PAYMENT . " IS NULL THEN CONCAT(i.id, ' · DP ', t.progress + 0e0, '%') END ORDER BY t.id SEPARATOR ', ') AS tagihan
                    FROM tr_top_po t LEFT JOIN tr_invoice_po i ON i.id_top = t.id AND i.jenis = 'dp'
                   WHERE t.no_po = ? AND t.group_top = ?", array($r['no_po'], Po_journal::GRUP_DP))->row_array();
             $r['dp_persen'] = (float)$dp['persen'];
             $r['dp_belum_ri'] = (int)$dp['belum'];
             $r['dp_belum_bayar'] = (int)$dp['belum_bayar'];
+            $r['dp_tagihan'] = (string)$dp['tagihan'];
+            $r['no_pr'] = implode(', ', isset($no_pr[$r['no_po']]) ? $no_pr[$r['no_po']] : array());
         }
         unset($r);
         return $rows;
     }
 
+    private static function is_stok(array $r)
+    {
+        return (string)$r['tipe'] === '' && (string)$r['idmaterial'] !== '' && strpos((string)$r['idmaterial'], 'M') !== 0;
+    }
+
     /** Item PO dengan sisa qty, harga bersih per satuan (tanpa PPN), dan sisa nilai. */
     private function items($no_po)
     {
-        $rows = $this->db->query("SELECT d.*, (SELECT COALESCE(SUM(x.nilai),0) FROM tr_po_incoming_item x WHERE x.id_dt_po = d.id) AS nilai_masuk, r.coa AS coa_pr
+        $rows = $this->db->query("SELECT d.*, (SELECT COALESCE(SUM(x.nilai),0) FROM tr_po_incoming_item x WHERE x.id_dt_po = d.id) AS nilai_masuk, r.coa AS coa_pr, " . Po_pr::SQL_SATUAN . " AS satuan
               FROM dt_trans_po d LEFT JOIN rutin_non_planning_detail r ON r.id = d.idpr AND d.tipe = 'pr depart' WHERE d.no_po = ? ORDER BY d.id", array($no_po))->result_array();
         foreach ($rows as &$r) {
             $dpp = (float)$r['harga_total'] > 0 ? (float)$r['harga_total'] - (float)$r['ppn'] : (float)$r['hargasatuan'] * (float)$r['qty'];
@@ -111,7 +122,7 @@ class Incoming_po extends Admin_Controller
             $r['unit_price'] = (float)$r['qty'] > 0 ? $dpp / (float)$r['qty'] : 0;
             $r['sisa'] = (float)$r['qty'] - (float)$r['qty_in'];
             $r['sisa_nilai'] = $r['dpp'] - (float)$r['nilai_masuk'];
-            $r['is_stok'] = (string)$r['tipe'] === '' && (string)$r['idmaterial'] !== '' && strpos((string)$r['idmaterial'], 'M') !== 0;
+            $r['is_stok'] = self::is_stok($r);
         }
         unset($r);
         return $rows;
@@ -169,8 +180,14 @@ class Incoming_po extends Admin_Controller
             $blok[] = $r + array('items' => $items, 'sisa_dp' => max(0, $this->po_post->sisa_dp($po)), 'bobot' => $bobot, 'nama_coa' => $nama, 'coa_error' => $error,
                 'ke' => $this->db->where('no_po', $r['no_po'])->count_all_results('tr_po_incoming_po') + 1);
         }
+        // PO terpilih naik ke atas daftar.
+        $terpilih = array_column($blok, 'no_po');
+        usort($list, function ($a, $b) use ($terpilih) {
+            return array((int)!in_array($a['no_po'], $terpilih, true), $a['no_surat']) <=> array((int)!in_array($b['no_po'], $terpilih, true), $b['no_surat']);
+        });
         if (count($blok) > 1 && array_sum(array_column($blok, 'dp_persen')) > 0) $blok = array();
         $this->template->set(array('suppliers' => $suppliers, 'supplier' => $supplier, 'list' => $list, 'blok' => $blok,
+            'nama_akun' => $this->po_post->nama_coa(array(Po_journal::COA_UANG_MUKA, Po_journal::COA_UNBILL)) + Po_journal::NAMA,
             'gudang' => $this->db->get_where('warehouse', array('desc' => 'stok'))->result_array(), 'token' => bin2hex(random_bytes(16))));
         $this->template->render('form');
     }
@@ -215,10 +232,11 @@ class Incoming_po extends Admin_Controller
         $file = null;
         try {
             $file = $this->upload();
+            if (!$file) throw new InvalidArgumentException('Dokumen penerimaan (Surat Jalan / BAST) wajib diunggah.');
             $hasil = $this->simpan($file);
             // Stok fisik digerakkan setelah commit, sama dengan Incoming Stok.
             if ($hasil['stok']) move_warehouse_stok($hasil['stok'], null, $hasil['gudang'], $hasil['no'], null);
-            return $this->json(array('status' => 1, 'msg' => 'Incoming ' . $hasil['no'] . ' tersimpan.', 'url' => site_url('incoming_po')));
+            return $this->json(array('status' => 1, 'msg' => 'Incoming ' . $hasil['no'] . ' tersimpan. Jurnal masuk Jurnal All · PO (belum posting).' . (empty($hasil['unbill']) ? '' : ' Lanjut Receive Invoice PO → Invoice Umum.'), 'url' => site_url('incoming_po')));
         } catch (InvalidArgumentException $e) {
             if ($file) @unlink(APPPATH . $file[0]);
             return $this->json(array('status' => 0, 'msg' => $e->getMessage()), 422);
@@ -366,7 +384,8 @@ class Incoming_po extends Admin_Controller
                         'nm_material' => $it['namamaterial'], 'qty_order' => $it['qty'], 'qty_oke' => $it['terima'], 'update_by' => $user, 'update_date' => $now)));
                 }
             }
-            return array('no' => $no, 'gudang' => $gudang, 'stok' => array_map(function ($s) {
+            $unbill = array_sum(array_column($blok, 'nilai')) - array_sum(array_column(array_column($blok, 'hitung'), 'potong_dp'));
+            return array('no' => $no, 'gudang' => $gudang, 'unbill' => $unbill > 0.005, 'stok' => array_map(function ($s) {
                 return array('id' => $s['id'], 'qty' => $s['qty']);
             }, $stok));
         });

@@ -11,7 +11,29 @@ class Po_pr
     const TIPE = array('' => 'Stok', 'pr depart' => 'Departemen', 'pr asset' => 'Asset', 'project consultant' => 'Project Consultant');
     const JENIS_ITEM = array('Barang', 'Jasa');
 
+    /** Satuan item PO; alias dt_trans_po harus d. */
+    const SQL_SATUAN = "(CASE WHEN d.tipe = 'pr depart' THEN (SELECT s.code FROM rutin_non_planning_detail n JOIN ms_satuan s ON s.id = n.satuan WHERE n.id = d.idpr)
+        WHEN COALESCE(d.tipe, '') = '' THEN COALESCE((SELECT s.code FROM new_inventory_4 c JOIN ms_satuan s ON s.id = c.id_unit WHERE c.code_lv4 = d.idmaterial LIMIT 1),
+            (SELECT s.code FROM accessories a JOIN ms_satuan s ON s.id = a.id_unit WHERE a.id = d.idmaterial LIMIT 1)) END)";
+
     private $db;
+
+    /** Nomor PR per PO: [no_po => [no_pr, ...]]. */
+    public static function nomor($db, array $no_po)
+    {
+        $out = array();
+        if (!$no_po) return $out;
+        foreach ($db->query("
+            SELECT p.no_po, b.no_pr FROM dt_trans_po p JOIN material_planning_base_on_produksi_detail a ON a.id = p.idpr JOIN material_planning_base_on_produksi b ON b.so_number = a.so_number
+             WHERE p.no_po IN ? AND (p.tipe IS NULL OR p.tipe = '')
+            UNION SELECT p.no_po, b.no_pr FROM dt_trans_po p JOIN rutin_non_planning_detail a ON a.id = p.idpr JOIN rutin_non_planning_header b ON b.no_pengajuan = a.no_pengajuan
+             WHERE p.no_po IN ? AND p.tipe = 'pr depart'
+            UNION SELECT p.no_po, a.no_pr FROM dt_trans_po p JOIN asset_planning a ON a.id = p.idpr WHERE p.no_po IN ? AND p.tipe = 'pr asset'
+            UNION SELECT p.no_po, p.idpr FROM dt_trans_po p WHERE p.no_po IN ? AND p.tipe = 'project consultant'", array_fill(0, 4, $no_po))->result_array() as $r) {
+            $out[$r['no_po']][] = $r['no_pr'];
+        }
+        return $out;
+    }
 
     public function __construct($db = null)
     {
