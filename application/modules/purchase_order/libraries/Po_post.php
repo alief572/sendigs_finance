@@ -13,6 +13,10 @@ class Po_post
     /** No. Payment untuk RI (alias tabel tr_invoice_po = i), NULL bila belum dibayar. tr_expense.status tidak berubah saat Payment. */
     const SQL_PAYMENT = "(SELECT MAX(a.id_payment) FROM payment_approve a WHERE a.no_doc = i.id AND a.status = 2 AND COALESCE(a.id_payment, '') <> '')";
 
+    /** Tahap RI yang belum dibayar (alias tr_invoice_po = i). */
+    const SQL_TAHAP = "(CASE WHEN EXISTS (SELECT 1 FROM payment_approve a WHERE a.no_doc = i.id) THEN 'Menunggu Payment'
+        WHEN EXISTS (SELECT 1 FROM request_payment q WHERE q.no_doc = i.id) THEN 'Menunggu Approval Request Payment' ELSE 'Di Request Payment' END)";
+
     const COMPANY = array('COM003' => '7', 'COM006' => '3', 'COM012' => '4');
 
     private $ci;
@@ -123,6 +127,13 @@ class Po_post
         $ri = $db->query('SELECT COALESCE(SUM(potong_dp),0) AS n FROM tr_po_invoice_detail WHERE no_po = ?', array($po['no_po']))->row()->n;
         $in = $db->query('SELECT COALESCE(SUM(potong_dp),0) AS n FROM tr_po_incoming_po WHERE no_po = ?', array($po['no_po']))->row()->n;
         return (float)$masuk - (float)$ri - (float)$in;
+    }
+
+    /** Nomor Incoming PO ini yang masih punya Unbill tetapi belum di-Receive Invoice. */
+    public function belum_ditagih($no_po)
+    {
+        return array_column($this->ci->db->query('SELECT h.no_incoming FROM tr_po_incoming_po d JOIN tr_po_incoming h ON h.id = d.id_incoming
+             WHERE d.no_po = ? AND d.nilai > d.potong_dp AND NOT EXISTS (SELECT 1 FROM tr_invoice_po i WHERE i.id_incoming = h.id) ORDER BY h.id', array($no_po))->result_array(), 'no_incoming');
     }
 
     /** Company dan divisi jurnal dari departemen PO, sama dengan pemetaan jurnal PO sistem sekarang. */

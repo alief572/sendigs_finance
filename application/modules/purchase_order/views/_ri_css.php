@@ -13,6 +13,7 @@ $this->load->view('purchase_order/_form_css'); ?>
 	.ri-kartu .tepi { background: #fff; border-left-width: 4px; }
 	.ri-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #eef0f2; color: #555; }
 	.ri-tag.tunggu { background: #fdf1d9; color: #8a5809; }
+	.ri-tag.proses { background: #e3f0fa; color: #1f5f8b; }
 	.ri-tag.ok { background: #e2f6ea; color: #1f7a45; }
 	.ri-sub { display: block; font-size: 12px; color: #777; }
 	.ri-bar { height: 5px; border-radius: 3px; background: #e6ecf2; margin-top: 3px; }

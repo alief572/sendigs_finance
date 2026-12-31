@@ -7,6 +7,15 @@
     </div>
     <?php return; ?>
 <?php endif ?>
+<?php if (!empty($belum_ditagih)) : ?>
+    <div class="col-md-12">
+        <div class="callout callout-danger" data-close-blocked>
+            <b>Close PO ditolak.</b> <?= html_escape($no_surat) ?> masih punya Incoming yang belum ditagih: <b><?= html_escape(implode(', ', $belum_ditagih)) ?></b>.
+            Selesaikan Receive Invoice Umum dulu supaya hutangnya tidak menggantung.
+        </div>
+    </div>
+    <?php return; ?>
+<?php endif ?>
 <div class="col-md-12">
     <input type="hidden" name="no_po" value="<?= $no_po ?>">
     <div class="form-group">

@@ -66,7 +66,9 @@ return array(
             'name' => 'Invoice PO', 'title' => 'id', 'ref' => 'id',
             'fields' => array(
                 'invoice_no' => Audit_documents::field('Nomor invoice supplier'),
-                'invoice_date' => Audit_documents::field('Tanggal'),
+                'invoice_date_real' => Audit_documents::field('Tanggal invoice'),
+                'invoice_date' => Audit_documents::field('Tanggal terima'),
+                'notes' => Audit_documents::field('Notes'),
                 'nm_supplier' => Audit_documents::field('Supplier'),
                 'no_po' => Audit_documents::field('PO / incoming'),
                 'value_dp' => Audit_documents::field('Nilai DP', 'number'),

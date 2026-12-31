@@ -1,11 +1,5 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed');
 $rp = function ($n) { return number_format((float)$n, fmod((float)$n, 1) ? 2 : 0); };
-// Barang: qty + satuan. Jasa: persen, qty di dalam kurung.
-$terima = function ($it) {
-    $qty = (float)$it['qty'] . ' ' . $it['satuan'];
-    if ($it['is_stok'] || $it['jenis_item'] === 'Barang') return '<b>' . html_escape(trim($qty)) . '</b>';
-    return '<b>' . ($it['qty_po'] > 0 ? round($it['qty'] / $it['qty_po'] * 100, 2) : 0) . '%</b>' . ($it['qty_po'] > 1 ? ' <small class="text-muted">(' . html_escape(trim($qty)) . ')</small>' : '');
-};
 ?>
 <link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
 <?php $this->load->view('purchase_order/_ri_css') ?>
@@ -21,7 +15,7 @@ $terima = function ($it) {
                 <tr><td class="text-center"><?= ++$n ?></td><td><b><?= html_escape($r['no_incoming']) ?></b><span class="ri-sub">PIC <?= html_escape($r['pic']) ?></span><?php if (count($r['po']) > 1): ?><span class="ri-sub"><?= count($r['po']) ?> PO dalam 1 Incoming</span><?php endif ?></td>
                     <td data-order="<?= html_escape($r['tanggal']) ?>"><?= date('d-M-Y', strtotime($r['tanggal'])) ?></td><td><?= html_escape($r['supplier']) ?></td>
                     <td><?php foreach ($r['po'] as $p): ?><div><b><?= html_escape($p['no_surat']) ?></b></div><?php endforeach ?></td>
-                    <td><?php foreach (isset($items[$r['id']]) ? $items[$r['id']] : array() as $it): ?><div><?= html_escape($it['namamaterial']) ?> · <?= $terima($it) ?></div><?php endforeach ?></td>
+                    <td><?php foreach (isset($items[$r['id']]) ? $items[$r['id']] : array() as $it): ?><div><?= html_escape($it['namamaterial']) ?> · <b><?= html_escape(Po_pr::teks_terima($it)) ?></b></div><?php endforeach ?></td>
                     <td class="text-right"><?php foreach ($r['po'] as $p): ?><div><?= $rp($p['nilai']) ?></div><?php endforeach ?></td>
                     <td><?php foreach ($r['po'] as $p): ?><div><span class="ri-tag <?= $p['mode'] === 'penuh' ? 'ok' : 'tunggu' ?>"><?= ucfirst($p['mode']) ?></span> ke-<?= (int)$p['ke'] ?></div><?php endforeach ?></td>
                     <td><?php if ($dp100): ?><span class="ri-tag">Tertutup DP 100%</span><span class="ri-sub">tidak perlu invoice</span><?php elseif ($r['ditagih']): ?><span class="ri-tag ok">Sudah ditagih</span><span class="ri-sub"><?= html_escape($r['ditagih']) ?></span><?php else: ?><span class="ri-tag tunggu">Belum ditagih</span><?php endif ?></td>

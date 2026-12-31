@@ -57,7 +57,6 @@ class Incoming_po extends Admin_Controller
             foreach ($this->db->query('SELECT ip.id_incoming, d.namamaterial, i.qty, d.qty AS qty_po, d.jenis_item, d.idmaterial, d.tipe, ' . Po_pr::SQL_SATUAN . ' AS satuan FROM tr_po_incoming_item i
                     JOIN tr_po_incoming_po ip ON ip.id = i.id_incoming_po JOIN dt_trans_po d ON d.id = i.id_dt_po
                     WHERE ip.id_incoming IN ? ORDER BY i.id', array(array_keys($data)))->result_array() as $r) {
-                $r['is_stok'] = self::is_stok($r);
                 $items[$r['id_incoming']][] = $r;
             }
             foreach ($data as $id => $h) {
@@ -106,11 +105,6 @@ class Incoming_po extends Admin_Controller
         return $rows;
     }
 
-    private static function is_stok(array $r)
-    {
-        return (string)$r['tipe'] === '' && (string)$r['idmaterial'] !== '' && strpos((string)$r['idmaterial'], 'M') !== 0;
-    }
-
     /** Item PO dengan sisa qty, harga bersih per satuan (tanpa PPN), dan sisa nilai. */
     private function items($no_po)
     {
@@ -122,7 +116,7 @@ class Incoming_po extends Admin_Controller
             $r['unit_price'] = (float)$r['qty'] > 0 ? $dpp / (float)$r['qty'] : 0;
             $r['sisa'] = (float)$r['qty'] - (float)$r['qty_in'];
             $r['sisa_nilai'] = $r['dpp'] - (float)$r['nilai_masuk'];
-            $r['is_stok'] = self::is_stok($r);
+            $r['is_stok'] = Po_pr::is_stok($r);
         }
         unset($r);
         return $rows;

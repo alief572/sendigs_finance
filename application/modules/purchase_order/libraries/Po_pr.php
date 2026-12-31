@@ -18,6 +18,20 @@ class Po_pr
 
     private $db;
 
+    /** Barang yang masuk stok gudang (qty bulat); material (M...) dan item tanpa id tidak. */
+    public static function is_stok(array $r)
+    {
+        return (string)$r['tipe'] === '' && (string)$r['idmaterial'] !== '' && strpos((string)$r['idmaterial'], 'M') !== 0;
+    }
+
+    /** "10 pcs" untuk barang, "50% (1 paket)" untuk jasa. $it: qty, qty_po, satuan, jenis_item, tipe, idmaterial. */
+    public static function teks_terima(array $it)
+    {
+        $qty = trim((float)$it['qty'] . ' ' . $it['satuan']);
+        if (self::is_stok($it) || $it['jenis_item'] === 'Barang') return $qty;
+        return ($it['qty_po'] > 0 ? round($it['qty'] / $it['qty_po'] * 100, 2) : 0) . '%' . ($it['qty_po'] > 1 ? ' (' . $qty . ')' : '');
+    }
+
     /** Nomor PR per PO: [no_po => [no_pr, ...]]. */
     public static function nomor($db, array $no_po)
     {

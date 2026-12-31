@@ -4273,13 +4273,17 @@ class Purchase_order extends Admin_Controller
 		if (!$get_no_surat) return array('reason' => 'not_found');
 
 		$sisa = 0;
+		$belum_ditagih = array();
 		if (!empty($get_no_surat->alur_versi) && (int)$get_no_surat->alur_versi === 2) {
 			require_once __DIR__ . '/../libraries/Po_post.php';
-			$sisa = (new Po_post())->sisa_dp((array)$get_no_surat);
+			$lib = new Po_post();
+			$sisa = $lib->sisa_dp((array)$get_no_surat);
+			$belum_ditagih = $lib->belum_ditagih($no_po);
 		}
 		$this->template->set('no_po', $no_po);
 		$this->template->set('no_surat', $get_no_surat->no_surat);
 		$this->template->set('sisa_dp', $sisa);
+		$this->template->set('belum_ditagih', $belum_ditagih);
 		$this->template->render('close_po_modal');
 	}
 
@@ -4324,6 +4328,9 @@ class Purchase_order extends Admin_Controller
 				if ($sisa > 0.005) {
 					throw new InvalidArgumentException($po['no_surat'] . ' masih punya sisa Uang Muka (DP) ' . number_format($sisa) . ' (1105-01-07). Selesaikan Incoming dan Receive Invoice Umum sampai DP terpotong habis.');
 				}
+				// Setelah Closed, Incoming tidak bisa di-Receive Invoice lagi: hutangnya (Unbill) akan menggantung.
+				$belum = $lib->belum_ditagih($no_po);
+				if ($belum) throw new InvalidArgumentException($po['no_surat'] . ' masih punya Incoming yang belum ditagih: ' . implode(', ', $belum) . '. Selesaikan Receive Invoice Umum dulu.');
 				$lib->must($this->db->update('tr_purchase_order', array('close_po' => 1, 'close_po_desc' => $reason), array('no_po' => $no_po)));
 			});
 		} catch (InvalidArgumentException $e) {

@@ -3,10 +3,14 @@
 $rp = function ($n) { return number_format((float)$n, fmod((float)$n, 1) ? 2 : 0); };
 $tgl = function ($d) { return $d ? date('d-M-Y', strtotime($d)) : '-'; };
 $hitung = function ($b) { return Po_journal::ri_dp((float)$b['subtotal'] - (float)$b['total_ppn'], (float)$b['progress'], (float)$b['total_ppn'] > 0); };
-$baris = function (array $lines, $surat) {
-    return array_map(function ($l) use ($surat) { return $l + array('nama' => Po_journal::NAMA[$l['coa']], 'ket' => $surat); }, $lines);
+$baris = function (array $lines, $surat) use ($nama_akun) {
+    return array_map(function ($l) use ($surat, $nama_akun) { return $l + array('tgl' => '', 'nama' => $nama_akun[$l['coa']], 'ket' => $nama_akun[$l['coa']] . ' - ' . $surat); }, $lines);
 };
 $lunas = function ($s) { return (float)$s['total_invoice'] <= 0 || (string)$s['no_payment'] !== ''; };
+$status = function ($s) use ($lunas) {
+    return $lunas($s) ? '<span class="ri-tag ok">Lunas</span><span class="ri-sub">' . html_escape($s['no_payment'] ?: 'tertutup DP') . '</span>'
+        : '<span class="ri-tag proses">Belum Lunas</span><span class="ri-sub">' . html_escape($s['tahap']) . '</span>';
+};
 $pisah = function (array $rows) use ($lunas) {
     $a = array_filter($rows, $lunas);
     return array(array_diff_key($rows, $a), $a);
@@ -40,7 +44,7 @@ $this->load->view('purchase_order/_ri_css');
                 array('#3c8dbc', 'Proses pembayaran', count($dp_proses) . ' invoice', array_sum(array_column($dp_proses, 'total_invoice'))),
                 array('#00a65a', 'Lunas', count($dp_lunas) . ' invoice', array_sum(array_column($dp_lunas, 'total_invoice'))),
             )) ?>
-            <p class="text-muted">Receive Invoice DP <b>tidak ada Partial</b>: 1 baris = 1 termin DP di TOP, ditagih <b>penuh</b> sesuai % termin. DP bertahap dibuat sebagai beberapa termin DP saat Create PO.</p>
+            <p class="ri-petunjuk">Receive Invoice DP <b>tidak ada Partial</b>: 1 baris = 1 termin DP di TOP, ditagih <b>penuh</b> sesuai % termin. DP bertahap dibuat sebagai beberapa termin DP saat Create PO.</p>
             <ul class="nav nav-tabs">
                 <li class="active"><a href="#riBelum" data-toggle="tab"><i class="fa fa-inbox"></i> Belum ditagih <span class="badge"><?= count($belum) ?></span></a></li>
                 <li><a href="#riSudah" data-toggle="tab"><i class="fa fa-check-circle-o"></i> Sudah ditagih <span class="badge"><?= count($sudah) ?></span></a></li>
@@ -60,7 +64,7 @@ $this->load->view('purchase_order/_ri_css');
                                 <td class="text-muted">-</td><td><span class="ri-tag tunggu">Menunggu invoice</span><span class="ri-sub">supplier belum menagih</span></td>
                                 <td class="text-center"><?php if ($can_manage): ?><button type="button" class="btn btn-sm btn-primary" data-terima
                                     data-id="<?= (int)$b['id_top'] ?>" data-po="<?= html_escape($b['no_surat']) ?>" data-supplier="<?= html_escape($b['supplier']) ?>" data-pkp="<?= (float)$b['total_ppn'] > 0 ? 1 : 0 ?>"
-                                    data-termin="DP <?= $rp($b['progress']) ?>%<?= $b['dp_n'] > 1 ? ' (ke-' . (int)$b['dp_ke'] . ' dari ' . (int)$b['dp_n'] . ')' : '' ?>" data-dpp="<?= $rp($h['dpp']) ?>" data-ppn="<?= $rp($h['ppn']) ?>" data-total="<?= $rp($h['total']) ?>"
+                                    data-banyak="<?= $b['dp_n'] > 1 ? 1 : 0 ?>" data-termin="DP <?= $rp($b['progress']) ?>%<?= $b['dp_n'] > 1 ? ' (ke-' . (int)$b['dp_ke'] . ' dari ' . (int)$b['dp_n'] . ')' : '' ?>" data-dpp="<?= $rp($h['dpp']) ?>" data-ppn="<?= $rp($h['ppn']) ?>" data-total="<?= $rp($h['total']) ?>"
                                     data-bank="<?= html_escape($b['rek_bank']) ?>" data-rek="<?= html_escape($b['rek_nomor']) ?>" data-an="<?= html_escape($b['rek_nama']) ?>"><i class="fa fa-file-text-o"></i> Terima Invoice</button>
                                     <template id="<?= $id ?>"><?php $this->load->view('purchase_order/_jurnal', array('lines' => $baris($h['jurnal'], $b['no_surat']))) ?></template><?php endif ?></td></tr>
                         <?php endforeach ?>
@@ -76,10 +80,11 @@ $this->load->view('purchase_order/_ri_css');
                         <tbody>
                         <?php foreach ($sudah as $n => $s): $jurnal_modal[$s['id']] = $s; ?>
                             <tr data-sup="<?= html_escape($s['nm_supplier']) ?>" data-sts="<?= $lunas($s) ? 'paid' : 'rp' ?>"><td class="text-center"><?= $n + 1 ?></td>
-                                <td><b><?= html_escape($s['no_surat']) ?></b><span class="ri-sub"><?= html_escape($s['nm_supplier']) ?></span></td><td><b>DP <?= $rp($s['persen_dp']) ?>%</b></td>
+                                <td><b><?= html_escape($s['no_surat']) ?></b><span class="ri-sub"><?= html_escape($s['nm_supplier']) ?></span><span class="ri-sub"><?= html_escape($s['note']) ?></span></td>
+                                <td><b>DP <?= $rp($s['persen_dp']) ?>%</b><?php if ((string)$s['keterangan'] !== ''): ?><span class="ri-sub"><?= html_escape($s['keterangan']) ?></span><?php endif ?><?php if ($s['dp_n'] > 1): ?><span class="ri-sub">DP ke-<?= (int)$s['dp_ke'] ?> dari <?= (int)$s['dp_n'] ?></span><?php endif ?></td>
                                 <td class="text-right"><b><?= $rp($s['total_invoice']) ?></b><span class="ri-sub">DPP <?= $rp($s['total_invoice'] - $s['nilai_ppn']) ?> + PPN <?= $rp($s['nilai_ppn']) ?></span></td>
                                 <td><b><?= html_escape($s['id']) ?></b><span class="ri-sub">Inv <?= html_escape($s['invoice_no']) ?> · <?= $tgl($s['invoice_date']) ?></span></td>
-                                <td><?= $lunas($s) ? '<span class="ri-tag ok">Lunas</span><span class="ri-sub">' . html_escape($s['no_payment']) . '</span>' : '<span class="ri-tag tunggu">Belum Lunas</span>' ?></td>
+                                <td><?= $status($s) ?></td>
                                 <td class="text-center"><button type="button" class="btn btn-sm btn-default" data-lihat="<?= html_escape($s['id']) ?>"><i class="fa fa-eye"></i> Lihat</button></td></tr>
                         <?php endforeach ?>
                         <?php if (!$sudah): ?><tr><td colspan="7" class="text-center text-muted">Belum ada invoice DP.</td></tr><?php endif ?>
@@ -124,7 +129,7 @@ $this->load->view('purchase_order/_ri_css');
                         <tbody>
                         <?php foreach ($umum_sudah as $s): $jurnal_modal[$s['id']] = $s; ?>
                             <tr data-sup="<?= html_escape($s['nm_supplier']) ?>" data-sts="<?= $lunas($s) ? 'paid' : 'rp' ?>"><td><b><?= html_escape($s['id']) ?></b><span class="ri-sub">Inv <?= html_escape($s['invoice_no']) ?> · <?= $tgl($s['invoice_date']) ?></span></td><td><?= html_escape($s['no_incoming']) ?></td><td><?= html_escape($s['po']) ?></td><td><?= html_escape($s['nm_supplier']) ?></td>
-                                <td class="text-right"><b><?= $rp($s['total_invoice']) ?></b></td><td><?= $lunas($s) ? '<span class="ri-tag ok">Lunas</span><span class="ri-sub">' . html_escape($s['no_payment']) . '</span>' : '<span class="ri-tag tunggu">Belum Lunas</span>' ?></td>
+                                <td class="text-right"><b><?= $rp($s['total_invoice']) ?></b></td><td><?= $status($s) ?></td>
                                 <td class="text-center"><button type="button" class="btn btn-sm btn-default" data-lihat="<?= html_escape($s['id']) ?>"><i class="fa fa-eye"></i> Lihat</button></td></tr>
                         <?php endforeach ?>
                         <?php if (!$umum_sudah): ?><tr><td colspan="7" class="text-center text-muted">Belum ada Receive Invoice Umum.</td></tr><?php endif ?>
@@ -139,7 +144,9 @@ $this->load->view('purchase_order/_ri_css');
 
 <?php foreach ($jurnal_modal as $id => $s): ?>
     <template data-isi="<?= html_escape($id) ?>">
-        <div class="ri-kartu"><div><small>Invoice supplier</small><b><?= html_escape($s['invoice_no']) ?></b></div><div><small>Tanggal invoice</small><b><?= $tgl($s['invoice_date']) ?></b></div><div class="utama"><small>Total</small><b><?= $rp($s['total_invoice']) ?></b></div></div>
+        <div class="ri-kartu"><div><small>Supplier</small><b><?= html_escape($s['nm_supplier']) ?></b></div><div><small><?= isset($s['no_incoming']) ? 'Incoming' : 'PO' ?></small><b><?= html_escape(isset($s['no_incoming']) ? $s['no_incoming'] : $s['no_surat']) ?></b><?php if (isset($s['no_incoming'])): ?><small><?= html_escape($s['po']) ?></small><?php endif ?></div>
+            <div><small>No. Invoice supplier</small><b><?= html_escape($s['invoice_no']) ?></b><small>tgl <?= $tgl($s['invoice_date_real']) ?> · terima <?= $tgl($s['invoice_date']) ?></small></div><div><small>Faktur Pajak</small><b><?= html_escape($s['no_faktur_pajak'] ?: '-') ?></b></div><div class="utama"><small>Total</small><b><?= $rp($s['total_invoice']) ?></b></div></div>
+        <?php if ((string)$s['notes'] !== ''): ?><p><b>Notes:</b> <?= html_escape($s['notes']) ?></p><?php endif ?>
         <?php if ($s['link_doc']): ?><p><a href="<?= site_url('purchase_order_payment/po_invoice/file/' . $id) ?>" target="_blank"><i class="fa fa-paperclip"></i> File invoice</a></p><?php endif ?>
         <?php $this->load->view('purchase_order/_jurnal', array('lines' => isset($jurnal[$id]) ? $jurnal[$id] : array())) ?>
     </template>
@@ -154,17 +161,20 @@ $this->load->view('purchase_order/_ri_css');
         <input type="hidden" name="id_top">
         <div class="po-sec"><div class="po-h"><span class="po-n">1</span><b>Yang ditagih</b><small class="text-muted" id="riSupplier"></small></div><div class="po-b">
             <div class="ri-kartu"><div><small>Termin</small><b id="riTermin"></b></div><div><small>DPP</small><b id="riDpp"></b></div><div><small>PPN</small><b id="riPpn"></b></div><div class="utama"><small>Total DP ke Request Payment</small><b id="riTotal"></b></div></div>
-            <p class="text-muted">Nilai terisi dari termin TOP dan ditagih <b>penuh</b>, tidak ada Partial.</p>
+            <p class="text-muted">Nilai terisi dari termin TOP dan ditagih <b>penuh</b>, tidak ada Partial.<span id="riLain"> Termin DP lain ditagih dengan Receive Invoice DP sendiri.</span></p>
         </div></div>
         <?php $this->load->view('purchase_order_payment/_invoice_supplier', array('pkp' => null, 'rek' => array('', '', ''))) ?>
         <b>Jurnal Receive Invoice DP</b>
         <div class="table-responsive" id="riJurnal"></div>
+        <div class="ri-petunjuk">Setelah disimpan, dokumen <b>RI-…</b> otomatis masuk <b>Request Payment</b> dengan keterangan "Pembayaran DP : <span id="riKet"></span>". Setelah semua termin DP di-Receive Invoice, PO ini bisa dibuat Incoming.</div>
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan Invoice</button></div>
 </form></div></div>
 <script>
 $(function() {
     $('#riModal, #riLihat').appendTo('body');
+    // Dari Invoice Umum kembali ke tab yang sama.
+    if (location.hash === '#riInc') $('#riJenis a[href="#riInc"]').tab('show');
     $('[data-filter]').on('change', function() {
         var kotak = $($(this).data('filter')), f = kotak.find('[data-filter]');
         kotak.find('tbody tr[data-sup]').each(function() {
@@ -179,6 +189,9 @@ $(function() {
         $('#riJudul').text(d.po); $('#riSupplier').text(d.supplier + ' · ' + d.termin); $('#riTermin').text(d.termin);
         $('#riDpp').text(d.dpp); $('#riPpn').text(d.ppn); $('#riTotal').text(d.total);
         $('#riJurnal').html($('#riPrev' + d.id).html());
+        $('#riLain').toggle(d.banyak == 1);
+        $('#riKet').text(d.po + ' (' + d.supplier + ')');
+        riTanggal(f);
         f.find('.ri-pkp').toggle(d.pkp == 1).find('input').prop('required', d.pkp == 1);
         f.find('.ri-nonpkp').toggle(d.pkp != 1);
         f.find('[name=bank]').val(d.bank); f.find('[name=no_bank]').val(d.rek); f.find('[name=nm_acc_bank]').val(d.an);
