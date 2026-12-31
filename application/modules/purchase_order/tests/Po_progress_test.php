@@ -49,4 +49,23 @@ check(now($full) === 'Selesai', 'DP 100 persen');
 $tanpa = array_merge($d, array('dp' => array(), 'incoming' => array(), 'ri_umum' => array(), 'paid' => array()));
 check(count(Po_progress::steps($tanpa)['steps']) === 5, 'tahap DP tidak digambar');
 
+// PO alur lama: tagihan per termin TOP atau tanpa termin, penerimaan dari qty.
+$po = (object)array('created_on' => '2026-12-26 09:00:00', 'status' => '2', 'reject_reason' => null, 'subtotal' => 1000);
+$t = array(array('id' => 1, 'group_top' => 75, 'progress' => 30, 'nilai' => 300), array('id' => 2, 'group_top' => 76, 'progress' => 70, 'nilai' => 700));
+$dp = array('id' => 'PI-1', 'id_top' => '1', 'total' => 300);
+$lunas = array('id' => 'PI-2', 'id_top' => '2', 'total' => 700);
+$lama = function ($top, $inv, $in, $paid = array()) use ($po) { return Po_progress::lama($po, $top, $inv, $in, 4, $in ? 'TRS1' : '', array_fill_keys($paid, true)); };
+check(now($lama($t, array(), 0)) === 'Receive Invoice DP', 'lama: menunggu RI DP');
+$x = $lama($t, array($dp), 3);
+check(now($x) === 'Payment DP' && strpos(Po_progress::cell($x), 'Diterima 75% · TRS1') !== false, 'lama: DP belum dibayar, penerimaan tetap tampil');
+check(now($lama($t, array($dp), 3, array('PI-1'))) === 'Incoming barang / jasa', 'lama: incoming partial');
+check(now($lama($t, array($dp), 4, array('PI-1'))) === 'Receive Invoice Umum', 'lama: termin sisa belum ditagih');
+check(now($lama($t, array($dp, $lunas), 4, array('PI-1'))) === 'Payment pelunasan', 'lama: menunggu pelunasan');
+check(now($lama($t, array($dp, $lunas), 4, array('PI-1', 'PI-2'))) === 'Selesai', 'lama: lunas');
+$tanpa_top = array('id' => 'RI-3', 'id_top' => null, 'total' => 699.5);
+check(now($lama($t, array($dp, $tanpa_top), 4, array('PI-1'))) === 'Payment pelunasan', 'lama: tagihan tanpa termin');
+check(now($lama($t, array($dp, array('total' => 200) + $tanpa_top), 4, array('PI-1'))) === 'Receive Invoice Umum', 'lama: tagihan tanpa termin belum menutup sisa');
+check(now($lama(array(), array(), 4)) === 'Receive Invoice Umum', 'lama: tanpa TOP tidak dianggap lunas');
+check(now($lama(array_slice($t, 0, 1), array($dp), 4, array('PI-1'))) === 'Receive Invoice Umum', 'lama: TOP hanya DP 30 persen');
+
 echo "PASS $pass\n";

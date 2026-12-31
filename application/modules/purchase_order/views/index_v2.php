@@ -1,5 +1,5 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed');
-/* Daftar PO sesuai mockup specs/docs/po (rPo). Dipakai saat sakelar po_alur_v2 aktif; PO lama memakai badge lama. */
+/* Daftar PO sesuai mockup specs/docs/po (rPo). Dipakai saat sakelar po_alur_v2 aktif; tahap PO lama dihitung Po_progress::load_lama. */
 $ENABLE_ADD     = has_permission('Purchase_Order.Add');
 $ENABLE_MANAGE  = has_permission('Purchase_Order.Manage');
 $ENABLE_VIEW    = has_permission('Purchase_Order.View');
@@ -69,18 +69,13 @@ if (!empty($results)) {
 				<?php $numb = 0;
 				foreach ((array)$results as $record) :
 					$v2 = !empty($record->alur_versi) && (int)$record->alur_versi === 2;
-					$received = false;
+					$p = $progress[$record->no_po];
 					if ($v2) {
-						$p = $progress[$record->no_po];
 						$received = $p['incoming'] || array_filter(array_column($p['dp'], 'ri'));
 						$total = $record->subtotal;
 					} else {
 						$total = $record->total_barang - $record->nilai_disc + $record->total_ppn + $record->taxtotal;
-						$qty_in = (float)$this->db->query('SELECT COALESCE(SUM(qty_oke),0) AS n FROM tr_checked_incoming_detail WHERE no_ipp = ?', array($record->no_po))->row()->n;
-						if ($qty_in < 1) {
-							$qty_in = (float)$this->db->query('SELECT COALESCE(SUM(b.qty_oke),0) AS n FROM warehouse_adjustment a JOIN warehouse_adjustment_detail b ON b.kode_trans = a.kode_trans WHERE a.no_ipp = ?', array($record->no_po))->row()->n;
-						}
-						$received = $qty_in > 0;
+						$received = $p['qty_in'] > 0;
 					}
 				?>
 					<tr>
@@ -98,18 +93,7 @@ if (!empty($results)) {
 							<div class="small text-muted">Revisi <?= (int)$record->revisi ?></div>
 						</td>
 						<td>
-							<?php if ($v2) :
-								echo Po_progress::cell($progress[$record->no_po]);
-							else :
-								if ($record->status == '1') {
-									echo (string)$record->reject_reason !== '' ? '<span class="badge bg-red">Reject</span>' : '<span class="badge bg-blue">Waiting</span>';
-								} else {
-									echo $record->status == '2' ? '<span class="badge bg-green">Approved</span> ' : '<span class="badge bg-red">Closed</span> ';
-									$qty_po = (float)$this->db->query('SELECT COALESCE(SUM(qty),0) AS n FROM dt_trans_po WHERE no_po = ?', array($record->no_po))->row()->n;
-									echo !$received ? '<span class="badge bg-orange">Waiting In</span>' : ($qty_in >= $qty_po ? '<span class="badge bg-green">Complete</span>' : '<span class="badge bg-purple">Partial</span>');
-								}
-								if (!empty($list_no_incoming[$record->no_po])) echo '<div class="small text-muted">' . html_escape($list_no_incoming[$record->no_po]) . '</div>';
-							endif ?>
+							<?= in_array((string)$record->status, array('1', '2'), true) ? Po_progress::cell($p) : '<span class="badge bg-red">Closed</span>' ?>
 						</td>
 						<td class="text-center">
 							<div class="btn-group">

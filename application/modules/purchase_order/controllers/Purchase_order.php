@@ -183,7 +183,7 @@ class Purchase_order extends Admin_Controller
 			$v2 = array_filter($data, function ($r) {
 				return !empty($r->alur_versi) && (int)$r->alur_versi === 2;
 			});
-			$this->template->set('progress', Po_progress::load($this->db, $v2));
+			$this->template->set('progress', Po_progress::load($this->db, $v2) + Po_progress::load_lama($this->db, array_values(array_diff_key($data, $v2)), $link_no_incoming));
 			$this->template->render('index_v2');
 		} else {
 			$this->template->render('index');
