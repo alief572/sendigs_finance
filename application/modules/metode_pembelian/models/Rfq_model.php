@@ -318,10 +318,22 @@ class Rfq_model extends CI_Model
             $items[$it['id_pr_detail']] = array('so_number' => $it['so_number'], 'harga' => (float)$h['harga'],
                 'deskripsi' => (string)($h['spec_ditawarkan'] ?: $it['spec_diminta']), 'qty' => (float)$it['qty']);
         }
-        return array('id' => (int)$rfq['id'], 'sid' => (int)$sid, 'no_rfq' => $rfq['no_rfq'], 'jenis' => $rfq['jenis_pr'],
+        $putusan = $this->rows("SELECT aksi, alasan, created_at FROM tr_rfq_approval_log WHERE id_rfq = ? AND aksi IN ('setuju','ubah') ORDER BY id DESC LIMIT 1", array($rfq['id']));
+        $info = array('id_rfq' => (int)$rfq['id'], 'no_rfq' => $rfq['no_rfq'], 'pemenang' => $supplier['nama'], 'item' => count($items), 'total_item' => count($rfq['items']),
+            'penawaran' => count(self::price_matrix($rfq)), 'top' => $supplier['top'], 'alasan' => $rfq['alasan_pilih'],
+            'disetujui' => $putusan ? $putusan[0]['created_at'] : null, 'ubah' => $putusan && $putusan[0]['aksi'] === 'ubah' ? $putusan[0]['alasan'] : '');
+        return array('info' => $info, 'keterangan' => (string)$rfq['keterangan'], 'file_nama' => $supplier['file_path'] ? (string)$supplier['file_nama'] : '',
+            'id' => (int)$rfq['id'], 'sid' => (int)$sid, 'no_rfq' => $rfq['no_rfq'], 'jenis' => $rfq['jenis_pr'],
             'kode_supplier' => $row[0]['kode_supplier'], 'nama_supplier' => $supplier['nama'],
             'pkp' => $supplier['pkp'] === null || (int)$supplier['pkp'] === 1, 'ongkir' => (float)$supplier['ongkir'],
             'top' => $supplier['top'], 'items' => $items);
+    }
+
+    /** File penawaran supplier: [path relatif application/, nama asli] atau null. */
+    public function quote_file($id, $sid)
+    {
+        $row = $this->rows('SELECT file_path, file_nama FROM tr_rfq_supplier WHERE id = ? AND id_rfq = ?', array((int)$sid, (int)$id));
+        return $row && $row[0]['file_path'] ? array($row[0]['file_path'], $row[0]['file_nama']) : null;
     }
 
     /**

@@ -1,7 +1,9 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed');
 /* Pilih PR (mockup specs/docs/po, rPrPick). $rows dari Po_pr::daftar, $rfq_aktif, $menang[id_rfq] = pemenang tanpa PO. */
 $label = Po_pr::TIPE;
+require_once dirname(__DIR__, 2) . '/metode_pembelian/libraries/Rfq_rules.php';
 ?>
+<style>#pfPr tbody tr.pf-on>td{background:#eaf4fb}</style>
 <div class="box">
 	<div class="box-header">
 		<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
@@ -67,7 +69,7 @@ $label = Po_pr::TIPE;
 								value="<?= html_escape($r['param']) ?>" data-tipe="<?= html_escape($r['tipe']) ?>"
 								data-rfq="<?= $rfq && !$kunci ? (int)$rfq['id'] : '' ?>" <?= $kunci ? 'disabled' : '' ?>>
 							<?php if ($rfq) : ?>
-								<div><small class="<?= $kunci ? 'text-yellow' : 'text-green' ?>"><?= html_escape($rfq['no_rfq']) ?><br><?= $kunci ? html_escape(ucfirst($rfq['status'])) : 'Disetujui · PO dari hasil RFQ' ?></small></div>
+								<div><small class="<?= $kunci ? 'text-yellow' : 'text-green' ?>"><?= html_escape($rfq['no_rfq']) ?><br><?= $kunci ? html_escape(Rfq_rules::status_label($rfq['status'])) : 'Disetujui · PO dari hasil RFQ' ?></small></div>
 							<?php endif ?>
 						</td>
 					</tr>
@@ -75,7 +77,7 @@ $label = Po_pr::TIPE;
 				<?php if (!$rows) : ?><tr><td colspan="8" class="text-center text-muted">Tidak ada PR outstanding.</td></tr><?php endif ?>
 			</tbody>
 		</table>
-		<p class="text-muted"><b>Outstanding</b> = PR belum pernah dibuatkan PO; <b>Partial</b> = sebagian qty sudah jadi PO, sisanya masih bisa dibuatkan PO. PR yang dicentang harus satu jenis.</p>
+		<p class="text-muted"><b>Outstanding</b> = PR belum pernah dibuatkan PO; <b>Partial</b> = sebagian qty sudah jadi PO, sisanya masih bisa dibuatkan PO. PO dibuat <b>Penuh</b> atau <b>Partial</b> dipilih nanti di form, bagian <b>Pengambilan PR</b>. PR yang dicentang harus satu jenis.</p>
 	</div>
 </div>
 
@@ -128,7 +130,10 @@ $(function() {
 		});
 	});
 	$('#pfClr').on('click', function() {
-		$('.pf-chk').prop('checked', false);
+		$('.pf-chk').prop('checked', false).trigger('change');
+	});
+	$('.pf-chk').on('change', function() {
+		$(this).closest('tr').toggleClass('pf-on', this.checked);
 	});
 	$('#pfGo').on('click', function() {
 		var c = $('.pf-chk:checked');

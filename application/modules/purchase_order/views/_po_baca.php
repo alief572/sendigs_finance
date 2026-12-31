@@ -12,7 +12,9 @@ foreach ($results['list_group_top'] as $g) $grup[$g->id] = $g->name;
 // Baris dibaca dari dt_trans_po supaya ongkos kirim dan PR Asset ikut tampil; query controller hanya melengkapi satuan dan qty PR.
 $info = array();
 foreach ($results['getitemso'] as $i) $info[$i->id] = $i;
-$items = $CI->db->query('SELECT * FROM dt_trans_po WHERE no_po = ? ORDER BY id', array($po->no_po))->result();
+$items = $CI->db->query("SELECT d.*, CASE WHEN d.tipe = 'pr depart' THEN (SELECT r.harga FROM rutin_non_planning_detail r WHERE r.id = d.idpr)
+        WHEN COALESCE(d.tipe, '') = '' THEN (SELECT m.price_ref FROM material_planning_base_on_produksi_detail m WHERE m.id = d.idpr) END AS harga_pr
+    FROM dt_trans_po d WHERE d.no_po = ? ORDER BY d.id", array($po->no_po))->result();
 $ada_diskon = (int)($po->alur_versi ?? 1) !== 2 || (float)$po->nilai_disc > 0;
 $isi = array(
 	'No. PO' => $po->no_surat, 'Tanggal PO' => $po->tanggal, 'Currency' => $po->matauang,
@@ -29,7 +31,7 @@ if ($v2) {
 		else $ri_umum[] = $i;
 	}
 	$dibayar = array_column($CI->db->query("SELECT a.no_doc, a.id_payment FROM payment_approve a JOIN tr_po_invoice_detail d ON d.id_invoice = a.no_doc WHERE d.no_po = ? AND a.status = 2 AND COALESCE(a.id_payment, '') <> ''", array($po->no_po))->result_array(), 'id_payment', 'no_doc');
-	$email = $CI->db->query('SELECT tujuan, created_at FROM tr_po_email WHERE no_po = ? ORDER BY id DESC', array($po->no_po))->result();
+	$email = $CI->db->query('SELECT e.tujuan, e.created_at, u.nm_lengkap FROM tr_po_email e LEFT JOIN users u ON u.id_user = e.created_by WHERE e.no_po = ? ORDER BY e.id DESC', array($po->no_po))->result();
 	$isi['Pengambilan PR'] = ucfirst((string)$po->mode_pr);
 	$isi['Rekening tujuan'] = trim($po->rek_bank . ' ' . $po->rek_nomor . ((string)$po->rek_nama !== '' ? ' a.n. ' . $po->rek_nama : ''));
 }
@@ -94,7 +96,10 @@ if ($v2) {
 									<?php if ($konversi > 1) : ?><div class="text-muted"><small>= <?= $angka($x->propose_purchase / $konversi) ?> <?= html_escape($pack) ?></small></div><?php endif ?>
 								</td>
 								<td class="angka"><?= (float)$it->qty ?> <?= html_escape($satuan) ?></td>
-								<td class="angka"><?= $angka($it->hargasatuan) ?></td>
+								<td class="angka"><?= $angka($it->hargasatuan) ?>
+									<?php if ($v2 && (float)$it->harga_pr > 0 && (float)$it->harga_pr != (float)$it->hargasatuan) : $d = $it->hargasatuan - $it->harga_pr; ?>
+										<div><small class="text-muted">Harga PR <?= $angka($it->harga_pr) ?></small> <small class="<?= $d > 0 ? 'text-red' : 'text-green' ?>"><?= ($d > 0 ? '+' : '') . round($d / $it->harga_pr * 100, 1) ?>%</small></div>
+									<?php endif ?></td>
 								<td class="angka"><?= $angka($it->jumlahharga) ?></td>
 								<?php if ($ada_diskon) : ?><td class="angka"><?= $angka($it->nilai_disc) . $persen($it->persen_disc) ?></td><?php endif ?>
 								<td class="angka"><?= $angka($it->ppn) . $persen($it->ppn_persen) ?></td>
@@ -166,7 +171,7 @@ if ($v2) {
 				<?php endif ?>
 				<?php if ($email) : ?>
 					<p><b>Riwayat email</b></p>
-					<ul><?php foreach ($email as $m) : ?><li><?= html_escape($m->created_at . ' · ' . $m->tujuan) ?></li><?php endforeach ?></ul>
+					<ul><?php foreach ($email as $m) : ?><li><?= html_escape(date('d-M-Y H:i', strtotime($m->created_at)) . ' · ke ' . $m->tujuan . ' · oleh ' . ($m->nm_lengkap ?: '-')) ?></li><?php endforeach ?></ul>
 				<?php endif ?>
 			<?php endif ?>
 		</div>

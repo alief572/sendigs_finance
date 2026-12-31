@@ -78,11 +78,12 @@ class Po_edit extends Admin_Controller
     private function suppliers()
     {
         $out = array();
+        $nilai = Po_v2::penilaian($this->db);
         $rows = $this->db->query('SELECT s.kode_supplier, s.nama, s.pkp, r.id, r.bank, r.nomor, r.atas_nama FROM new_supplier s
               LEFT JOIN supplier_rekening r ON r.id_supplier = s.id WHERE s.deleted_by IS NULL ORDER BY s.nama, r.utama DESC, r.id')->result_array();
         foreach ($rows as $r) {
             $k = $r['kode_supplier'];
-            if (!isset($out[$k])) $out[$k] = array('nama' => $r['nama'], 'pkp' => $r['pkp'] === null || (int)$r['pkp'] === 1, 'rek' => array());
+            if (!isset($out[$k])) $out[$k] = array('nama' => $r['nama'], 'pkp' => $r['pkp'] === null || (int)$r['pkp'] === 1, 'nilai' => $nilai[$k] ?? '', 'rek' => array());
             if ($r['id']) $out[$k]['rek'][] = array('id' => (int)$r['id'], 'bank' => $r['bank'], 'nomor' => $r['nomor'], 'nama' => $r['atas_nama']);
         }
         return $out;

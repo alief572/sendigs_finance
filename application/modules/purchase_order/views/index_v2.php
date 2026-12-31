@@ -39,7 +39,8 @@ if (!empty($results)) {
 	.progress-cell .st-wait{background:#fdf1d9;color:#a1670d}
 	.progress-cell .st-final{background:#e2f6ea;color:#1f7a45}
 	.progress-cell .st-reject{background:#fbe4e4;color:#b32b2b}
-	.progress-cell .doc-meta{font-size:11px;color:#777;line-height:1.35}
+	.progress-cell .doc-meta{font-size:11px;line-height:1.35}
+	.progress-cell .doc-meta:not(.text-red){color:#777}
 </style>
 <link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
 

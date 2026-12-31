@@ -45,6 +45,7 @@ class Po_create extends Admin_Controller
     private function suppliers()
     {
         $out = array();
+        $nilai = Po_v2::penilaian($this->db);
         $where = array('s.deleted_by' => null);
         foreach (Supplier_rules::where_aktif($this->db) as $k => $v) $where['s.' . $k] = $v;
         $rows = $this->db->select('s.kode_supplier, s.nama, s.pkp, r.id, r.bank, r.nomor, r.atas_nama')->from('new_supplier s')
@@ -52,7 +53,7 @@ class Po_create extends Admin_Controller
             ->order_by('s.nama')->order_by('r.utama', 'desc')->order_by('r.id')->get()->result_array();
         foreach ($rows as $r) {
             $k = $r['kode_supplier'];
-            if (!isset($out[$k])) $out[$k] = array('nama' => $r['nama'], 'pkp' => $r['pkp'] === null || (int)$r['pkp'] === 1, 'rek' => array());
+            if (!isset($out[$k])) $out[$k] = array('nama' => $r['nama'], 'pkp' => $r['pkp'] === null || (int)$r['pkp'] === 1, 'nilai' => $nilai[$k] ?? '', 'rek' => array());
             if ($r['id']) $out[$k]['rek'][] = array('id' => (int)$r['id'], 'bank' => $r['bank'], 'nomor' => $r['nomor'], 'nama' => $r['atas_nama']);
         }
         return $out;
@@ -233,6 +234,8 @@ class Po_create extends Admin_Controller
 
         if ($id_rfq) $this->Rfq_model->po_link($id_rfq, $sid, $no_po, $user);
         $v2->store_files($no_po, $user);
+        $file = $id_rfq && !empty($post['lampiran_rfq']) ? $this->Rfq_model->quote_file($id_rfq, $sid) : null;
+        if ($file) $v2->copy_rfq_file($no_po, $file, $user);
         return array($no_po, $no_surat);
     }
 }

@@ -23,6 +23,7 @@ $d = array('dibuat' => '2026-12-24 10:00:00', 'status' => '1', 'reject' => '', '
     'dpp' => 1000.0, 'ri_umum' => array(), 'paid' => array());
 check(now($d) === 'Approval PO', 'menunggu approval');
 check(strpos(Po_progress::cell(array_merge($d, array('reject' => '<x>'))), 'Alasan: &lt;x&gt;') !== false, 'alasan reject di-escape');
+check(strpos(Po_progress::cell(array_merge($d, array('reject' => '<x>'))), 'title="Tahap 2: Approval PO · Reject: &lt;x&gt;"') !== false, 'alasan reject di titik, di-escape');
 $d['status'] = '2';
 check(now($d) === 'Receive Invoice DP', 'menunggu RI DP');
 $d['dp'] = array(array('ri' => 'RI-1'));
@@ -31,6 +32,7 @@ $d['paid'] = array('RI-1' => true);
 check(now($d) === 'Incoming barang / jasa', 'menunggu incoming');
 $d['incoming'] = array(array('no' => 'TRS1', 'nilai' => 400.0, 'ub' => 400.0, 'ri' => null));
 check(now($d) === 'Incoming barang / jasa', 'incoming partial');
+check(strpos(Po_progress::cell($d), 'Incoming barang / jasa · Partial · TRS1') !== false, 'detail titik incoming');
 $d['incoming'][0]['nilai'] = 1000.0;
 $d['incoming'][0]['ub'] = 700.0;
 check(now($d) === 'Receive Invoice Umum', 'menunggu RI umum');

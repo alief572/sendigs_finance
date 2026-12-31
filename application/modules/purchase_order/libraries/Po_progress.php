@@ -38,17 +38,23 @@ class Po_progress
         $nos = implode(', ', array_column($incoming, 'no'));
 
         $steps = array(
-            array('full' => 'Create PO', 'done' => true, 'badge' => '', 'meta' => ''),
-            array('full' => 'Approval PO', 'done' => $approved, 'bad' => $rejected, 'badge' => 'Menunggu Approval', 'meta' => ''),
+            array('full' => 'Create PO', 'done' => true, 'badge' => '', 'meta' => '', 'note' => date('d M Y H:i', strtotime($d['dibuat']))),
+            array('full' => 'Approval PO', 'done' => $approved, 'bad' => $rejected, 'badge' => 'Menunggu Approval', 'meta' => '',
+                'note' => $rejected ? 'Reject: ' . $d['reject'] : ($approved ? 'Approved' : 'Waiting Approval')),
             array('full' => 'Receive Invoice DP', 'skip' => !$dp, 'done' => $dp_billed, 'badge' => 'Menunggu Receive Invoice DP',
-                'meta' => count($dp_ri) . ' dari ' . count($dp) . ' termin DP sudah ditagih'),
-            array('full' => 'Payment DP', 'skip' => !$dp, 'done' => $dp_paid, 'badge' => 'Menunggu Payment DP', 'meta' => implode(', ', $dp_ri)),
+                'meta' => count($dp_ri) . ' dari ' . count($dp) . ' termin DP sudah ditagih',
+                'note' => count($dp_ri) . ' dari ' . count($dp) . ' termin DP di-Receive Invoice'),
+            array('full' => 'Payment DP', 'skip' => !$dp, 'done' => $dp_paid, 'badge' => 'Menunggu Payment DP', 'meta' => implode(', ', $dp_ri),
+                'note' => $dp_paid ? 'DP lunas' : 'Menunggu Request Payment / Payment DP'),
             array('full' => 'Incoming barang / jasa', 'done' => $full, 'badge' => $incoming ? 'Incoming Partial' : 'Menunggu Incoming',
-                'meta' => $incoming ? 'Diterima ' . $persen . '% · ' . $nos : 'Barang / jasa belum diterima'),
+                'meta' => $incoming ? 'Diterima ' . $persen . '% · ' . $nos : 'Barang / jasa belum diterima',
+                'note' => $incoming ? ($full ? 'Complete' : 'Partial') . ' · ' . $nos : 'Waiting In'),
             array('full' => 'Receive Invoice Umum', 'done' => $billed, 'badge' => 'Menunggu Receive Invoice',
-                'meta' => $perlu ? count($ditagih) . ' dari ' . count($perlu) . ' Incoming sudah ditagih' : ''),
+                'meta' => $perlu ? count($ditagih) . ' dari ' . count($perlu) . ' Incoming sudah ditagih' : '',
+                'note' => $perlu ? count($ditagih) . ' dari ' . count($perlu) . ' Incoming ditagih' : ($incoming ? 'Tertutup DP, tidak perlu Receive Invoice' : 'Menunggu Incoming')),
             array('full' => 'Payment pelunasan', 'done' => $billed && $dibayar === count($rp), 'badge' => 'Menunggu Payment',
-                'meta' => $rp ? $dibayar . ' dari ' . count($rp) . ' tagihan dibayar' : ''),
+                'meta' => $rp ? $dibayar . ' dari ' . count($rp) . ' tagihan dibayar' : '',
+                'note' => $rp ? $dibayar . ' dari ' . count($rp) . ' RI dibayar' : ($billed ? 'Tidak ada tagihan' : 'Menunggu Receive Invoice Umum')),
         );
         $steps = array_values(array_filter($steps, function ($s) {
             return empty($s['skip']);
@@ -71,7 +77,7 @@ class Po_progress
         foreach ($flow['steps'] as $i => $s) {
             $bad = !empty($s['bad']);
             $class = $bad ? 'reject' : ($s['done'] ? 'done' : ($i === $current ? 'active' : 'pending'));
-            $dots .= '<span class="step-dot ' . $class . '" title="' . self::esc('Tahap ' . ($i + 1) . ': ' . $s['full']) . '"></span>';
+            $dots .= '<span class="step-dot ' . $class . '" title="' . self::esc('Tahap ' . ($i + 1) . ': ' . $s['full'] . ' · ' . $s['note']) . '"></span>';
             if ($i < count($flow['steps']) - 1) $dots .= '<span class="step-line ' . ($s['done'] && !$bad ? 'done' : '') . '"></span>';
         }
         $made = 'PO dibuat ' . date('d M Y', strtotime($d['dibuat']));
@@ -89,7 +95,7 @@ class Po_progress
             $meta = ($flow['steps'][$current]['meta'] !== '' ? $flow['steps'][$current]['meta'] . ' · ' : '') . $made;
         }
         return '<div class="progress-cell"><div class="steps">' . $dots . '</div><div class="stage-label">' . self::esc($label) . '</div>'
-            . '<span class="status-badge ' . $badge[0] . '">' . self::esc($badge[1]) . '</span><div class="doc-meta">' . self::esc($meta) . '</div></div>';
+            . '<span class="status-badge ' . $badge[0] . '">' . self::esc($badge[1]) . '</span><div class="doc-meta' . ($flow['reject'] !== '' ? ' text-red' : '') . '">' . self::esc($meta) . '</div></div>';
     }
 
     private static function esc($v)

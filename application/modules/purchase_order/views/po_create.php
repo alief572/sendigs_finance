@@ -25,6 +25,11 @@ if ($rfq) {
 	#poNew .po-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 	#poNew .po-tot span { display: inline-block; margin-right: 24px; color: #777; }
 	#poNew .po-tot b { display: block; color: #333; font-size: 16px; }
+	#poNew .po-kotak { background: #f7f9fb; border: 1px solid #e3e7eb; border-radius: 3px; padding: 10px 12px 0; margin-bottom: 12px; }
+	#poNew .po-aturan { background: #f4f8fb; border: 1px solid #d6e4ef; border-radius: 3px; padding: 8px 12px; color: #31708f; }
+	#poNew tr.po-off > td { opacity: .55; }
+	#poNew .po-file { display: inline-block; background: #f4f6f8; border: 1px solid #e3e7eb; border-radius: 14px; padding: 2px 4px 2px 10px; margin: 6px 6px 0 0; font-size: 12px; }
+	#poNew .po-file button { border: 0; background: none; color: #b32b2b; font-weight: 700; padding: 0 6px; }
 	#poNew .po-tot #poTTot { color: #3c8dbc; font-size: 20px; }
 </style>
 <div class="box box-primary">
@@ -41,7 +46,7 @@ if ($rfq) {
 			<div class="text-right"><small class="text-muted">NO. PO<?= $edit ? '' : ' (otomatis)' ?></small><br><b><?= html_escape($no_surat) ?></b></div>
 		</div>
 		<?php if ($rfq) : ?>
-			<div class="callout callout-info">PO dari <b><?= html_escape($rfq['no_rfq']) ?></b> · pemenang <b><?= html_escape($rfq['nama_supplier']) ?></b>. Supplier, harga, ongkir, dan TOP diisi dari penawaran; cek lagi sebelum Simpan.</div>
+			<?php $i = $rfq['info']; include __DIR__ . '/_info_rfq.php'; ?>
 		<?php endif ?>
 
 		<div class="po-sec">
@@ -53,7 +58,7 @@ if ($rfq) {
 						<select id="poSup" class="form-control input-sm" <?= $sup_kunci ? 'disabled' : 'name="supplier"' ?>>
 							<option value="">- Pilih dari Master Supplier -</option>
 							<?php foreach ($supplier as $kode => $s) : ?>
-								<option value="<?= html_escape($kode) ?>" <?= (string)$kode === (string)$sup_awal ? 'selected' : '' ?>><?= html_escape($s['nama']) ?></option>
+								<option value="<?= html_escape($kode) ?>" <?= (string)$kode === (string)$sup_awal ? 'selected' : '' ?>><?= html_escape($s['nama'] . ($s['nilai'] !== '' ? ' · ' . $s['nilai'] : '')) ?></option>
 							<?php endforeach ?>
 						</select>
 						<small class="text-muted" id="poSupHint">Hanya supplier aktif.</small>
@@ -96,7 +101,7 @@ if ($rfq) {
 				<div class="row">
 					<div class="col-sm-3 form-group"><label for="poTgl">Tanggal PO</label><input id="poTgl" type="date" name="tanggal" class="form-control input-sm" value="<?= $edit ? html_escape($po['tanggal']) : date('Y-m-d') ?>"></div>
 					<div class="col-sm-2 form-group"><label for="poCur">Currency</label><input id="poCur" class="form-control input-sm" value="IDR" readonly></div>
-					<div class="col-sm-7 form-group"><label for="poNote">Keterangan</label><input id="poNote" name="note" class="form-control input-sm" maxlength="1000" value="<?= $edit ? html_escape($po['note']) : '' ?>"></div>
+					<div class="col-sm-7 form-group"><label for="poNote">Keterangan</label><input id="poNote" name="note" class="form-control input-sm" maxlength="1000" value="<?= html_escape($edit ? $po['note'] : ($rfq ? trim($rfq['keterangan'] . ' (dari ' . $rfq['no_rfq'] . ')') : '')) ?>"></div>
 				</div>
 				<div class="row">
 					<div class="col-sm-3 form-group"><label for="poPpn">PPN <span class="text-red">*</span></label>
@@ -114,10 +119,14 @@ if ($rfq) {
 						<?php foreach ($edit ? $edit['lampiran'] : array() as $l) : ?>
 							<div class="checkbox" style="margin-top:0"><label><input type="checkbox" name="hapus_lampiran[]" value="<?= (int)$l['id'] ?>"> Hapus <?= html_escape($l['nama']) ?></label></div>
 						<?php endforeach ?>
+						<?php if ($rfq && $rfq['file_nama'] !== '') : ?>
+							<div class="checkbox" style="margin-top:0"><label><input type="checkbox" name="lampiran_rfq" value="1" checked> Sertakan file penawaran <a href="<?= site_url('metode_pembelian/rfq_banding/file/' . (int)$rfq['id'] . '/' . (int)$rfq['sid']) ?>" target="_blank"><?= html_escape($rfq['file_nama']) ?></a></label></div>
+						<?php endif ?>
 						<input id="poFile" type="file" name="po_lampiran[]" class="form-control input-sm" multiple accept=".png,.jpg,.jpeg,.pdf">
+						<div id="poFileList"></div>
 					</div>
 				</div>
-				<div class="row">
+				<div class="row po-kotak" style="margin-left:0;margin-right:0">
 					<div class="col-sm-5 form-group"><label for="poMode">Pengambilan PR <span class="text-red">*</span></label>
 						<select id="poMode" name="mode_pr" class="form-control input-sm">
 							<option value="">- Pilih -</option>
@@ -140,7 +149,7 @@ if ($rfq) {
 								<th style="width:130px">PO Qty</th>
 								<th class="text-right" style="width:150px">Unit Price<br><small>dari harga PR, bisa diedit</small></th>
 								<th class="text-right" style="width:120px">Nilai</th>
-								<th class="text-right" style="width:110px">PPN</th>
+								<th class="text-right" style="width:110px">PPN <span id="poPpnTh"></span></th>
 								<th class="text-right" style="width:120px">Total</th>
 							</tr>
 						</thead>
@@ -187,7 +196,7 @@ if ($rfq) {
 		<div class="po-sec">
 			<div class="po-h"><span class="po-n">3</span><b>Termin Pembayaran (TOP)</b><small class="text-muted">Total harus 100%</small></div>
 			<div class="po-b">
-				<p class="text-muted"><b>DP</b> = dibayar <b>sebelum Incoming</b> (full payment sebelum Incoming = DP 100%). <b>Progress</b> = dibayar <b>setelah Incoming</b> (full payment setelah Incoming = Progress 100%). DP bertahap = tambah beberapa baris DP (mis. DP 10% + DP 20% + Progress 70%); tiap termin DP ditagih penuh di Receive Invoice DP.</p>
+				<p class="po-aturan"><b>DP</b> = dibayar <b>sebelum Incoming</b> (full payment sebelum Incoming = DP 100%). <b>Progress</b> = dibayar <b>setelah Incoming</b> (full payment setelah Incoming = Progress 100%). DP bertahap = tambah beberapa baris DP (mis. DP 10% + DP 20% + Progress 70%); tiap termin DP ditagih penuh di Receive Invoice DP.</p>
 				<p>Isi cepat:
 					<button type="button" class="btn btn-default btn-sm po-preset" data-grp="75">DP 100%</button>
 					<button type="button" class="btn btn-default btn-sm po-preset" data-grp="76">Progress 100%</button>
@@ -250,7 +259,7 @@ $(function() {
 		});
 		$('#poRekWrap').toggle(rek.length > 1);
 		isiRek();
-		$('#poSupHint').text(!s ? 'Pilih dari Master Supplier (hanya supplier aktif).' : (s.pkp ? 'PKP' : 'Non-PKP') + (rek.length ? ', rekening dari master.' : ', belum ada rekening di master.'));
+		$('#poSupHint').text(!s ? 'Pilih dari Master Supplier (hanya supplier aktif).' : (s.nilai ? 'Penilaian ' + s.nilai + ' · ' : '') + (s.pkp ? 'PKP' : 'Non-PKP') + (rek.length ? ', rekening dari master.' : ', belum ada rekening di master.'));
 		if (s) $('#poPpn').val(s.pkp ? '11' : '0');
 		$('#poPpn option[value="11"]').prop('disabled', !!s && !s.pkp);
 	}
@@ -282,16 +291,19 @@ $(function() {
 				p = pkp ? Math.round((v - potong) * 0.11) : 0,
 				pr = +tr.data('hargapr'),
 				d = harga - pr;
-			tr.find('.po-qty, .po-harga, .po-jenis').prop('disabled', !on);
+			tr.toggleClass('po-off', !on).find('.po-qty, .po-harga, .po-jenis').prop('disabled', !on);
 			tr.find('.po-nilai').text(on ? rp(v) : '-');
 			tr.find('.po-ppn').text(on ? rp(p) : '-');
 			tr.find('.po-total').text(on ? rp(v - potong + p) : '-');
-			tr.find('.po-selisih').text(!pr ? 'Harga PR: -' : 'Harga PR ' + rp(pr) + (harga && d ? ' (' + (d > 0 ? '+' : '') + rp(d) + ', ' + (d > 0 ? '+' : '') + Math.round(d / pr * 1000) / 10 + '%)' : ''));
+			var tanda = d > 0 ? '+' : '';
+			tr.find('.po-selisih').text(!pr ? 'Harga PR: -' : 'Harga PR ' + rp(pr) + ' ');
+			if (pr && harga && d) tr.find('.po-selisih').append($('<b>').addClass(d > 0 ? 'text-red' : 'text-green').text(tanda + rp(d) + ' (' + tanda + Math.round(d / pr * 1000) / 10 + '%)'));
 			nilai += v;
 			ppn += p;
 			diskon += potong;
 			if (on) dipilih++;
 		});
+		$('#poPpnTh').text(pkp ? '11%' : '0%');
 		$('#poPpnHint').text(pkp ? 'PPN 11%; Nomor Faktur Pajak wajib di Receive Invoice.' : 'Tanpa PPN; Faktur Pajak tidak diperlukan.');
 		var ongkir = +$('#poOngkir').val() || 0,
 			ppnOngkir = pkp ? Math.round(ongkir * 0.11) : 0;
@@ -388,6 +400,31 @@ $(function() {
 		hitung();
 	});
 	$('#poRek').on('change', isiRek);
+
+	// File terpilih ditampilkan satu per satu; memilih lagi menambah, bukan mengganti.
+	var berkas = new DataTransfer();
+	function gambarBerkas() {
+		$('#poFile')[0].files = berkas.files;
+		$('#poFileList').empty();
+		$.each(berkas.files, function(i, b) {
+			$('<span class="po-file">').append($('<i class="fa">').addClass(/\.pdf$/i.test(b.name) ? 'fa-file-pdf-o text-red' : 'fa-file-image-o text-blue'), ' ', document.createTextNode(b.name),
+				$('<button type="button">').attr({'data-i': i, 'aria-label': 'Hapus ' + b.name, title: 'Hapus'}).html('&times;')).appendTo('#poFileList');
+		});
+	}
+	$('#poFile').on('change', function() {
+		var tolak = [];
+		$.each($.makeArray(this.files), function(i, b) {
+			if (!/\.(png|jpe?g|pdf)$/i.test(b.name)) return tolak.push(b.name);
+			var ada = $.grep($.makeArray(berkas.files), function(x) { return x.name === b.name && x.size === b.size; }).length;
+			if (!ada) berkas.items.add(b);
+		});
+		gambarBerkas();
+		if (tolak.length) swal('Format tidak didukung', 'Lampiran PO hanya png, jpg, atau pdf. Ditolak: ' + tolak.join(', '), 'error');
+	});
+	$('#poFileList').on('click', 'button', function() {
+		berkas.items.remove(+$(this).data('i'));
+		gambarBerkas();
+	});
 
 	f.on('submit', function(e) {
 		e.preventDefault();

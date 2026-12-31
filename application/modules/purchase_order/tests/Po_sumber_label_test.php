@@ -42,6 +42,11 @@ cek(strpos($h, '<b>Project Consultant</b> (tidak melalui RFQ).') !== false && st
 $h = sumber('project consultant', null, '<b>x');
 cek(strpos($h, 'Project Consultant') !== false && strpos($h, '&lt;b&gt;x') !== false, 'consultant dengan alasan, di-escape');
 cek(strpos(sumber(null, 5, null), 'RFQ-1') !== false, 'sumber RFQ tetap');
+$ci->db->row = (object)array('tipe' => null, 'id_rfq' => 5, 'no_rfq' => 'RFQ-1', 'alasan_pilih' => 'murah', 'alasan_tanpa_rfq' => null, 'pemenang' => '<b>PT', 'item' => 1, 'total_item' => 2,
+    'penawaran' => 3, 'top_json' => '[{"grp":"DP","pct":100,"ket":""}]', 'aksi' => 'ubah', 'alasan_approver' => 'lebih cepat', 'disetujui' => '2026-12-31 08:00:00');
+$h = $ci->render('_info_sumber_rfq.php', array('no_po' => 'PO1'));
+cek(strpos($h, '&lt;b&gt;PT') !== false && strpos($h, '1 dari 2 item') !== false && strpos($h, '3 penawaran') !== false && strpos($h, 'DP 100%') !== false, 'pemenang, item, penawaran, TOP');
+cek(strpos($h, '31-Dec-2026') !== false && strpos($h, 'lebih cepat') !== false, 'tanggal disetujui dan pilihan approver');
 cek(strpos(sumber(null, null, 'urgent'), 'Penunjukan langsung') !== false, 'penunjukan langsung tetap');
 cek(strpos(sumber(null, null, null), 'callout') === false, 'PO lama tanpa sumber tetap kosong');
 

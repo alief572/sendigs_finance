@@ -159,6 +159,39 @@ class Po_v2
         $this->store_files($no_po, $user);
     }
 
+    /** Teks penilaian supplier: [kode_supplier => "★ 4.5 (2 penilaian)"]. E-commerce tidak dinilai. */
+    public static function penilaian($db)
+    {
+        $out = array();
+        foreach ($db->query("SELECT s.kode_supplier, ROUND(AVG(p.skor),1) AS rata, COUNT(*) AS n FROM supplier_penilaian p JOIN new_supplier s ON s.id = p.id_supplier
+             WHERE s.jenis <> 'ecom' GROUP BY s.kode_supplier")->result_array() as $r) {
+            $out[$r['kode_supplier']] = '★ ' . number_format($r['rata'], 1) . ' (' . (int)$r['n'] . ' penilaian)';
+        }
+        return $out;
+    }
+
+    /** Salin file penawaran RFQ jadi lampiran PO, supaya lampiran tetap ada walau file RFQ berubah. $file = [path relatif $app, nama]. */
+    public function copy_rfq_file($no_po, array $file, $user, $app = APPPATH)
+    {
+        $asal = realpath($app . 'uploads/rfq');
+        $path = realpath($app . $file[0]);
+        $ext = strtolower(pathinfo($file[0], PATHINFO_EXTENSION));
+        if (!$asal || !$path || strpos($path, $asal . DIRECTORY_SEPARATOR) !== 0 || !in_array($ext, array('png', 'jpg', 'jpeg', 'pdf'), true)) {
+            throw new InvalidArgumentException('File penawaran RFQ tidak ditemukan. Lepas centang lampiran dari RFQ, lalu unggah manual.');
+        }
+        $dir = $app . self::UPLOAD_DIR;
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true)) throw new RuntimeException('Folder lampiran tidak dapat dibuat.');
+        $name = bin2hex(random_bytes(16)) . '.' . $ext;
+        if (!copy($path, $dir . $name)) throw new RuntimeException('Lampiran RFQ gagal disalin.');
+        try {
+            $this->must($this->ci->db->insert('tr_po_lampiran', array('no_po' => $no_po, 'path' => self::UPLOAD_DIR . $name, 'nama' => mb_substr((string)$file[1], 0, 200),
+                'created_by' => $user, 'created_at' => date('Y-m-d H:i:s'))));
+        } catch (Throwable $e) {
+            @unlink($dir . $name);
+            throw $e;
+        }
+    }
+
     public function store_files($no_po, $user)
     {
         $db = $this->ci->db;
