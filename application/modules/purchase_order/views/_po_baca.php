@@ -16,8 +16,12 @@ $items = $CI->db->query("SELECT d.*, CASE WHEN d.tipe = 'pr depart' THEN (SELECT
         WHEN COALESCE(d.tipe, '') = '' THEN (SELECT m.price_ref FROM material_planning_base_on_produksi_detail m WHERE m.id = d.idpr) END AS harga_pr
     FROM dt_trans_po d WHERE d.no_po = ? ORDER BY d.id", array($po->no_po))->result();
 $ada_diskon = (int)($po->alur_versi ?? 1) !== 2 || (float)$po->nilai_disc > 0;
+$no_pr = array_column($CI->db->query("SELECT b.no_pr FROM dt_trans_po p JOIN material_planning_base_on_produksi_detail a ON a.id = p.idpr JOIN material_planning_base_on_produksi b ON b.so_number = a.so_number WHERE p.no_po = ? AND COALESCE(p.tipe, '') = ''
+	UNION SELECT b.no_pr FROM dt_trans_po p JOIN rutin_non_planning_detail a ON a.id = p.idpr JOIN rutin_non_planning_header b ON b.no_pengajuan = a.no_pengajuan WHERE p.no_po = ? AND p.tipe = 'pr depart'
+	UNION SELECT a.no_pr FROM dt_trans_po p JOIN asset_planning a ON a.id = p.idpr WHERE p.no_po = ? AND p.tipe = 'pr asset'
+	UNION SELECT p.idpr FROM dt_trans_po p WHERE p.no_po = ? AND p.tipe = 'project consultant'", array_fill(0, 4, $po->no_po))->result_array(), 'no_pr');
 $isi = array(
-	'No. PO' => $po->no_surat, 'Tanggal PO' => $po->tanggal, 'Currency' => $po->matauang,
+	'No. PO' => $po->no_surat, 'No. PR' => implode(', ', $no_pr), 'Tanggal PO' => $po->tanggal, 'Currency' => $po->matauang,
 	'Supplier' => $supplier, 'Department' => $results['nm_depart'], 'Jenis PR' => Po_pr::TIPE[(string)$po->tipe] ?? $po->tipe,
 	'Payment Term' => $po->term, 'Local / Import' => $po->loi,
 );

@@ -3,245 +3,91 @@ $po = $results['header_po']; ?>
 <?php $this->load->view('purchase_order/_form_css'); ?>
 <div class="box box-primary">
 	<div class="box-body">
-		<form id="data-form" method="post">
-			<input type="hidden" name="no_po" value="<?= html_escape($po->no_po) ?>">
-			<input type="hidden" id="tanggal" name="tanggal" value="<?= html_escape($po->tanggal) ?>">
-			<input type="hidden" id="loi" value="<?= html_escape($po->loi) ?>">
-			<input type="hidden" id="supplier" value="<?= html_escape($po->id_suplier) ?>">
-			<h3 style="margin:0 0 12px">Approval Purchase Order</h3>
-			<?php $this->load->view('purchase_order/_po_baca', array('po' => $po, 'results' => $results)); ?>
-
-			<div class="po-sec">
-				<div class="po-h"><span class="po-n">4</span><b>Keputusan</b></div>
-				<div class="po-b">
-					<div class="form-group">
-						<label for="reject_reason">Reject Reason <small class="text-muted">diisi jika PO ditolak</small></label>
-						<textarea id="reject_reason" name="reject_reason" class="form-control reject_reason" rows="3"></textarea>
-					</div>
-				</div>
-			</div>
-			<div class="text-right">
-				<a href="<?= site_url('approval_po') ?>" class="btn btn-default"><i class="fa fa-reply"></i> Kembali</a>
-				<button type="submit" class="btn btn-danger" name="save" id="reject-com"><i class="fa fa-times"></i> Reject</button>
-				<button type="submit" class="btn btn-success" name="save" id="simpan-com"><i class="fa fa-check"></i> Approve</button>
-			</div>
-		</form>
+		<h3 style="margin:0 0 12px">Approval Purchase Order</h3>
+		<?php $this->load->view('purchase_order/_po_baca', array('po' => $po, 'results' => $results)); ?>
+		<?php if ($kunci !== null) : ?>
+			<div class="callout callout-warning" style="margin-bottom:12px"><?= html_escape($kunci) ?></div>
+		<?php endif ?>
+		<div class="text-right">
+			<a href="<?= site_url('approval_po') ?>" class="btn btn-default"><i class="fa fa-reply"></i> Kembali</a>
+			<?php if ($kunci === null && has_permission('Approval_PO.Add')) : ?>
+				<button type="button" class="btn btn-danger" data-toggle="modal" data-target="#rejectModal"><i class="fa fa-times"></i> Reject</button>
+				<button type="button" class="btn btn-success" id="approvePo"><i class="fa fa-check"></i> Approve</button>
+			<?php endif ?>
+		</div>
 	</div>
 </div>
 
-<script type="text/javascript">
-	var base_url = '<?php echo base_url(); ?>';
-	var active_controller = '<?php echo ($this->uri->segment(1)); ?>';
-	$(document).ready(function() {
+<?php if ($kunci === null && has_permission('Approval_PO.Add')) : ?>
+	<div class="modal fade" id="rejectModal" tabindex="-1" role="dialog">
+		<div class="modal-dialog">
+			<form class="modal-content" id="rejectForm">
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal" aria-label="Tutup">&times;</button>
+					<h4 class="modal-title">Reject PO · <?= html_escape($po->no_surat) ?></h4>
+				</div>
+				<div class="modal-body">
+					<label for="rejectReason">Alasan reject <b class="text-red">*</b></label>
+					<textarea class="form-control" id="rejectReason" rows="3" required></textarea>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+					<button type="submit" class="btn btn-danger"><i class="fa fa-times"></i> Reject</button>
+				</div>
+			</form>
+		</div>
+	</div>
+	<script>
+		$(function() {
+			var PO = <?= json_encode(array('no_po' => $po->no_po, 'tanggal' => $po->tanggal), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
+				SURAT = <?= json_encode($po->no_surat, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+			// Di dalam kartu, modal bisa tertutup latar gelapnya sendiri.
+			$('#rejectModal').appendTo('body');
 
-		$('#simpan-com').click(function(e) {
-			e.preventDefault();
-			var deskripsi = $('#deskripsi').val();
-			var tanggal = $('#tanggal').val();
-			var loi = $('#loi').val();
-			var term = $('#term').val();
-			var cif = $('#cif').val();
-			var pajak = $('.pajak').val();
-			var supplier = $('#supplier').val()
-
-			var data, xhr;
-			if (loi == '' || loi == null) {
-				swal("Warning", "Form Tidak Boleh Kosong :)", "error");
-				return false;
-			} else if (tanggal == '' || tanggal == null) {
-				swal("Warning", "Tanggal Tidak Boleh Kosong :)", "error");
-				return false;
-			} else if (supplier == '' || supplier == null) {
-				swal("Warning", "Supplier tidak boleh kosong  :)", "error");
-				return false;
-			} else {
-				swal({
-						title: "Are you sure?",
-						text: "This PO will be approved!",
-						type: "warning",
-						showCancelButton: true,
-						confirmButtonClass: "btn-danger",
-						confirmButtonText: "Yes, Process it!",
-						cancelButtonText: "No, cancel process!",
-						closeOnConfirm: true,
-						closeOnCancel: false
-					},
-					function(isConfirm) {
-						if (isConfirm) {
-
-							var formData = new FormData($('#data-form')[0]);
-							var baseurl = siteurl + 'approval_po/approve_po_process';
-							$.ajax({
-								url: baseurl,
-								type: "POST",
-								data: formData,
-								cache: false,
-								dataType: 'json',
-								processData: false,
-								contentType: false,
-								success: function(data) {
-									console.log(data);
-									if (data.status == 1) {
-										swal({
-											title: "Save Success!",
-											text: data.pesan,
-											type: "success",
-											timer: 7000,
-											showCancelButton: false,
-											showConfirmButton: false,
-											allowOutsideClick: false
-										});
-										window.location.href = base_url + active_controller;
-									} else {
-
-										if (data.status == 2) {
-											swal({
-												title: "Save Failed!",
-												text: data.pesan,
-												type: "warning",
-												timer: 7000,
-												showCancelButton: false,
-												showConfirmButton: false,
-												allowOutsideClick: false
-											});
-										} else {
-											swal({
-												title: "Save Failed!",
-												text: data.pesan,
-												type: "warning",
-												timer: 7000,
-												showCancelButton: false,
-												showConfirmButton: false,
-												allowOutsideClick: false
-											});
-										}
-
-									}
-								},
-								error: function() {
-
-									swal({
-										title: "Error Message !",
-										text: 'An Error Occured During Process. Please try again..',
-										type: "warning",
-										timer: 7000,
-										showCancelButton: false,
-										showConfirmButton: false,
-										allowOutsideClick: false
-									});
-								}
+			function kirim(aksi, data, tombol) {
+				tombol.prop('disabled', true);
+				$.ajax({
+					url: siteurl + 'approval_po/' + aksi,
+					type: 'POST',
+					data: $.extend({}, PO, data),
+					dataType: 'json'
+				}).done(function(r) {
+					if (r.status == 1) {
+						var sukses = function() {
+							swal({ title: 'Sukses', text: r.pesan, type: 'success' }, function() {
+								window.location.href = siteurl + 'approval_po';
 							});
-						} else {
-							swal("Cancelled", "Data can be process again :)", "error");
-							return false;
-						}
-					});
+						};
+						// Pesan menunggu pop-up tertutup supaya fokus (Enter) tidak direbut kembali.
+						if (!$('#rejectModal').is(':visible')) return sukses();
+						return $('#rejectModal').one('hidden.bs.modal', sukses).modal('hide');
+					}
+					tombol.prop('disabled', false);
+					swal('Gagal', r.pesan, 'error');
+				}).fail(function(x) {
+					tombol.prop('disabled', false);
+					swal('Gagal', (x.responseJSON && x.responseJSON.pesan) || 'Proses gagal; muat ulang halaman.', 'error');
+				});
 			}
-		});
-
-		$('#reject-com').click(function(e) {
-			e.preventDefault();
-			var deskripsi = $('#deskripsi').val();
-			var tanggal = $('#tanggal').val();
-			var loi = $('#loi').val();
-			var term = $('#term').val();
-			var cif = $('#cif').val();
-			var pajak = $('.pajak').val();
-			var supplier = $('#supplier').val()
-
-			var data, xhr;
-			if (loi == '' || loi == null) {
-				swal("Warning", "Form Tidak Boleh Kosong :)", "error");
-				return false;
-			} else if (tanggal == '' || tanggal == null) {
-				swal("Warning", "Tanggal Tidak Boleh Kosong :)", "error");
-				return false;
-			} else if (supplier == '' || supplier == null) {
-				swal("Warning", "Supplier tidak boleh kosong  :)", "error");
-				return false;
-			} else {
+			$('#approvePo').on('click', function() {
+				var tombol = $(this);
 				swal({
-						title: "Are you sure?",
-						text: "This PO will be rejected!",
-						type: "warning",
-						showCancelButton: true,
-						confirmButtonClass: "btn-danger",
-						confirmButtonText: "Yes, Process it!",
-						cancelButtonText: "No, cancel process!",
-						closeOnConfirm: true,
-						closeOnCancel: false
-					},
-					function(isConfirm) {
-						if (isConfirm) {
-
-							var formData = new FormData($('#data-form')[0]);
-							var baseurl = siteurl + 'approval_po/reject_po_process';
-							$.ajax({
-								url: baseurl,
-								type: "POST",
-								data: formData,
-								cache: false,
-								dataType: 'json',
-								processData: false,
-								contentType: false,
-								success: function(data) {
-									if (data.status == 1) {
-										swal({
-											title: "Save Success!",
-											text: data.pesan,
-											type: "success",
-											timer: 7000,
-											showCancelButton: false,
-											showConfirmButton: false,
-											allowOutsideClick: false
-										});
-										window.location.href = base_url + active_controller;
-									} else {
-
-										if (data.status == 2) {
-											swal({
-												title: "Save Failed!",
-												text: data.pesan,
-												type: "warning",
-												timer: 7000,
-												showCancelButton: false,
-												showConfirmButton: false,
-												allowOutsideClick: false
-											});
-										} else {
-											swal({
-												title: "Save Failed!",
-												text: data.pesan,
-												type: "warning",
-												timer: 7000,
-												showCancelButton: false,
-												showConfirmButton: false,
-												allowOutsideClick: false
-											});
-										}
-
-									}
-								},
-								error: function() {
-
-									swal({
-										title: "Error Message !",
-										text: 'An Error Occured During Process. Please try again..',
-										type: "warning",
-										timer: 7000,
-										showCancelButton: false,
-										showConfirmButton: false,
-										allowOutsideClick: false
-									});
-								}
-							});
-						} else {
-							swal("Cancelled", "Data can be process again :)", "error");
-							return false;
-						}
-					});
-			}
+					title: 'Anda yakin?',
+					text: SURAT + ' akan di-approve.',
+					type: 'warning',
+					showCancelButton: true,
+					confirmButtonText: 'Ya, approve',
+					cancelButtonText: 'Batal'
+				}, function(ya) {
+					if (ya) setTimeout(function() { kirim('approve_po_process', {}, tombol); }, 200);
+				});
+			});
+			$('#rejectForm').on('submit', function(e) {
+				e.preventDefault();
+				var alasan = $.trim($('#rejectReason').val());
+				if (!alasan) return $('#rejectReason').val('').focus();
+				kirim('reject_po_process', { reject_reason: alasan }, $(this).find('[type=submit]'));
+			});
 		});
-
-	});
-</script>
+	</script>
+<?php endif ?>

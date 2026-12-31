@@ -46,7 +46,7 @@ class P8Db
         global $scenario;
         if (!empty($scenario['query_error'])) throw new RuntimeException('PRIVATE SQL');
         if (!empty($scenario['missing'])) return array();
-        return array(array('id' => '11', 'so_number' => 'SO1', 'no_po' => 'PO1', 'no_surat' => '<b>S</b>', 'nm_lengkap' => '<i>U</i>', 'tanggal' => '2026-12-16',
+        return array(($scenario['po'] ?? array()) + array('status' => '1', 'id' => '11', 'so_number' => 'SO1', 'no_po' => 'PO1', 'no_surat' => '<b>S</b>', 'nm_lengkap' => '<i>U</i>', 'tanggal' => '2026-12-16',
             'dibuat_tgl' => '16 December 2026', 'status_po' => 1, 'reject_reason' => null, 'id_dept' => '1', 'nama' => 'it', 'nm_department' => 'IT'));
     }
     function query($sql) { $this->sql[] = $sql; return new P8Result($this->rows()); }
@@ -71,7 +71,7 @@ class P8Db
     // CI3 mengembalikan jumlah baris terdampak; 0 (data sama) bukan kegagalan.
     function update_batch($table, $data, $key) { return $this->write(array($table, $data, $key), 0); }
 }
-class P8Auth { public $restricted = array(); function restrict($p) { $this->restricted[] = $p; if (!has_permission($p)) throw new P8Denied('Denied'); } }
+class P8Auth { function user_id() { return 7; } public $restricted = array(); function restrict($p) { $this->restricted[] = $p; if (!has_permission($p)) throw new P8Denied('Denied'); } }
 class P8Session { function userdata($key) { return array('username' => 'tester'); } }
 class P8Load { function library($name, $config = null) {} }
 class P8Output { public $status = null; function set_status_header($c) { $this->status = $c; } }
@@ -207,6 +207,15 @@ foreach ($invalid as $method => $variants) {
     foreach ($variants as $i => $bad) {
         list($event, $out, $error, $ci) = runP8($method, array(), $writes[$method][1], $bad + $posts[$method]);
         check($error === null && in_array(data($event)['reason'], array('invalid_input', 'not_found'), true) && json_decode($out, true)['status'] === 0 && $ci->db->log === array(), $method . ' rejects variant ' . $i);
+    }
+}
+
+// PO yang sudah diputuskan, Closed, atau buatan sendiri tidak bisa diputuskan lagi.
+$terkunci = array('disetujui' => array('status' => '2'), 'ditolak' => array('reject_reason' => 'mahal'), 'closed' => array('close_po' => '1'), 'buatan sendiri' => array('alur_versi' => 2, 'created_by' => '7'));
+foreach (array('approve_po_process', 'reject_po_process') as $method) {
+    foreach ($terkunci as $nama => $po) {
+        list($event, $out, $error, $ci) = runP8($method, array('po' => $po), array(), $posts[$method]);
+        check($error === null && data($event)['reason'] === 'invalid_input' && json_decode($out, true)['status'] === 0 && $ci->db->log === array(), $method . ' menolak PO ' . $nama);
     }
 }
 

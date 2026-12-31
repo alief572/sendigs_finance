@@ -456,7 +456,7 @@ class Approval_po extends Admin_Controller
 				LEFT JOIN new_inventory_4 c ON c.code_lv4 = a.idmaterial
         LEFT JOIN accessories d ON d.id = a.idmaterial
 				JOIN material_planning_base_on_produksi_detail e ON e.id = a.idpr
-        LEFT JOIN ms_satuan f ON f.id = c.id_unit
+        LEFT JOIN ms_satuan f ON f.id = COALESCE(c.id_unit, d.id_unit)
         LEFT JOIN ms_satuan g ON g.id = c.id_unit_packing
         LEFT JOIN ms_satuan h ON h.id = d.id_unit_gudang
 			WHERE
@@ -642,6 +642,7 @@ class Approval_po extends Admin_Controller
     ];
 
     $this->template->set('results', $data);
+    $this->template->set('kunci', $this->kunci($header_po));
     $this->template->title('Approval Purchase Order');
     $this->template->render('approval_po');
   }
@@ -653,7 +654,7 @@ class Approval_po extends Admin_Controller
 
   private function runApprovePo()
   {
-    return $this->setPoStatus(array('status' => 2), 'PO has been Approved !', 'Approved process has been failed !');
+    return $this->setPoStatus(array('status' => 2), 'disetujui. PO lanjut ke Receive Invoice dan Incoming.');
   }
 
   public function reject_po_process()
@@ -666,29 +667,44 @@ class Approval_po extends Admin_Controller
     $reject = $this->input->post('reject_reason');
     if (!is_string($reject)) return $this->rejectWrite('invalid_input');
     if (trim($reject) === '') {
-      echo json_encode(array('status' => 0, 'pesan' => 'Reject Reason wajib diisi.'));
+      echo json_encode(array('status' => 0, 'pesan' => 'Alasan reject wajib diisi.'));
       return array('reason' => 'invalid_input');
     }
-    return $this->setPoStatus(array('status' => 1, 'reject_reason' => trim($reject)), 'PO has been Rejected !', 'Rejected process has been failed !');
+    return $this->setPoStatus(array('status' => 1, 'reject_reason' => trim($reject)), 'ditolak. PO tampil lagi di sini setelah direvisi.');
   }
 
-  private function setPoStatus($data, $okMessage, $failMessage)
+  /** Alasan PO tidak bisa diputuskan user ini, atau null. */
+  private function kunci($po)
+  {
+    if (!empty($po->close_po)) return 'PO sudah Closed.';
+    if ((string)$po->status !== '1') return 'PO sudah disetujui.';
+    if ((string)($po->reject_reason ?? '') !== '') return 'PO sudah ditolak dan menunggu revisi. Alasan: ' . $po->reject_reason;
+    // PO alur baru: pembuat tidak boleh memutuskan PO-nya sendiri (NFR-PO-05).
+    if ((int)($po->alur_versi ?? 1) === 2 && (string)($po->created_by ?? '') === (string)$this->auth->user_id()) {
+      return 'PO tidak bisa disetujui / ditolak oleh pembuatnya sendiri. Minta approver lain.';
+    }
+    return null;
+  }
+
+  private function setPoStatus($data, $okMessage)
   {
     $no_po = $this->input->post('no_po');
     $tanggal = $this->input->post('tanggal');
     if (!$this->validId($no_po) || !$this->validId($tanggal)) return $this->rejectWrite('invalid_input');
     $po = $this->db->get_where('tr_purchase_order', array('no_po' => $no_po))->row();
     if (!$po) return $this->rejectWrite('not_found');
-    // PO alur baru: pembuat tidak boleh memutuskan PO-nya sendiri (NFR-PO-05).
-    if ((int)($po->alur_versi ?? 1) === 2 && (string)($po->created_by ?? '') === (string)$this->auth->user_id()) {
-      echo json_encode(array('status' => 0, 'pesan' => 'PO tidak bisa disetujui / ditolak oleh pembuatnya sendiri.'));
+    $kunci = $this->kunci($po);
+    if ($kunci !== null) {
+      echo json_encode(array('status' => 0, 'pesan' => $kunci));
       return array('reason' => 'invalid_input');
     }
 
     $code = $this->Pr_model->generate_code($tanggal);
     $reason = $this->transact(function () use ($no_po, $data) {
-      return (bool)$this->db->update('tr_purchase_order', $data, ['no_po' => $no_po]);
+      // Dikunci dan diperiksa ulang: dua approver bisa memutuskan bersamaan.
+      $po = $this->db->query('SELECT * FROM tr_purchase_order WHERE no_po = ? FOR UPDATE', array($no_po))->row();
+      return $po && $this->kunci($po) === null && $this->db->update('tr_purchase_order', $data, ['no_po' => $no_po]);
     });
-    return $this->respond($reason, $okMessage, $failMessage, array('code' => $reason === null ? $code : '0'), $no_po);
+    return $this->respond($reason, $po->no_surat . ' ' . $okMessage, 'Proses gagal; PO tidak berubah. Muat ulang halaman.', array('code' => $reason === null ? $code : '0'), $no_po);
   }
 }
