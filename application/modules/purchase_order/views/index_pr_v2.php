@@ -56,9 +56,12 @@ require_once dirname(__DIR__, 2) . '/metode_pembelian/libraries/Rfq_rules.php';
 						<td class="text-center"><?= html_escape($r['requestor']) ?><?php if ($r['dept'] !== '') : ?><div class="text-muted"><small><?= html_escape(isset($departments[$r['dept']]) ? $departments[$r['dept']] : $r['dept']) ?></small></div><?php endif ?></td>
 						<td class="text-center"><?= html_escape(strtoupper($label[$r['tipe']])) ?></td>
 						<td>
-							<?php foreach ($r['items'] as $it) : ?>
+							<?php $banyak = count($r['items']);
+							foreach ($r['items'] as $i => $it) : ?>
+								<?php if ($i === 5 && $banyak > 6) : ?><div class="pf-lain" style="display:none"><?php endif ?>
 								<div style="display:flex;justify-content:space-between;gap:12px"><span><?= html_escape($it['nama']) ?></span><span class="text-nowrap"><?= (float)$it['sisa'] ?> <?= html_escape($it['unit']) ?></span></div>
 							<?php endforeach ?>
+							<?php if ($banyak > 6) : ?></div><button type="button" class="btn btn-link btn-xs pf-buka" style="padding-left:0" aria-expanded="false" data-teks="<?= $banyak - 5 ?> item lainnya"><?= $banyak - 5 ?> item lainnya</button><?php endif ?>
 						</td>
 						<td class="text-center">
 							<span class="badge <?= $r['partial'] ? 'bg-yellow' : 'bg-red' ?>"><?= $status ?></span>
@@ -128,6 +131,10 @@ $(function() {
 		$('#pfPr tbody tr[data-status]').each(function() {
 			$(this).toggle(!s || $(this).data('status') === s);
 		});
+	});
+	$('.pf-buka').on('click', function() {
+		var buka = $(this).attr('aria-expanded') !== 'true';
+		$(this).attr('aria-expanded', buka).text(buka ? 'Sembunyikan' : $(this).data('teks')).prev('.pf-lain').toggle(buka);
 	});
 	$('#pfClr').on('click', function() {
 		$('.pf-chk').prop('checked', false).trigger('change');

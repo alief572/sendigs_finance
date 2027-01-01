@@ -16,6 +16,10 @@ class Po_pr
         WHEN COALESCE(d.tipe, '') = '' THEN COALESCE((SELECT s.code FROM new_inventory_4 c JOIN ms_satuan s ON s.id = c.id_unit WHERE c.code_lv4 = d.idmaterial LIMIT 1),
             (SELECT s.code FROM accessories a JOIN ms_satuan s ON s.id = a.id_unit WHERE a.id = d.idmaterial LIMIT 1)) END)";
 
+    /** Tabel rincian kasbon project (kons_tr_kasbon_project_*) => kolom nama itemnya. */
+    const RINCIAN_CONSULTANT = array('akomodasi' => 'nm_item', 'lab' => 'nm_item', 'others' => 'nm_item', 'subcont' => 'nm_aktifitas',
+        'subcont_perusahaan' => 'nm_item', 'subcont_tenaga_ahli' => 'nm_item');
+
     private $db;
 
     /** Barang yang masuk stok gudang (qty bulat); material (M...) dan item tanpa id tidak. */
@@ -99,8 +103,7 @@ class Po_pr
     public function nama_consultant($id)
     {
         $nama = array();
-        foreach (array('akomodasi', 'lab', 'others', 'subcont', 'subcont_perusahaan', 'subcont_tenaga_ahli') as $t) {
-            $kolom = $t === 'subcont' ? 'nm_aktifitas' : 'nm_item';
+        foreach (self::RINCIAN_CONSULTANT as $t => $kolom) {
             foreach ($this->rows('SELECT ' . $kolom . ' AS nama FROM ' . DBCNL . '.kons_tr_kasbon_project_' . $t . ' WHERE id_header = ? AND deleted_at IS NULL ORDER BY id', array($id)) as $r) {
                 $nama[] = trim((string)$r['nama']);
             }
@@ -111,6 +114,19 @@ class Po_pr
             $teks = implode(', ', array_slice($nama, 0, $n)) . ' +' . (count($nama) - $n) . ' item lainnya';
         }
         return mb_substr($teks, 0, 255);
+    }
+
+    /** Item dan qty PR consultant dari rincian kasbon: [id => [[nama, sisa, unit], ...]]. Rinciannya tidak punya satuan, jadi ditampilkan pcs. */
+    private function rincian_consultant(array $ids)
+    {
+        $out = array();
+        if (!$ids) return $out;
+        foreach (self::RINCIAN_CONSULTANT as $t => $kolom) {
+            foreach ($this->rows('SELECT id_header, ' . $kolom . ' AS nama, qty_pengajuan AS qty FROM ' . DBCNL . '.kons_tr_kasbon_project_' . $t . ' WHERE id_header IN ? AND deleted_at IS NULL ORDER BY id', array($ids)) as $r) {
+                $out[$r['id_header']][] = array('nama' => trim((string)$r['nama']), 'sisa' => (float)$r['qty'], 'unit' => 'pcs');
+            }
+        }
+        return $out;
     }
 
     private function sudah_po(array $ids)
@@ -136,6 +152,10 @@ class Po_pr
         }
         $items = array();
         foreach ($this->items($so) as $r) $items[$r['tipe'] . '|' . $r['so']][] = $r;
+
+        $consultant = array();
+        foreach ($headers as $h) if ($h->tipe_pr === 'project consultant') $consultant[] = (string)$h->so_number;
+        $rincian = $this->rincian_consultant($consultant);
 
         $out = array();
         foreach ($headers as $h) {
@@ -170,7 +190,7 @@ class Po_pr
                     $sudah = $this->sudah_po(array($h->so_number));
                     if (isset($sudah['project consultant|' . $h->so_number])) continue;
                 }
-                $row['items'][] = array('nama' => 'Project consultant', 'sisa' => 1, 'unit' => 'Item');
+                $row['items'] = isset($rincian[$h->so_number]) ? $rincian[$h->so_number] : array(array('nama' => 'Project consultant', 'sisa' => 1, 'unit' => 'Item'));
             }
             $out[] = $row;
         }
