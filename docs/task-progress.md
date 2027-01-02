@@ -1211,3 +1211,10 @@ Batch1 telah selesai (bukan lagi RED/implementasi aktif):394skenario+2shutdownPA
 - Tes: Stock_dpm_journal 10, Batch2 635, Kpph 45, Payment_rounding_integration 91 PASS; `php -l` bersih. Web tidak dites.
 - Data production (.107): `tr_jurnal` 12982 dan `db_sendigs_ss_stm.jurnal` 3750 -> `6201-01-03` (SQL fix + rollback di `migrations/*pr_stok_bk_1226_0027.sql`).
 - Sudah di `development` dan `upgrade/php-8.5`. Belum: `DPM-2026-00080`: barang Materai Fisik ber-COA `4101-01-08` (pendapatan), perbaiki master sebelum dibayar.
+
+## Checkpoint 2027-01-02: Wajib ganti password setiap 3 bulan (port dari development a82134bc)
+
+- Semua user wajib ganti password begitu fitur naik, lalu setiap lewat 3 bulan. Penjaga di `Admin_Controller` setelah login dan OTP, halaman `users/ganti_password`, aturan `password_kuat` berlaku juga di form Users.
+- Beda dengan `development`: form Users memakai layout lama; peta Activity Log tidak dibawa karena belum ada di branch ini, jadi yang tercatat hanya event audit trail tanpa isi password.
+- Tes: `Password_expiry_test` dan `Phase15_audit_test` lulus. Belum diuji di browser.
+- **Pasang: jalankan `users/migrations/001_password_changed_at.sql` dulu, baru `git pull`.** Kalau terbalik, semua user terkunci di halaman Ganti Password. Migrasi ini belum dijalankan di dev `.106` dan production.

@@ -12,13 +12,14 @@
 		<div class="form-group <?= form_error('password') ? ' has-error' : ''; ?>">
 			<label for="password" class="col-md-2 control-label"><?= lang('users_password') ?></label>
 			<div class="col-md-3">
-				<input type="password" class="form-control" id="password" name="password" maxlength="100" value="<?= set_value('password') ?>" />
+				<input type="password" class="form-control" id="password" name="password" maxlength="72" autocomplete="new-password" aria-describedby="ket_password" value="<?= set_value('password') ?>" />
+				<span class="help-block" id="ket_password">Minimal 8 karakter, berisi huruf besar, huruf kecil, angka, dan simbol. Berlaku 3 bulan.<?= isset($data->id_user) ? ' Kosongkan jika tidak diganti.' : '' ?></span>
 			</div>
 		</div>
 		<div class="form-group <?= form_error('re-password') ? ' has-error' : ''; ?>">
 			<label for="re-password" class="col-md-2 control-label"><?= lang('users_repassword') ?></label>
 			<div class="col-md-3">
-				<input type="password" class="form-control" id="re-password" name="re-password" maxlength="100" value="<?= set_value('re-password') ?>" />
+				<input type="password" class="form-control" id="re-password" name="re-password" maxlength="72" autocomplete="new-password" value="<?= set_value('re-password') ?>" />
 			</div>
 		</div>
 		<div class="form-group <?= form_error('email') ? ' has-error' : ''; ?>">

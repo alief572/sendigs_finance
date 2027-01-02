@@ -15,7 +15,7 @@ class Fake_users
 {
     public $error = '';
     function delete($id) { return $GLOBALS['ci']->db->update('users', array('deleted' => 1)); }
-    function find($id) { return isset($GLOBALS['scenario']['user']) ? ($GLOBALS['scenario']['user'] ?: false) : (object) array('deleted' => 0, 'department_id' => '', 'title_id' => ''); }
+    function find($id) { return isset($GLOBALS['scenario']['user']) ? ($GLOBALS['scenario']['user'] ?: false) : (object) array('deleted' => 0, 'department_id' => '', 'title_id' => '', 'password' => $GLOBALS['scenario']['hash'] ?? ''); }
     function insert($d) { return $GLOBALS['ci']->db->insert('users', $d) ? 12 : false; }
     function update($id, $d) { return $GLOBALS['ci']->db->update('users', $d); }
     function get_titles($d) { return array(array('id' => '1"', 'nm_title' => '<script>')); }

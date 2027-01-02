@@ -70,6 +70,13 @@ class Users_model extends BF_Model
         $this->hris = $this->load->database('hris', true);
     }
 
+    /** Batas dihitung per tanggal: hari terakhir masih berlaku sampai tengah malam. */
+    public function password_kedaluwarsa($user)
+    {
+        return empty($user->password_changed_at)
+            || date('Y-m-d') > date('Y-m-d', strtotime('+3 months', strtotime($user->password_changed_at)));
+    }
+
     public function get_list_department()
     {
         $this->hris->select('a.id, a.name as nm_dept, b.name as nm_comp');
