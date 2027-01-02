@@ -12,6 +12,8 @@ $submitted = function ($button, $action) {
 };
 $confirm = function (array $ctx) { return $ctx['post'] ? 'Konfirmasi password' : null; };
 
+$changed = function (array $ctx) { return $ctx['post'] ? 'Ganti password' : null; };
+
 return array(
     'writes' => array(
         'create' => $submitted('save', 'Tambah'),
@@ -23,6 +25,7 @@ return array(
         'reset_2fa' => 'Reset 2FA',
         'confirm_setup_2fa' => $confirm,
         'confirm_reset_2fa' => $confirm,
+        'ganti_password' => $changed,
     ),
     'reads' => array('get_titles'),
     'specs' => function (array $ctx, Activity_labels $labels) {

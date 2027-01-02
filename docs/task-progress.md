@@ -7174,3 +7174,15 @@ Catatan awal: working tree membawa perubahan belum di-commit milik pekerjaan lai
 - Migrasi 008 sudah dijalankan di dev `.106` (`db_sendigs_ss`) 30 Des 2026 dan terverifikasi; di sana belum ada PO versi 2. Production belum.
 - Pasang: migrasi 008 dulu, baru kode. Sebelumnya cek production: PO versi 2 dari PR Departemen yang belum selesai diterima dan COA-nya kosong.
 - Terbuka: 6 COA PR Departemen belum ada di buku VUCA/STM/Sustain; `1000-00-00` masih bisa dipilih di PR Departemen; perlakuan PR Stok; beri tahu pemilik `specs`.
+
+## 2 Januari 2027: Wajib ganti password setiap 3 bulan (selesai di lokal, di-commit ke `development`)
+
+- Rencana: `docs/implementation-plan.md`, bagian "Wajib ganti password setiap 3 bulan".
+- File: `users` (`Users::ganti_password`, `Setting::save_user`, `Users_model::password_kedaluwarsa`, `Users_activity_map`, `views/ganti_password.php` baru, `views/users_form.php`, migrasi 001 dan rollback 002, `Password_expiry_test` baru), `core/Admin_Controller.php`, `libraries/MY_Form_validation.php`. Fixture `Phase15_audit_test` dan `Settings_activity_map_test` ditambah.
+- Keputusan: kolom kosong berarti wajib ganti, jadi user lama tidak diisi tanggal. Password dan hash tidak pernah masuk log, hanya "(tersembunyi) (diubah)".
+- Tes: `Password_expiry_test` 107, `Phase15_audit_test` 372, `Permission_menu_test` 20, `Auth_test`, `Settings_activity_map_test` lulus. Penjaga dicabut sementara: tes gagal seperti seharusnya.
+- DB lokal: migrasi 001 dua kali, rollback 002 dua kali, lalu 001 lagi; 116 user, password tidak berubah, semua tanggal kosong. Migrasi 001 terpasang di lokal saja; dev `.106` dan production belum.
+- Belum diuji di browser.
+- Pasang: migrasi 001 dulu, baru kode, di luar jam kerja. Kalau terbalik, semua user terkunci di halaman Ganti Password.
+- Berikutnya: port ke `upgrade/php-8.5` (file Users di sana berbeda).
+- Temuan lama, tidak diubah: `confirm_reset_2fa` bisa dibuka setelah password diterima tapi sebelum OTP, jadi 2FA bisa direset hanya dengan password.

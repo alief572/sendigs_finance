@@ -1323,3 +1323,13 @@ Contoh tanpa DP: item A 3.000.000 (COA X), item B 1.000.000 (COA Y), ongkir 100.
 
 - COA per barang PR Stok, PO Asset / Project Consultant (masih alur lama), jurnal barang keluar, penambahan COA di buku company.
 - `specs` tidak diubah; beri tahu pemiliknya soal COA per item dan pembagian ongkir.
+
+## Wajib ganti password setiap 3 bulan (2 Januari 2027)
+
+Status: selesai dan di-commit ke `development`. Acuan: `consultant_new` commit `eea2fdb4`.
+
+- Keputusan user: begitu fitur naik, semua user termasuk admin langsung wajib ganti password, lalu setiap lewat 3 bulan. Tidak ada tombol menunda.
+- Urutan: login, OTP bila 2FA aktif, lalu `users/ganti_password`. Penjaganya di `Admin_Controller`, jadi berlaku juga untuk session yang sedang berjalan.
+- Aturan isi: minimal 8 karakter, huruf besar, huruf kecil, angka, simbol, maksimal 72 byte (batas bcrypt), beda dari password yang sedang dipakai. Berlaku juga di form Users.
+- Langkah: kolom `users.password_changed_at` (NULL = wajib ganti), aturan di `MY_Form_validation`, masa berlaku di `Users_model`, penjaga, halaman, form Users, Activity Log, tes.
+- Di luar cakupan: port ke `upgrade/php-8.5`, `Jurnal_nomor` dan `Jurnal_fn` (tidak memakai `Admin_Controller`), email pengingat, riwayat password.

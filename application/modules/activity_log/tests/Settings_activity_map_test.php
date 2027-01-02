@@ -53,6 +53,15 @@ check($r['action'] === 'Edit', 'Edit user');
 $has($r, array('User budi|Password|(tersembunyi)>(tersembunyi) (diubah)'));
 check(count($r['changes']['detail_changes']) === 1, 'Hanya password yang berubah');
 $secret($r, $private);
+// User mengganti password sendiri; membuka halamannya saja tidak tercatat.
+$user->begin('ganti_password', array('lama' => 'rahasia-sandi', 'baru' => 'rahasia-sandi'), array('7'));
+$db->update('users', array('password' => $hash), array('id_user' => 7));
+$r = $user->finish(1, array('id' => '7'));
+check($r['action'] === 'Ganti password' && $r['ref_no'] === 'budi', 'Ganti password');
+$has($r, array('User budi|Password|(tersembunyi)>(tersembunyi) (diubah)'));
+$secret($r, $private);
+$user->begin('ganti_password', array(), array('7'));
+check(!empty($user->finish(1, array())['read']), 'Halaman ganti password tercatat');
 $user->begin('edit', array(), array('7'));
 check(!empty($user->finish(1, array())['read']), 'Form edit tercatat');
 

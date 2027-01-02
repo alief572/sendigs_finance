@@ -62,4 +62,30 @@ class MY_Form_validation extends CI_Form_validation {
 
         return true;
     }
+
+    /** Aturan isi password untuk halaman Ganti Password dan form Users. */
+    public function password_kuat($password)
+    {
+        $aturan = [
+            'minimal 8 karakter' => mb_strlen($password, 'UTF-8') >= 8,
+            'huruf besar'        => preg_match('/[A-Z]/', $password) === 1,
+            'huruf kecil'        => preg_match('/[a-z]/', $password) === 1,
+            'angka'              => preg_match('/[0-9]/', $password) === 1,
+            'simbol'             => preg_match('/[^\p{L}\p{N}\s]/u', $password) === 1,
+        ];
+        $kurang = array_keys($aturan, false, true);
+
+        if ($kurang) {
+            $this->set_message('password_kuat', '{field} belum memenuhi: ' . implode(', ', $kurang) . '.');
+            return false;
+        }
+
+        // bcrypt mengabaikan isi setelah 72 byte.
+        if (strlen($password) > 72) {
+            $this->set_message('password_kuat', '{field} terlalu panjang. Maksimal 72 karakter.');
+            return false;
+        }
+
+        return true;
+    }
 }

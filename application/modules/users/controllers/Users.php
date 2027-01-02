@@ -200,6 +200,75 @@ class Users extends Front_Controller
         $this->audited(__FUNCTION__, 'Membuka konfirmasi setup 2FA', 'runConfirmSetup2fa');
     }
 
+    /** Hanya untuk password yang kosong tanggalnya atau sudah lewat 3 bulan. */
+    public function ganti_password()
+    {
+        $this->audited(__FUNCTION__, 'Mengganti password', 'runGantiPassword');
+    }
+
+    private function runGantiPassword()
+    {
+        $user = $this->auth->is_login() ? $this->currentUser() : null;
+        if (!$user) return $this->tolakGantiPassword('login', 'not_logged_in');
+        $this->auditData['id'] = (string) $user->id_user;
+        if ($user->ga_secret && !$this->session->userdata('2fa_verified')) return $this->tolakGantiPassword('users/verify_2fa', 'otp_required');
+        if (!$this->users_model->password_kedaluwarsa($user)) return $this->tolakGantiPassword('dashboard', 'not_required');
+
+        $salah = [];
+        if ($this->input->method() === 'post') {
+            $salah = $this->simpanPasswordBaru($user);
+            if (!$salah) {
+                $this->completeAudit('Mengganti password', 1, array('outcome' => 'success'));
+                $this->template->set_message('Password berhasil diganti dan berlaku 3 bulan.', 'success');
+                redirect('dashboard');
+            }
+            $this->auditReason = isset($salah['simpan']) ? 'write_failed' : (isset($salah['lama']) ? 'invalid_credentials' : 'invalid_input');
+        }
+
+        $this->template->set('idt', $this->identitas_model->find_by(array('ididentitas' => 1)));
+        $this->template->set_theme('default');
+        $this->template->set_layout('login');
+        $this->template->title('Ganti Password');
+        $this->template->render('ganti_password', ['user' => $user, 'salah' => $salah]);
+    }
+
+    private function tolakGantiPassword($to, $reason)
+    {
+        $this->completeAudit('Ganti password ditolak', 0, array('reason' => $reason, 'outcome' => 'rejected'));
+        redirect($to);
+    }
+
+    /** Mengembalikan pesan salah per isian; kosong berarti password tersimpan. */
+    private function simpanPasswordBaru($user)
+    {
+        $isi = [];
+        foreach (['lama', 'baru', 'ulang'] as $nama) {
+            $nilai      = $this->input->post($nama);
+            $isi[$nama] = is_string($nilai) ? $nilai : '';
+        }
+
+        $this->form_validation->set_data($isi);
+        $this->form_validation->set_rules('baru', 'Password baru', 'required|password_kuat', ['required' => '{field} wajib diisi.']);
+        $this->form_validation->set_rules('ulang', 'Ulangi password baru', 'matches[baru]', ['matches' => 'Ulangi password baru dengan isi yang sama.']);
+        $this->form_validation->run();
+        $salah = $this->form_validation->error_array();
+
+        if (!password_verify($isi['lama'], (string) $user->password)) {
+            $salah = ['lama' => 'Password lama salah.'] + $salah;
+        } elseif (!isset($salah['baru']) && password_verify($isi['baru'], $user->password)) {
+            $salah['baru'] = 'Password baru harus berbeda dari password lama.';
+        }
+
+        if (!$salah && !$this->db->update('users', [
+            'password'            => password_hash($isi['baru'], PASSWORD_BCRYPT, ['cost' => 12]),
+            'password_changed_at' => date('Y-m-d H:i:s')
+        ], ['id_user' => $user->id_user])) {
+            $salah['simpan'] = 'Password gagal disimpan, silakan coba lagi.';
+        }
+
+        return $salah;
+    }
+
     private function runSetup2fa()
     {
         if (!$this->requireLogin()) return;

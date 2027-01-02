@@ -81,8 +81,9 @@
 					<div class="col-sm-8">
 						<div class="input-group">
 							<span class="input-group-addon"><i class="fa fa-lock"></i></span>
-							<input type="password" class="form-control" id="password" name="password" maxlength="100" placeholder="<?= isset($data->id_user) ? 'Biarkan kosong jika tidak diubah' : 'Masukkan password' ?>" <?= isset($data->id_user) ? '' : 'required' ?> />
+							<input type="password" class="form-control" id="password" name="password" maxlength="72" autocomplete="new-password" aria-describedby="ket_password" placeholder="<?= isset($data->id_user) ? 'Biarkan kosong jika tidak diubah' : 'Masukkan password' ?>" <?= isset($data->id_user) ? '' : 'required' ?> />
 						</div>
+						<span class="help-block" id="ket_password">Minimal 8 karakter, berisi huruf besar, huruf kecil, angka, dan simbol. Berlaku 3 bulan.</span>
 						<?= form_error('password', '<span class="help-block">', '</span>') ?>
 					</div>
 				</div>
@@ -92,7 +93,7 @@
 					<div class="col-sm-8">
 						<div class="input-group">
 							<span class="input-group-addon"><i class="fa fa-lock"></i></span>
-							<input type="password" class="form-control" id="re-password" name="re-password" maxlength="100" placeholder="<?= isset($data->id_user) ? 'Konfirmasi password baru' : 'Ulangi password' ?>" <?= isset($data->id_user) ? '' : 'required' ?> />
+							<input type="password" class="form-control" id="re-password" name="re-password" maxlength="72" autocomplete="new-password" placeholder="<?= isset($data->id_user) ? 'Konfirmasi password baru' : 'Ulangi password' ?>" <?= isset($data->id_user) ? '' : 'required' ?> />
 						</div>
 						<?= form_error('re-password', '<span class="help-block">', '</span>') ?>
 					</div>
